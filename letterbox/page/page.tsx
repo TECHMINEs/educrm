@@ -57,7 +57,7 @@ function Enquiry({ courses }: { courses: string[] }) {
       email: '',
       course: '',
       city: '',
-      language: 'Hindi',
+      language: '',
       text: '',
       under18: false,
       parentPhone: '',
@@ -66,13 +66,15 @@ function Enquiry({ courses }: { courses: string[] }) {
     [sent, setSent] = useState(sessionStorage.getItem('sent') === '1'),
     [busy, setBusy] = useState(false),
     [problem, setProblem] = useState('')
+  // Until somebody chooses, the language of this page is the best guess.
+  const speaks = f.language || (useLang() === 'hi' ? 'Hindi' : 'English')
   const put = (x: Partial<typeof f>) => set((o) => ({ ...o, ...x }))
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (busy) return
     setBusy(true)
     try {
-      await letter('web', { form: true, id: toB64(random(9)), chat: address, ...f })
+      await letter('web', { form: true, id: toB64(random(9)), chat: address, ...f, language: speaks })
       if (f.text.trim()) write(f.text.trim())
       sessionStorage.setItem('sent', '1')
       setSent(true)
@@ -122,7 +124,7 @@ function Enquiry({ courses }: { courses: string[] }) {
       </label>
       <label>
         I like to speak
-        <select value={f.language} onChange={(e) => put({ language: e.target.value })}>
+        <select value={speaks} onChange={(e) => put({ language: e.target.value })}>
           {languages.map((c) => (
             <option key={c} value={c}>
               {c}
