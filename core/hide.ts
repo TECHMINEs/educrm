@@ -61,7 +61,11 @@ const looksLikeDigit: Record<string, string> = {
   z: '2',
 }
 /** Small words that may stand between two halves of a number. */
-const joiners = new Set('and aur or phir then n plus dash hyphen space और फिर तब'.split(' '))
+const joiners = new Set(
+  'and aur or phir then n plus dash hyphen space next part is rest baki baaki remaining second half uske baad aage और फिर तब बाकी'.split(
+    ' ',
+  ),
+)
 const english = 'zero one two three four five six seven eight nine'.split(' ')
 
 type Piece = { from: number; to: number; digits: string; doubtful?: boolean; joiner?: boolean }
@@ -95,17 +99,34 @@ function plain(text: string): { text: string; at: number[] } {
   at.push(i)
   return { text: out, at }
 }
-/** "nineeightone": number words written without a space. */
+/** Number words that can be read without a space. Longer ones first, so that "chaar" isn't read as something else. */
+const gluable: [string, string][] = [
+  ...english.map((w, i): [string, string] => [w, String(i)]),
+  ...('shunya:0 ek:1 do:2 teen:3 char:4 chaar:4 paanch:5 panch:5 chhe:6 chhah:6 saat:7 aath:8 nau:9'
+    .split(' ')
+    .map((x) => x.split(':')) as [string, string][]),
+].sort((a, b) => b[0].length - a[0].length)
+/** "nineeightone", "nine8one00", "98100one2345", "nauaathek": numbers written without a space, also mixed. */
 function glued(word: string): string | null {
-  let digits = '',
-    rest = word
-  while (rest) {
-    const k = english.findIndex((w) => rest.startsWith(w))
-    if (k < 0) return null
-    digits += k
-    rest = rest.slice(english[k]!.length)
+  if (word.length > 80) return null
+  const dead = new Set<number>()
+  const read = (at: number): string | null => {
+    if (at === word.length) return ''
+    if (dead.has(at)) return null
+    const c = word[at]!
+    if (c >= '0' && c <= '9') {
+      const rest = read(at + 1)
+      if (rest !== null) return c + rest
+    } else
+      for (const [w, digit] of gluable)
+        if (word.startsWith(w, at)) {
+          const rest = read(at + w.length)
+          if (rest !== null) return digit + rest
+        }
+    dead.add(at)
+    return null
   }
-  return digits.length >= 3 ? digits : null
+  return read(0)
 }
 function pieces(text: string): Piece[] {
   const out: Piece[] = []
@@ -115,11 +136,35 @@ function pieces(text: string): Piece[] {
     if (ten) out.push({ from: ten.from, to: ten.to, digits: `${ten.digit}0` })
     ten = null
   }
-  for (const m of text.matchAll(/[\p{L}\p{M}\p{N}|]+/gu)) {
-    const word = m[0],
-      from = m.index,
-      to = from + word.length,
-      lower = word.toLowerCase()
+  const all = [...text.matchAll(/[\p{L}\p{M}\p{N}|]+/gu)].map((m) => ({
+    word: m[0],
+    from: m.index,
+    to: m.index + m[0].length,
+  }))
+  for (let i = 0; i < all.length; i++) {
+    // "n i n e": letters written one by one.
+    if (/^[a-z]$/i.test(all[i]!.word)) {
+      let k = i,
+        spelled = ''
+      while (
+        k < all.length &&
+        spelled.length < 60 &&
+        /^[a-z]$/i.test(all[k]!.word) &&
+        (k === i || all[k]!.from - all[k - 1]!.to <= 3)
+      )
+        spelled += all[k++]!.word.toLowerCase()
+      const digits = spelled.length > 2 ? glued(spelled) : null
+      if (digits) {
+        flushTen()
+        out.push({ from: all[i]!.from, to: all[k - 1]!.to, digits })
+        repeat = null
+        i = k - 1
+        continue
+      }
+    }
+    const { word, from, to } = all[i]!,
+      lower = word.toLowerCase(),
+      run = word.length >= 5 && !/^\d+$/.test(word) ? glued(lower) : null
     if (repeats[lower]) {
       flushTen()
       repeat = { times: repeats[lower]!, from }
@@ -139,7 +184,7 @@ function pieces(text: string): Piece[] {
     } else if (teens[lower]) {
       digits = teens[lower]!
       unsure = doubtful.has(lower)
-    } else if (word.length >= 9 && glued(lower)) digits = glued(lower)
+    } else if (run && run.length >= (/\d/.test(word) || english.some((w) => lower.startsWith(w)) ? 3 : 4)) digits = run
     else {
       const count = word.replace(/\D/g, '').length
       if (count > 0 && count * 2 >= word.length && [...word].every((c) => /\d/.test(c) || looksLikeDigit[c])) {
@@ -313,7 +358,7 @@ function addresses(text: string): Found[] {
     /(?:https?:\/\/)?(?:www\.|m\.)?(?:wa\.me|t\.me|api\.whatsapp\.com|instagram\.com|facebook\.com|fb\.com|fb\.me|m\.me|linkedin\.com|discord\.gg|signal\.me|snapchat\.com|x\.com|twitter\.com|chat\.whatsapp\.com)\/\S{1,200}/giu,
   )
   for (const m of text.matchAll(
-    /\b(?:insta(?:gram)?|telegram|snap(?:chat)?|ig|tg|fb|facebook|discord)\b((?:[\s:=\-–]{1,3}(?:id|handle|username|user|name|account|is|hai|par|pe|mera|meri|my)\b){0,4})[\s:=\-–]{1,3}@?([a-z\d_.]{4,40})/giu,
+    /\b(?:insta(?:gram)?|telegram|snap(?:chat)?|ig|tg|fb|facebook|discord|skype|linkedin|arattai|threads)\b((?:[\s:=\-–]{1,3}(?:id|handle|username|user|name|account|is|hai|par|pe|mera|meri|my)\b){0,4})[\s:=\-–]{1,3}@?([a-z\d_.]{4,40})/giu,
   )) {
     const name = m[2]!,
       from = m.index + m[0].length - name.length

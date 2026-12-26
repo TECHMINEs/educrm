@@ -152,3 +152,36 @@ test('phones: Indian in any form, others with their country code; masks show at 
   assert.equal(mask('phone', '+971501234567'), '+•• ••••• ••567')
   assert.equal(mask('email', 'riya@gmail.com'), 'r•••••@gmail.com')
 })
+
+test('numbers mixed with words, spelled letter by letter or given in two parts are hidden, and harmless messages stay', () => {
+  for (const t of [
+    'nine8one00one2three4five',
+    '98100one2345',
+    'nauaathekshunyashunyaekdoteencharpaanch',
+    'n i n e eight one zero zero one two three four five',
+    'n-i-n-e e-i-g-h-t 1 0 0 1 2 3 4 5',
+    'first 98100 next part is 12345',
+    '98100 baaki 12345',
+    'skype id riya.k01',
+    'arattai: riya_k01',
+  ]) {
+    const { text, found } = hideContacts(t)
+    assert.equal(found.length, 1, t)
+    assert.doesNotMatch(text, /\d{3}|nine|riya/, t)
+    assert.equal(findContacts(t, true).length, 1, t)
+  }
+  for (const t of [
+    'I am in class 12 a b c section',
+    'dono courses ek saath karna hai',
+    'one2one session kab hai',
+    'teen char din mein aaunga',
+    'fees 85000 hai, baaki 95000 next year',
+    'the next part is about hostel, 2 of 3',
+    'linkedin par dekha college ka page',
+    'p c m b with 95 96 97 98',
+  ])
+    assert.equal(hideContacts(t).found.length, 0, t)
+  const t = Date.now()
+  hideContacts('ek'.repeat(2400) + ' ' + 'n i n e '.repeat(600))
+  assert.ok(Date.now() - t < 300)
+})
