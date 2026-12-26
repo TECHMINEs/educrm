@@ -40,11 +40,15 @@ async function until<T>(find: () => T | null | undefined | false, ms = 6000): Pr
   return null
 }
 /** Lights a button of the real screen up, and presses it. */
-async function press(w: Frame, selector: string, words = '', ms = 6000) {
+async function press(w: Frame, selector: string, words = '', ms = 6000, near = '') {
   const b = await until(
     () =>
       [...w.document.querySelectorAll<HTMLButtonElement>(selector)].find(
-        (x) => !x.disabled && x.offsetParent && (x.textContent ?? '').includes(words),
+        (x) =>
+          !x.disabled &&
+          x.offsetParent &&
+          (x.textContent ?? '').includes(words) &&
+          (x.parentElement?.textContent ?? '').includes(near),
       ),
     ms,
   )
@@ -137,12 +141,14 @@ export function Story({ demo, end }: { demo: DemoTools; end: (then?: 'student' |
     {
       title: 'The counsellor answers without the number',
       text: () =>
-        `${short(run.ownerName)} saves the email address without seeing it, takes the approved answer and sends it. The office number stands in between, for calls too. There is no button that shows a contact, not even for the manager.`,
+        `${short(run.ownerName)} saves her father’s number and her email address without seeing either, takes the approved answer and sends it. The office number stands in between, for calls too. There is no button that shows a contact, not even for the manager.`,
       look: 'left',
       wait: 7500,
       go: async () => {
         const w = frame(left)
-        await press(w, '.foundone button', 'the student’s')
+        await press(w, '.foundone button', 'a parent’s', 3000, 'phone number')
+        await pause(400)
+        await press(w, '.foundone button', 'the student’s', 3000, 'email address')
         await pause(500)
         if (!(await press(w, '.idea > button', '', 1500))) {
           // At night the first question has been answered already.

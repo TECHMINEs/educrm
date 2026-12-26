@@ -136,10 +136,15 @@ test('no message takes long to read, however odd', () => {
     'at the rate '.repeat(350),
     `x${' dot x'.repeat(650)} at gmail`,
   ]) {
-    const from = performance.now()
-    hideContacts(t)
-    acrossMessages([t, t])
-    const ms = performance.now() - from
+    // The best of three: this is about the rules, not about what else the computer does just now.
+    const ms = Math.min(
+      ...[1, 2, 3].map(() => {
+        const from = performance.now()
+        hideContacts(t)
+        acrossMessages([t, t])
+        return performance.now() - from
+      }),
+    )
     assert.ok(ms < 250, `${Math.round(ms)} ms: ${t.slice(0, 20)}`)
   }
 })

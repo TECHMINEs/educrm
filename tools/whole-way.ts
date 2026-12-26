@@ -85,6 +85,10 @@ try {
   await student
     .getByLabel('Your question')
     .fill('Is the hostel full? Call nau aath do do teen teen char char paanch paanch')
+  await student.getByRole('button', { name: 'I agree, send my question' }).click()
+  await student.getByText('Choose at least one way').waitFor()
+  check('nothing is ticked beforehand, and nothing is sent without a choice', sent.length === 0)
+  await student.getByLabel('Chat on this page').check()
   await student.getByLabel('Video').check()
   if (shots) await student.screenshot({ path: join(shots, 'student-form.png'), fullPage: true })
   await student.getByRole('button', { name: 'I agree, send my question' }).click()

@@ -3157,3 +3157,8 @@ button.lit {
     justify-content: flex-start;
   }
 }
+
+/* reminders of other students would only distract from the story */
+[data-seat] .ringing.plan {
+  display: none;
+}

@@ -38,6 +38,7 @@ const seat = new URLSearchParams(location.search).get('seat'),
   host = __DEMO__ && seat && window.parent !== window ? (window.parent as { educrm?: DemoTools }).educrm : undefined
 if (host) {
   const s = host.seat(seat!)
+  document.documentElement.dataset.seat = ''
   keepNothing()
   useDoor(s.send)
   void registerDevice(s.code).then(async () => {

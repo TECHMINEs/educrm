@@ -34,7 +34,7 @@ export function privacy(o: Office, v: Visitor) {
     under18: n('SELECT count(*) AS n FROM students WHERE under18 = 1 AND erased_at IS NULL'),
     saidNo: n("SELECT count(DISTINCT student_id) AS n FROM consents WHERE allowed = 0 AND how LIKE 'Wrote %'"),
     consents: n('SELECT count(*) AS n FROM consents WHERE allowed = 1'),
-    old: n(`SELECT count(*) AS n FROM students WHERE ${isOld}`, o.now() - year),
+    old: oldFiles(o),
     away: n('SELECT count(*) AS n FROM put_away'),
   }
 }
@@ -141,13 +141,18 @@ export function openParcel(o: Office, ref: string): string | null {
   o.log.write(o.now(), { address: 'server keyboard' }, 'opened put-away file', ref.toUpperCase(), p.student_id)
   return o.keys.unlock(p.data_enc, `away:${p.student_id}`)
 }
-const isOld = "stage = 'Closed' AND erased_at IS NULL AND max(coalesce(closed_at, last_at), last_at) < ?"
-/** Section 8(7): what has served its purpose goes. Closed for a year, and nobody wrote since. */
+const isOld = "stage <> 'Enrolled' AND erased_at IS NULL AND max(coalesce(closed_at, last_at), last_at) < ?"
+export const oldFiles = (o: Office) =>
+  o.db.get(`SELECT count(*) AS n FROM students WHERE ${isOld}`, o.now() - year)!.n as number
+/**
+ * Section 8(7), and what the notice promises: no contact for a year, and the data goes. A person presses the button,
+ * because a computer with a wrong date must not empty the office by itself.
+ */
 export function eraseOld(o: Office, v: Visitor) {
   const list = o.db.all(`SELECT id FROM students WHERE ${isOld} LIMIT 500`, o.now() - year)
   together(o.db, () => {
     for (const s of list) putAway(o, s.id, 'Kept long enough')
-    o.log.write(o.now(), who(v), 'erased old files', `${list.length} closed for a year`)
+    o.log.write(o.now(), who(v), 'erased old files', `${list.length} without contact for a year`)
   })
   return { erased: list.length }
 }

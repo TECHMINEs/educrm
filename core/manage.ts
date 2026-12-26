@@ -11,6 +11,7 @@ import {
 } from './office.ts'
 import { loads, toPerson } from './allocate.ts'
 import { together } from './db.ts'
+import { oldFiles } from './law.ts'
 import { topics } from './words.ts'
 import { stages, type Role } from './types.ts'
 
@@ -664,6 +665,13 @@ export function advise(o: Office, v: Visitor): Advice[] {
         text: b.at ? `The last backup is ${lasting(now - b.at)} old.` : 'No backup could be made yet.',
         button: 'See why',
         go: 'security',
+      })
+    const old = oldFiles(o)
+    if (old)
+      out.push({
+        text: `${several(old, 'file has', 'files have')} had no contact for a year. The notice promises that they are erased.`,
+        button: 'Look at it',
+        go: 'privacy',
       })
     const wish = o.db.get(
       "SELECT count(*) AS n FROM privacy_requests WHERE done_at IS NULL AND (kind = 'delete' OR due_at < ?)",

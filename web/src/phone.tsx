@@ -350,7 +350,7 @@ function Form({
     language: 'Hindi',
     question: 'Is there a scholarship for 92%?',
     under18: false,
-    allowed: ['whatsapp', 'webchat'] as Channel[],
+    allowed: [] as Channel[],
   })
   const put = (x: Partial<typeof f>) => set((o) => ({ ...o, ...x }))
   return (
@@ -414,7 +414,10 @@ function Form({
         <summary>What happens with your data</summary>
         <NoticeText about={{ college: me.college, contact: me.contact }} lang="en" />
       </details>
-      <button className="main">I agree, send my question</button>
+      {!f.allowed.length && <small>Choose at least one way for the answer.</small>}
+      <button className="main" disabled={!f.allowed.length}>
+        I agree, send my question
+      </button>
       <small>Locked in this browser. Only the office can open it.</small>
     </form>
   )

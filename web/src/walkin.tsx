@@ -26,7 +26,7 @@ export function WalkIn({ me, close }: { me: Me; close: () => void }) {
       note: '',
       under18: false,
       parentPhone: '',
-      allowed: ['whatsapp', 'call'],
+      allowed: [] as string[],
     }),
     [problem, setProblem] = useState(''),
     [done, setDone] = useState<any>(null)

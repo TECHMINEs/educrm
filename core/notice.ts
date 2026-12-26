@@ -21,7 +21,7 @@ export function noticeOf(lang: 'en' | 'hi', a: About): Notice {
             `${a.college || 'कॉलेज'} के काउंसलर, सिर्फ़ कार्यालय में। WhatsApp, फ़ोन और ईमेल कंपनियाँ वही संदेश पहुँचाती हैं जो आप उनसे भेजते हैं।`,
           ],
           ['कब तक', 'आख़िरी संपर्क के एक साल बाद मिटा दी जाती है, अगर आप यहाँ पढ़ने नहीं आते।'],
-          ['आपका हक़', 'कभी भी STOP लिखें। अपनी जानकारी की कॉपी, सुधार या मिटाना माँगें, यहीं या लिखकर:'],
+          ['आपका हक़', 'कभी भी STOP लिखें। अपनी जानकारी की कॉपी, सुधार या मिटाना माँगें, इसी पन्ने पर या लिखकर।'],
         ],
         board: `सवाल या शिकायत: ${ask}। जवाब 90 दिन के अंदर। उसके बाद आप भारत के डेटा संरक्षण बोर्ड से शिकायत कर सकते हैं।`,
       }
@@ -37,7 +37,7 @@ export function noticeOf(lang: 'en' | 'hi', a: About): Notice {
             'Who',
             `Counsellors of ${a.college || 'the college'}, only inside the office. WhatsApp, phone and email companies carry the messages that you send through them.`,
           ],
-          ['How long', 'It is erased one year after our last contact, unless you become a student here.'],
+          ['How long', 'Until one year after our last contact. Longer only if you become a student here.'],
           ['Your rights', 'Write STOP any time. Ask for a copy, a correction or deletion, on this page or in writing.'],
         ],
         board: `Questions or a complaint: ${ask}. You get an answer within 90 days. After that you can complain to the Data Protection Board of India.`,

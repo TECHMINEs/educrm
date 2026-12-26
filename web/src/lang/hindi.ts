@@ -415,6 +415,7 @@ export const words: Record<string, string> = {
   'Chat on this page': 'इसी पन्ने पर चैट',
   'I am under 18': 'मैं 18 से कम का/की हूँ',
   'A parent’s phone. We ask them first.': 'अभिभावक का फ़ोन। हम पहले उनसे पूछेंगे।',
+  'Choose at least one way for the answer.': 'जवाब के लिए कम से कम एक तरीका चुनें।',
   'I agree, send my question': 'मैं सहमत हूँ, सवाल भेजें',
   'Your message is locked in this browser and can be opened only in our office.':
     'आपका संदेश इसी ब्राउज़र में ताला लगाकर जाता है और सिर्फ़ हमारे कार्यालय में खुलता है।',

@@ -63,7 +63,8 @@ function Enquiry({ courses, about }: { courses: string[]; about: About }) {
       text: '',
       under18: false,
       parentPhone: '',
-      allowed: ['webchat', 'whatsapp'],
+      // Nothing is ticked beforehand: a yes has to be something they do (Act, section 6(1)).
+      allowed: [] as string[],
     }),
     [sent, setSent] = useState(sessionStorage.getItem('sent') === '1'),
     [busy, setBusy] = useState(false),
@@ -75,6 +76,8 @@ function Enquiry({ courses, about }: { courses: string[]; about: About }) {
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (busy) return
+    if (!f.allowed.length) return setProblem('Choose at least one way for the answer.')
+    setProblem('')
     setBusy(true)
     try {
       await letter('web', { form: true, id: toB64(random(9)), chat: address, ...f, language: speaks, notice: version })

@@ -154,7 +154,7 @@ export function Privacy() {
         {d.old > 0 && (
           <div className="notice quietly">
             <p>
-              <b>{`${some(d.old, 'file')} closed for more than a year.`}</b> The law wants data to go when it is no
+              <b>{`${some(d.old, 'file')} without any contact for a year.`}</b> The law wants data to go when it is no
               longer needed.
             </p>
             <button
