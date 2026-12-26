@@ -49,7 +49,7 @@ export const tones: Record<Light, Tone> = {
     lamp: 0.22,
   },
   dusk: {
-    sky: ['#47598a', '#c98a86', '#f6b980'],
+    sky: ['#2f3f73', '#a8707f', '#f2ae78'],
     far: '#8e7f96',
     near: '#6b6480',
     pane: '#ffd58a',

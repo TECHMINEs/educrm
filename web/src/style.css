@@ -469,6 +469,12 @@ code {
   overflow: auto;
   background: var(--paper);
 }
+.door:has([data-light='night']) {
+  background: #1c2c4a;
+}
+.door:has([data-light='dusk']) {
+  background: #5b5478;
+}
 .front {
   position: absolute;
   inset: 0;
@@ -1213,8 +1219,11 @@ nav :focus-visible {
   background: var(--card);
   border-color: var(--line);
 }
+.notice {
+  flex-wrap: wrap;
+}
 .notice p {
-  margin-right: auto;
+  flex: 1 1 150px;
 }
 .tabs .to {
   width: auto;
@@ -1560,6 +1569,7 @@ mark {
 }
 .below2 .main {
   order: 3;
+  margin-left: auto;
   min-width: 84px;
 }
 .pull {
@@ -2108,8 +2118,7 @@ tbody tr[onclick],
 .gates {
   display: block;
   width: 100%;
-  border-radius: 18px;
-  box-shadow: var(--rise);
+  min-width: 820px;
 }
 .gates text {
   fill: #fff;
@@ -2146,7 +2155,7 @@ tbody tr[onclick],
   gap: 18px;
 }
 .breakin .row > div {
-  margin-right: auto;
+  flex: 1 1 240px;
 }
 .breakin .row p:not(.stamp) {
   color: var(--soft);
@@ -3113,6 +3122,27 @@ legend {
   }
 }
 @media (max-width: 1320px) {
+  .shell {
+    grid-template-columns: 196px minmax(0, 1fr);
+  }
+  .screencode {
+    left: 196px;
+  }
+  .today {
+    grid-template-columns: 284px minmax(0, 1fr);
+  }
+  .two {
+    grid-template-columns: minmax(0, 1fr) 252px;
+  }
+  .queue header h1 {
+    font-size: 17px;
+  }
+  .tabs {
+    gap: 4px;
+  }
+  .tabs button {
+    padding-inline: 9px;
+  }
   .withphone .today {
     grid-template-columns: 262px minmax(0, 1fr);
   }
@@ -3268,8 +3298,28 @@ legend {
     display: inline-flex;
   }
   .head {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    padding: 10px 12px 0;
+    padding: 12px 12px 8px;
+    gap: 2px 8px;
+  }
+  .head > .letters {
+    display: none;
+  }
+  .head:not(:has(> .onlysmall)) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .stages button {
+    flex: none;
+    padding-inline: 10px;
+  }
+  .student .notice,
+  .inshort {
+    margin-inline: 12px;
+  }
+  .notice p {
+    flex-basis: 100%;
+  }
+  .inshortlink {
+    margin-inline: 12px;
   }
   .acts {
     gap: 6px;
@@ -3295,6 +3345,12 @@ legend {
   .composer textarea {
     min-height: 56px;
     height: 56px;
+  }
+  .idea {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .idea > button {
+    grid-area: auto;
   }
   .idea p:nth-child(2) {
     display: -webkit-box;
@@ -3352,6 +3408,20 @@ legend {
 }
 /* Short screens, such as a projector: the timeline keeps most of the height. */
 @media (max-height: 780px) and (min-width: 901px) {
+  .head {
+    padding: 12px 24px 6px;
+  }
+  .stages {
+    margin-top: 4px;
+  }
+  .stages button {
+    padding-top: 22px;
+    min-height: 42px;
+  }
+  .student .notice {
+    margin-top: 8px;
+    padding-block: 7px;
+  }
   .composer {
     gap: 8px;
     padding: 10px 20px 12px;

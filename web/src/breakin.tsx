@@ -42,7 +42,9 @@ export function BreakIn() {
           Run all twelve
         </button>
       </header>
-      <Gates results={results} last={last} busy={busy} />
+      <div className="scene">
+        <Gates results={results} last={last} busy={busy} />
+      </div>
       {done.length > 0 && (
         <p className={`score ${held === done.length ? '' : 'bad'}`} role="status">
           <Icon name={held === done.length ? 'lock' : 'x'} />

@@ -534,6 +534,7 @@ export const words: Record<string, string> = {
 }
 /** For words with something changing in them. $1 is translated too, where hindi.ts knows it. */
 export const patterns: [RegExp, string][] = [
+  [/^([\d,]+) to ([\d,]+) of ([\d,]+)$/, '$3 में से $1 से $2'],
   [/^New: (\d+) min for a quick first answer$/, 'नया: पहले जवाब के लिए $1 मिनट'],
   [/^(\d) of (\d) documents are in order\.$/, '$2 में से $1 दस्तावेज़ ठीक हैं।'],
   [/^(.+) wants a call\.$/, '$1 फ़ोन चाहते हैं।'],

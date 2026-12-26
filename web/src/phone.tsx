@@ -49,6 +49,7 @@ export function Phone({ me, close }: { me: Me; close: () => void }) {
     [channel, setChannel] = useState<Channel>('whatsapp'),
     [text, setText] = useState(''),
     [lines, setLines] = useState<Line[]>([]),
+    [sent, setSent] = useState(0),
     [standing, setStanding] = useState<Standing | null>(null),
     [went, setWent] = useState<{ id: number; ownerId: number | null; owner: string | null; why: string } | null>(null)
   const said = useRef(new Map<number, string>()),
@@ -77,7 +78,7 @@ export function Phone({ me, close }: { me: Me; close: () => void }) {
       on = false
       clearInterval(t)
     }
-  }, [id, me.person.id])
+  }, [id, me.person.id, sent])
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'nearest' })
   }, [lines.length, channel])
@@ -110,6 +111,7 @@ export function Phone({ me, close }: { me: Me; close: () => void }) {
       if ('text' in body) said.current.set(r.eventId, String(body.text))
       if (!who) setWent({ id: r.studentId, ownerId: r.ownerId, owner: r.owner, why: r.why })
       setText('')
+      setSent((n) => n + 1)
       refresh()
     } catch (e) {
       tell((e as Error).message, 'bad')

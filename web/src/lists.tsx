@@ -263,8 +263,7 @@ export function Students({ me, id }: { me: Me; id: string }) {
               Earlier page
             </button>
             <span>
-              {count(page * data.pageSize + 1)} to {count(page * data.pageSize + data.students.length)} of{' '}
-              {count(data.total)}
+              {`${count(page * data.pageSize + 1)} to ${count(page * data.pageSize + data.students.length)} of ${count(data.total)}`}
             </span>
             <button
               className="small"
