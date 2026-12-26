@@ -241,7 +241,7 @@ export const refresh = () => {
 }
 
 export function useOffice<T = any>(path: string | null) {
-  const [state, set] = useState<{ path: string | null; data: T | null; problem: string }>({
+  const [state, set] = useState<{ path: string | null; data: T | null; problem: string; gone?: boolean }>({
     path,
     data: null,
     problem: '',
@@ -254,7 +254,9 @@ export function useOffice<T = any>(path: string | null) {
       const data = await get<T>(path)
       if (latest.current === path) set({ path, data, problem: '' })
     } catch (e) {
-      if (latest.current === path) set({ path, data: null, problem: (e as Error).message })
+      // `gone`: the office answered, and said no. That is something else than an office that doesn't answer.
+      if (latest.current === path)
+        set({ path, data: null, problem: (e as Error).message, gone: [403, 404].includes((e as Stopped).status) })
     }
   }, [path])
   useEffect(() => {
@@ -264,7 +266,13 @@ export function useOffice<T = any>(path: string | null) {
       listeners.delete(load)
     }
   }, [load])
-  return { data: state.path === path ? state.data : null, problem: state.path === path ? state.problem : '', load }
+  const mine = state.path === path
+  return {
+    data: mine ? state.data : null,
+    problem: mine ? state.problem : '',
+    gone: Boolean(mine && state.gone),
+    load,
+  }
 }
 
 let say: (text: string, kind?: 'good' | 'bad') => void = () => {}

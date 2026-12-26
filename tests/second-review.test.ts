@@ -617,6 +617,7 @@ test('who went quiet comes back on the list with a word about their own question
     talk = (phone: string, stop = false) => {
       const id = says('Is there a hostel for girls?', phone).studentId
       give(id, asha)
+      o.edit(asha, id, { under18: false })
       says('What does it cost?', phone)
       o.send(asha, id, 'whatsapp', 'It is ₹96,000 a year.')
       if (stop) says('stop', phone)
@@ -668,7 +669,12 @@ test('what wins students: the two groups are counted right, chance is named, and
   clock.at = Date.UTC(2026, 11, 28, 5, 30)
   const from = clock.at,
     ids = Array.from({ length: 60 }, (_, i) => says('What is the fee for BBA?', `98100${10000 + i}`).studentId)
-  for (const id of ids) give(id, asha)
+  for (const id of ids) {
+    give(id, asha)
+    o.edit(asha, id, { under18: false })
+  }
+  // What the provider takes counts as an answer.
+  o.deliver = (_, event) => o.sent(event)
   const answer = o.open(asha, ids[0]!).suggestions.find((s) => s.topic === 'fees')!.text
   clock.at = from + 10 * minute
   for (const id of ids.slice(0, 30)) o.send(asha, id, 'whatsapp', answer)

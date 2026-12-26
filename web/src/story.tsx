@@ -166,8 +166,7 @@ export function Story({ demo, end }: { demo: DemoTools; end: (then?: 'student' |
     },
     {
       title: 'The same student by email, SMS, phone and at the desk',
-      text: () =>
-        `Four more ways in, and still one timeline. In other offices these are four tools, and ${first} would be four people.`,
+      text: () => `Four more ways in, and still one timeline for ${first}, with one counsellor.`,
       look: 'left',
       wait: 7000,
       go: async () => {

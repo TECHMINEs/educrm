@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { get, isDemo, loadDevice, post, registerDevice, thisDevice, whenStopped } from './door.ts'
+import { get, isDemo, loadDevice, post, registerDevice, thisDevice, whenStopped, revision } from './door.ts'
 import { Dialog, Icon, Tells, act, count, setMark, tell, useOffice, clockTime, some } from './bits.tsx'
 import { Today } from './today.tsx'
 import { Board, Students } from './lists.tsx'
@@ -102,12 +102,15 @@ export function App({ demo, seat }: { demo?: DemoTools; seat?: boolean }) {
   }
   useEffect(() => {
     whenStopped((e) => {
+      // Whatever closed the gate: nothing that was begun waits for the next person.
+      dispatchEvent(new Event('educrm-locked'))
       setMe(null)
       setWhy(e.code === 'person' ? '' : e.message)
       setGate(e.code === 'network' ? 'outside' : e.code === 'device' ? 'register' : 'signin')
     })
     void loadDevice().then(enter)
     const switched = () => {
+      dispatchEvent(new Event('educrm-locked'))
       void get<Me>('/api/me').then((m) => {
         setMe(m)
         setGate('in')
@@ -117,6 +120,7 @@ export function App({ demo, seat }: { demo?: DemoTools; seat?: boolean }) {
     return () => removeEventListener('educrm-switched', switched)
   }, [])
   const signIn = async (person: number, password: string) => {
+    dispatchEvent(new Event('educrm-locked'))
     await post('/api/login', { person, password })
     setWhy('')
     const m = await get<Me>('/api/me')
@@ -127,13 +131,14 @@ export function App({ demo, seat }: { demo?: DemoTools; seat?: boolean }) {
   const signOut = async () => {
     document.title = 'EduCRM'
     dispatchEvent(new Event('educrm-locked'))
+    // The screen is empty at once, also when the office doesn't answer.
+    setMe(null)
+    setGate('signin')
     try {
       await post('/api/logout')
     } catch {
       /* already out */
     }
-    setMe(null)
-    setGate('signin')
   }
   // Managers' pages are in English. Counsellors and team leads choose.
   useLang()
@@ -142,6 +147,7 @@ export function App({ demo, seat }: { demo?: DemoTools; seat?: boolean }) {
   }, [me?.person.id])
   const move = async (to: string) => {
     if (to !== 'office') did('home')
+    dispatchEvent(new Event('educrm-locked'))
     setPlace(to)
     setWhy('')
     await demo!.moveTo(to as 'office')
@@ -230,8 +236,8 @@ function Practice({
   return (
     <header className="practice">
       <p>
-        <b>Practice office</b>
-        <span> {isDemo ? 'Runs in this browser tab. Made-up students.' : 'Made-up students.'}</span>
+        <b>Demo, made-up data</b>
+        <span title="The version of the program that is running here"> {`Version ${revision}`}</span>
       </p>
       <div className="choices" translate="no" role="group" aria-label="Who are you?">
         {(
@@ -276,7 +282,7 @@ function Practice({
         }}
       />
       <button
-        className={phone ? 'marigold on' : 'marigold'}
+        className={phone ? 'marigold on' : 'light'}
         disabled={!me}
         aria-pressed={phone}
         onClick={() => setPhone(!phone)}
@@ -298,6 +304,7 @@ export function Front({ letters }: { letters?: boolean }) {
           Every message is locked into a letterbox. The office collects it and gives it to one counsellor. Nothing on
           the internet can open a student’s file.
         </p>
+        {isDemo && <p className="rev">{`Demo with made-up data. Version ${revision}`}</p>}
       </div>
       <QuietOffice letters={letters} />
     </section>
@@ -750,6 +757,7 @@ function Shell({ me, signOut }: { me: Me; signOut: () => void }) {
     [key, setKey] = useState(false),
     [find, setFind] = useState(false),
     [away, setAway] = useState(false),
+    [cut, setCut] = useState(false),
     [seen, setSeen] = useState(''),
     [pulse, setPulse] = useState<{
       waiting: number
@@ -799,11 +807,10 @@ function Shell({ me, signOut }: { me: Me; signOut: () => void }) {
         document.querySelector<HTMLTextAreaElement>('.write textarea')?.focus()
     }
     addEventListener('keydown', quick)
-    // Windows tells the page about its screenshot key, only after the picture is taken. So the picture is taken off the clipboard again.
+    // Windows tells the page about its screenshot key only after the picture is taken. No page can prevent it, so it is written down, with the screen code in the picture.
     const shot = (e: KeyboardEvent) => {
       if (e.key === 'PrintScreen') {
-        void navigator.clipboard?.writeText('EduCRM: screenshots are switched off.').catch(() => {})
-        tell('Screenshots are switched off here. This was written down.', 'bad')
+        tell('A screenshot was written down in the log. The code of this screen is in the picture.', 'bad')
         void post('/api/tried', { what: 'screenshot' }).catch(() => {})
       }
     }
@@ -830,6 +837,12 @@ function Shell({ me, signOut }: { me: Me; signOut: () => void }) {
       removeEventListener('keydown', stir)
     }
   }, [])
+  // Without the office nobody can check any more whether this person may still see this. After half a minute the screen is covered.
+  useEffect(() => {
+    if (!away) return setCut(false)
+    const t = setTimeout(() => setCut(true), 30_000)
+    return () => clearTimeout(t)
+  }, [away])
   const View = pages[page].view
   return (
     <div
@@ -917,7 +930,14 @@ function Shell({ me, signOut }: { me: Me; signOut: () => void }) {
             The office server doesn’t answer. What you wrote stays here until it is back.
           </p>
         )}
-        <View me={me} id={route.page === page ? route.id : ''} openWalkIn={() => setWalkin(true)} />
+        {cut ? (
+          <section className="covered">
+            <h1>The office can’t be reached</h1>
+            <p>Names and messages are covered until it answers. What you had begun to write is still here.</p>
+          </section>
+        ) : (
+          <View me={me} id={route.page === page ? route.id : ''} openWalkIn={() => setWalkin(true)} />
+        )}
       </main>
       {find && (
         <Finder

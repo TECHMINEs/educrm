@@ -4,11 +4,11 @@ import { channelNames, type Channel } from './types.ts'
 
 /**
  * Nobody complains about the student who simply stops writing. These had asked real questions, have an answer, and then went silent,
- * with nothing planned. The furthest along come first: they are the most to lose.
+ * with nothing planned. The furthest along come first: they are the most to lose. Writing to them again is our wish and not theirs, so it is for adults only.
  */
 export const quietDays = 4
 const quietWhere =
-  "s.stage IN ('Contacted','Counselled','Applied','Documents','Offer') AND s.erased_at IS NULL AND s.waiting_since IS NULL AND s.next_at IS NULL AND s.last_at < ? AND s.last_at > ? AND (s.under18 = 0 OR s.parent_ok_at IS NOT NULL)"
+  "s.stage IN ('Contacted','Counselled','Applied','Documents','Offer') AND s.erased_at IS NULL AND s.waiting_since IS NULL AND s.next_at IS NULL AND s.last_at < ? AND s.last_at > ? AND (s.age_known = 1 AND s.under18 = 0)"
 const steps = ['Contacted', 'Counselled', 'Applied', 'Documents', 'Offer']
 export function wentQuiet(o: Office, v: Visitor, limit = 8) {
   const scope = o.scope(v.person),

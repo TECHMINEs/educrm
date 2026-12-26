@@ -1,4 +1,4 @@
-import { day, hour, minute, type Office, type Visitor } from './office.ts'
+import { adult, day, hour, minute, type Office, type Visitor } from './office.ts'
 import { isOpen } from './hours.ts'
 import { topics } from './words.ts'
 
@@ -34,24 +34,22 @@ function winsIn(o: Office, scope: { where: string; values: unknown[] }) {
          AND (json_extract(e.extra, '$.outcome') = 'Talked' OR (e.direction = 'in' AND coalesce(json_extract(e.extra, '$.seconds'), 0) > 0))) AS talked,
        EXISTS (SELECT 1 FROM events e WHERE e.student_id = s.id AND e.kind = 'visit' AND e.at < s.created_at + ${14 * day}) AS visited,
        (SELECT count(DISTINCT e.channel) FROM events e WHERE e.student_id = s.id AND e.direction = 'in' AND e.at < s.created_at + ${7 * day}) AS ways
-     FROM students s WHERE ${scope.where} AND s.erased_at IS NULL AND s.under18 = 0 AND s.created_at BETWEEN ? AND ?`,
+     FROM students s WHERE ${scope.where} AND s.erased_at IS NULL AND ${adult} AND s.created_at BETWEEN ? AND ?`,
     ...scope.values,
     from,
     to,
   )
   // Whoever is closed today may have applied before.
-  const once = new Set<number>()
-  for (const e of o.db.all(
-    `SELECT e.student_id AS id, e.body_enc FROM events e JOIN students s ON s.id = e.student_id WHERE ${scope.where} AND s.stage = 'Closed' AND s.erased_at IS NULL AND e.kind = 'stage' AND s.created_at BETWEEN ? AND ?`,
-    ...scope.values,
-    from,
-    to,
-  ))
-    try {
-      if (o.keys.unlock(e.body_enc, `event:${e.id}`).endsWith('→ Applied')) once.add(e.id)
-    } catch {
-      /* one damaged entry doesn't change the picture */
-    }
+  const once = new Set<number>(
+    o.db
+      .all(
+        `SELECT DISTINCT r.student_id AS id FROM reached r JOIN students s ON s.id = r.student_id WHERE ${scope.where} AND r.stage IN ('Applied','Documents','Offer','Enrolled') AND s.created_at BETWEEN ? AND ?`,
+        ...scope.values,
+        from,
+        to,
+      )
+      .map((r) => r.id as number),
+  )
   const won = (s: any) => applied.includes(s.stage) || once.has(s.id)
   const factor = (
     key: string,
@@ -107,7 +105,7 @@ function winsIn(o: Office, scope: { where: string; values: unknown[] }) {
     `SELECT json_extract(e.extra, '$.used') AS topic,
        EXISTS (SELECT 1 FROM events i WHERE i.student_id = e.student_id AND i.direction = 'in' AND i.at > e.at AND i.at <= e.at + ${48 * hour}) AS back
      FROM events e JOIN students s ON s.id = e.student_id
-     WHERE ${scope.where} AND e.direction = 'out' AND json_extract(e.extra, '$.used') IS NOT NULL AND e.status NOT IN ('held','stopped','failed') AND e.at BETWEEN ? AND ?`,
+     WHERE ${scope.where} AND e.direction = 'out' AND json_extract(e.extra, '$.used') IS NOT NULL AND ${adult} AND e.status IN ('sent','delivered','read') AND e.at BETWEEN ? AND ?`,
     ...scope.values,
     from,
     now - 2 * day,

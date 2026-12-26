@@ -5,6 +5,7 @@ The manager sets the college, courses, answers, office hours, files for students
 ```json
 {
   "port": 4443,
+  "secondBackup": "/Volumes/Backup/educrm",
   "letterbox": "https://educrm-letterbox.example.workers.dev",
   "settings": {
     "opensPerHour": { "counsellor": 60, "lead": 120, "manager": 120 },
@@ -46,4 +47,4 @@ The start page of the letterbox is the student's form and chat. Link it from the
 
 ## Backups
 
-One locked copy a day in `data/office/backups`. To open one: `npm start -- --restore <file>` into an empty data folder, with the same office key.
+One locked copy a day in `data/office/backups`, on the same disk as the data. **Set `secondBackup` to a folder on another drive**, such as an external one: without it, one broken disk takes the data and the backups together. If that drive isn't plugged in, the manager is told on the page *Security*. Keep a copy of the office key in a third place. To open one: `npm start -- --restore <file>` into an empty data folder, with the same office key.

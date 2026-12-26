@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers'
-import { letterbox, type Box } from './app.ts'
+import { letterbox, threeDays, type Box } from './app.ts'
 
 /** Cloudflare Workers, free plan. One small object keeps the locked letters until the office has them, three days at most. */
 type Env = {
@@ -11,7 +11,6 @@ type Env = {
   COURSES?: string
   CONTACT?: string
 }
-const threeDays = 3 * 24 * 3600 * 1000
 
 export class Letters extends DurableObject<Env> {
   private sql = this.ctx.storage.sql
@@ -28,10 +27,12 @@ export class Letters extends DurableObject<Env> {
   async list(prefix: string, limit: number, after = '') {
     return this.sql
       .exec<{ id: string; value: string }>(
-        'SELECT id, value FROM letters WHERE id >= ? AND id > ? AND id < ? ORDER BY id LIMIT ?',
+        'SELECT id, value FROM letters WHERE id >= ? AND id > ? AND id < ? AND at > ? ORDER BY id LIMIT ?',
         prefix,
         after,
         prefix + '\uffff',
+        // What is too old isn't handed out any more, also before it is swept away.
+        Date.now() - threeDays,
         limit,
       )
       .toArray()
@@ -41,8 +42,9 @@ export class Letters extends DurableObject<Env> {
   }
   async alarm() {
     this.sql.exec('DELETE FROM letters WHERE at < ?', Date.now() - threeDays)
-    if (this.sql.exec('SELECT 1 FROM letters LIMIT 1').toArray().length)
-      await this.ctx.storage.setAlarm(Date.now() + 24 * 3600 * 1000)
+    // Awake again exactly when the oldest one that is left is three days old.
+    const oldest = this.sql.exec<{ at: number | null }>('SELECT min(at) AS at FROM letters').toArray()[0]?.at ?? null
+    if (oldest !== null) await this.ctx.storage.setAlarm(oldest + threeDays + 1000)
   }
 }
 export default {

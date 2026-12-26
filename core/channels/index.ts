@@ -32,6 +32,23 @@ const secretFits = (given: string | undefined, expected: string | undefined) => 
   if (!expected || !given || !same(given, expected)) throw forged()
 }
 
+/** The same fields come as JSON, as a form in one line, or as a form in parts. Whatever it is, it is read from the text itself. */
+export function fieldsIn(raw: string): Record<string, string> {
+  const text = raw.trim(),
+    out: Record<string, string> = {}
+  if (text.startsWith('{')) {
+    const all = JSON.parse(text)
+    for (const [k, v] of Object.entries(all.Call ?? all)) if (v !== null && typeof v !== 'object') out[k] = String(v)
+    return out
+  }
+  const edge = /^--([^\r\n]{1,100})\r?\n/.exec(text)?.[1]
+  if (!edge) return Object.fromEntries(new URLSearchParams(text))
+  for (const part of text.split(`--${edge}`)) {
+    const m = /name="([^"]{1,80})"[^\r\n]*(?:\r?\n[^\r\n]+)*\r?\n\r?\n([\s\S]*?)\r?\n?$/.exec(part)
+    if (m) out[m[1]!] = m[2]!.trim()
+  }
+  return out
+}
 export const readers: Record<string, (m: Incoming, c: Config) => Read> = {
   /** WhatsApp Business Platform, Cloud API. Meta signs the body with the app secret. */
   whatsapp(m, c) {
@@ -75,38 +92,41 @@ export const readers: Record<string, (m: Incoming, c: Config) => Read> = {
       }
     return out
   },
-  /** Exotel. It doesn't sign its calls to us, so the address carries a secret. */
+  /**
+   * Exotel. It doesn't sign its calls to us, so the address carries a secret. Two different things arrive here:
+   * a call that a student makes (it has the caller's number), and news about a call that a counsellor made (it has only the number of that call and its end).
+   */
   exotel(m, c) {
     secretFits(m.headers['x-path-secret'], c.exotel?.secret)
-    const f = new URLSearchParams(m.raw),
-      id = f.get('CallSid') ?? undefined,
-      seconds = Number(f.get('DialCallDuration') ?? f.get('ConversationDuration') ?? 0),
+    const f = fieldsIn(m.raw),
+      id = f.CallSid || undefined,
+      from = f.CallFrom || f.From || '',
+      direction = (f.Direction ?? '').toLowerCase(),
+      status = (f.Status || f.CallStatus || '').toLowerCase(),
+      seconds = Number(f.DialCallDuration || f.ConversationDuration || 0) || 0
+    if (direction ? !/^(?:incoming|inbound)/.test(direction) : !from && status) {
+      const end = /^completed$/.test(status)
+        ? 'delivered'
+        : /^(?:busy|no-answer|failed|cancell?ed)$/.test(status)
+          ? 'failed'
+          : null
+      // "Ringing" and "in progress" are no end yet.
+      return { envelopes: [], statuses: id && end ? [{ channel: 'call', providerId: id, status: end, seconds }] : [] }
+    }
+    const kind = (f.CallType ?? '').toLowerCase(),
       over =
-        ['DialCallStatus', 'DialCallDuration', 'ConversationDuration', 'EndTime'].some((k) => f.get(k)) ||
-        /completed|no-answer|busy|failed|cancell?ed/.test(f.get('Status') ?? f.get('CallStatus') ?? '')
-    if (!(f.get('Direction') ?? 'incoming').startsWith('incoming'))
-      return {
-        envelopes: [],
-        statuses: id
-          ? [
-              {
-                channel: 'call',
-                providerId: id,
-                status: f.get('Status') === 'completed' ? 'delivered' : 'failed',
-                seconds,
-              },
-            ]
-          : [],
-      }
+        Boolean(f.DialCallStatus || f.DialCallDuration || f.ConversationDuration || f.EndTime) ||
+        /^(?:completed|incomplete|client-hangup|voicemail)$/.test(kind) ||
+        /completed|no-answer|busy|failed|cancell?ed/.test(status)
     return {
       statuses: [],
       envelopes: [
         {
           channel: 'call',
           kind: 'call',
-          from: { phone: f.get('CallFrom') ?? f.get('From') ?? '' },
+          from: { phone: from },
           providerId: id,
-          about: over ? { seconds, missed: seconds === 0 } : { ringing: true },
+          about: over ? { seconds, missed: seconds === 0 || kind === 'incomplete' } : { ringing: true },
         },
       ],
     }
@@ -204,7 +224,8 @@ export const readers: Record<string, (m: Incoming, c: Config) => Read> = {
                 course: s(f.course, 60),
                 city: s(f.city, 60),
                 language: s(f.language, 30),
-                under18: f.under18 === true,
+                // Somebody who didn't say it is neither an adult nor a child to us.
+                ...(typeof f.under18 === 'boolean' ? { under18: f.under18 } : {}),
                 parentPhone: s(f.parentPhone, 20),
                 allowed: Array.isArray(f.allowed) ? f.allowed : [],
                 source: 'Website form',
@@ -299,6 +320,8 @@ export const writers: Partial<Record<Outgoing['channel'], (o: Outgoing, c: Confi
         To: o.to,
         CallerId: c.exotel.callerId,
         StatusCallback: c.exotel.callback,
+        'StatusCallbackEvents[0]': 'terminal',
+        StatusCallbackContentType: 'application/json',
         CustomField: o.ref,
       }).toString(),
     }

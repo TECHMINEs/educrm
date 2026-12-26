@@ -435,6 +435,7 @@ test('the slow check of a long log finds what the quick one trusts', async () =>
 test('a message to many goes only to those who agreed, once a day, at a stated price', () => {
   const { o, lead, asha, out, clock, student } = office(),
     ids = Array.from({ length: 6 }, (_, i) => student(`98100${10000 + i}`))
+  for (const id of ids) o.edit(asha, id, { under18: false })
   for (const id of ids.slice(0, 5)) {
     o.send(asha, id, 'whatsapp', 'hello')
     o.move(asha, id, 'Applied')
@@ -622,6 +623,7 @@ test('a message that waits does not go out after a STOP, a closed file or a remo
   assert.deepEqual(status(sheet!), ['stopped', 'The file with it was removed'])
   const waits = (id: number) => Boolean(o.open(manager, id).waitingSince)
   assert.deepEqual([stops!, closes!, sheet!].map(waits), [false, false, true])
+  o.sent(out[0]!.event)
   const sent = o.open(asha, goes!).events.find((e) => e.direction === 'out')!
   assert.equal(sent.at, clock.at)
   const first = o.db.get('SELECT first_reply_at - created_at AS wait FROM students WHERE id = ?', goes!)!.wait

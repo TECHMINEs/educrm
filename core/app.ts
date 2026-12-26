@@ -188,7 +188,8 @@ export function makeApp(o: Office) {
         course: String(b.course ?? ''),
         city: String(b.city ?? ''),
         language: String(b.language ?? 'English'),
-        under18: Boolean(b.under18),
+        // Not asked is not the same as an adult.
+        ...(typeof b.under18 === 'boolean' ? { under18: b.under18 } : {}),
         parentPhone: b.parentPhone ? String(b.parentPhone) : undefined,
         allowed: Array.isArray(b.allowed) ? b.allowed : [],
         source: 'Walk-in',
@@ -214,7 +215,9 @@ export function makeApp(o: Office) {
       mine: s.owner_id === v.person.id,
     })
   })
-  app.get('/api/students/:id', (c) => c.json(o.open(c.get('visitor'), num(c.req.param('id')))))
+  app.get('/api/students/:id', (c) =>
+    c.json(o.open(c.get('visitor'), num(c.req.param('id')), String(c.req.query('view') ?? ''))),
+  )
   const act = (path: string, work: (v: Visitor, id: number, b: any) => unknown) =>
     app.post(`/api/students/:id/${path}`, (c) =>
       c.json((work(c.get('visitor'), num(c.req.param('id')), c.get('body')) as object) ?? { ok: true }),
@@ -263,7 +266,7 @@ export function makeApp(o: Office) {
   act('check', (v, id, b) => o.checkContact(v, id, num(b.contact), Boolean(b.theirs)))
   act('age', (v, id) => o.askAge(v, id))
   act('parent', (v, id, b) => (b.number ? o.askForParent(v, id) : o.askParent(v, id)))
-  act('join', (v, id, b) => o.merge(v, id, num(b.other)))
+  act('join', (v, id, b) => (b.trial ? o.joinPreview(v, id, num(b.other)) : o.merge(v, id, num(b.other))))
   act('compare', (v, id, b) => o.compareContact(v, id, num(b.contact), String(b.value ?? '')))
   act('newcontact', (v, id, b) =>
     o.newContact(v, id, {
@@ -303,6 +306,8 @@ export function makeApp(o: Office) {
           missing: Boolean(b.missing),
           channel: b.channel,
           text: String(b.text ?? ''),
+          // On a screen, nobody sends to many without having seen who gets it.
+          approved: b.trial !== false ? undefined : String(b.approved ?? ''),
         },
         b.trial !== false,
       ),
@@ -417,17 +422,25 @@ export function makeApp(o: Office) {
   )
   app.get('/api/privacy', only('manager'), (c) => c.json(law.privacy(o, c.get('visitor'))))
   app.post('/api/privacy/:id/done', only('manager'), (c) => {
-    law.finishPrivacy(o, c.get('visitor'), num(c.req.param('id')))
+    law.finishPrivacy(o, c.get('visitor'), num(c.req.param('id')), String(c.get('body').outcome ?? ''))
     return c.json({ ok: true })
   })
+  const span = (b: any) => {
+    const from = Number(b.from),
+      to = Number(b.to)
+    if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || from <= 0 || to <= from)
+      throw new Refused(400, 'time', 'Choose from when to when.')
+    return { from, to }
+  }
   app.post('/api/breach', only('manager'), (c) => {
     const b = c.get('body')
     return c.json(
       law.breach(o, c.get('visitor'), {
         person: Number(b.person) || undefined,
         device: Number(b.device) || undefined,
-        from: Number(b.from),
-        to: Number(b.to),
+        ...span(b),
+        known: Number(b.known) || undefined,
+        other: b.other === true,
       }),
     )
   })
@@ -440,8 +453,8 @@ export function makeApp(o: Office) {
         {
           person: Number(b.person) || undefined,
           device: Number(b.device) || undefined,
-          from: Number(b.from),
-          to: Number(b.to),
+          ...span(b),
+          incident: Number(b.incident) || undefined,
           what: String(b.what ?? ''),
           means: String(b.means ?? ''),
           done: String(b.done ?? ''),

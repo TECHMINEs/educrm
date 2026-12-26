@@ -71,7 +71,12 @@ export function Gateway() {
                   <span className={`state is-${w.trouble ? 'bad' : w.state}`}>
                     {w.trouble
                       ? 'Trouble'
-                      : { on: 'Connected', off: 'Not connected', own: 'Always there', practice: 'Practice' }[w.state]}
+                      : {
+                          on: w.lastIn || w.lastOut ? 'Verified' : 'Configured, not verified',
+                          off: 'Not connected',
+                          own: 'Built in',
+                          practice: 'Simulated',
+                        }[w.state]}
                   </span>
                   {w.trouble && <small>{w.trouble}</small>}
                 </td>
@@ -88,12 +93,21 @@ export function Gateway() {
                 <td>
                   <small>{when(Math.max(w.lastIn ?? 0, w.lastOut ?? 0) || null)}</small>
                 </td>
-                <td>{w.cost ? rupees(w.cost) : 'Free'}</td>
+                <td>{rupees(w.cost)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      <p className="hint">
+        {d.waits.n
+          ? `${count(d.waits.n)} on the way that no provider has taken yet, the oldest since ${when(d.waits.oldest)}.`
+          : 'Nothing is waiting to go out.'}
+        {d.waits.stuck > 0 && ` ${count(d.waits.stuck)} came in and could not be saved. They are kept, locked.`}
+        {
+          ' Video goes straight between two browsers, walk-ins are written down here. A closed company network can block video.'
+        }
+      </p>
       <section>
         <h2>{`Messages and calls cost about ${rupees(d.cost)} in 30 days, ${rupees(d.perSeat)} for each counsellor`}</h2>
         <p className="hint">

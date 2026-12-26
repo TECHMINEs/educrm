@@ -137,8 +137,9 @@ export function Team({ me }: { me: Me }) {
       {share && (
         <Dialog title={`Share out the students of ${share.name}`} close={() => setShare(null)}>
           <p>
-            {some(share.waiting, 'waiting student goes', 'waiting students go')} to colleagues who are here: same
-            language first, then the same course, then whoever has the shortest list. Each file says why.
+            {some(share.waiting, 'waiting student goes', 'waiting students go')}, with everybody who was promised
+            something for today, to colleagues who are here: same language first, then the same course, then whoever has
+            the shortest list. Each file says why.
           </p>
           <button
             className="main"
@@ -146,7 +147,10 @@ export function Team({ me }: { me: Me }) {
               try {
                 const r = await post(`/api/team/${share.id}/share`)
                 did('share')
-                tell(`${some(r.moved, 'student')} shared out`)
+                tell(
+                  `${some(r.moved, 'student')} shared out${r.left ? `. ${r.left} found nobody with room` : ''}`,
+                  r.left ? 'bad' : 'good',
+                )
                 setShare(null)
                 void act(async () => {})
               } catch (e) {

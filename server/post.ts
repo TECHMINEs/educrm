@@ -23,6 +23,7 @@ export class Post {
   private keys: ReturnType<typeof letterKeys>
   private done: string[] = []
   private practice: boolean
+  private newest = new Map<string, number>()
   /** What the student's page shows of this college. Told again when it changes, and once a day, because the letterbox forgets after three. */
   private told = { text: '', at: 0 }
   constructor(office: Office, config: Config, url: string, keys: ReturnType<typeof letterKeys>, practice: boolean) {
@@ -41,9 +42,24 @@ export class Post {
     }
     office.show = (to, standing) => {
       const [chat, key] = to.split('.')
-      // If it doesn't arrive, the next change brings the newest state anyway.
-      if (this.url && chat && key)
-        void this.ask('/answer', { chat, sealed: seal(key, { standing, at: office.now() }) }).catch(() => {})
+      if (!this.url || !chat || !key) return
+      const at = office.now(),
+        push = (tries: number) => {
+          // Only the newest state is worth sending again.
+          if (this.newest.get(chat) !== at) return
+          let sealed: Sealed
+          try {
+            sealed = seal(key, { standing, at })
+          } catch {
+            // Not a real key: somebody made this chat up. Nobody could read the answer, and nothing else is stopped by it.
+            return
+          }
+          this.ask('/answer', { chat, sealed }).catch(() => {
+            if (tries < 6) setTimeout(() => push(tries + 1), 20_000 * 3 ** tries).unref()
+          })
+        }
+      this.newest.set(chat, at)
+      push(0)
     }
     office.deliver = (out, eventId) => {
       void this.send(out, eventId)
@@ -70,23 +86,62 @@ export class Post {
     if (news) this.told = { text, at: Date.now() }
     this.office.collected = { at: this.office.now(), problem: '' }
     this.done = []
-    for (const letter of letters as { id: string; sealed: Sealed }[]) {
-      try {
-        this.take(unseal(this.keys.open, letter.sealed))
-      } catch (error) {
-        // A forged or broken letter is logged and thrown away, so that it can't block the ones behind it.
-        this.office.log.write(
-          this.office.now(),
-          { address: 'letterbox' },
-          'refused',
-          error instanceof Refused ? error.message : 'A letter could not be read',
-        )
-      }
-      this.done.push(letter.id)
-    }
+    for (const letter of letters as { id: string; sealed: Sealed }[]) if (this.keep(letter)) this.done.push(letter.id)
     return letters.length
   }
-  take(m: Incoming & { chat?: string }) {
+  /**
+   * True: this letter is dealt with for good, and the letterbox may throw it away. What was taken is written down here first, so a restart takes nothing twice.
+   * A forged or broken letter is logged and dropped. If the office itself failed, the letter stays where it is and is tried again; after five times it is kept here, still locked, for a person to look at.
+   */
+  private keep(letter: { id: string; sealed: Sealed }): boolean {
+    const o = this.office,
+      seen = o.db.get('SELECT tries, state FROM letters WHERE id = ?', letter.id)
+    if (seen && seen.state !== 'again') return true
+    const note = (state: string, sealed: string | null = null) =>
+        o.db.run(
+          'INSERT INTO letters (id, at, tries, state, sealed) VALUES (?,?,1,?,?) ON CONFLICT DO UPDATE SET tries = tries + 1, state = excluded.state, sealed = excluded.sealed',
+          letter.id,
+          o.now(),
+          state,
+          sealed,
+        ),
+      refuse = (why: string) => {
+        o.log.write(o.now(), { address: 'letterbox' }, 'refused', why)
+        note('refused')
+        return true
+      }
+    let m: Incoming
+    try {
+      m = unseal(this.keys.open, letter.sealed)
+    } catch {
+      return refuse('A letter could not be read')
+    }
+    try {
+      this.take(m, letter.id)
+      note('taken')
+      return true
+    } catch (error) {
+      if (error instanceof Refused) return refuse(error.message)
+      console.error('Letter:', (error as Error).message)
+      try {
+        const last = ((seen?.tries as number) ?? 0) >= 4
+        note(last ? 'kept' : 'again', last ? JSON.stringify(letter.sealed) : null)
+        if (last)
+          o.log.write(
+            o.now(),
+            { address: 'letterbox' },
+            'alarm',
+            'A message could not be saved five times. It is kept, locked',
+          )
+        return last
+      } catch {
+        // Not even this could be written: the disk is full or gone. The letterbox keeps the letter.
+        return false
+      }
+    }
+  }
+  /** Which letter it came in makes a message without a number of its own recognisable, too. */
+  take(m: Incoming & { chat?: string }, letter = '') {
     if (m.provider === 'greet') {
       const { room, key, note } = JSON.parse(m.raw),
         r = this.office.rooms.get(room)
@@ -99,22 +154,39 @@ export class Post {
     }
     const read = readers[m.provider]
     if (!read) throw new Refused(400, 'provider', 'Unknown provider.')
-    const { envelopes, statuses } = read(m, this.config)
+    let found: ReturnType<typeof read>
+    try {
+      found = read(m, this.config)
+    } catch (error) {
+      // What can't be read today can't be read tomorrow.
+      throw error instanceof Refused
+        ? error
+        : new Refused(400, 'unreadable', `${m.provider}: a message could not be read`)
+    }
+    const { envelopes, statuses } = found
+    let failed: unknown
     // One message that can't be used must not take the others in the same delivery with it.
-    for (const e of envelopes) {
+    envelopes.forEach((e, i) => {
       try {
-        const r = this.office.receive({ ...e, at: Math.min(e.at ?? this.office.now(), this.office.now()) })
+        const r = this.office.receive({
+          ...e,
+          providerId: e.providerId ?? (letter ? `${letter}.${i}` : undefined),
+          at: Math.min(e.at ?? this.office.now(), this.office.now()),
+        })
         if (!r.repeated) for (const id of e.media ?? []) void this.photo(id, r.eventId, 0)
       } catch (error) {
-        this.office.log.write(
-          this.office.now(),
-          { address: 'letterbox' },
-          'refused',
-          `${m.provider}: ${error instanceof Refused ? error.message : 'a message could not be read'}`,
-        )
+        if (!(error instanceof Refused)) failed ??= error
+        else
+          this.office.log.write(
+            this.office.now(),
+            { address: 'letterbox' },
+            'refused',
+            `${m.provider}: ${error.message}`,
+          )
       }
-    }
+    })
     for (const s of statuses) this.office.status(s)
+    if (failed) throw failed
   }
   /** A photo is fetched again a few times. It goes to whoever the message belongs to by then. */
   private async photo(id: string, eventId: number, tries: number) {
@@ -184,7 +256,11 @@ export class Post {
       if (this.practice) return this.office.sent(eventId, `practice-${eventId}`)
       throw new Error(`${out.channel} is not connected yet`)
     } catch (error) {
-      this.office.notSent(eventId, (error as Error).message)
+      const e = error as Error
+      // No answer in time doesn't mean that it wasn't sent. It isn't sent twice by itself: a person decides.
+      if (e.name === 'TimeoutError')
+        this.office.notSent(eventId, `${out.channel}: no answer in time. It may have arrived`, true)
+      else this.office.notSent(eventId, e.message)
     }
   }
 }

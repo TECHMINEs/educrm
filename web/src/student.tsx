@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react'
+import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import type { Channel } from '../../core/types.ts'
 import type { Short } from '../../core/short.ts'
 import type { Me } from './app.tsx'
@@ -21,6 +21,7 @@ import {
   useBusy,
   useCallNote,
 } from './bits.tsx'
+import { drafts, mayResume } from './drafts.ts'
 import { Face, Letters } from './people.tsx'
 import { languages } from './walkin.tsx'
 import { did } from './try.tsx'
@@ -50,7 +51,8 @@ type Contact = {
 }
 export type File = Brief & {
   ageKnown: boolean
-  ageAsked: number | null
+  ageAsked: { at: number; channel: string } | null
+  ageAskedBefore: number | null
   answers: { topic: string; name: string; text: string }[]
   /** The registered SMS texts, filled in. null: any words may go out. */
   smsTexts: { topic: string; name: string; text: string }[] | null
@@ -99,12 +101,14 @@ export function Student({
   openNext?: () => void
   back?: () => void
 }) {
-  const { data: s, problem } = useOffice<File>(`/api/students/${id}`)
+  // One look at a file is one entry in the log, however often the page refreshes itself.
+  const view = useMemo(() => Math.random().toString(36).slice(2, 12), [id])
+  const { data: s, problem, gone } = useOffice<File>(`/api/students/${id}?view=${view}`)
   const [talk, setTalk] = useState<{ event: number; video: boolean; room?: string; from: number } | null>(null)
   const [ask, setAsk] = useState<'' | 'close' | 'privacy' | 'move' | 'edit' | 'join' | 'parent'>(''),
     [side, setSide] = useState(false),
     [photo, setPhoto] = useState(0),
-    [draft, setDraft] = useState<{ text: string; n: number } | null>(null),
+    [draft, setDraft] = useState<Drafted | null>(null),
     [asked, setBrief] = useState<boolean | null>(null),
     [all, setAll] = useState(false)
   // A call that was left open, by looking at another student or by a reload, comes back where it was.
@@ -117,17 +121,23 @@ export function Student({
   // Somebody else took over while this file was open. What was begun here is shown once more, so that it isn't lost.
   const known = useRef('')
   if (s) known.current = s.name
-  if (!s && problem && known.current)
+  const lost = useRef('')
+  // Shown this once, then gone: whoever has lost a file keeps nothing of it.
+  if (!s && gone && (drafts.message(id) || drafts.note(id))) {
+    lost.current = [drafts.message(id)?.text, drafts.note(id)].filter(Boolean).join('\n')
+    drafts.forget(id)
+  }
+  if (!s && gone && known.current)
     return (
       <section className="student handed">
         <h2>
           <span translate="no">{known.current}</span> <span>is with someone else now</span>
         </h2>
         <p>The file was given away while you had it open. Whoever has it now sees everything that was said.</p>
-        {begun.get(id) && (
+        {lost.current && (
           <>
             <p>You had begun to write:</p>
-            <blockquote translate="no">{begun.get(id)}</blockquote>
+            <blockquote translate="no">{lost.current}</blockquote>
           </>
         )}
         {(openNext || back) && (
@@ -249,8 +259,10 @@ export function Student({
           <b>{`Is ${first} 18 or older?`}</b>{' '}
           <span>
             {s.ageAsked
-              ? `Asked at ${clockTime(s.ageAsked)}. The answer is noted by itself.`
-              : 'Under 18, a parent has to agree first.'}
+              ? `Asked on ${s.ageAsked.channel} at ${clockTime(s.ageAsked.at)}. A clear answer there is noted by itself.`
+              : s.ageAskedBefore
+                ? `No clear answer since ${dayOf(s.ageAskedBefore)}. You can ask again.`
+                : 'Under 18, a parent has to agree first.'}
           </span>
         </p>
         {!s.ageAsked && (
@@ -258,8 +270,13 @@ export function Student({
             {`Ask ${first}`}
           </button>
         )}
-        <button onClick={() => void act1('edit', { under18: false }, 'Noted')}>Yes</button>
-        <button onClick={() => void act1('edit', { under18: true }, 'Noted. A parent has to agree now')}>No</button>
+        <span className="record">
+          <small>Record an answer:</small>
+          <button onClick={() => void act1('edit', { under18: false }, 'Noted')}>18 or older</button>
+          <button onClick={() => void act1('edit', { under18: true }, 'Noted. A parent has to agree now')}>
+            Under 18
+          </button>
+        </span>
       </div>
     ),
     s.twins.length > 0 && (
@@ -280,7 +297,7 @@ export function Student({
           onClick={() =>
             void act(async () => {
               const r = await post(`/api/students/${id}/takeback`, { event: promised.id })
-              setDraft({ text: r.text, n: Date.now() })
+              setDraft({ text: r.text, n: Date.now(), back: { channel: r.channel, to: r.to, sheet: r.sheet } })
             }, 'Taken back. Nothing was sent')
           }
         >
@@ -304,7 +321,7 @@ export function Student({
           <p>
             {[s.course, s.city, s.language].filter(Boolean).join(', ')} <span className="ref">{s.ref}</span>{' '}
             <button className="link" onClick={() => setAsk('edit')}>
-              Correct
+              Edit details
             </button>
           </p>
         </div>
@@ -389,7 +406,7 @@ export function Student({
             takeBack={(event) =>
               void act(async () => {
                 const r = await post(`/api/students/${id}/takeback`, { event })
-                setDraft({ text: r.text, n: Date.now() })
+                setDraft({ text: r.text, n: Date.now(), back: { channel: r.channel, to: r.to, sheet: r.sheet } })
               }, 'Taken back. Nothing was sent')
             }
             moveTo={(event, to) => act1('movemessage', { event, to }, 'Moved to the other file')}
@@ -610,20 +627,14 @@ export function Student({
           </div>
         </Dialog>
       )}
-      {ask === 'edit' && <Edit me={me} s={s} close={() => setAsk('')} save={(b) => act1('edit', b, 'Corrected')} />}
+      {ask === 'edit' && <Edit me={me} s={s} close={() => setAsk('')} save={(b) => act1('edit', b, 'Details saved')} />}
       {ask === 'join' && s.twins[0] && (
-        <Dialog title="Join these two files?" close={() => setAsk('')}>
-          <p>{`${s.twins[0].ref} goes into ${s.ref}: all messages, contacts and documents. This can’t be taken apart again.`}</p>
-          <p className="hint">New contacts have to be checked before you answer there.</p>
-          <button
-            className="main"
-            onClick={async () => {
-              if (await act1('join', { other: s.twins[0]!.id }, 'The two files are one now')) setAsk('')
-            }}
-          >
-            Join them
-          </button>
-        </Dialog>
+        <Join
+          s={s}
+          other={s.twins[0]}
+          close={() => setAsk('')}
+          join={(other) => act1('join', { other }, 'The two files are one now')}
+        />
       )}
       {ask === 'move' && (
         <Move
@@ -638,6 +649,52 @@ export function Student({
   )
 }
 
+/** Two files of one person: first what it settles, then the button. */
+function Join({
+  s,
+  other,
+  close,
+  join,
+}: {
+  s: File
+  other: Brief
+  close: () => void
+  join: (other: number) => Promise<boolean>
+}) {
+  const [look, setLook] = useState<{ say: string[]; needsLead: boolean } | null>(null)
+  useEffect(() => {
+    void post(`/api/students/${s.id}/join`, { other: other.id, trial: true }).then(setLook, (e) => {
+      tell((e as Error).message, 'bad')
+      close()
+    })
+  }, [])
+  return (
+    <Dialog title="Join these two files?" close={close}>
+      <p>{`${other.ref} goes into ${s.ref}: all messages, contacts and documents. This can’t be taken apart again.`}</p>
+      {look && (
+        <ul className="settles">
+          {look.say.map((x) => (
+            <li key={x} translate="no">
+              {x}
+            </li>
+          ))}
+        </ul>
+      )}
+      {look?.needsLead && (
+        <p className="problem">One file says 18 or older, the other under 18. Your team lead has to join them.</p>
+      )}
+      <button
+        className="main"
+        disabled={!look || look.needsLead}
+        onClick={async () => {
+          if (await join(other.id)) close()
+        }}
+      >
+        Join them
+      </button>
+    </Dialog>
+  )
+}
 function Edit({ me, s, close, save }: { me: Me; s: File; close: () => void; save: (b: object) => Promise<boolean> }) {
   const [f, set] = useState({
       name: s.name,
@@ -650,7 +707,7 @@ function Edit({ me, s, close, save }: { me: Me; s: File; close: () => void; save
     put = (x: Partial<typeof f>) => set((o) => ({ ...o, ...x }))
   const locked = s.under18 && me.person.role === 'counsellor'
   return (
-    <Dialog title="Correct this file" close={close}>
+    <Dialog title="Edit details" close={close}>
       <form
         className="grid"
         onSubmit={async (e) => {
@@ -1018,9 +1075,8 @@ const tomorrowAtTen = () => {
   const india = 5.5 * 36e5
   return Math.floor((Date.now() + india) / 864e5) * 864e5 - india + 864e5 + 10 * 36e5
 }
-/** What was begun for each student, while this page is open. It is never stored, and goes when somebody locks. */
-const begun = new Map<number, string>()
-addEventListener('educrm-locked', () => begun.clear())
+/** Put into the box by something else on this page. A message that was taken back brings its receiver, its way and its file with it. */
+type Drafted = { text: string; n: number; back?: { channel: Channel; to: 'student' | 'parent'; sheet: number } }
 /** Whoever answers with the keyboard finds the next student's box ready to write in. */
 let byKeys = false
 addEventListener('pointerdown', () => (byKeys = false))
@@ -1032,7 +1088,7 @@ function Composer({
   next,
   openNext,
 }: {
-  draft: { text: string; n: number } | null
+  draft: Drafted | null
   s: File
   send: (c: Channel, t: string, to: 'student' | 'parent', sheet: number, at: number) => Promise<boolean>
   note: (t: string) => Promise<boolean>
@@ -1040,42 +1096,75 @@ function Composer({
   openNext?: () => void
 }) {
   const lastIn = s.events.filter((e) => e.direction === 'in').at(-1)
-  // Whoever wrote last gets the answer, unless the counsellor chooses otherwise.
-  const [to, setTo] = useState<'student' | 'parent'>(lastIn?.extra.parent ? 'parent' : 'student')
+  const [kept] = useState(() => drafts.message(s.id)),
+    fits = !kept || mayResume(kept, s.ways, s.parentWays)
+  // Whoever wrote last gets the answer, unless the counsellor chooses otherwise or had begun to write to somebody.
+  const [to, setTo] = useState<'student' | 'parent'>(kept ? kept.to : lastIn?.extra.parent ? 'parent' : 'student')
   const usable = to === 'parent' ? s.parentWays : s.ways.filter((w) => !['call', 'video'].includes(w.channel)),
     first = s.name.split(' ')[0]
   const start = usable.find((w) => w.ok && w.channel === lastIn?.channel) ?? usable.find((w) => w.ok)
-  const [channel, setChannel] = useState<Channel | 'note'>(start?.channel ?? 'note'),
-    [text, write] = useState(begun.get(s.id) ?? ''),
+  const [channel, choose] = useState<Channel | 'note'>(
+      drafts.wasNote(s.id) ? 'note' : kept ? kept.channel : (start?.channel ?? 'note'),
+    ),
+    [message, setMessage] = useState(kept?.text ?? ''),
+    [remark, setRemark] = useState(drafts.note(s.id)),
     [idea, setIdea] = useState(0),
     [busy, setBusy] = useState(false),
-    [sheet, setSheet] = useState(0),
-    [later, setLater] = useState(false)
-  const setText = (t: string) => {
-    write(t)
-    if (t) begun.set(s.id, t)
-    else begun.delete(s.id)
+    [sheet, setSheet] = useState(kept?.sheet ?? 0),
+    /** The moment it goes out, not the word "tomorrow": what was begun last night means the same this morning. */
+    [later, setLater] = useState(kept?.later ?? 0),
+    [paused, setPaused] = useState(!fits)
+  const isNote = channel === 'note',
+    text = isNote ? remark : message,
+    setText = isNote ? setRemark : setMessage
+  const setChannel = (c: Channel | 'note') => {
+    choose(c)
+    drafts.showNote(s.id, c === 'note')
+    if (c !== 'note') setPaused(false)
   }
+  useEffect(() => {
+    drafts.keepNote(s.id, remark)
+  }, [remark])
+  const wayOf = useRef<Channel | null>(kept?.channel ?? null)
+  if (channel !== 'note') wayOf.current = channel
+  useEffect(() => {
+    if (wayOf.current) drafts.keepMessage(s.id, { text: message, to, channel: wayOf.current, sheet, later })
+  }, [message, to, channel, sheet, later])
+  // The way can close while somebody writes: a STOP, a wrong number, a parent who has to agree first.
+  useEffect(() => {
+    if (!isNote && (message || sheet) && !usable.find((w) => w.channel === channel)?.ok) setPaused(true)
+  }, [s])
   const box = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
     if (draft) {
-      setText(draft.text)
-      // Free words can't go by SMS where only registered texts arrive.
-      const free = usable.find((w) => w.ok && !(w.channel === 'sms' && s.smsTexts))
-      if (free && (channel === 'note' || (channel === 'sms' && s.smsTexts)))
-        setChannel(start && start.channel !== 'sms' ? start.channel : free.channel)
+      setMessage(draft.text)
+      if (draft.back) {
+        setTo(draft.back.to)
+        setChannel(draft.back.channel)
+        setSheet(draft.back.sheet)
+        setLater(0)
+      } else {
+        // Free words can't go by SMS where only registered texts arrive.
+        const free = usable.find((w) => w.ok && !(w.channel === 'sms' && s.smsTexts))
+        if (free && (isNote || (channel === 'sms' && s.smsTexts)))
+          setChannel(start && start.channel !== 'sms' ? start.channel : free.channel)
+      }
       box.current?.focus()
     }
   }, [draft?.n])
-  useEffect(() => {
-    if (channel !== 'note' && !usable.find((w) => w.channel === channel)?.ok)
-      setChannel(usable.find((w) => w.ok)?.channel ?? 'note')
-  }, [to])
+  const choosePerson = (who: 'student' | 'parent') => {
+    setTo(who)
+    setPaused(false)
+    if (!isNote) {
+      const ways = who === 'parent' ? s.parentWays : s.ways.filter((w) => !['call', 'video'].includes(w.channel))
+      if (!ways.find((w) => w.channel === channel)?.ok) setChannel(ways.find((w) => w.ok)?.channel ?? 'note')
+    }
+  }
   // An SMS is one of the registered texts, so the words can be chosen but not changed.
   const fixed = channel === 'sms' ? s.smsTexts : null,
     choices = fixed ?? s.answers
   useEffect(() => {
-    if (fixed && text && !fixed.some((t) => t.text === text)) setText('')
+    if (fixed && message && !paused && !fixed.some((t) => t.text === message)) setMessage('')
   }, [channel])
   const way = usable.find((w) => w.channel === channel),
     suggestion = fixed
@@ -1089,7 +1178,7 @@ function Composer({
     [turned, setTurned] = useState(false),
     shown = turned && spoken ? spoken.other : (suggestion?.text ?? '')
   const answered = !s.waitingSince && s.events.filter((e) => e.direction !== 'office').at(-1)?.direction === 'out'
-  const offers = !text && channel !== 'note' && Boolean(suggestion) && Boolean(s.waitingSince || s.quiet),
+  const offers = !text && !paused && channel !== 'note' && Boolean(suggestion) && Boolean(s.waitingSince || s.quiet),
     onward = !text && !sheet && answered && Boolean(next && openNext)
   const take = () => {
     setText(shown)
@@ -1098,17 +1187,45 @@ function Composer({
   /** One pair of keys for the whole list: it takes the answer, sends it, and opens the next student. */
   const step = () => (offers && !sheet ? take() : onward ? openNext!() : void go())
   const go = async () => {
-    if ((!text.trim() && !sheet) || busy) return
+    if ((!text.trim() && (isNote || !sheet)) || busy || (paused && !isNote)) return
+    // A time that has passed while the draft lay here is no time any more.
+    if (!isNote && later && later < Date.now()) {
+      setLater(0)
+      tell('The time you had chosen has passed. Choose again when it should go.', 'bad')
+      return
+    }
     setBusy(true)
-    if (await (channel === 'note' ? note(text) : send(channel, text, to, sheet, later ? tomorrowAtTen() : 0))) {
-      setText('')
+    if (channel === 'note') {
+      if (await note(remark)) setRemark('')
+    } else if (await send(channel, message, to, sheet, later)) {
+      setMessage('')
       setSheet(0)
-      setLater(false)
+      setLater(0)
+      drafts.forget(s.id)
+      drafts.keepNote(s.id, remark)
     }
     setBusy(false)
   }
   return (
     <div className="composer">
+      {paused && !isNote && (
+        <div className="notice pausedraft" role="alert">
+          <p>
+            <b>Draft paused. Confirm who should receive it.</b>{' '}
+            <span>{`It was for ${to === 'parent' ? `${first}’s parent` : first} on ${channelName[channel as Channel]}${way?.why ? `: ${way.why}` : ''}.`}</span>
+          </p>
+          <button
+            onClick={() => {
+              setMessage('')
+              setSheet(0)
+              setLater(0)
+              setChannel(start?.channel ?? 'note')
+            }}
+          >
+            Throw it away
+          </button>
+        </div>
+      )}
       {!text && answered && next && openNext && (
         <button className="main nextone" onClick={openNext}>
           {`Next: ${next.name}${next.waitingSince ? `, waiting ${howLong(Date.now() - next.waitingSince)}` : ''}`}
@@ -1133,13 +1250,13 @@ function Composer({
             )}
           </p>
           <p translate="no">{shown}</p>
-          <button className="main" onClick={take}>
-            Use this answer
+          <button className="light" onClick={take}>
+            Insert reply
           </button>
         </div>
       )}
-      <div className="write">
-        {sheet > 0 && (
+      <div className={`write ${isNote ? 'isnote' : ''}`}>
+        {sheet > 0 && !isNote && (
           <p className="attached">
             <Icon name="note" size={16} />
             <b translate="no">{s.sheets.find((f) => f.id === sheet)?.name}</b>
@@ -1172,8 +1289,13 @@ function Composer({
           }
         />
         <div className="below2">
-          {s.parentWays.length > 0 && (
-            <select className="pull to" aria-label="To" value={to} onChange={(e) => setTo(e.target.value as 'student')}>
+          {s.parentWays.length > 0 && !isNote && (
+            <select
+              className="pull to"
+              aria-label="To"
+              value={to}
+              onChange={(e) => choosePerson(e.target.value as 'student')}
+            >
               <option value="student">{`To ${first}`}</option>
               <option value="parent">To the parent</option>
             </select>
@@ -1227,10 +1349,10 @@ function Composer({
               className="pull"
               aria-label="Send when"
               value={later ? 'later' : ''}
-              onChange={(e) => setLater(e.target.value === 'later')}
+              onChange={(e) => setLater(e.target.value === 'later' ? tomorrowAtTen() : 0)}
             >
               <option value="">Now</option>
-              <option value="later">Tomorrow, 10 AM</option>
+              <option value="later">{later ? `${dayOf(later)}, ${clockTime(later)}` : 'Tomorrow, 10 AM'}</option>
             </select>
           )}
           {(channel === 'whatsapp' || channel === 'email') && s.sheets.length > 0 && (
@@ -1252,7 +1374,7 @@ function Composer({
           )}
           <button
             className="main"
-            disabled={(!text.trim() && !(sheet && channel !== 'note')) || busy}
+            disabled={(!text.trim() && !(sheet && !isNote)) || busy || (paused && !isNote)}
             onClick={() => void go()}
           >
             {channel === 'note' ? 'Save note' : 'Send'}

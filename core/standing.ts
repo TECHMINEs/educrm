@@ -3,6 +3,8 @@ import { papers } from './types.ts'
 
 /** What a student may see of their own file: how far it is, which documents are missing, and the appointment. Never a note, a name of a colleague or an inner stage. */
 export type Standing = {
+  /** The file is closed. What was shown before no longer holds; the reason stays in the office. */
+  ended?: boolean
   step: number
   papers: { kind: string; done: boolean }[]
   appointment: { what: 'call' | 'visit'; at: number } | null

@@ -24,7 +24,8 @@ export function WalkIn({ me, close }: { me: Me; close: () => void }) {
       city: '',
       language: 'Hindi',
       note: '',
-      under18: false,
+      // Not asked stays not asked.
+      under18: null as boolean | null,
       parentPhone: '',
       allowed: [] as string[],
     }),
@@ -129,9 +130,16 @@ export function WalkIn({ me, close }: { me: Me; close: () => void }) {
             </label>
           ))}
         </fieldset>
-        <label className="tick">
-          <input type="checkbox" checked={f.under18} onChange={(e) => put({ under18: e.target.checked })} />
-          Under 18
+        <label>
+          Age
+          <select
+            value={f.under18 === null ? '' : f.under18 ? 'under' : 'adult'}
+            onChange={(e) => put({ under18: e.target.value ? e.target.value === 'under' : null })}
+          >
+            <option value="">Not asked yet</option>
+            <option value="adult">18 or older</option>
+            <option value="under">Under 18</option>
+          </select>
         </label>
         {f.under18 && (
           <label>

@@ -11,12 +11,27 @@ const india = (at: number, how: Intl.DateTimeFormatOptions) =>
     `${india(at, { weekday: 'long', day: 'numeric', month: 'short' })}, ${india(at, { hour: 'numeric', minute: '2-digit' })}`
 
 /** Where a student stands, on their own page: five steps, the appointment, and a button for each missing document. */
-export function StandingCard({ s, send }: { s: Standing; send: (kind: string, file: File) => Promise<void> }) {
+export function StandingCard({
+  s,
+  at,
+  send,
+}: {
+  s: Standing
+  /** When the office sent this. */
+  at?: number
+  send: (kind: string, file: File) => Promise<void>
+}) {
   const [busy, setBusy] = useState(''),
     [sent, setSent] = useState<string[]>([]),
     [problem, setProblem] = useState('')
   const missing = s.papers.filter((p) => !p.done),
     wanted = s.step >= 1 && s.step <= 2
+  if (s.ended)
+    return (
+      <section className="standing" aria-label="Where you stand">
+        <p>The office has closed this enquiry. If you still have a question, just write here.</p>
+      </section>
+    )
   return (
     <section className="standing" aria-label="Where you stand">
       <ol>
@@ -83,6 +98,7 @@ export function StandingCard({ s, send }: { s: Standing; send: (kind: string, fi
         </>
       )}
       {problem && <p className="problem">{problem}</p>}
+      {at && <small translate="no">{moment(at)}</small>}
     </section>
   )
 }

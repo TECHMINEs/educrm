@@ -14,6 +14,7 @@ import { StandingCard, small } from '../../web/src/standing.tsx'
 import { lightNow, Street } from '../../web/src/scenery.tsx'
 import type { Standing } from '../../core/standing.ts'
 import { version, type About } from '../../core/notice.ts'
+import { formProblem, needsPhone } from '../../core/form.ts'
 
 /** What a student sees on the college's website. Everything is locked here, in this browser, before it leaves. */
 const base = location.origin
@@ -65,7 +66,8 @@ function Enquiry({ courses, about }: { courses: string[]; about: About }) {
       city: '',
       language: '',
       text: '',
-      under18: false,
+      // Nobody is taken for an adult or a child without having said so.
+      under18: null as boolean | null,
       parentPhone: '',
       // Nothing is ticked beforehand: a yes has to be something they do (Act, section 6(1)).
       allowed: [] as string[],
@@ -80,8 +82,9 @@ function Enquiry({ courses, about }: { courses: string[]; about: About }) {
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (busy) return
-    if (!f.allowed.length) return setProblem('Choose at least one way for the answer.')
-    setProblem('')
+    const wrong = formProblem(f)
+    setProblem(wrong)
+    if (wrong) return
     setBusy(true)
     try {
       await letter('web', { form: true, id: toB64(random(9)), chat: address, ...f, language: speaks, notice: version })
@@ -97,8 +100,32 @@ function Enquiry({ courses, about }: { courses: string[]; about: About }) {
   return (
     <>
       <h1>Ask us about admission</h1>
-      <p className="lead">A counsellor who speaks your language answers, here or on WhatsApp.</p>
+      <p className="lead">Choose how you want the answer. A counsellor writes or calls back.</p>
       <form className="grid paper" onSubmit={submit}>
+        <fieldset>
+          <legend>You may answer me by</legend>
+          {(
+            [
+              ['webchat', 'Chat on this page'],
+              ['whatsapp', 'WhatsApp'],
+              ['call', 'Call'],
+              ['sms', 'SMS'],
+              ['email', 'Email'],
+              ['video', 'Video'],
+            ] as const
+          ).map(([k, t]) => (
+            <label key={k} className="tick">
+              <input
+                type="checkbox"
+                checked={f.allowed.includes(k)}
+                onChange={(e) =>
+                  put({ allowed: e.target.checked ? [...f.allowed, k] : f.allowed.filter((x) => x !== k) })
+                }
+              />
+              {t}
+            </label>
+          ))}
+        </fieldset>
         <label>
           Your name
           <input required autoComplete="name" value={f.name} onChange={(e) => put({ name: e.target.value })} />
@@ -106,17 +133,22 @@ function Enquiry({ courses, about }: { courses: string[]; about: About }) {
         <label>
           Phone
           <input
-            required
+            required={needsPhone(f.allowed)}
             inputMode="tel"
             autoComplete="tel"
-            pattern="[+0-9 \-]{10,16}"
             value={f.phone}
             onChange={(e) => put({ phone: e.target.value })}
           />
         </label>
         <label>
           Email
-          <input type="email" autoComplete="email" value={f.email} onChange={(e) => put({ email: e.target.value })} />
+          <input
+            type="email"
+            required={f.allowed.includes('email')}
+            autoComplete="email"
+            value={f.email}
+            onChange={(e) => put({ email: e.target.value })}
+          />
         </label>
         <label>
           City
@@ -148,33 +180,19 @@ function Enquiry({ courses, about }: { courses: string[]; about: About }) {
           <textarea required rows={3} value={f.text} onChange={(e) => put({ text: e.target.value })} />
         </label>
         <fieldset>
-          <legend>You may answer me by</legend>
+          <legend>How old are you?</legend>
           {(
             [
-              ['webchat', 'Chat on this page'],
-              ['whatsapp', 'WhatsApp'],
-              ['call', 'Call'],
-              ['sms', 'SMS'],
-              ['email', 'Email'],
-              ['video', 'Video'],
+              [false, '18 or older'],
+              [true, 'Under 18'],
             ] as const
           ).map(([k, t]) => (
-            <label key={k} className="tick">
-              <input
-                type="checkbox"
-                checked={f.allowed.includes(k)}
-                onChange={(e) =>
-                  put({ allowed: e.target.checked ? [...f.allowed, k] : f.allowed.filter((x) => x !== k) })
-                }
-              />
+            <label key={t} className="tick">
+              <input type="radio" name="age" required checked={f.under18 === k} onChange={() => put({ under18: k })} />
               {t}
             </label>
           ))}
         </fieldset>
-        <label className="tick all">
-          <input type="checkbox" checked={f.under18} onChange={(e) => put({ under18: e.target.checked })} />I am under
-          18
-        </label>
         {f.under18 && (
           <label className="all">
             A parent’s phone. We ask them first.
@@ -234,7 +252,7 @@ function Thread({
 }) {
   const [mine, setMine] = useState(written),
     [theirs, setTheirs] = useState<{ text: string; at: number }[]>([]),
-    [standing, setStanding] = useState<Standing | null>(null),
+    [standing, setStanding] = useState<{ s: Standing; at: number } | null>(null),
     [text, setText] = useState(''),
     [problem, setProblem] = useState('')
   useEffect(() => {
@@ -243,6 +261,11 @@ function Thread({
       after = ''
     const ask = async () => {
       if (!on) return
+      // A page that nobody looks at doesn't ask. It asks at once when somebody comes back.
+      if (document.hidden) {
+        document.addEventListener('visibilitychange', () => void ask(), { once: true })
+        return
+      }
       try {
         const { letters } = await (await fetch(`${base}/chat/${chat.id}?after=${encodeURIComponent(after)}`)).json()
         if (letters.length) {
@@ -252,7 +275,9 @@ function Thread({
             try {
               const x = unseal<Said & { standing?: Standing }>(chat.secret, l.sealed)
               if (!x.standing) return [x]
-              setStanding(x.standing)
+              // An older state that comes late doesn't push a newer one away.
+              const now = { s: x.standing, at: x.at }
+              setStanding((old) => (old && old.at > now.at ? old : now))
               return []
             } catch {
               return []
@@ -284,19 +309,23 @@ function Thread({
       setProblem((x as Error).message)
     }
   }
+  const reached = Boolean(standing || theirs.length)
   const all = [...mine.map((m) => ({ ...m, mine: true })), ...theirs.map((m) => ({ ...m, mine: false }))].sort(
     (a, b) => a.at - b.at,
   )
   return (
     <>
-      <h1>Your question has arrived</h1>
+      <h1>{reached ? 'The office has your question' : 'Sent securely'}</h1>
       <p className="lead">
-        Keep this page open to see the answer here. A counsellor also uses the other ways you ticked.
+        {reached
+          ? 'Answers in the chat appear here while this page is open. A counsellor also uses the other ways you ticked.'
+          : 'Waiting for the admissions office to confirm receipt. It collects letters while its computer is on.'}
       </p>
       <div className="chat paper">
         {standing && (
           <StandingCard
-            s={standing}
+            s={standing.s}
+            at={standing.at}
             send={async (kind, file) => {
               await letter('web', { id: toB64(random(9)), chat: address, text: kind, photo: toB64(await small(file)) })
               setMine(write(kind))
@@ -365,6 +394,21 @@ function MyData({ address, said }: { address: string; said: (text: string) => vo
           </button>
         ))}
       </div>
+      <p>
+        <button
+          className="link"
+          onClick={() => {
+            // The key goes too, so nobody at this computer can read the answers, and nobody can bring them back.
+            for (const k of ['chat', 'mine', 'sent']) sessionStorage.removeItem(k)
+            location.reload()
+          }}
+        >
+          End this chat on this device
+        </button>{' '}
+        <small>
+          Use this on a shared computer. The chat can’t be opened again. Your question stays with the office.
+        </small>
+      </p>
       {done && <p role="status">{done}</p>}
       {problem && <p className="problem">{problem}</p>}
     </details>

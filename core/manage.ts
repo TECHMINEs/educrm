@@ -1,5 +1,6 @@
 import {
   canAnswer,
+  realAnswer,
   day,
   hour,
   minute,
@@ -36,16 +37,25 @@ export function sawList(o: Office, v: Visitor, what: string, page = 0, ids: numb
     o.log.write(now, who(v), 'alarm', 'Turned more than 40 pages of students in an hour')
     throw new Refused(429, 'limit', 'You have turned 40 pages in the last hour. Search by name instead.')
   }
-  if (
-    !o.db.get(
-      "SELECT 1 FROM log WHERE person_id = ? AND action = 'saw list' AND at > ? AND detail = ? AND device_id = ?",
+  // Which students stood in the list is kept beside the entry, by number only. A list that only refreshes is the same look; a list with somebody new in it is another one.
+  const last = o.db.get(
+      "SELECT l.id, x.ids FROM log l LEFT JOIN listed x ON x.log_id = l.id WHERE l.person_id = ? AND l.action = 'saw list' AND l.at > ? AND l.detail = ? AND l.device_id = ? ORDER BY l.id DESC LIMIT 1",
       v.person.id,
       now - minute,
       what,
       v.deviceId,
-    )
+    ),
+    known = new Set<number>(last?.ids ? JSON.parse(last.ids) : [])
+  if (last && ids.every((id) => known.has(id))) return
+  o.log.write(now, who(v), 'saw list', what)
+  const entry = o.db.get('SELECT max(id) AS id FROM log')!.id as number,
+    list = JSON.stringify([...new Set(ids)].sort((a, b) => a - b))
+  o.db.run(
+    'INSERT INTO listed (log_id, ids, mac) VALUES (?,?,?)',
+    entry,
+    list,
+    o.keys.fingerprint('listed', `${entry}:${list}`),
   )
-    o.log.write(now, who(v), 'saw list', what)
 }
 
 export function queue(o: Office, v: Visitor) {
@@ -87,7 +97,7 @@ export function queue(o: Office, v: Visitor) {
   const lists = {
     waiting: withClock(list(waits, 's.waiting_since')),
     waitingCount: count(waits),
-    parents: list(parents, 's.waiting_since DESC'),
+    parents: list(parents, 's.waiting_since'),
     parentsCount: count(parents),
     due: list(due, 's.next_at', end),
     dueCount: count(due, end),
@@ -95,7 +105,7 @@ export function queue(o: Office, v: Visitor) {
     open: count("s.stage NOT IN ('Enrolled','Closed')"),
     enrolled: count("s.stage = 'Enrolled'"),
     answeredToday: o.db.get(
-      "SELECT count(DISTINCT student_id) AS n FROM events WHERE person_id = ? AND direction = 'out' AND at > ?",
+      `SELECT count(DISTINCT e.student_id) AS n FROM events e WHERE e.person_id = ? AND ${realAnswer} AND e.at > ?`,
       v.person.id,
       startOfDay(now),
     )!.n as number,
@@ -213,7 +223,7 @@ export function team(o: Office, v: Visitor) {
   const today = new Map(
     o.db
       .all(
-        "SELECT person_id, count(*) AS n FROM events WHERE at > ? AND direction = 'out' GROUP BY person_id",
+        `SELECT e.person_id, count(*) AS n FROM events e WHERE e.at > ? AND ${realAnswer} GROUP BY e.person_id`,
         startOfDay(now),
       )
       .map((r) => [r.person_id, r.n]),
@@ -269,17 +279,26 @@ export function shareOut(o: Office, v: Visitor, personId: number) {
   if (!p || (v.person.role === 'lead' && p.team_id !== v.person.team_id))
     throw new Refused(403, 'team', 'This person is not in your team.')
   if (p.present) setPresent(o, v, personId, false)
-  let moved = 0
+  // Whoever waits, and whoever was promised something for today: both would be forgotten.
+  const end = startOfDay(o.now()) + day
+  let moved = 0,
+    left = 0
   for (const s of o.db.all(
-    `SELECT id FROM students s WHERE owner_id = ? AND waiting_since IS NOT NULL AND ${canAnswer}`,
+    `SELECT id FROM students s WHERE owner_id = ? AND erased_at IS NULL AND stage NOT IN ('Enrolled','Closed') AND ((waiting_since IS NOT NULL AND ${canAnswer}) OR next_at < ?)`,
     personId,
+    end,
   ))
     if (o.give(s.id, o.now(), p.team_id)) moved++
-  o.log.write(o.now(), who(v), 'shared out', `${moved} students of ${p.name}`)
-  return { moved }
+    else left++
+  o.log.write(o.now(), who(v), 'shared out', `${moved} students of ${p.name}${left ? `, ${left} found nobody` : ''}`)
+  return { moved, left }
 }
 
-const middle = (sorted: number[]) => (sorted.length ? sorted[Math.floor(sorted.length / 2)]! : null)
+/** The median. With an even number, it lies between the two in the middle. */
+export const middle = (sorted: number[]) => {
+  const n = sorted.length
+  return n ? (sorted[Math.floor((n - 1) / 2)]! + sorted[Math.floor(n / 2)]!) / 2 : null
+}
 /** Everything about the students who arrived in the chosen days, and the same days before them to compare. A team lead sees the own team. */
 export function results(o: Office, v: Visitor, q: { days?: number; course?: string } = {}) {
   const days = [7, 14, 30, 90, 365].includes(q.days ?? 0) ? q.days! : 30,
@@ -312,16 +331,28 @@ export function results(o: Office, v: Visitor, q: { days?: number; course?: stri
         b,
       )
       .map((r) => r.wait as number)
-    return { arrived: n.arrived as number, enrolled: n.enrolled as number, firstReply: middle(waits) }
+    return {
+      arrived: n.arrived as number,
+      enrolled: n.enrolled as number,
+      firstReply: middle(waits),
+      answered: waits.length,
+    }
   }
-  const byStage = new Map(
-    rows<{ stage: string; n: number }>(
-      `SELECT s.stage, count(*) AS n FROM students s WHERE ${where} GROUP BY s.stage`,
-    ).map((r) => [r.stage, r.n]),
-  )
+  // How far each of them ever got. Closing a file later doesn't change that, and who skipped a stage has passed it.
+  const furthest = new Map<number, number>()
+  for (const r of rows<{ id: number; stage: string; got: string | null }>(
+    `SELECT s.id, s.stage, r.stage AS got FROM students s LEFT JOIN reached r ON r.student_id = s.id WHERE ${where}`,
+  ))
+    furthest.set(
+      r.id,
+      Math.max(
+        furthest.get(r.id) ?? 0,
+        ...[r.stage, r.got].map((x) => (x && x !== 'Closed' ? (stages as readonly string[]).indexOf(x) : 0)),
+      ),
+    )
   const reached = stages.slice(0, 7).map((stage, i) => ({
     stage,
-    count: stages.slice(i, 7).reduce((n, x) => n + (byStage.get(x) ?? 0), 0),
+    count: [...furthest.values()].filter((n) => n >= i).length,
   }))
   const people = rows<{ id: number; name: string; students: number; enrolled: number }>(
     `SELECT p.id, p.name, count(*) AS students, sum(s.stage = 'Enrolled') AS enrolled FROM students s JOIN people p ON p.id = s.owner_id WHERE ${where} AND p.left_at IS NULL GROUP BY p.id ORDER BY enrolled DESC, students DESC`,
@@ -338,7 +369,8 @@ export function results(o: Office, v: Visitor, q: { days?: number; course?: stri
     days,
     step,
     now: sum(from, now + 1),
-    before: sum(from - days * day, from),
+    // The same length of time, up to the same hour of the day.
+    before: sum(from - days * day, now + 1 - days * day),
     waiting: o.db.get(
       `SELECT count(*) AS n FROM students s WHERE ${base} AND s.waiting_since IS NOT NULL AND ${canAnswer}`,
       ...baseValues,

@@ -48,6 +48,9 @@ CREATE TABLE IF NOT EXISTS contacts (
   whose TEXT NOT NULL DEFAULT 'student', value_enc TEXT NOT NULL, print TEXT NOT NULL, added_at INTEGER NOT NULL, proven INTEGER NOT NULL DEFAULT 0, checked INTEGER NOT NULL DEFAULT 1, wrong_at INTEGER, UNIQUE (student_id, print));
 CREATE INDEX IF NOT EXISTS contacts_print ON contacts (print);
 CREATE TABLE IF NOT EXISTS consents (student_id INTEGER NOT NULL, channel TEXT NOT NULL, allowed INTEGER NOT NULL, at INTEGER NOT NULL, how TEXT NOT NULL, whose TEXT NOT NULL DEFAULT 'student', PRIMARY KEY (student_id, channel, whose));
+CREATE TABLE IF NOT EXISTS consent_history (id INTEGER PRIMARY KEY, student_id INTEGER NOT NULL, channel TEXT NOT NULL, whose TEXT NOT NULL, allowed INTEGER NOT NULL, at INTEGER NOT NULL, noted_at INTEGER NOT NULL, how TEXT NOT NULL, event_id INTEGER, counted INTEGER NOT NULL DEFAULT 1);
+CREATE INDEX IF NOT EXISTS consent_history_student ON consent_history (student_id);
+CREATE TABLE IF NOT EXISTS reached (student_id INTEGER NOT NULL, stage TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (student_id, stage)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS events (
   id INTEGER PRIMARY KEY, student_id INTEGER NOT NULL REFERENCES students(id), at INTEGER NOT NULL, channel TEXT NOT NULL,
   direction TEXT NOT NULL CHECK (direction IN ('in','out','office')), kind TEXT NOT NULL, person_id INTEGER, body_enc TEXT NOT NULL DEFAULT '',
@@ -61,13 +64,16 @@ CREATE TABLE IF NOT EXISTS files (id INTEGER PRIMARY KEY, student_id INTEGER NOT
 CREATE INDEX IF NOT EXISTS files_student ON files (student_id);
 CREATE TABLE IF NOT EXISTS sheets (id INTEGER PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL, size INTEGER NOT NULL, data_enc TEXT NOT NULL, added_by INTEGER, at INTEGER NOT NULL, gone_at INTEGER);
 CREATE TABLE IF NOT EXISTS papers (student_id INTEGER NOT NULL, kind TEXT NOT NULL, file_id INTEGER, checked_by INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (student_id, kind));
-CREATE TABLE IF NOT EXISTS outbox (id INTEGER PRIMARY KEY, event_id INTEGER NOT NULL, channel TEXT NOT NULL, whose TEXT NOT NULL DEFAULT 'student', tries INTEGER NOT NULL DEFAULT 0, next_try INTEGER NOT NULL, sent_at INTEGER, problem TEXT);
+CREATE TABLE IF NOT EXISTS outbox (id INTEGER PRIMARY KEY, event_id INTEGER NOT NULL, channel TEXT NOT NULL, whose TEXT NOT NULL DEFAULT 'student', tries INTEGER NOT NULL DEFAULT 0, next_try INTEGER NOT NULL, sent_at INTEGER, problem TEXT, to_print TEXT);
 CREATE TABLE IF NOT EXISTS put_away (id INTEGER PRIMARY KEY, student_id INTEGER NOT NULL, data_enc TEXT NOT NULL, at INTEGER NOT NULL, erase_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS screen_codes (code TEXT PRIMARY KEY, person_id INTEGER NOT NULL, device_id INTEGER NOT NULL, from_at INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS privacy_requests (id INTEGER PRIMARY KEY, student_id INTEGER NOT NULL, kind TEXT NOT NULL, asked_at INTEGER NOT NULL, due_at INTEGER NOT NULL, done_at INTEGER, done_by INTEGER);
+CREATE TABLE IF NOT EXISTS privacy_requests (id INTEGER PRIMARY KEY, student_id INTEGER NOT NULL, kind TEXT NOT NULL, asked_at INTEGER NOT NULL, due_at INTEGER NOT NULL, done_at INTEGER, done_by INTEGER, event_id INTEGER, outcome_enc TEXT);
 CREATE TABLE IF NOT EXISTS log (
   id INTEGER PRIMARY KEY, at INTEGER NOT NULL, person_id INTEGER, device_id INTEGER, address TEXT NOT NULL, action TEXT NOT NULL,
   student_id INTEGER, detail TEXT NOT NULL, prev TEXT NOT NULL, seal TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS letters (id TEXT PRIMARY KEY, at INTEGER NOT NULL, tries INTEGER NOT NULL, state TEXT NOT NULL, sealed TEXT) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS listed (log_id INTEGER PRIMARY KEY, ids TEXT NOT NULL, mac TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS incidents (id INTEGER PRIMARY KEY, from_at INTEGER NOT NULL, person_id INTEGER NOT NULL DEFAULT 0, device_id INTEGER NOT NULL DEFAULT 0, known_at INTEGER NOT NULL, first_by INTEGER, told_at INTEGER, UNIQUE (from_at, person_id, device_id));
 CREATE TABLE IF NOT EXISTS log_head (one INTEGER PRIMARY KEY CHECK (one = 1), entries INTEGER NOT NULL, seal TEXT NOT NULL, mac TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS log_person ON log (person_id, action, at);
 CREATE INDEX IF NOT EXISTS log_refused ON log (address, at);
@@ -85,6 +91,14 @@ function bringUpToDate(db: Db) {
     ['parent_checked', 'TEXT'],
   ])
     if (!students.has(name)) db.run(`ALTER TABLE students ADD COLUMN ${name} ${type}`)
+  for (const [table, name, type] of [
+    ['outbox', 'to_print', 'TEXT'],
+    ['privacy_requests', 'event_id', 'INTEGER'],
+    ['privacy_requests', 'outcome_enc', 'TEXT'],
+  ] as const) {
+    const columns = has(table)
+    if (columns.size && !columns.has(name)) db.run(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`)
+  }
   // One phone could belong to one student only. Now brothers and sisters can share it, so the table is made again.
   if (!has('contacts').has('wrong_at'))
     together(db, () => {

@@ -22,6 +22,8 @@ type Data = {
     askedAt: number
     dueAt: number
     doneAt: number | null
+    copy: string | null
+    outcome: string
     student: Brief
   }[]
   noParent: number
@@ -61,7 +63,7 @@ const rule6 = [
   [
     'g',
     'Make sure people follow it',
-    'No role can see a full contact. Limits per hour, alarms to the manager. Training is for you to do.',
+    'No screen shows a full contact. Limits per hour, alarms to the manager. Training is for you to do.',
   ],
 ] as const
 
@@ -72,10 +74,17 @@ export function Privacy() {
     [hours, setHours] = useState(24),
     [report, setReport] = useState<any>(null)
   if (!d) return <Loading problem={problem} />
-  const prepare = async () => {
+  const [closing, setClosing] = useState(0),
+    [outcome, setOutcome] = useState('')
+  const prepare = async (other = false) => {
     try {
       setReport(
-        await post('/api/breach', { device: device || undefined, from: Date.now() - hours * 36e5, to: Date.now() }),
+        await post('/api/breach', {
+          device: device || undefined,
+          from: Date.now() - hours * 36e5,
+          to: Date.now(),
+          other,
+        }),
       )
     } catch (e) {
       tell((e as Error).message, 'bad')
@@ -116,24 +125,54 @@ export function Privacy() {
                   {what[r.kind]}, asked {dayIn(r.askedAt)}
                 </span>
                 {r.doneAt ? (
-                  <span>Done {dayIn(r.doneAt)}</span>
+                  <span>
+                    Done {dayIn(r.doneAt)}
+                    {r.outcome && `: ${r.outcome}`}
+                  </span>
+                ) : r.copy && ['queued', 'retry', 'held', ''].includes(r.copy) ? (
+                  <span>On its way. Done when it has been sent</span>
+                ) : closing === r.id ? (
+                  <form
+                    className="outcome"
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      void act(() => post(`/api/privacy/${r.id}/done`, { outcome }), 'Marked as done').then((ok) => {
+                        if (ok) setClosing(0)
+                      })
+                    }}
+                  >
+                    <input
+                      autoFocus
+                      required
+                      minLength={5}
+                      maxLength={300}
+                      aria-label="What was done, and how the student was told"
+                      placeholder="What was done, and how were they told?"
+                      value={outcome}
+                      onChange={(e) => setOutcome(e.target.value)}
+                    />
+                    <button className="small">Save as done</button>
+                  </form>
                 ) : (
                   <>
-                    <span className="due">Answer by {dateOf(r.dueAt)}</span>
+                    <span className="due">
+                      {r.copy ? 'It could not be sent. ' : ''}Answer by {dateOf(r.dueAt)}
+                    </span>
                     <button
                       className="small"
                       onClick={() => {
+                        if (!['delete', 'copy'].includes(r.kind)) {
+                          setOutcome('')
+                          setClosing(r.id)
+                          return
+                        }
                         if (
                           r.kind !== 'delete' ||
                           confirm(`Delete ${r.student.name}? Nobody can open this file again. This can't be undone.`)
                         )
                           void act(
                             () => post(`/api/privacy/${r.id}/done`),
-                            r.kind === 'delete'
-                              ? 'Deleted'
-                              : r.kind === 'copy'
-                                ? 'On its way to the student'
-                                : 'Marked as done',
+                            r.kind === 'delete' ? 'Deleted' : 'On its way to the student',
                           )
                       }}
                     >
@@ -198,9 +237,10 @@ export function Privacy() {
               <h3>Facts for the Data Protection Board</h3>
               <ul>
                 <li>
-                  <b>{some(report.students, 'student')}</b> could be affected, {count(report.under18)} of them under 18.
+                  <b>{some(report.students, 'student')}</b> could be affected, {count(report.under18)} of them under 18:{' '}
+                  {`${count(report.opened)} with the file open, ${count(report.listed)} only in a list with name, course and city.`}
                 </li>
-                <li>No full phone number or email was shown. No screen can show one.</li>
+                <li>EduCRM showed no full phone number or email. Photos and voice messages are not masked.</li>
                 <li>
                   {some(report.stopped, 'request')} {report.stopped === 1 ? 'was' : 'were'} refused in this time.
                 </li>
@@ -214,12 +254,21 @@ export function Privacy() {
                   <b>
                     {dateOf(report.reportBy)}, {clockTime(report.reportBy)}
                   </b>
-                  . Tell the Board and the students now, without delay.
+                  , 72 hours after the office learned of it on {dateOf(report.knownAt)}, {clockTime(report.knownAt)}.
+                  Tell the Board and the students now, without delay.
+                  {report.again && (
+                    <>
+                      {' '}
+                      <button className="link" onClick={() => void prepare(true)}>
+                        This is another incident
+                      </button>
+                    </>
+                  )}
                 </li>
               </ul>
               <p className="hint">You add for the Board: why it happened, and what you did against it.</p>
               <TellThem
-                q={{ device: device || undefined, from: report.from, to: report.to }}
+                q={{ device: device || undefined, from: report.from, to: report.to, incident: report.incident }}
                 n={report.students}
                 contact={d.contact}
               />
@@ -247,7 +296,15 @@ export function Privacy() {
 }
 
 /** Rule 7: everybody affected is told without delay, in plain words. The office fills in three parts, the rest is always the same. */
-function TellThem({ q, n, contact }: { q: { device?: number; from: number; to: number }; n: number; contact: string }) {
+function TellThem({
+  q,
+  n,
+  contact,
+}: {
+  q: { device?: number; from: number; to: number; incident: number }
+  n: number
+  contact: string
+}) {
   const [f, set] = useState({
       what: '',
       means: 'Your name, course and messages with us may have been read. Your phone number and email were hidden.',

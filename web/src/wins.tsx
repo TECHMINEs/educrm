@@ -8,7 +8,7 @@ const said: Record<Verdict, string> = {
   few: 'Too few students yet',
 }
 const why: Record<Verdict, string> = {
-  clear: 'Chance alone would show such a difference less than once in a hundred times.',
+  clear: 'Chance alone would rarely show such a difference. It still doesn’t say why.',
   chance: 'Such a difference comes up by itself often enough. Don’t change anything because of it.',
   few: 'At least 20 students are needed in each group.',
 }
@@ -16,21 +16,21 @@ const percent = (won: number, n: number) => (n ? Math.round((won / n) * 100) : 0
 /** The sentence for each, and what to do about it. */
 const words: Record<string, { who: [string, string]; todo: string; button?: [string, string] }> = {
   reply: {
-    who: ['who had an answer within 30 minutes', 'Of those who waited longer'],
+    who: ['with an answer within 30 minutes', 'who waited longer or had none'],
     todo: 'Because of this, new students carry a clock for their first 30 minutes on the page Today.',
     button: ['See Today', 'today'],
   },
   talked: {
-    who: ['who talked with a counsellor in the first week', 'Of those who only wrote'],
+    who: ['who talked with a counsellor in the first week', 'who only wrote'],
     todo: 'Offer a call in the first answer.',
   },
   visited: {
-    who: ['who came to the college in the first two weeks', 'Of those who did not come'],
+    who: ['who came to the college in the first two weeks', 'who did not come'],
     todo: 'Invite to the campus early, not at the end.',
     button: ['Write to many', 'students/many'],
   },
   ways: {
-    who: ['who used two channels or more', 'Of those with one channel'],
+    who: ['who used two channels or more', 'with one channel'],
     todo: 'Ask for a second way to reach them.',
   },
 }
@@ -53,10 +53,10 @@ export function Wins() {
       <p className="winshead">
         {best ? (
           <>
-            {`Of 100 students ${words[best.key]!.who[0]}, `}
-            <b>{percent(best.groups[0].won, best.groups[0].n)}</b>
-            {` applied. ${words[best.key]!.who[1]}, `}
-            <b>{percent(best.groups[1].won, best.groups[1].n)}</b>.
+            <b>{`${count(best.groups[0].won)} of ${count(best.groups[0].n)}`}</b>
+            {` students ${words[best.key]!.who[0]} applied, and `}
+            <b>{`${count(best.groups[1].won)} of ${count(best.groups[1].n)}`}</b>
+            {` ${words[best.key]!.who[1]}.`}
           </>
         ) : d.students < 40 ? (
           'This page needs about 40 students who arrived at least two weeks ago. Until then there is nothing to say.'
@@ -65,7 +65,7 @@ export function Wins() {
         )}
       </p>
       <p className="hint">
-        {`${some(d.students, 'student')} who arrived two weeks to six months ago. ${count(d.won)} of them applied. Nobody under 18 is counted.`}
+        {`${some(d.students, 'student')} who arrived two weeks to six months ago. ${count(d.won)} of them applied. Only those known to be 18 or older are counted. Two things that go together: this doesn’t show that one causes the other.`}
       </p>
       <ul className="factors">
         {d.factors.map((f) => (

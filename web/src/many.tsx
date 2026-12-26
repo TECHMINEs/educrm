@@ -3,7 +3,7 @@ import type { Me } from './app.tsx'
 import { post } from './door.ts'
 import { Dialog, Icon, count, refresh, some, tell } from './bits.tsx'
 
-type Trial = { to: number; left: { why: string; n: number }[]; cost: number }
+type Trial = { to: number; left: { why: string; n: number }[]; cost: number; approved?: string }
 const start: Record<string, string> = {
   Documents: 'Hi {name}, we still need some papers for your {course} application. Please send clear photos here.',
   Offer: 'Hi {name}, your offer for {course} is waiting. Do you have any question before you decide?',
@@ -19,6 +19,7 @@ export function Many({ me, close }: { me: Me; close: () => void }) {
     }),
     [trial, setTrial] = useState<Trial | null>(null),
     [busy, setBusy] = useState(false),
+    [again, setAgain] = useState(0),
     put = (x: Partial<typeof f>) => set((o) => ({ ...o, ...x }))
   useEffect(() => {
     let on = true
@@ -31,16 +32,18 @@ export function Many({ me, close }: { me: Me; close: () => void }) {
     return () => {
       on = false
     }
-  }, [f.stage, f.course, f.missing, f.channel, f.channel === 'sms' && f.text])
+  }, [f.stage, f.course, f.missing, f.channel, f.channel === 'sms' && f.text, again])
   const send = async () => {
     setBusy(true)
     try {
-      const r = await post<Trial>('/api/many', { ...f, trial: false })
+      const r = await post<Trial>('/api/many', { ...f, trial: false, approved: trial?.approved })
       tell(`${some(r.to, 'message')} on the way`)
       refresh()
       close()
     } catch (e) {
       tell((e as Error).message, 'bad')
+      setTrial(null)
+      setAgain((n) => n + 1)
     }
     setBusy(false)
   }

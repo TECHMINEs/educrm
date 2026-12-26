@@ -21,6 +21,8 @@ export type Bindings = {
   courses?: string[]
   contact?: string
 }
+/** Nothing is kept or handed out for longer than this. */
+export const threeDays = 3 * 24 * 3600 * 1000
 type Letter = { sealed: Sealed }
 const maximum = 64 * 1024,
   /** A photo of a marksheet, made small and locked in the student's browser. */
@@ -147,10 +149,17 @@ letterbox.post('/answer', office, async (c: any) => {
 /** For trying it out on one computer. */
 export class MemoryBox implements Box {
   readonly kept = new Map<string, string>()
+  private at = new Map<string, number>()
+  private now: () => number
+  constructor(now: () => number = Date.now) {
+    this.now = now
+  }
   async put(id: string, value: string) {
     this.kept.set(id, value)
+    this.at.set(id, this.now())
   }
   async list(prefix: string, limit: number, after = '') {
+    for (const [id, at] of this.at) if (at <= this.now() - threeDays) await this.remove([id])
     return [...this.kept]
       .filter(([id]) => id.startsWith(prefix) && id > after)
       .sort(([a], [b]) => (a < b ? -1 : 1))
@@ -158,6 +167,9 @@ export class MemoryBox implements Box {
       .map(([id, value]) => ({ id, value }))
   }
   async remove(ids: string[]) {
-    for (const id of ids) this.kept.delete(id)
+    for (const id of ids) {
+      this.kept.delete(id)
+      this.at.delete(id)
+    }
   }
 }

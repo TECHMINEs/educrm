@@ -293,7 +293,7 @@ test('in India only registered SMS texts go out, filled in, with the number the 
       kind: 'message',
       from: { phone },
       text: 'fees?',
-      about: { name: 'Riya S', course },
+      about: { name: 'Riya S', course, under18: false },
     }).studentId
     o.assign(id, asha.person.id, 'test', w.clock.at, null)
     return id

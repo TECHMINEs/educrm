@@ -1,7 +1,7 @@
 import { day, hour, Refused, startOfToday, who, writable, type Office, type Visitor } from './office.ts'
 import { together } from './db.ts'
 import { toB64 } from './crypto.ts'
-import { findContacts } from './hide.ts'
+import { findContacts, hideContacts } from './hide.ts'
 import { breachLetter } from './notice.ts'
 import { sawList } from './manage.ts'
 import type { Channel } from './types.ts'
@@ -17,6 +17,9 @@ export function privacy(o: Office, v: Visitor) {
     askedAt: r.asked_at,
     dueAt: r.due_at,
     doneAt: r.done_at,
+    /** A copy is done when it has gone out, not when somebody pressed the button. */
+    copy: r.event_id ? (o.db.get('SELECT status FROM events WHERE id = ?', r.event_id)?.status ?? null) : null,
+    outcome: r.outcome_enc ? o.keys.unlock(r.outcome_enc, `request:${r.id}`) : '',
     student: o.brief(o.db.get('SELECT * FROM students WHERE id = ?', r.student_id)),
   }))
   const n = (sql: string, ...values: unknown[]) => o.db.get(sql, ...values)!.n as number
@@ -50,13 +53,35 @@ export function askPrivacy(o: Office, v: Visitor, studentId: number, kind: strin
   )
   o.log.write(o.now(), who(v), 'privacy request', kind, studentId)
 }
-export function finishPrivacy(o: Office, v: Visitor, id: number) {
+/** A deletion is done by EduCRM, a copy when it has left. For everything else a person says what was done. */
+export function finishPrivacy(o: Office, v: Visitor, id: number, outcome = '') {
   const r = o.db.get('SELECT * FROM privacy_requests WHERE id = ? AND done_at IS NULL', id)
   if (!r) throw new Refused(404, 'request', 'This request was already done.')
+  const said = hideContacts(outcome.trim().slice(0, 300)).text
+  if (['correct', 'nominate', 'complaint'].includes(r.kind) && said.length < 5)
+    throw new Refused(400, 'outcome', 'Write in a few words what was done and how the student was told.')
+  if (r.kind === 'copy' && r.event_id) {
+    const status = o.db.get('SELECT status FROM events WHERE id = ?', r.event_id)?.status
+    if (['queued', 'retry'].includes(status)) throw new Refused(409, 'way', 'The copy is on its way already.')
+  }
   together(o.db, () => {
+    if (r.kind === 'copy') {
+      o.db.run(
+        'UPDATE privacy_requests SET event_id = ?, done_by = ? WHERE id = ?',
+        sendCopy(o, v, r.student_id),
+        v.person.id,
+        id,
+      )
+      return
+    }
     if (r.kind === 'delete') putAway(o, r.student_id, 'Deleted on request')
-    if (r.kind === 'copy') sendCopy(o, v, r.student_id)
-    o.db.run('UPDATE privacy_requests SET done_at = ?, done_by = ? WHERE id = ?', o.now(), v.person.id, id)
+    o.db.run(
+      'UPDATE privacy_requests SET done_at = ?, done_by = ?, outcome_enc = ? WHERE id = ?',
+      o.now(),
+      v.person.id,
+      said ? o.keys.lock(said, `request:${id}`) : null,
+      id,
+    )
     o.log.write(o.now(), who(v), 'privacy request done', r.kind, r.student_id)
   })
 }
@@ -74,7 +99,9 @@ function sendCopy(o: Office, v: Visitor, id: number) {
       'way',
       'A copy goes only to an email address that they have written from, or by WhatsApp within a day of their last message. Ask them to write to you first.',
     )
-  o.tell(v, id, 'copy', channel, 'student', `Here is everything ${o.settings.college} keeps about you.`, { copy: 1 })
+  return o.tell(v, id, 'copy', channel, 'student', `Here is everything ${o.settings.college} keeps about you.`, {
+    copy: 1,
+  })
 }
 
 /**
@@ -150,7 +177,7 @@ export const oldFiles = (o: Office) =>
  * because a computer with a wrong date must not empty the office by itself.
  */
 export function eraseOld(o: Office, v: Visitor) {
-  const list = o.db.all(`SELECT id FROM students WHERE ${isOld} LIMIT 500`, o.now() - year)
+  const list = o.db.all(`SELECT id FROM students WHERE ${isOld}`, o.now() - year)
   together(o.db, () => {
     for (const s of list) putAway(o, s.id, 'Kept long enough')
     o.log.write(o.now(), who(v), 'erased old files', `${list.length} without contact for a year`)
@@ -171,29 +198,75 @@ function touched(o: Office, q: Span) {
     values.push(q.device)
   }
   const where = wheres.join(' AND ')
-  return {
-    where,
-    values,
-    students: o.db
-      .all(
-        `SELECT DISTINCT student_id AS id FROM log WHERE ${where} AND student_id IS NOT NULL AND action = 'opened student'`,
-        ...values,
-      )
-      .map((s) => s.id as number),
+  // Whose file was open, and who only stood in a list with name, course and city. Both are affected, and they are told apart.
+  const opened = new Set(
+      o.db
+        .all(
+          `SELECT DISTINCT student_id AS id FROM log WHERE ${where} AND student_id IS NOT NULL AND action IN ('opened student','opened photo','heard message','saw name')`,
+          ...values,
+        )
+        .map((s) => s.id as number),
+    ),
+    listed = new Set<number>()
+  let damaged = 0
+  for (const x of o.db.all(
+    `SELECT log_id, ids, mac FROM listed WHERE log_id IN (SELECT id FROM log WHERE ${where} AND action = 'saw list')`,
+    ...values,
+  )) {
+    if (o.keys.fingerprint('listed', `${x.log_id}:${x.ids}`) !== x.mac) damaged++
+    for (const id of JSON.parse(x.ids) as number[]) if (!opened.has(id)) listed.add(id)
   }
+  return { where, values, opened: [...opened], listed: [...listed], students: [...opened, ...listed], damaged }
 }
 /** Rule 7(2): everything the Board's 72-hour report needs that the log can answer. The office writes the rest. */
-export function breach(o: Office, v: Visitor, q: Span) {
-  const { where, values, students } = touched(o, q)
+export function breach(o: Office, v: Visitor, q: Span & { known?: number; other?: boolean }) {
+  const { where, values, students, opened, listed, damaged } = touched(o, q)
   const stopped = o.db.get(`SELECT count(*) AS n FROM log WHERE ${where} AND action IN ('refused','alarm')`, ...values)!
     .n as number
   const under18 = students.filter((id) => o.db.get('SELECT under18 FROM students WHERE id = ?', id)?.under18).length
+  // The 72 hours begin when the office learned of it, once. Looking at the report again, also with a later window, moves nothing,
+  // unless the manager says that this is another incident.
+  const known = Math.min(q.known && q.known > q.from ? q.known : o.now(), o.now()),
+    same = q.other
+      ? undefined
+      : o.db.get(
+          'SELECT id FROM incidents WHERE person_id = ? AND device_id = ? AND from_at <= ? AND known_at >= ? ORDER BY known_at LIMIT 1',
+          q.person ?? 0,
+          q.device ?? 0,
+          q.to,
+          q.from - 72 * hour,
+        )
+  if (same) o.db.run('UPDATE incidents SET known_at = min(known_at, ?) WHERE id = ?', known, same.id)
+  else
+    o.db.run(
+      'INSERT INTO incidents (from_at, person_id, device_id, known_at, first_by) VALUES (?,?,?,?,?) ON CONFLICT DO UPDATE SET known_at = excluded.known_at',
+      q.from,
+      q.person ?? 0,
+      q.device ?? 0,
+      known,
+      v.person.id,
+    )
+  const incident = same
+    ? o.db.get('SELECT * FROM incidents WHERE id = ?', same.id)!
+    : o.db.get(
+        'SELECT * FROM incidents WHERE from_at = ? AND person_id = ? AND device_id = ?',
+        q.from,
+        q.person ?? 0,
+        q.device ?? 0,
+      )!
   o.log.write(o.now(), who(v), 'prepared breach report', `${students.length} students`)
   return {
     students: students.length,
+    opened: opened.length,
+    listed: listed.length,
+    damaged,
     stopped,
     under18,
-    reportBy: o.now() + 72 * hour,
+    incident: incident.id as number,
+    again: Boolean(same),
+    knownAt: incident.known_at as number,
+    toldAt: incident.told_at as number | null,
+    reportBy: (incident.known_at as number) + 72 * hour,
     log: o.log.quickCheck(o.now()),
     person: q.person ? o.person(q.person)?.name : null,
     device: q.device ? o.db.get('SELECT name FROM devices WHERE id = ?', q.device)?.name : null,
@@ -205,7 +278,7 @@ export function breach(o: Office, v: Visitor, q: Span) {
 export function tellAffected(
   o: Office,
   v: Visitor,
-  q: Span & { what: string; means: string; done: string },
+  q: Span & { what: string; means: string; done: string; incident?: number },
   trial: boolean,
 ) {
   const say = { what: q.what.trim(), means: q.means.trim(), done: q.done.trim() },
@@ -239,6 +312,7 @@ export function tellAffected(
     throw new Refused(400, 'private', 'There is a number or address in it that is not the office’s own.')
   together(o.db, () => {
     go.forEach((g, i) => o.tell(v, g.id, 'notice', g.channel, g.whose, letter(g.hindi), {}, i * 200))
+    if (q.incident) o.db.run('UPDATE incidents SET told_at = coalesce(told_at, ?) WHERE id = ?', o.now(), q.incident)
     o.log.write(o.now(), who(v), 'told those affected', `${go.length} told, ${nobody} can’t be reached`)
   })
   return answer

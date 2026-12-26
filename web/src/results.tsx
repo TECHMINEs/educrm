@@ -45,7 +45,7 @@ const Tabs = ({ now }: { now: '' | 'wins' }) => (
       Numbers
     </button>
     <button aria-pressed={now === 'wins'} onClick={() => go('results/wins')}>
-      What wins students
+      Patterns in applications
     </button>
   </div>
 )
@@ -54,7 +54,7 @@ export function Results({ me, id }: { me: Me; id: string }) {
     return (
       <div className="page winspage">
         <header className="title">
-          <h1>What wins students</h1>
+          <h1>Patterns in applications</h1>
           <p>What went together with an application, counted in your own office</p>
           <Tabs now="wins" />
         </header>

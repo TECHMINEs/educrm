@@ -540,13 +540,64 @@ export const words: Record<string, string> = {
   'Nobody will write to you here any more.': 'अब यहाँ कोई आपको नहीं लिखेगा।',
   'Under 18: nothing that goes to many': '18 से कम: जो बहुतों को जाता है, वह नहीं',
   'Wrote STOP. Only the answer may go there': 'STOP लिखा था। वहाँ सिर्फ़ जवाब जा सकता है',
+  'Insert reply': 'जवाब डालें',
+  'Edit details': 'जानकारी बदलें',
+  'Details saved': 'जानकारी सहेजी गई',
+  'Record an answer:': 'जवाब दर्ज करें:',
+  'Draft paused. Confirm who should receive it.': 'मसौदा रोका गया। बताइए यह किसे जाना चाहिए।',
+  'Throw it away': 'हटा दें',
+  'The time you had chosen has passed. Choose again when it should go.': 'चुना हुआ समय बीत गया। फिर से समय चुनें।',
+  'The office server doesn’t answer.': 'ऑफ़िस का सर्वर जवाब नहीं दे रहा।',
+  'The office server doesn’t answer. Look at the timeline before you do this again: it may have arrived.':
+    'ऑफ़िस का सर्वर जवाब नहीं दे रहा। दोबारा करने से पहले बातचीत देख लें, हो सकता है यह पहुँच गया हो।',
+  'A screenshot was written down in the log. The code of this screen is in the picture.':
+    'स्क्रीनशॉट लॉग में दर्ज हो गया। इस स्क्रीन का कोड तस्वीर में है।',
+  'The office can’t be reached': 'दफ़्तर से संपर्क नहीं हो रहा',
+  'Names and messages are covered until it answers. What you had begun to write is still here.':
+    'जवाब आने तक नाम और संदेश ढके रहेंगे। आपका अधूरा लिखा हुआ यहीं है।',
+  'Not asked yet': 'अभी नहीं पूछा',
+  'One file says 18 or older, the other under 18. Your team lead has to join them.':
+    'एक फ़ाइल में 18 या ज़्यादा है, दूसरी में 18 से कम। इन्हें टीम लीड जोड़ेंगे।',
+  'Choose how you want the answer. A counsellor writes or calls back.': 'चुनें कि जवाब कैसे चाहिए। काउंसलर लिखेंगे या फ़ोन करेंगे।',
+  'Please give a phone number that we can answer.': 'ऐसा फ़ोन नंबर दें जिस पर हम जवाब दे सकें।',
+  'For an answer by email we need your email address.': 'ईमेल से जवाब के लिए आपका ईमेल पता चाहिए।',
+  'The link to a video call has to reach you. Please choose chat, WhatsApp or email too.':
+    'वीडियो कॉल का लिंक आप तक पहुँचना चाहिए। चैट, व्हाट्सऐप या ईमेल भी चुनें।',
+  'Please check the phone number.': 'फ़ोन नंबर जाँच लें।',
+  'Please say whether you are 18 or older.': 'बताइए कि आप 18 या उससे ज़्यादा के हैं या नहीं।',
+  'We need the phone number of a parent, because we ask them first.':
+    'अभिभावक का फ़ोन नंबर चाहिए, क्योंकि हम पहले उनसे पूछते हैं।',
+  'How old are you?': 'आपकी उम्र?',
+  'Sent securely': 'सुरक्षित भेज दिया',
+  'The office has your question': 'आपका सवाल दफ़्तर को मिल गया',
+  'Waiting for the admissions office to confirm receipt. It collects letters while its computer is on.':
+    'प्रवेश कार्यालय की पुष्टि का इंतज़ार है। उसका कंप्यूटर चालू होने पर चिट्ठियाँ ली जाती हैं।',
+  'Answers in the chat appear here while this page is open. A counsellor also uses the other ways you ticked.':
+    'जब तक यह पेज खुला है, चैट के जवाब यहाँ दिखेंगे। काउंसलर आपके चुने हुए दूसरे तरीके भी इस्तेमाल करेंगे।',
+  'The office has closed this enquiry. If you still have a question, just write here.':
+    'दफ़्तर ने यह पूछताछ बंद कर दी है। कोई और सवाल हो तो यहीं लिखें।',
+  'End this chat on this device': 'इस डिवाइस पर यह चैट खत्म करें',
+  'Use this on a shared computer. The chat can’t be opened again. Your question stays with the office.':
+    'साझा कंप्यूटर पर यह करें। चैट दोबारा नहीं खुलेगी। आपका सवाल दफ़्तर के पास रहेगा।',
+  'Patterns in applications': 'आवेदनों में रुझान',
+  'Demo, made-up data': 'डेमो, काल्पनिक जानकारी',
+  'Age not known: nothing that goes to many': 'उम्र पता नहीं: जो बहुतों को जाता है, वह नहीं',
+  'The number or address has changed since it was written': 'लिखने के बाद नंबर या पता बदल गया',
+  'Two files were joined. Please look at it and send it again': 'दो फ़ाइलें जोड़ी गईं। इसे देखकर दोबारा भेजें',
+  'Too long for WhatsApp after a day of silence': 'एक दिन की चुप्पी के बाद व्हाट्सऐप के लिए बहुत लंबा',
 }
 /** For words with something changing in them. $1 is translated too, where hindi.ts knows it. */
 export const patterns: [RegExp, string][] = [
   [/^(\d+) min left$/, '$1 मिनट बाकी'],
   [/^Ask (\S+)$/, '$1 से पूछें'],
   [/^(.+) was asked$/, '$1 से पूछा गया'],
-  [/^Asked at (.+)\. The answer is noted by itself\.$/, '$1 पर पूछा। जवाब अपने आप लिख लिया जाएगा।'],
+  [
+    /^Asked on (.+) at (.+)\. A clear answer there is noted by itself\.$/,
+    '$1 पर $2 बजे पूछा। वहाँ साफ़ जवाब अपने आप लिख लिया जाएगा।',
+  ],
+  [/^No clear answer since (.+)\. You can ask again\.$/, '$1 से साफ़ जवाब नहीं आया। फिर पूछ सकते हैं।'],
+  [/^It was for (.+)’s parent on (.+?)(?:: (.+))?\.$/, 'यह $1 के अभिभावक के लिए $2 पर था।'],
+  [/^It was for (.+) on (.+?)(?:: (.+))?\.$/, 'यह $1 के लिए $2 पर था।'],
   [/^(\d+) more to settle$/, '$1 और बातें'],
   [/^([\d,]+) to ([\d,]+) of ([\d,]+)$/, '$3 में से $1 से $2'],
   [/^New: (\d+) min for a quick first answer$/, 'नया: पहले जवाब के लिए $1 मिनट'],

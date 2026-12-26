@@ -369,7 +369,7 @@ function Form({
     course: 'BBA',
     language: 'Hindi',
     question: 'Is there a scholarship for 92%?',
-    under18: false,
+    under18: null as boolean | null,
     allowed: [] as Channel[],
   })
   const put = (x: Partial<typeof f>) => set((o) => ({ ...o, ...x }))
@@ -378,7 +378,7 @@ function Form({
       className="miniform"
       onSubmit={(e) => {
         e.preventDefault()
-        void send(f)
+        void send({ ...f, under18: f.under18 === true })
       }}
     >
       <b>Ask us about admission</b>
@@ -427,9 +427,20 @@ function Form({
           </label>
         ))}
       </fieldset>
-      <label className="tick">
-        <input type="checkbox" checked={f.under18} onChange={(e) => put({ under18: e.target.checked })} />I am under 18
-      </label>
+      <fieldset>
+        <legend>How old are you?</legend>
+        {(
+          [
+            [false, '18 or older'],
+            [true, 'Under 18'],
+          ] as const
+        ).map(([k, t]) => (
+          <label key={t} className="tick">
+            <input type="radio" name="age" required checked={f.under18 === k} onChange={() => put({ under18: k })} />
+            {t}
+          </label>
+        ))}
+      </fieldset>
       <details>
         <summary>What happens with your data</summary>
         <NoticeText about={{ college: me.college, contact: me.contact }} lang="en" />

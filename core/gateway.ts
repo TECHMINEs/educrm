@@ -77,6 +77,10 @@ export function gateway(o: Office) {
             : went * price,
     }
   })
+  const waits = o.db.get(
+      "SELECT count(*) AS n, min(e.at) AS oldest FROM outbox o JOIN events e ON e.id = o.event_id WHERE o.sent_at IS NULL AND o.next_try > 0 AND e.status IN ('queued','retry')",
+    )!,
+    stuck = o.db.get("SELECT count(*) AS n FROM letters WHERE state = 'kept'")!.n as number
   const seats = o.db.get(
       "SELECT count(*) AS n FROM people WHERE role = 'counsellor' AND hidden = 0 AND left_at IS NULL",
     )!.n as number,
@@ -84,6 +88,8 @@ export function gateway(o: Office) {
   return {
     list,
     cost: Math.round(cost),
+    /** On the way and not taken by a provider yet. */
+    waits: { n: waits.n as number, oldest: (waits.oldest as number) ?? null, stuck },
     seats,
     perSeat: seats ? Math.round(cost / seats) : 0,
     prices: o.settings.prices,

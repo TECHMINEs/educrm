@@ -1,5 +1,16 @@
+import { execSync } from 'node:child_process'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+
+const revision = (() => {
+  try {
+    return execSync('git rev-parse --short=7 HEAD', { cwd: import.meta.dirname, stdio: ['ignore', 'pipe', 'ignore'] })
+      .toString()
+      .trim()
+  } catch {
+    return 'without Git'
+  }
+})()
 
 export default defineConfig(({ mode }) => {
   const demo = mode === 'demo'
@@ -13,7 +24,7 @@ export default defineConfig(({ mode }) => {
         'screen-words/jsx-dev-runtime': `${import.meta.dirname}/src/lang/jsx-runtime.ts`,
       },
     },
-    define: { __DEMO__: JSON.stringify(demo) },
+    define: { __DEMO__: JSON.stringify(demo), __REVISION__: JSON.stringify(revision) },
     optimizeDeps: { exclude: ['@sqlite.org/sqlite-wasm'] },
     build: {
       outDir: demo ? '../dist-demo' : '../dist',

@@ -30,7 +30,13 @@ const folder = resolve(process.env.EDUCRM_DATA ?? (practice ? 'data/practice' : 
 const keyPath = resolve(process.env.EDUCRM_KEY ?? join(folder, '..', `${practice ? 'practice' : 'office'}.key`))
 mkdirSync(folder, { recursive: true, mode: 0o700 })
 
-type File = { port?: number; settings?: Partial<Settings>; letterbox?: string; channels?: Config }
+type File = {
+  port?: number
+  settings?: Partial<Settings>
+  letterbox?: string
+  channels?: Config
+  secondBackup?: string
+}
 const stop = (...lines: string[]): never => {
   console.error(`\n  ${lines.join('\n  ')}\n`)
   process.exit(1)
@@ -133,8 +139,9 @@ setInterval(retry, 10_000)
 if (!practice) {
   const daily = () => {
     clearOut(office)
+    db.run("DELETE FROM letters WHERE at < ? AND state <> 'kept'", Date.now() - 7 * 24 * 60 * minute)
     try {
-      backUp(db, office.keys.backup, join(folder, 'backups'), new Date().toISOString().slice(0, 10))
+      backUp(db, office.keys.backup, join(folder, 'backups'), new Date().toISOString().slice(0, 10), file.secondBackup)
       office.backedUp()
     } catch (error) {
       office.backedUp((error as Error).message)

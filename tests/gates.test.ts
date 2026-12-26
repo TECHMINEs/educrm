@@ -135,7 +135,8 @@ test('an hour has a limit of opened students, and every open is logged', async (
   for (const id of ids.slice(0, 60)) assert.equal((await a.ask('GET', `/api/students/${id}`)).status, 200)
   assert.equal((await a.ask('GET', `/api/students/${ids[60]}`)).status, 429)
   assert.equal((await a.ask('GET', `/api/students/${ids[0]}`)).status, 200)
-  assert.equal(w.db.get("SELECT count(*) AS n FROM log WHERE action = 'opened student'")!.n, 60)
+  // The first one was opened twice, so it stands there twice.
+  assert.equal(w.db.get("SELECT count(*) AS n FROM log WHERE action = 'opened student'")!.n, 61)
   assert.equal(w.db.get("SELECT count(*) AS n FROM log WHERE action = 'alarm'")!.n, 1)
 })
 test('a computer code works once, for ten minutes, and a blocked computer is out at once', async () => {

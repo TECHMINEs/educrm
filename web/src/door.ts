@@ -3,6 +3,9 @@ import { bytes, random, toB64, toSign } from '../../core/crypto.ts'
 /** How the screens talk to the office. Every request is signed with the key of this computer. */
 declare const __DEMO__: boolean
 export const isDemo = __DEMO__
+declare const __REVISION__: string
+/** Which commit this was built from, so that anybody can compare the demo with the code. */
+export const revision = __REVISION__
 export type Send = (
   method: string,
   path: string,
@@ -138,7 +141,13 @@ export async function ask<T = any>(method: 'GET' | 'POST', path: string, data?: 
     r = await send(method, path, await signed(method, path, body), body)
   } catch {
     online(false)
-    throw new Stopped(0, 'offline', 'The office server doesn’t answer. Nothing was sent.')
+    throw new Stopped(
+      0,
+      'offline',
+      method === 'GET'
+        ? 'The office server doesn’t answer.'
+        : 'The office server doesn’t answer. Look at the timeline before you do this again: it may have arrived.',
+    )
   }
   online(true)
   let answer: any
