@@ -15,7 +15,8 @@
     "load": "node tools/load.ts",
     "letterbox": "node letterbox/local.ts",
     "practice": "node server/main.ts --practice",
-    "whole-way": "node tools/whole-way.ts"
+    "whole-way": "node tools/whole-way.ts",
+    "format": "prettier --write \"**/*.{ts,tsx,css,html}\""
   },
   "dependencies": {
     "@hono/node-server": "^2.1.13",
@@ -39,6 +40,7 @@
     "@vitejs/plugin-react": "^6.4.0",
     "node": "^24.24.0",
     "playwright-core": "^1.66.1",
+    "prettier": "^3.10.3",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
   },

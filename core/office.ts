@@ -20,13 +20,13 @@ export class Refused extends Error {
 }
 export type Settings = {
   college: string; network: string[]; practice: boolean; outside: boolean; ownNumbers: string[]; opensPerHour: Record<Role, number>; namesPerHour: Record<Role, number>
-  sessionIdle: number; courses: { name: string; fee: string }[]; lastDate: string; answers: Record<string, { english: string; hindi: string }>; answersChecked: boolean; prices: Record<Channel, number>
+  sessionIdle: number; courses: { name: string; fee: string }[]; lastDate: string; answers: Record<string, { english: string; hindi: string }>; answersChecked: boolean; lateWhatsApp: number; prices: Record<Channel, number>
 }
 export const defaults: Settings = {
   college: 'Aravalli Institute, Gurgaon', network: ['127.0.0.1/32', '::1/128'], practice: false, outside: false, ownNumbers: ['+918047100100', 'admissions@aravalli.example'],
   opensPerHour: { counsellor: 60, lead: 120, manager: 120 }, namesPerHour: { counsellor: 150, lead: 200, manager: 250 }, sessionIdle: 10 * minute,
   courses: [{ name: 'BBA', fee: '₹1,85,000' }, { name: 'BCA', fee: '₹1,60,000' }, { name: 'B.Com', fee: '₹1,10,000' }, { name: 'B.Tech CSE', fee: '₹2,40,000' }, { name: 'MBA', fee: '₹3,90,000' }, { name: 'BA Design', fee: '₹2,10,000' }],
-  lastDate: '31 January', answers: {}, answersChecked: true, prices: { whatsapp: 0.115, call: 1, sms: 0.2, email: 0, webchat: 0, video: 0, walkin: 0 },
+  lastDate: '31 January', answers: {}, answersChecked: true, lateWhatsApp: 0.8631, prices: { whatsapp: 0.115, call: 1, sms: 0.2, email: 0, webchat: 0, video: 0, walkin: 0 },
 }
 /** Channels that a counsellor can write on. */
 export const writable: Channel[] = ['whatsapp', 'sms', 'email', 'webchat']
@@ -375,7 +375,7 @@ export class Office {
     if (!e) return
     if (s.seconds !== undefined) this.db.run("UPDATE events SET extra = json_set(extra, '$.seconds', ?) WHERE id = ?", s.seconds, e.id)
     // News can overtake each other: "delivered" after "read" is old news.
-    const order = ['', 'retry', 'sent', 'delivered', 'read']
+    const order = ['', 'queued', 'retry', 'sent', 'delivered', 'read']
     if (s.status === 'failed' ? ['delivered', 'read'].includes(e.status) : order.indexOf(s.status) <= order.indexOf(e.status)) return
     this.db.run('UPDATE events SET status = ? WHERE id = ?', s.status, e.id)
     if (s.status === 'failed') this.waitsAgain(e.student_id, e.at)
@@ -557,7 +557,7 @@ export class Office {
   }
   sent(eventId: number, providerId?: string) {
     this.db.run('UPDATE outbox SET sent_at = ?, problem = NULL WHERE event_id = ?', this.now(), eventId)
-    this.db.run("UPDATE events SET status = CASE WHEN status IN ('','retry','failed') THEN 'sent' ELSE status END, provider_id = coalesce(?, provider_id) WHERE id = ?", providerId ?? null, eventId)
+    this.db.run("UPDATE events SET status = CASE WHEN status IN ('','queued','retry','failed') THEN 'sent' ELSE status END, provider_id = coalesce(?, provider_id) WHERE id = ?", providerId ?? null, eventId)
   }
   /** Tried again after 1, 5, 15, 60 and 240 minutes. Then the student is waiting again, and the counsellor sees why. */
   notSent(eventId: number, problem: string) {
@@ -569,7 +569,7 @@ export class Office {
     if (!pause) { this.waitsAgain(e.student_id, e.at); this.log.write(this.now(), { address: 'gateway' }, 'not delivered', problem.slice(0, 80), e.student_id) }
   }
   retry() {
-    for (const r of this.db.all("SELECT o.id, o.event_id, o.channel, o.whose, e.student_id, e.body_enc FROM outbox o JOIN events e ON e.id = o.event_id WHERE o.sent_at IS NULL AND o.next_try > 0 AND o.next_try <= ? AND e.kind IN ('message','askparent') ORDER BY o.id LIMIT 20", this.now())) {
+    for (const r of this.db.all("SELECT o.id, o.event_id, o.channel, o.whose, e.student_id, e.body_enc FROM outbox o JOIN events e ON e.id = o.event_id WHERE o.sent_at IS NULL AND o.next_try > 0 AND o.next_try <= ? AND e.kind IN ('message','askparent') ORDER BY o.next_try LIMIT 60", this.now())) {
       this.db.run('UPDATE outbox SET next_try = ? WHERE id = ?', this.now() + 2 * minute, r.id)
       this.pass(r.event_id, r.channel, r.student_id, this.keys.unlock(r.body_enc, `event:${r.student_id}`), {}, r.whose)
     }
@@ -608,6 +608,43 @@ export class Office {
       this.queue(eventId, channel, id, text, {}, whose)
       return { eventId }
     })
+  }
+  /**
+   * One message to many students. Nobody gets it who didn't agree, whose parent hasn't agreed, or who waits for a real answer.
+   * With `trial`, nothing is sent: it only says who would get it, who is left out and why, and what it costs.
+   */
+  writeToMany(v: Visitor, b: { stage: string; course?: string; missing?: boolean; channel: Channel; text: string }, trial: boolean) {
+    const scope = this.scope(v.person), now = this.now(), text = b.text.trim(), left = new Map<string, number>(), go: any[] = []
+    if (!writable.includes(b.channel)) throw new Refused(400, 'channel', 'Choose WhatsApp, SMS, email or web chat.')
+    if (!(stages as readonly string[]).includes(b.stage) || ['Closed', 'Enrolled'].includes(b.stage)) throw new Refused(400, 'stage', 'Choose a stage.')
+    let cost = 0
+    for (const s of this.db.all(`SELECT * FROM students s WHERE ${scope.where} AND s.stage = ? AND s.erased_at IS NULL ${b.course ? 'AND s.course = ?' : ''} ORDER BY s.id`, ...scope.values, b.stage, ...(b.course ? [b.course] : []))) {
+      if (b.missing && this.db.get('SELECT count(*) AS n FROM papers WHERE student_id = ?', s.id)!.n >= papers.length) continue
+      const contacts = this.db.all('SELECT kind, whose, checked FROM contacts WHERE student_id = ?', s.id) as { kind: string; whose: string; checked: number }[]
+      const consents = Object.fromEntries(this.db.all("SELECT channel, allowed FROM consents WHERE student_id = ? AND whose = 'student'", s.id).map((c) => [c.channel, { allowed: Boolean(c.allowed) }]))
+      const way = this.ways(s, contacts, consents).find((w) => w.channel === b.channel)!
+      const why = !way.ok ? way.why : s.waiting_since ? 'Waits for an answer from a person' : this.db.get("SELECT 1 FROM events WHERE student_id = ? AND kind = 'message' AND direction = 'out' AND json_extract(extra, '$.many') = 1 AND at > ?", s.id, now - day) ? 'Got such a message today' : ''
+      if (why) { left.set(why, (left.get(why) ?? 0) + 1); continue }
+      go.push(s)
+      // After a day of silence, WhatsApp counts such a message as advertising, at a higher price.
+      cost += b.channel === 'whatsapp' && !this.db.get("SELECT 1 FROM events WHERE student_id = ? AND channel = 'whatsapp' AND direction = 'in' AND at > ?", s.id, now - day) ? this.settings.lateWhatsApp : this.settings.prices[b.channel]
+    }
+    const answer = { to: go.length, left: [...left].map(([why, n]) => ({ why, n })).sort((x, y) => y.n - x.n), cost: Math.round(cost * 100) / 100 }
+    if (trial) return answer
+    if (!text || text.length > 1000) throw new Refused(400, 'text', 'Write a message first.')
+    if (go.length > 500) throw new Refused(400, 'many', 'This is more than 500 students. Choose a course.')
+    if (findContacts(text, true).some((f) => !this.settings.ownNumbers.includes(f.value))) { this.log.write(now, who(v), 'alarm', 'Tried to send a private number or address to many students'); throw new Refused(403, 'private', 'This message has a private number, email or account in it, so it was not sent.') }
+    together(this.db, () => {
+      go.forEach((s, i) => {
+        const first = this.name(s).split(' ')[0]!, words = text.replaceAll('{name}', first === 'New' ? '' : first).replaceAll('{course}', s.course || 'the course').replace('Hi ,', 'Hi,')
+        const eventId = this.addEvent({ studentId: s.id, at: now, channel: b.channel, direction: 'out', kind: 'message', personId: v.person.id, body: words, extra: { many: 1 }, status: 'queued' })
+        this.db.run('UPDATE students SET last_at = ? WHERE id = ?', now, s.id)
+        // Five a second, so that no provider is flooded.
+        this.db.run('INSERT INTO outbox (event_id, channel, whose, next_try) VALUES (?,?,?,?)', eventId, b.channel, 'student', now + i * 200)
+      })
+      this.log.write(now, who(v), 'wrote to many', `${go.length} students in ${b.stage}${b.course ? `, ${b.course}` : ''}, ${channelNames[b.channel]}`)
+    })
+    return answer
   }
   call(v: Visitor, id: number, video = false) {
     const s = this.way(v, id, video ? 'video' : 'call')

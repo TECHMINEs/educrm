@@ -104,6 +104,7 @@ export function makeApp(o: Office) {
 
   const only = (...roles: ('lead' | 'manager')[]) => async (c: any, next: () => Promise<void>) => { o.needs(c.get('visitor'), ...roles); await next() }
   app.get('/api/team', only('lead', 'manager'), (c) => c.json(manage.team(o, c.get('visitor'))))
+  app.post('/api/many', only('lead', 'manager'), (c) => { const b = c.get('body'); return c.json(o.writeToMany(c.get('visitor'), { stage: String(b.stage), course: b.course ? String(b.course) : undefined, missing: Boolean(b.missing), channel: b.channel, text: String(b.text ?? '') }, b.trial !== false)) })
   app.post('/api/team/:id/present', only('lead', 'manager'), (c) => { manage.setPresent(o, c.get('visitor'), num(c.req.param('id')), Boolean(c.get('body').present)); return c.json({ ok: true }) })
   app.post('/api/team/:id/share', only('lead', 'manager'), (c) => c.json(manage.shareOut(o, c.get('visitor'), num(c.req.param('id')))))
   app.get('/api/floor', only('lead', 'manager'), (c) => {

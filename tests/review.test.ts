@@ -132,3 +132,10 @@ test('the slow check of a long log finds what the quick one trusts', async () =>
   const { o, db, clock } = office(); for (let i = 0; i < 3500; i++) o.log.write(clock.at, {}, 'test', String(i)); assert.equal(o.log.quickCheck(clock.at).ok, true)
   db.run("UPDATE log SET detail = 'x' WHERE id = 1700"); await o.log.checkSlowly(o.now); assert.equal(o.log.quickCheck(clock.at).brokenAt, 1700); db.run("UPDATE log SET detail = '1699' WHERE id = 1700"); const d = db.get('SELECT detail FROM log WHERE id = 1699')!.detail; db.run('UPDATE log SET detail = ? WHERE id = 1700', String(Number(d) + 1)); await o.log.checkSlowly(o.now); assert.equal(o.log.quickCheck(clock.at).ok, true)
 })
+test('a message to many goes only to those who agreed, once a day, at a stated price', () => {
+  const { o, lead, asha, out, clock, student } = office(), ids = Array.from({ length: 6 }, (_, i) => student(`98100${10000 + i}`)); for (const id of ids.slice(0, 5)) { o.send(asha, id, 'whatsapp', 'hello'); o.move(asha, id, 'Applied') }
+  o.move(asha, ids[5]!, 'Applied'); o.receive({ channel: 'whatsapp', kind: 'message', from: { phone: '9810010000' }, text: 'stop' }); o.edit(asha, ids[1]!, { under18: true }); for (const x of out) o.sent(x.event); clock.at += 2 * day
+  const b = { stage: 'Applied', channel: 'whatsapp', text: 'Hi {name}, please send your papers.' } as const, trial = o.writeToMany(lead, b, true)
+  assert.deepEqual([trial.to, trial.cost, trial.left.map((l) => l.n)], [3, 2.59, [1, 1, 1]]); const before = out.length; assert.throws(() => o.writeToMany(lead, { ...b, text: 'call 98999 12345' }, false), refused('private'))
+  o.writeToMany(lead, b, false); clock.at += minute; o.retry(); assert.equal(out.length, before + 3); assert.equal(out.at(-1)!.text, 'Hi Riya, please send your papers.'); assert.equal(out.at(-1)!.late, true); assert.equal(o.writeToMany(lead, b, true).to, 0)
+})

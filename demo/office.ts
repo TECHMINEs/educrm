@@ -23,6 +23,7 @@ export async function startDemo(): Promise<DemoTools> {
   seed(office, clock)
   clock.at = 0
   office.deliver = (_, eventId) => { setTimeout(() => office.sent(eventId, `practice-${eventId}`), 0) }
+  setInterval(() => office.retry(), 3000)
   const app = makeApp(office)
   let session: string | undefined, address = '192.168.1.24'
   useDoor(async (method, path, headers, body) => {

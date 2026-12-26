@@ -51,7 +51,7 @@ Open http://localhost:4600 and type the code from the terminal to register your 
 | For | |
 |---|---|
 | Counsellors | One queue, the longest wait on top. Suggested answers, documents with photos of marksheets, calls and video through the office number, planned steps, English or Hindi, `/` finds anything |
-| Team leads | Who is overloaded or away, one click to share out their students, a second pair of eyes for full numbers |
+| Team leads | Who is overloaded or away, one click to share out their students, a second pair of eyes for full numbers, one message to many students with the price and everyone who is left out |
 | Managers | The office as a live picture, results, staff, settings, lists of leads, registered computers, the log, the break-in room, the privacy desk |
 | Students | A form and chat that lock every message in their own browser, STOP at any time, a parent's yes for those under 18 |
 

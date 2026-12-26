@@ -1,0 +1,5 @@
+dist
+dist-demo
+dist-letterbox
+node_modules
+core/specimen.ts

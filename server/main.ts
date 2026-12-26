@@ -50,7 +50,7 @@ if (file.letterbox) {
 }
 void office.log.checkSlowly(office.now)
 setInterval(() => void office.log.checkSlowly(office.now), 60 * minute)
-setInterval(() => { try { office.retry(); office.giveWaiting() } catch (error) { console.error('Retry:', (error as Error).message) } }, 20_000)
+setInterval(() => { try { office.retry(); office.giveWaiting() } catch (error) { console.error('Retry:', (error as Error).message) } }, 10_000)
 if (!practice) {
   const daily = () => { try { backUp(db, office.keys.backup, join(folder, 'backups'), new Date().toISOString().slice(0, 10)) } catch (error) { console.error('Backup:', (error as Error).message) } }
   setTimeout(daily, 10_000); setInterval(daily, 6 * 60 * minute)

@@ -3,6 +3,7 @@ import { go, type Me } from './app.tsx'
 import { post } from './door.ts'
 import { Empty, Icon, Loading, Waiting, act, count, dayOf, some, topicName, useOffice, type Brief } from './bits.tsx'
 import { about } from './today.tsx'
+import { Many } from './many.tsx'
 import { BringIn } from './bringin.tsx'
 import { Student } from './student.tsx'
 
@@ -21,12 +22,12 @@ export function Board({ me, id }: { me: Me; id: string }) {
 
 export function Students({ me, id }: { me: Me; id: string }) {
   const start = decodeURIComponent(location.hash.split('?')[1] ?? '')
-  const [text, setText] = useState(''), [asked, setAsked] = useState(''), [stage, setStage] = useState(start), [page, setPage] = useState(0), [bring, setBring] = useState(false)
+  const [text, setText] = useState(''), [asked, setAsked] = useState(''), [stage, setStage] = useState(start), [page, setPage] = useState(0), [bring, setBring] = useState(false), [many, setMany] = useState(false)
   useEffect(() => { const t = setTimeout(() => { setAsked(text); setPage(0) }, 250); return () => clearTimeout(t) }, [text])
   const q = new URLSearchParams(Object.entries({ text: asked, stage, page: page ? String(page) : '' }).filter(([, v]) => v))
   const { data, problem } = useOffice<{ total: number; page: number; pageSize: number; students: Brief[] }>(`/api/students${q.size ? `?${q}` : ''}`)
   if (id) return <div className="single"><button className="plain" onClick={() => go('students')}><Icon name="back" />All students</button><Student me={me} id={Number(id)} /></div>
-  return <div className="page"><header className="title"><h1>Students</h1><p><i>{me.person.role === 'counsellor' ? 'Only your own.' : me.person.role === 'lead' ? 'Only your team’s.' : 'The whole office.'}</i> <i>There is no download, for anyone.</i></p>{me.person.role === 'manager' && <button onClick={() => setBring(true)}><Icon name="plus" />Bring in a list</button>}</header>{bring && <BringIn close={() => setBring(false)} />}
+  return <div className="page"><header className="title"><h1>Students</h1><p><i>{me.person.role === 'counsellor' ? 'Only your own.' : me.person.role === 'lead' ? 'Only your team’s.' : 'The whole office.'}</i> <i>There is no download, for anyone.</i></p>{me.person.role !== 'counsellor' && <button onClick={() => setMany(true)}><Icon name="sms" />Write to many</button>}{me.person.role === 'manager' && <button onClick={() => setBring(true)}><Icon name="plus" />Bring in a list</button>}</header>{many && <Many me={me} close={() => setMany(false)} />}{bring && <BringIn close={() => setBring(false)} />}
     <div className="filters"><label className="find"><Icon name="search" /><input value={text} onChange={(e) => setText(e.target.value)} placeholder="Name, city, course or S-1024" aria-label="Find a student" /></label><select value={stage} aria-label="Stage" onChange={(e) => { setStage(e.target.value); setPage(0) }}><option value="">Every stage</option>{me.stages.map((s) => <option key={s}>{s}</option>)}</select></div>
     {!data ? <Loading problem={problem} /> : !data.students.length ? <Empty>No student fits.</Empty> : <><div className="tablebox"><table><thead><tr><th>Name</th><th>Course</th><th>City</th><th>Stage</th><th>Asked about</th><th>Last contact</th></tr></thead><tbody>{data.students.map((s) => <tr key={s.id} onClick={() => go(`students/${s.id}`)}><td><a href={`#/students/${s.id}`}>{s.name}</a><small>{s.ref}</small></td><td>{s.course}</td><td>{s.city}</td><td>{s.stage}</td><td>{s.topic ? topicName[s.topic] : ''}</td><td>{s.needsParent ? 'Waiting for a parent' : s.waitingSince ? <Waiting since={s.waitingSince} /> : dayOf(s.lastAt)}</td></tr>)}</tbody></table></div>
       <p className="pager"><button className="small" disabled={!page} onClick={() => setPage(page - 1)}>Earlier page</button><span>{count(page * data.pageSize + 1)} to {count(page * data.pageSize + data.students.length)} of {count(data.total)}</span><button className="small" disabled={(page + 1) * data.pageSize >= data.total} onClick={() => setPage(page + 1)}>Next page</button></p></>}
