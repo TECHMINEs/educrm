@@ -591,7 +591,10 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
     // Asha always has something planned for today.
     const plan5 = students(5, 'AND waiting_since IS NULL')[0]
     if (plan5) o.next(at(5), plan5, 'Call after coaching', startOfToday(end) + 17 * hour)
-    add(students(6)[3], 'copy', 12)
+    // The copy goes by email, so it is asked for by somebody who has given one.
+    const mailed =
+      "AND id IN (SELECT student_id FROM contacts WHERE kind = 'email' AND whose = 'student' AND checked = 1)"
+    add(students(6, mailed)[0] ?? students(5, mailed)[0], 'copy', 12)
     add(students(10)[2], 'delete', 3)
     add(students(14)[4], 'correct', 31)
     clock.at = end

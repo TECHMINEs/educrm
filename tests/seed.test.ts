@@ -31,5 +31,7 @@ for (const [when, at] of [
     assert.ok(!imran.present && imran.waiting >= 1)
     assert.ok(manage.results(w.office, as(1), { days: 90 }).now.enrolled > 15)
     assert.equal(law.privacy(w.office, as(1)).list.length, 3)
+    const copy = law.privacy(w.office, as(1)).list.find((r) => r.kind === 'copy')!
+    assert.ok(w.office.canReach(copy.student.id, 'email'))
     assert.ok(w.office.log.check().ok)
   })
