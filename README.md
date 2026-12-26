@@ -26,10 +26,14 @@ Paper on a desk is a student who waits. Letters are locked in the letterbox and 
 You need [Node.js](https://nodejs.org) 20 or later. The right version for the server comes with `npm install`.
 
 ```bash
+git clone --depth 1 https://github.com/TECHMINEs/educrm.git
+cd educrm
 npm install
 npm run build
 npm run practice
 ```
+
+`--depth 1` leaves out older versions of the video.
 
 Open http://localhost:4600 and type the code from the terminal to register your browser. Then pick a role. `npm run practice` fills the office with about 420 made-up students at the first start. That is the synthetic-data seed: [core/seed.ts](core/seed.ts), also on its own as `npm run seed`.
 
