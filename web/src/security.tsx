@@ -77,7 +77,7 @@ export function Security() {
     <div className="page">
       <header className="title">
         <h1>Security</h1>
-        <p>The last 24 hours, and who may open the office’s data.</p>
+        <p>The last 24 hours, and who may open the office’s data</p>
         <button onClick={() => go('breakin')}>
           <Icon name="breakin" />
           Try to break in

@@ -290,7 +290,7 @@ export function Building({
     <svg
       className="building"
       data-light={light}
-      viewBox={quiet ? '0 -434 1840 1050' : `0 ${sky} 1180 ${616 - sky}`}
+      viewBox={quiet ? '0 -480 1960 1096' : `0 ${sky} 1180 ${616 - sky}`}
       preserveAspectRatio={quiet ? 'xMinYMax slice' : undefined}
       style={floors.length > 4 ? { maxHeight: 'none' } : undefined}
       role="group"

@@ -31,7 +31,7 @@ body {
 }
 .lead {
   margin-top: 8px;
-  font-size: 17px;
+  font-size: 16px;
   color: #14262e;
 }
 .student-page > header p {
@@ -75,7 +75,7 @@ body {
 }
 .chat {
   display: grid;
-  gap: 14px;
+  gap: 12px;
 }
 .chat .thread {
   min-height: 200px;
@@ -93,21 +93,21 @@ body {
 }
 @media (max-width: 560px) {
   .student-page {
-    padding-inline: 14px;
+    padding-inline: 16px;
   }
   .street {
     height: 430px;
   }
   .student-page h1 {
     margin-top: 20px;
-    font-size: 30px;
+    font-size: 32px;
   }
   .lead {
     font-size: 16px;
   }
   .paper {
     margin-top: 168px;
-    padding: 22px 18px 26px;
+    padding: 24px 16px 24px;
   }
   .student-page form.grid {
     grid-template-columns: 1fr;

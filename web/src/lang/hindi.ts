@@ -188,7 +188,7 @@ export const words: Record<string, string> = {
   'Open the file': 'फ़ाइल खोलें',
   'Nobody has room right now. The team lead sees it.': 'अभी किसी के पास जगह नहीं। टीम लीड देख रहे हैं।',
   // lists
-  'Drag a student to the next stage, or open the file.': 'छात्र को अगले चरण में खींचें, या फ़ाइल खोलें।',
+  'Drag a student to the next stage, or open the file': 'छात्र को अगले चरण में खींचें, या फ़ाइल खोलें',
   'All stages': 'सभी चरण',
   'All students': 'सभी छात्र',
   'Only your own.': 'सिर्फ़ आपके।',
@@ -416,8 +416,8 @@ export const words: Record<string, string> = {
   'A parent’s phone. We ask them first.': 'अभिभावक का फ़ोन। हम पहले उनसे पूछेंगे।',
   'In short': 'संक्षेप में',
   'What wins students': 'छात्र क्यों आते हैं',
-  'What went together with an application, counted in your own office.':
-    'आवेदन के साथ क्या जुड़ा रहा, आपके अपने कार्यालय की गिनती।',
+  'What went together with an application, counted in your own office':
+    'आवेदन के साथ क्या जुड़ा रहा, आपके अपने कार्यालय की गिनती',
   Numbers: 'आँकड़े',
   Question: 'सवाल',
   'Where you stand': 'आप कहाँ तक पहुँचे',

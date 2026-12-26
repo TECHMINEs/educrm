@@ -55,7 +55,7 @@ export function Results({ me, id }: { me: Me; id: string }) {
       <div className="page winspage">
         <header className="title">
           <h1>What wins students</h1>
-          <p>What went together with an application, counted in your own office.</p>
+          <p>What went together with an application, counted in your own office</p>
           <Tabs now="wins" />
         </header>
         <Wins />

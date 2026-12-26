@@ -85,7 +85,7 @@ export function Privacy() {
     <div className="page">
       <header className="title">
         <h1>Privacy desk</h1>
-        <p>What the Digital Personal Data Protection Act asks of the office from 13 May 2027.</p>
+        <p>What the Digital Personal Data Protection Act asks of the office from 13 May 2027</p>
       </header>
       <dl className="figures">
         <div>

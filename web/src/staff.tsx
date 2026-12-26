@@ -51,7 +51,7 @@ export function Staff({ me }: { me: Me }) {
     <div className="page">
       <header className="title">
         <h1>Staff</h1>
-        <p>New students go by what stands here: language, course and room for more.</p>
+        <p>New students go by what stands here: language, course and room for more</p>
         <button onClick={() => setTeam('')}>
           <Icon name="plus" />
           Team

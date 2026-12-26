@@ -40,7 +40,7 @@ export function Board({ me, id }: { me: Me; id: string }) {
     <div className="page">
       <header className="title">
         <h1>Stages</h1>
-        <p>Drag a student to the next stage, or open the file.</p>
+        <p>Drag a student to the next stage, or open the file</p>
       </header>
       <div className="board">
         {data.map((c) => (

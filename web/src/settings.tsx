@@ -80,7 +80,7 @@ export function SettingsPage() {
     <div className="page settings">
       <header className="title">
         <h1>Settings</h1>
-        <p>Your college, in your own words.</p>
+        <p>Your college, in your own words</p>
       </header>
       <section>
         <header>
