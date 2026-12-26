@@ -372,6 +372,8 @@ export const words: Record<string, string> = {
   'You had begun to write:': 'आपने लिखना शुरू किया था:',
   'Next student': 'अगला छात्र',
   'by itself, the office was closed': 'अपने आप, कार्यालय बंद था',
+  'In 15 minutes': '15 मिनट बाद',
+  'You will be reminded again': 'आपको फिर याद दिलाया जाएगा',
   Answers: 'जवाब',
   Files: 'फ़ाइलें',
   'Approved answers': 'स्वीकृत जवाब',
@@ -426,6 +428,8 @@ export const words: Record<string, string> = {
 }
 /** For words with something changing in them. $1 is translated too, where hindi.ts knows it. */
 export const patterns: [RegExp, string][] = [
+  [/^Planned for (.+)$/, 'योजना: $1'],
+  [/^and (\d+) more in your list$/, 'और सूची में $1 और'],
   [/^Not sent\. The student said no before it went out\.$/, 'नहीं भेजा गया। जाने से पहले छात्र ने मना कर दिया।'],
   [/^Not sent\. The parent said no before it went out\.$/, 'नहीं भेजा गया। जाने से पहले अभिभावक ने मना कर दिया।'],
   [/^Not sent\. The file was closed before it went out\.$/, 'नहीं भेजा गया। जाने से पहले फ़ाइल बंद हो गई।'],

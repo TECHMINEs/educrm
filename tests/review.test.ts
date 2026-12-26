@@ -677,3 +677,22 @@ test('an answer goes by the course that the question names', () => {
   ask('fees for BCA?', '9810040006')
   assert.match(out.at(-1)!.text, /BCA fee is ₹1,60,000/)
 })
+
+test('a plan comes up at its time, only for the person who has the student, and can wait a little', () => {
+  const { o, asha, bala, lead, clock, student } = office(),
+    id = student()
+  o.next(asha, id, 'Call after coaching', clock.at + hour)
+  assert.equal(o.dueNow(asha), null)
+  clock.at += hour
+  assert.deepEqual(
+    [o.dueNow(asha)!.step, o.dueNow(asha)!.more, o.dueNow(bala), o.dueNow(lead)],
+    ['Call after coaching', 0, null, null],
+  )
+  assert.throws(() => o.notYet(bala, id))
+  o.notYet(asha, id)
+  assert.equal(o.dueNow(asha), null)
+  clock.at += 15 * minute
+  assert.equal(o.dueNow(asha)!.name, 'Riya S')
+  o.next(asha, id, '', null)
+  assert.equal(o.dueNow(asha), null)
+})

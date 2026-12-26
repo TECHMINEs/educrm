@@ -2065,6 +2065,15 @@ tbody tr[onclick],
   }
 }
 
+.ringing.plan {
+  background: var(--greentint);
+  border-color: var(--green);
+}
+.ringing.plan > .icon {
+  animation: none;
+  color: var(--ink);
+}
+
 /* documents */
 .papers ul {
   width: 100%;

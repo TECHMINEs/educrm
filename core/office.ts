@@ -2103,6 +2103,33 @@ export class Office {
     )
     this.log.write(this.now(), who(v), 'set next step', '', id)
   }
+  /** What this person planned for just now. After twenty minutes it is only in the list. */
+  dueNow(v: Visitor) {
+    const now = this.now(),
+      all = this.db.all(
+        "SELECT * FROM students WHERE owner_id = ? AND next_at > ? AND next_at <= ? AND stage <> 'Closed' AND erased_at IS NULL ORDER BY next_at DESC LIMIT 20",
+        v.person.id,
+        now - 20 * minute,
+        now,
+      ),
+      s = all[0]
+    return s
+      ? {
+          id: s.id as number,
+          at: s.next_at as number,
+          name: this.name(s),
+          step: this.keys.unlock(s.next_step_enc, `next:${s.id}`),
+          more: all.length - 1,
+        }
+      : null
+  }
+  /** Not now, but in a quarter of an hour. */
+  notYet(v: Visitor, id: number) {
+    const s = this.student(v, id)
+    if (!s.next_at) throw new Refused(409, 'next', 'Nothing is planned for this student any more.')
+    this.db.run('UPDATE students SET next_at = ? WHERE id = ?', this.now() + 15 * minute, id)
+    this.log.write(this.now(), who(v), 'set next step', 'in 15 minutes', id)
+  }
   saveFound(v: Visitor, id: number, foundId: number, whose: 'student' | 'parent') {
     this.student(v, id)
     const f = this.db.get(

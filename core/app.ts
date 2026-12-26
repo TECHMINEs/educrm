@@ -149,6 +149,7 @@ export function makeApp(o: Office) {
       mark: `${last}.${waiting}.${asks}.${o.changesFor(v.person.id)}`,
       asks,
       ringing: o.ringing(v),
+      due: o.dueNow(v),
       code: o.screenCode(v),
     })
   })
@@ -247,6 +248,7 @@ export function makeApp(o: Office) {
   )
   act('stage', (v, id, b) => o.move(v, id, String(b.stage), b.reason && String(b.reason)))
   act('next', (v, id, b) => o.next(v, id, String(b.step ?? ''), Number(b.at) || null))
+  act('notyet', (v, id) => o.notYet(v, id))
   act('contact', (v, id, b) => o.saveFound(v, id, num(b.found), b.whose === 'parent' ? 'parent' : 'student'))
   act('check', (v, id, b) => o.checkContact(v, id, num(b.contact), Boolean(b.theirs)))
   act('parent', (v, id, b) => (b.number ? o.askForParent(v, id) : o.askParent(v, id)))

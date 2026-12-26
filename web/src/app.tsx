@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { get, isDemo, loadDevice, post, registerDevice, thisDevice, whenStopped } from './door.ts'
-import { Dialog, Icon, Tells, act, count, setMark, tell, useOffice } from './bits.tsx'
+import { Dialog, Icon, Tells, act, count, setMark, tell, useOffice, clockTime } from './bits.tsx'
 import { Today } from './today.tsx'
 import { Board, Students } from './lists.tsx'
 import { Team } from './team.tsx'
@@ -622,13 +622,53 @@ function Ringing({ r }: { r: Ring }) {
     </div>
   )
 }
+type Due = { id: number; at: number; name: string; step: string; more: number }
+/** The plan for this minute. It goes when it was opened or put off. */
+function DueNow({ d, gone }: { d: Due; gone: () => void }) {
+  return (
+    <div className="ringing plan" role="status">
+      <Icon name="today" size={22} />
+      <p>
+        <b translate="no">{d.step}</b> <span translate="no">{d.name}</span>
+        <small>
+          {`Planned for ${clockTime(d.at)}`}
+          {d.more > 0 && <span> {`and ${d.more} more in your list`}</span>}
+        </small>
+      </p>
+      <button
+        className="main"
+        onClick={() => {
+          gone()
+          go(`today/${d.id}`)
+        }}
+      >
+        Open the file
+      </button>
+      <button
+        onClick={() => {
+          gone()
+          void act(() => post(`/api/students/${d.id}/notyet`, {}), 'You will be reminded again')
+        }}
+      >
+        In 15 minutes
+      </button>
+    </div>
+  )
+}
 function Shell({ me, signOut }: { me: Me; signOut: () => void }) {
   const route = useRoute(),
     [walkin, setWalkin] = useState(false),
     [key, setKey] = useState(false),
     [find, setFind] = useState(false),
     [away, setAway] = useState(false),
-    [pulse, setPulse] = useState<{ waiting: number; asks: number; ringing: Ring | null; code: string } | null>(null)
+    [seen, setSeen] = useState(''),
+    [pulse, setPulse] = useState<{
+      waiting: number
+      asks: number
+      ringing: Ring | null
+      due: Due | null
+      code: string
+    } | null>(null)
   const active = useRef(Date.now())
   const mine = (Object.keys(pages) as Page[]).filter((p) =>
     (pages[p].roles as readonly string[]).includes(me.person.role),
@@ -772,6 +812,9 @@ function Shell({ me, signOut }: { me: Me; signOut: () => void }) {
       </nav>
       <main id="page">
         {pulse?.ringing && <Ringing r={pulse.ringing} />}
+        {pulse?.due && !pulse.ringing && seen !== `${pulse.due.id}.${pulse.due.at}` && (
+          <DueNow d={pulse.due} gone={() => setSeen(`${pulse.due!.id}.${pulse.due!.at}`)} />
+        )}
         {away && (
           <p className="offline" role="alert">
             The office server doesn’t answer. What you wrote stays here until it is back.
