@@ -9,6 +9,7 @@ import {
   act,
   channelName,
   clockTime,
+  dayIn,
   dayOf,
   howLong,
   refresh,
@@ -725,7 +726,7 @@ function Timeline({
                   <p className="pending">
                     <i>
                       {e.goesAt && e.goesAt - Date.now() > 60_000
-                        ? `Goes out ${dayOf(e.goesAt).toLowerCase()} at ${clockTime(e.goesAt)}.`
+                        ? `Goes out ${dayIn(e.goesAt)} at ${clockTime(e.goesAt)}.`
                         : 'Goes out in a few seconds.'}
                     </i>{' '}
                     <button className="link" onClick={() => takeBack(e.id)}>

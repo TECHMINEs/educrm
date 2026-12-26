@@ -209,6 +209,8 @@ export function dayOf(t: number) {
         ? 'Tomorrow'
         : d
 }
+/** Inside a sentence: "today", but "29 Dec". */
+export const dayIn = (t: number) => dayOf(t).replace(/^[TY]/, (x) => x.toLowerCase())
 export function howLong(ms: number) {
   const m = Math.max(0, Math.round(ms / 6e4))
   return m < 1

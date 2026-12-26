@@ -82,7 +82,7 @@ export function Staff({ me }: { me: Me }) {
             <h2>{g.name}</h2>
             {people.length ? (
               <div className="tablebox">
-                <table>
+                <table className="even">
                   <thead>
                     <tr>
                       <th style={{ width: '24%' }}>Name</th>

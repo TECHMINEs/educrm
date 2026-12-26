@@ -360,6 +360,7 @@ export function seed(o: Office, clock: { at: number }, count = 420) {
         for (const s of path.slice(1, path.indexOf(target) + 1))
           step(day * (0.2 + r() * 1.6), () => {
             const v = owner()
+            if (under18 && !o.db.get('SELECT parent_ok_at FROM students WHERE id = ?', id)!.parent_ok_at) skip()
             if (s === 'Offer') for (const p of papers) o.paper(v, id, p, null, true)
             else if (s === 'Documents' && chance(0.6)) o.paper(v, id, pick(papers), null, true)
             o.move(v, id, s)

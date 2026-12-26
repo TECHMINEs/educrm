@@ -1372,7 +1372,7 @@ tbody tr[onclick],
 }
 .board {
   display: grid;
-  grid-template-columns: repeat(7, minmax(158px, 1fr));
+  grid-template-columns: repeat(7, minmax(136px, 1fr));
   gap: 10px;
   overflow-x: auto;
   padding-bottom: 8px;
@@ -2052,6 +2052,11 @@ tbody tr[onclick],
   font-style: normal;
 }
 
+.even {
+  table-layout: fixed;
+  min-width: 640px;
+}
+
 /* documents */
 .papers ul {
   width: 100%;
@@ -2446,6 +2451,7 @@ legend {
   gap: 7px;
 }
 .thread p:not(.hint) {
+  white-space: pre-line;
   background: var(--lane);
   border-radius: 10px 10px 10px 2px;
   padding: 7px 11px;

@@ -1,7 +1,20 @@
 import { useEffect, useState } from 'react'
 import { go, type Me } from './app.tsx'
 import { post } from './door.ts'
-import { Empty, Icon, Loading, Waiting, act, count, dayOf, some, topicName, useOffice, type Brief } from './bits.tsx'
+import {
+  Empty,
+  Icon,
+  Loading,
+  Waiting,
+  act,
+  count,
+  dayIn,
+  dayOf,
+  some,
+  topicName,
+  useOffice,
+  type Brief,
+} from './bits.tsx'
 import { about } from './today.tsx'
 import { Many } from './many.tsx'
 import { BringIn } from './bringin.tsx'
@@ -61,7 +74,7 @@ export function Board({ me, id }: { me: Me; id: string }) {
                       <Waiting since={s.waitingSince} />
                     ) : s.nextAt ? (
                       <small className="topic">
-                        {s.nextStep}, {dayOf(s.nextAt).toLowerCase()}
+                        {s.nextStep}, {dayIn(s.nextAt)}
                       </small>
                     ) : null}
                   </button>

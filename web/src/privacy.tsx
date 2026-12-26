@@ -8,7 +8,7 @@ import {
   clockTime,
   count,
   dateOf,
-  dayOf,
+  dayIn,
   some,
   tell,
   useOffice,
@@ -100,10 +100,10 @@ export function Privacy() {
               <li key={r.id} className={r.doneAt ? 'off' : ''}>
                 <b>{r.student.name}</b>
                 <span>
-                  {what[r.kind]}, asked {dayOf(r.askedAt).toLowerCase()}
+                  {what[r.kind]}, asked {dayIn(r.askedAt)}
                 </span>
                 {r.doneAt ? (
-                  <span>Done {dayOf(r.doneAt).toLowerCase()}</span>
+                  <span>Done {dayIn(r.doneAt)}</span>
                 ) : (
                   <>
                     <span className="due">Answer by {dateOf(r.dueAt)}</span>

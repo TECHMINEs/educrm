@@ -1,7 +1,21 @@
 import { useState, type FormEvent } from 'react'
 import { go } from './app.tsx'
 import { post } from './door.ts'
-import { Dialog, Empty, Icon, Loading, act, clockTime, count, dayOf, howLong, some, tell, useOffice } from './bits.tsx'
+import {
+  Dialog,
+  Empty,
+  Icon,
+  Loading,
+  act,
+  clockTime,
+  count,
+  dayIn,
+  dayOf,
+  howLong,
+  some,
+  tell,
+  useOffice,
+} from './bits.tsx'
 
 type Data = {
   devices: { id: number; name: string; addedAt: number; seenAt: number | null; blockedAt: number | null }[]
@@ -125,7 +139,7 @@ export function Security() {
                   <b>{x.name}</b>
                   <span>
                     {x.blockedAt
-                      ? `Blocked ${dayOf(x.blockedAt).toLowerCase()}`
+                      ? `Blocked ${dayIn(x.blockedAt)}`
                       : x.seenAt
                         ? Date.now() - x.seenAt < 12e4
                           ? 'In use now'
