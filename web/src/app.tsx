@@ -40,7 +40,7 @@ const pages = {
   team: { name: 'Team', icon: 'team', roles: ['lead', 'manager'], view: Team },
   stages: { name: 'Stages', icon: 'board', roles: ['counsellor', 'lead', 'manager'], view: Board },
   students: { name: 'Students', icon: 'students', roles: ['counsellor', 'lead', 'manager'], view: Students },
-  results: { name: 'Results', icon: 'results', roles: ['manager'], view: Results },
+  results: { name: 'Results', icon: 'results', roles: ['lead', 'manager'], view: Results },
   staff: { name: 'Staff', icon: 'staff', roles: ['manager'], view: Staff },
   settings: { name: 'Settings', icon: 'settings', roles: ['manager'], view: SettingsPage },
   security: { name: 'Security', icon: 'lock', roles: ['manager'], view: Security },

@@ -1997,6 +1997,16 @@ tbody tr[onclick],
   }
 }
 
+.figures small {
+  display: block;
+  max-width: 24ch;
+}
+.title .choices button {
+  min-height: 32px;
+  padding: 3px 11px;
+  align-self: auto;
+}
+
 /* documents */
 .papers ul {
   width: 100%;

@@ -555,3 +555,21 @@ test('the file of whoever is calling comes up, and a call reported twice ends up
   })
   assert.ok(o.open(asha, id).waitingSince)
 })
+
+test('results count only the chosen days, course and team, and compare with the days before', () => {
+  const { o, manager, lead, asha, clock, student } = office()
+  for (let i = 0; i < 3; i++) student(`98100${20000 + i}`)
+  clock.at += 8 * day
+  const id = student('9810030000', { about: { name: 'Mira M', course: 'MBA' } })
+  o.move(asha, id, 'Enrolled')
+  const week = manage.results(o, manager, { days: 7 })
+  assert.deepEqual([week.now.arrived, week.now.enrolled, week.before.arrived], [1, 1, 3])
+  assert.equal(
+    week.daily.reduce((n, d) => n + d.arrived, 0),
+    1,
+  )
+  assert.equal(manage.results(o, manager, { days: 30 }).now.arrived, 4)
+  assert.equal(manage.results(o, manager, { days: 30, course: 'MBA' }).now.arrived, 1)
+  assert.equal(manage.results(o, { ...lead, person: { ...lead.person, team_id: 2 } }, { days: 30 }).now.arrived, 0)
+  assert.equal(manage.results(o, manager, { days: 365 }).step, 30)
+})

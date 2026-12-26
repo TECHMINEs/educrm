@@ -353,7 +353,14 @@ export function makeApp(o: Office) {
     manage.addTeam(o, c.get('visitor'), String(c.get('body').name ?? ''))
     return c.json({ ok: true })
   })
-  app.get('/api/results', only('manager'), (c) => c.json(manage.results(o)))
+  app.get('/api/results', only('lead', 'manager'), (c) =>
+    c.json(
+      manage.results(o, c.get('visitor'), {
+        days: Number(c.req.query('days')) || undefined,
+        course: c.req.query('course'),
+      }),
+    ),
+  )
   app.get('/api/security', only('manager'), (c) => c.json(manage.security(o)))
   app.post('/api/devices/code', only('manager'), (c) => {
     const v = c.get('visitor'),

@@ -29,7 +29,7 @@ for (const [when, at] of [
       imran = t.people.find((p) => p.name === 'Imran Khan')!
     assert.ok(!imran.present && imran.waiting >= 1)
     assert.equal(t.requests.length, 1)
-    assert.ok(manage.results(w.office).enrolled > 15)
+    assert.ok(manage.results(w.office, as(1), { days: 90 }).now.enrolled > 15)
     assert.equal(manage.privacy(w.office, as(1)).list.length, 3)
     assert.ok(w.office.log.check().ok)
   })

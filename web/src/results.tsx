@@ -1,11 +1,14 @@
 import { useState } from 'react'
-import { Loading, topicName, channelName, count, dateOf, howLong, some, useOffice } from './bits.tsx'
+import type { Me } from './app.tsx'
+import { Empty, Loading, topicName, channelName, count, dateOf, howLong, some, useOffice } from './bits.tsx'
 
+type Sum = { arrived: number; enrolled: number; firstReply: number | null }
 type Data = {
-  students: number
+  days: number
+  step: number
+  now: Sum
+  before: Sum
   waiting: number
-  enrolled: number
-  firstReply: number | null
   daily: { at: number; arrived: number }[]
   reached: { stage: string; count: number }[]
   byChannel: { channel: 'call'; n: number; came: number }[]
@@ -16,39 +19,98 @@ type Data = {
   people: { name: string; students: number; enrolled: number; firstReply: number | null }[]
 }
 
-export function Results() {
-  const { data: d, problem } = useOffice<Data>('/api/results')
-  if (!d) return <Loading problem={problem} />
+const spans = [
+  [7, '7 days'],
+  [30, '30 days'],
+  [90, '90 days'],
+  [365, 'A year'],
+] as const
+/** "12 more than before" says more than a percentage of a small number. */
+function Change({ now, before, days }: { now: number; before: number; days: number }) {
+  if (!before) return null
+  const d = now - before
+  return (
+    <small>
+      {d
+        ? `${count(Math.abs(d))} ${d > 0 ? 'more' : 'fewer'} than in the ${days} days before`
+        : `as many as in the ${days} days before`}
+    </small>
+  )
+}
+
+export function Results({ me }: { me: Me }) {
+  const [days, setDays] = useState(30),
+    [course, setCourse] = useState('')
+  const { data: d, problem } = useOffice<Data>(
+    `/api/results?days=${days}${course ? `&course=${encodeURIComponent(course)}` : ''}`,
+  )
+  const head = (
+    <header className="title">
+      <h1>Results</h1>
+      <p>Students who arrived in this time. Counts only, no names.</p>
+      <div className="choices" role="group" aria-label="Time">
+        {spans.map(([n, text]) => (
+          <button key={n} aria-pressed={days === n} onClick={() => setDays(n)}>
+            {text}
+          </button>
+        ))}
+      </div>
+      <select className="pull" aria-label="Course" value={course} onChange={(e) => setCourse(e.target.value)}>
+        <option value="">Every course</option>
+        {me.courses.map((c) => (
+          <option key={c} value={c}>
+            {c}
+          </option>
+        ))}
+      </select>
+    </header>
+  )
+  if (!d)
+    return (
+      <div className="page">
+        {head}
+        <Loading problem={problem} />
+      </div>
+    )
   const top = Math.max(1, ...d.reached.map((r) => r.count)),
     channels = Math.max(1, ...d.byChannel.map((c) => c.n))
+  const wait = d.now.firstReply,
+    earlier = d.before.firstReply
   return (
     <div className="page">
-      <header className="title">
-        <h1>Results</h1>
-        <p>Counts only. No name or contact is on this page.</p>
-      </header>
+      {head}
       <dl className="figures">
         <div>
-          <dt>Students</dt>
-          <dd>{count(d.students)}</dd>
+          <dt>New students</dt>
+          <dd>{count(d.now.arrived)}</dd>
+          <Change now={d.now.arrived} before={d.before.arrived} days={d.days} />
         </div>
         <div>
-          <dt>Enrolled</dt>
-          <dd>{count(d.enrolled)}</dd>
-        </div>
-        <div>
-          <dt>Waiting for an answer</dt>
-          <dd>{count(d.waiting)}</dd>
+          <dt>Enrolled of these</dt>
+          <dd>{count(d.now.enrolled)}</dd>
+          <Change now={d.now.enrolled} before={d.before.enrolled} days={d.days} />
         </div>
         <div>
           <dt>Usual wait for the first answer</dt>
-          <dd>{d.firstReply ? howLong(d.firstReply) : 'None yet'}</dd>
+          <dd>{wait === null ? 'None yet' : howLong(wait)}</dd>
+          {wait !== null && earlier !== null && <small>{howLong(earlier)} before that</small>}
+        </div>
+        <div>
+          <dt>Waiting for an answer now</dt>
+          <dd>{count(d.waiting)}</dd>
         </div>
       </dl>
+      {!d.now.arrived && <Empty>No student arrived in this time.</Empty>}
       <div className="pair">
         <section>
-          <h2>New students each day, last two weeks</h2>
-          <Days days={d.daily} />
+          <h2>
+            {d.step === 1
+              ? 'New students each day'
+              : d.step === 7
+                ? 'New students each week'
+                : 'New students each month'}
+          </h2>
+          <Days days={d.daily} step={d.step} />
         </section>
         <section>
           <h2>How far students get</h2>
@@ -68,7 +130,7 @@ export function Results() {
       </div>
       <div className="pair">
         <section>
-          <h2>Messages and calls by channel, 30 days</h2>
+          <h2>Messages and calls by channel</h2>
           <ul className="bars">
             {d.byChannel.map((c) => (
               <li key={c.channel}>
@@ -94,16 +156,14 @@ export function Results() {
               </tr>
             </thead>
             <tbody>
-              {d.sources
-                .filter((s) => s.n > 4)
-                .map((s) => (
-                  <tr key={s.source}>
-                    <td>{s.source}</td>
-                    <td className="n">{s.n}</td>
-                    <td className="n">{s.enrolled}</td>
-                    <td className="n">{Math.round((s.enrolled / s.n) * 100)}%</td>
-                  </tr>
-                ))}
+              {d.sources.map((s) => (
+                <tr key={s.source}>
+                  <td>{s.source}</td>
+                  <td className="n">{s.n}</td>
+                  <td className="n">{s.enrolled}</td>
+                  <td className="n">{Math.round((s.enrolled / s.n) * 100)}%</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </section>
@@ -188,13 +248,13 @@ export function Results() {
     </div>
   )
 }
-function Days({ days }: { days: Data['daily'] }) {
+function Days({ days, step }: { days: Data['daily']; step: number }) {
   const [at, setAt] = useState<number | null>(null),
     max = Math.max(1, ...days.map((d) => d.arrived)),
     shown = at === null ? null : days[at]!
   return (
     <figure className="days" onMouseLeave={() => setAt(null)}>
-      <div>
+      <div style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}>
         {days.map((d, i) => (
           <button
             key={d.at}
@@ -211,12 +271,14 @@ function Days({ days }: { days: Data['daily'] }) {
       <figcaption>
         {shown ? (
           <>
-            <b>{shown.arrived}</b> on {dateOf(shown.at)}
+            <b>{shown.arrived}</b> {step === 1 ? 'on' : 'from'} {dateOf(shown.at)}
           </>
         ) : (
           <>
             <span>{dateOf(days[0]!.at)}</span>
-            <span>most in a day: {max}</span>
+            <span>
+              {step === 1 ? 'most in a day' : step === 7 ? 'most in a week' : 'most in a month'}: {max}
+            </span>
             <span>today</span>
           </>
         )}

@@ -282,80 +282,93 @@ export function shareOut(o: Office, v: Visitor, personId: number) {
   return { moved }
 }
 
-export function results(o: Office) {
-  const now = o.now(),
-    from = startOfDay(now) - 13 * day
-  const daily = Array.from({ length: 14 }, (_, i) => ({ at: from + i * day, arrived: 0, enrolled: 0 }))
-  for (const s of o.db.all('SELECT created_at FROM students WHERE created_at >= ?', from)) {
-    const d = daily[Math.floor((s.created_at - from) / day)]
+const middle = (sorted: number[]) => (sorted.length ? sorted[Math.floor(sorted.length / 2)]! : null)
+/** Everything about the students who arrived in the chosen days, and the same days before them to compare. A team lead sees the own team. */
+export function results(o: Office, v: Visitor, q: { days?: number; course?: string } = {}) {
+  const days = [7, 14, 30, 90, 365].includes(q.days ?? 0) ? q.days! : 30,
+    now = o.now(),
+    from = startOfDay(now) - (days - 1) * day,
+    scope = o.scope(v.person),
+    base = `${scope.where} AND s.erased_at IS NULL ${q.course ? 'AND s.course = ?' : ''}`,
+    baseValues = [...scope.values, ...(q.course ? [q.course] : [])],
+    where = `${base} AND s.created_at >= ?`,
+    values = [...baseValues, from]
+  const rows = <T>(sql: string, ...more: unknown[]) => o.db.all(sql, ...values, ...more) as T[]
+  const step = days <= 31 ? 1 : days <= 100 ? 7 : 30
+  const daily = Array.from({ length: Math.ceil(days / step) }, (_, i) => ({ at: from + i * step * day, arrived: 0 }))
+  for (const s of rows<{ at: number }>(`SELECT s.created_at AS at FROM students s WHERE ${where}`)) {
+    const d = daily[Math.floor((s.at - from) / (step * day))]
     if (d) d.arrived++
   }
+  const sum = (a: number, b: number) => {
+    const n = o.db.get(
+      `SELECT count(*) AS arrived, coalesce(sum(s.stage = 'Enrolled'), 0) AS enrolled FROM students s WHERE ${base} AND s.created_at >= ? AND s.created_at < ?`,
+      ...baseValues,
+      a,
+      b,
+    )!
+    const waits = o.db
+      .all(
+        `SELECT s.first_reply_at - s.created_at AS wait FROM students s WHERE ${base} AND s.first_reply_at IS NOT NULL AND s.created_at >= ? AND s.created_at < ? ORDER BY wait`,
+        ...baseValues,
+        a,
+        b,
+      )
+      .map((r) => r.wait as number)
+    return { arrived: n.arrived as number, enrolled: n.enrolled as number, firstReply: middle(waits) }
+  }
+  const byStage = new Map(
+    rows<{ stage: string; n: number }>(
+      `SELECT s.stage, count(*) AS n FROM students s WHERE ${where} GROUP BY s.stage`,
+    ).map((r) => [r.stage, r.n]),
+  )
   const reached = stages.slice(0, 7).map((stage, i) => ({
     stage,
-    count: o.db.get(
-      `SELECT count(*) AS n FROM students WHERE stage IN (${stages
-        .slice(i, 7)
-        .map(() => '?')
-        .join(',')})`,
-      ...stages.slice(i, 7),
-    )!.n as number,
+    count: stages.slice(i, 7).reduce((n, x) => n + (byStage.get(x) ?? 0), 0),
   }))
-  const byChannel = o.db.all(
-    "SELECT channel, count(*) AS n, sum(direction = 'in') AS came FROM events WHERE channel <> 'office' AND at > ? GROUP BY channel ORDER BY n DESC",
-    now - 30 * day,
+  const people = rows<{ id: number; name: string; students: number; enrolled: number }>(
+    `SELECT p.id, p.name, count(*) AS students, sum(s.stage = 'Enrolled') AS enrolled FROM students s JOIN people p ON p.id = s.owner_id WHERE ${where} AND p.left_at IS NULL GROUP BY p.id ORDER BY enrolled DESC, students DESC`,
   )
-  const first = o.db
-    .all(
-      'SELECT first_reply_at - created_at AS wait FROM students WHERE first_reply_at IS NOT NULL AND created_at > ? ORDER BY wait',
-      now - 14 * day,
-    )
-    .map((r) => r.wait as number)
-  const sources = o.db.all(
-    "SELECT source, count(*) AS n, sum(stage = 'Enrolled') AS enrolled FROM students GROUP BY source ORDER BY n DESC",
-  )
-  const topics = o.db.all(
-    'SELECT topic, count(*) AS n FROM students WHERE topic IS NOT NULL AND last_at > ? GROUP BY topic ORDER BY n DESC LIMIT 8',
-    now - 30 * day,
-  )
-  const people = o.db
-    .all(
-      "SELECT p.name, count(s.id) AS students, sum(s.stage = 'Enrolled') AS enrolled FROM people p JOIN students s ON s.owner_id = p.id WHERE p.role = 'counsellor' AND p.left_at IS NULL GROUP BY p.id ORDER BY enrolled DESC, students DESC",
-    )
-    .map((p) => ({
-      name: p.name as string,
-      students: p.students as number,
-      enrolled: p.enrolled as number,
-      firstReply: null as number | null,
-    }))
-  const waits = new Map<string, number[]>()
-  for (const r of o.db.all(
-    'SELECT p.name, s.first_reply_at - s.created_at AS wait FROM students s JOIN people p ON p.id = s.owner_id WHERE s.first_reply_at IS NOT NULL AND s.created_at > ? ORDER BY wait',
-    now - 30 * day,
-  ))
-    waits.set(r.name, [...(waits.get(r.name) ?? []), r.wait])
-  for (const p of people) {
-    const w = waits.get(p.name)
-    if (w) p.firstReply = w[Math.floor(w.length / 2)]!
+  const waits = new Map<number, number[]>()
+  for (const r of rows<{ id: number; wait: number }>(
+    `SELECT s.owner_id AS id, s.first_reply_at - s.created_at AS wait FROM students s WHERE ${where} AND s.first_reply_at IS NOT NULL ORDER BY wait`,
+  )) {
+    const list = waits.get(r.id)
+    if (list) list.push(r.wait)
+    else waits.set(r.id, [r.wait])
   }
-  const closed = o.db.all(
-    "SELECT closed_reason AS reason, count(*) AS n FROM students WHERE stage = 'Closed' AND erased_at IS NULL GROUP BY closed_reason ORDER BY n DESC LIMIT 6",
-  )
-  const teams = o.db.all(
-    `SELECT t.name, count(s.id) AS students, sum(s.stage = 'Enrolled') AS enrolled, sum(s.waiting_since IS NOT NULL AND ${canAnswer}) AS waiting FROM teams t LEFT JOIN students s ON s.team_id = t.id GROUP BY t.id`,
-  )
   return {
-    students: o.db.get('SELECT count(*) AS n FROM students WHERE erased_at IS NULL')!.n,
-    waiting: o.db.get(`SELECT count(*) AS n FROM students s WHERE waiting_since IS NOT NULL AND ${canAnswer}`)!.n,
-    enrolled: o.db.get("SELECT count(*) AS n FROM students WHERE stage = 'Enrolled'")!.n,
-    firstReply: first.length ? first[Math.floor(first.length / 2)]! : null,
+    days,
+    step,
+    now: sum(from, now + 1),
+    before: sum(from - days * day, from),
+    waiting: o.db.get(
+      `SELECT count(*) AS n FROM students s WHERE ${base} AND s.waiting_since IS NOT NULL AND ${canAnswer}`,
+      ...baseValues,
+    )!.n as number,
     daily,
     reached,
-    byChannel,
-    sources,
-    closed,
-    teams,
-    topics,
-    people,
+    byChannel: rows(
+      `SELECT e.channel, count(*) AS n, sum(e.direction = 'in') AS came FROM events e JOIN students s ON s.id = e.student_id WHERE ${base} AND e.at >= ? AND e.channel <> 'office' GROUP BY e.channel ORDER BY n DESC`,
+    ),
+    sources: rows(
+      `SELECT s.source, count(*) AS n, sum(s.stage = 'Enrolled') AS enrolled FROM students s WHERE ${where} GROUP BY s.source ORDER BY n DESC LIMIT 12`,
+    ),
+    closed: rows(
+      `SELECT s.closed_reason AS reason, count(*) AS n FROM students s WHERE ${where} AND s.stage = 'Closed' GROUP BY s.closed_reason ORDER BY n DESC LIMIT 6`,
+    ),
+    teams: rows(
+      `SELECT t.name, count(*) AS students, sum(s.stage = 'Enrolled') AS enrolled, sum(s.waiting_since IS NOT NULL AND ${canAnswer}) AS waiting FROM students s JOIN teams t ON t.id = s.team_id WHERE ${where} GROUP BY t.id ORDER BY students DESC`,
+    ),
+    topics: rows(
+      `SELECT s.topic, count(*) AS n FROM students s WHERE ${where} AND s.topic IS NOT NULL GROUP BY s.topic ORDER BY n DESC LIMIT 8`,
+    ),
+    people: people.map((p) => ({
+      name: p.name,
+      students: p.students,
+      enrolled: p.enrolled,
+      firstReply: middle(waits.get(p.id) ?? []),
+    })),
   }
 }
 
