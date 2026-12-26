@@ -3235,3 +3235,43 @@ button.lit {
     grid-template-columns: 1fr;
   }
 }
+
+/* the gateway */
+.gateway td {
+  vertical-align: top;
+}
+.gateway small {
+  display: block;
+}
+.gateway .way {
+  display: flex;
+  gap: 12px;
+}
+.gateway .state {
+  font-weight: 620;
+  color: var(--link);
+}
+.gateway .is-off,
+.gateway .is-practice {
+  color: var(--soft);
+}
+.gateway .is-bad,
+.gateway em {
+  color: var(--redtext);
+  font-style: normal;
+}
+.gateway .flow {
+  display: grid;
+  gap: 3px;
+  width: min(260px, 100%);
+  margin: 4px 0 3px;
+}
+.gateway .flow i {
+  height: 7px;
+  min-width: 2px;
+  border-radius: 2px;
+  background: var(--green);
+}
+.gateway .flow i + i {
+  background: var(--passed);
+}

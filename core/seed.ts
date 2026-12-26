@@ -290,12 +290,12 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
       }
       step(0, () => {
         const v = owner(),
-          s = o.open(v, id).suggestions[0]
+          answer = o.firstAnswer(v, id)
         write(
           v,
           id,
           good(channel),
-          s?.text ?? `Hello, I am ${v.person.name.split(' ')[0]} from ${o.settings.college}. How can I help you?`,
+          answer ?? `Hello, I am ${v.person.name.split(' ')[0]} from ${o.settings.college}. How can I help you?`,
         )
       })
       if (!under18 && chance(0.85))
@@ -318,8 +318,8 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
         if (chance(age0 > 1.5 * day ? 0.98 : 0.6))
           step(minute * (3 + r() * 90), () => {
             const v = owner(),
-              s = o.open(v, id).suggestions[0]
-            write(v, id, good(c), s?.text ?? 'Yes, of course. I will find out and write back today.')
+              answer = o.firstAnswer(v, id)
+            write(v, id, good(c), answer ?? 'Yes, of course. I will find out and write back today.')
           })
       }
       if (chance(0.55))
@@ -614,9 +614,13 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
           end + (90 - ago) * day,
         )
     }
-    // Asha always has something planned for today.
-    const plan5 = students(5, 'AND waiting_since IS NULL')[0]
-    if (plan5) o.next(at(5), plan5, 'Call after coaching', startOfToday(end) + 17 * hour)
+    // Asha always has something planned for today, also in a small office where everybody else of hers waits.
+    let planned = students(5, 'AND waiting_since IS NULL')[0]
+    if (!planned) {
+      planned = students(5).at(-1)
+      if (planned) o.db.run('UPDATE students SET waiting_since = NULL WHERE id = ?', planned)
+    }
+    if (planned) o.next(at(5), planned, 'Call after coaching', startOfToday(end) + 17 * hour)
     // The copy goes by email, so it is asked for by somebody who has given one.
     const mailed =
       "AND id IN (SELECT student_id FROM contacts WHERE kind = 'email' AND whose = 'student' AND checked = 1 AND proven = 1)"

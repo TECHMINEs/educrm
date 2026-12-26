@@ -130,6 +130,10 @@ export class Office {
   readonly now: () => number
   /** What the outside world gets to see of a message that was sent. The server and the demo each plug in their own. */
   deliver: Deliver = () => {}
+  /** Which providers have an account. The server fills it in from its settings file. */
+  connected: Partial<Record<Channel, 'on' | 'off'>> = {}
+  /** When the letterbox was emptied last, and what was wrong if it didn't answer. */
+  collected: { at: number | null; problem: string } = { at: null, problem: '' }
   /** Greetings for a video call pass through here. Picture and sound never do. */
   readonly rooms = new Map<string, { at: number; notes: unknown[]; say?: (note: unknown) => void }>()
   private once = new Map<string, number>()
@@ -1771,6 +1775,25 @@ export class Office {
       family: this.family(s, v),
       twins: this.twins(s, v),
     }
+  }
+  /** The best answer to their last words, without opening the whole file. The practice office is built with it. */
+  firstAnswer(v: Visitor, id: number): string | undefined {
+    const s = this.student(v, id),
+      last = this.db.get(
+        "SELECT * FROM events WHERE student_id = ? AND direction <> 'office' AND kind IN ('message','form','askparent') ORDER BY at DESC, id DESC LIMIT 1",
+        id,
+      )
+    this.log.write(this.now(), who(v), 'opened student', `Screen ${this.screenCode(v)}`, id)
+    if (!last || last.direction !== 'in') return
+    return this.suggest(s, [
+      {
+        direction: 'in',
+        text: this.readable(last.body_enc, `event:${id}`),
+        kind: last.kind,
+        extra: JSON.parse(last.extra),
+        channel: last.channel,
+      },
+    ])[0]?.text
   }
   private waysNow(s: any) {
     const contacts = this.db.all(

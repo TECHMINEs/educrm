@@ -8,6 +8,7 @@ import { QuietOffice } from './building.tsx'
 import { TryThese, did } from './try.tsx'
 import { Floor } from './floor.tsx'
 import { Results } from './results.tsx'
+import { Gateway } from './gateway.tsx'
 import { Staff } from './staff.tsx'
 import { SettingsPage } from './settings.tsx'
 import { Security } from './security.tsx'
@@ -44,6 +45,7 @@ const pages = {
   stages: { name: 'Stages', icon: 'board', roles: ['counsellor', 'lead', 'manager'], view: Board },
   students: { name: 'Students', icon: 'students', roles: ['counsellor', 'lead', 'manager'], view: Students },
   results: { name: 'Results', icon: 'results', roles: ['lead', 'manager'], view: Results },
+  channels: { name: 'Channels', icon: 'letterbox', roles: ['manager'], view: Gateway },
   staff: { name: 'Staff', icon: 'staff', roles: ['manager'], view: Staff },
   settings: { name: 'Settings', icon: 'settings', roles: ['manager'], view: SettingsPage },
   security: { name: 'Security', icon: 'lock', roles: ['manager'], view: Security },

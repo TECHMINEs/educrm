@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { registerSeat } from './seat.ts'
 import { Icon, channelName, clockTime } from './bits.tsx'
 import { did } from './try.tsx'
@@ -261,6 +261,13 @@ export function Story({ demo, end }: { demo: DemoTools; end: (then?: 'student' |
     },
   ]
   const last = at === steps.length - 1 && !busy
+  // Whoever hurries through with "Next" must not press the button that comes up in its place.
+  const [settled, setSettled] = useState(false)
+  useEffect(() => {
+    if (!last && !stuck) return
+    const t = setTimeout(() => setSettled(true), 900)
+    return () => clearTimeout(t)
+  }, [last, stuck])
 
   // The student's phone and the log follow what really happens.
   useEffect(() => {
@@ -397,15 +404,19 @@ export function Story({ demo, end }: { demo: DemoTools; end: (then?: 'student' |
             ))}
           </ol>
           {last || stuck ? (
-            <>
-              <button className="main" onClick={() => end('breakin')}>
+            <Fragment key="end">
+              <button className="main" disabled={!settled} onClick={() => end('breakin')}>
                 Try to break in
               </button>
-              <button onClick={() => end('student')}>Be the student</button>
-              <button onClick={() => end('counsellor')}>Sit down as a counsellor</button>
-            </>
+              <button disabled={!settled} onClick={() => end('student')}>
+                Be the student
+              </button>
+              <button disabled={!settled} onClick={() => end('counsellor')}>
+                Sit down as a counsellor
+              </button>
+            </Fragment>
           ) : (
-            <>
+            <Fragment key="on">
               <button aria-pressed={!playing} onClick={() => setPlaying(!playing)}>
                 {playing ? 'Pause' : 'Play'}
               </button>
@@ -415,7 +426,7 @@ export function Story({ demo, end }: { demo: DemoTools; end: (then?: 'student' |
               <button className="quiet" onClick={() => end()}>
                 Leave
               </button>
-            </>
+            </Fragment>
           )}
         </div>
       </section>

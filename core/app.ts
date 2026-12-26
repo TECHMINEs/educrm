@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { Refused, canAnswer, type Office, type Visitor } from './office.ts'
 import * as manage from './manage.ts'
 import * as law from './law.ts'
+import { gateway } from './gateway.ts'
 import { practiceMoment } from './practice-day.ts'
 import { fromB64 } from './crypto.ts'
 import { specimen, specimenVoice } from './specimen.ts'
@@ -378,6 +379,7 @@ export function makeApp(o: Office) {
       }),
     ),
   )
+  app.get('/api/gateway', only('manager'), (c) => c.json(gateway(o)))
   app.get('/api/security', only('manager'), (c) => c.json(manage.security(o)))
   app.post('/api/devices/code', only('manager'), (c) => {
     const v = c.get('visitor'),

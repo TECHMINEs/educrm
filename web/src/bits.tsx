@@ -71,6 +71,9 @@ const paths: Record<string, ReactNode> = {
     </>
   ),
   privacy: <path d="M10 2.8l6 2.2v4.5c0 3.7-2.3 6.3-6 7.7-3.7-1.4-6-4-6-7.7V5zM7.2 9.8l2 2 3.6-3.8" />,
+  letterbox: (
+    <path d="M3 9.2a3.9 3.9 0 0 1 7.8 0V15H3zM6.9 5.3h6.3A3.8 3.8 0 0 1 17 9.1V15h-6.2M5.3 9.8h3.2M10 15v2.8" />
+  ),
   search: <path d="M8.7 14.4a5.7 5.7 0 1 0 0-11.4 5.7 5.7 0 0 0 0 11.4zM13 13l4 4" />,
   plus: <path d="M10 4v12M4 10h12" />,
   x: <path d="M5 5l10 10M15 5L5 15" />,

@@ -9,13 +9,16 @@ import { get, keepNothing, post, registerDevice, useDoor } from './door.ts'
 import type { DemoTools } from '../../demo/office.ts'
 declare const __DEMO__: boolean
 
-let tell: (part: number) => void = () => {}
+let tell: (part: number) => void = () => {},
+  size: (count: number) => void = () => {}
 function Opening() {
-  const [part, set] = useState(0)
+  const [part, set] = useState(0),
+    [count, setCount] = useState(420)
   useEffect(() => {
     tell = set
+    size = setCount
   }, [])
-  const filed = Math.round(part * 420)
+  const filed = Math.round(part * count)
   return (
     <main className="door">
       <Front />
@@ -25,9 +28,9 @@ function Opening() {
           EduCRM
         </p>
         <h1>Opening a practice office in this tab</h1>
-        <p>420 made-up students are being filed, encrypted and logged, here in your browser.</p>
+        <p>{`${count} made-up students are being filed, encrypted and logged, here in your browser.`}</p>
         <progress className="opening" value={part} aria-label="Opening" />
-        <p className="hint">{part ? `${filed} of 420 filed` : 'Loading'}</p>
+        <p className="hint">{part ? `${filed} of ${count} filed` : 'Loading'}</p>
       </div>
     </main>
   )
@@ -56,7 +59,12 @@ if (host) {
   setTimeout(
     () =>
       void import('../../demo/office.ts')
-        .then((d) => d.startDemo((part) => tell(part)))
+        .then((d) =>
+          d.startDemo(
+            (part) => tell(part),
+            (count) => size(count),
+          ),
+        )
         .then(
           (demo) => {
             Object.assign(window, { educrm: demo })

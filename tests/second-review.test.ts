@@ -5,6 +5,7 @@ import { prepare } from '../core/db.ts'
 import { Refused, day, hour, minute, sameName, type Visitor } from '../core/office.ts'
 import * as law from '../core/law.ts'
 import * as manage from '../core/manage.ts'
+import { gateway } from '../core/gateway.ts'
 import { unusual } from '../core/unusual.ts'
 import { practicePassword, seed } from '../core/seed.ts'
 import { wishes } from '../core/wishes.ts'
@@ -524,4 +525,32 @@ test('the case in short: what is open, what was said, what they wish, and only w
   const after = o.open(bala, id)
   assert.equal(after.newHere, false)
   assert.ok(after.short!.asked.every((a) => !a.open))
+})
+
+test('the gateway page says what is connected, what came and went, what failed and what it cost', () => {
+  const { o, asha, says, give, clock } = office(),
+    id = says('hi').studentId,
+    row = (c: Channel) => gateway(o).list.find((w) => w.channel === c)!
+  give(id, asha)
+  o.connected = { whatsapp: 'on', call: 'off' }
+  assert.deepEqual([row('whatsapp').state, row('call').state, row('walkin').state], ['on', 'off', 'own'])
+  o.send(asha, id, 'whatsapp', 'one')
+  o.endCall(asha, id, o.call(asha, id).eventId, 'Talked', '', 130)
+  assert.deepEqual([row('whatsapp').came, row('whatsapp').went], [1, 1])
+  // 130 seconds are three minutes for the phone company.
+  assert.equal(row('call').cost, 3 * o.settings.prices.call)
+  assert.equal(row('whatsapp').cost, o.settings.prices.whatsapp)
+  // Two days of silence later, WhatsApp costs more.
+  clock.at += 2 * day
+  o.send(asha, id, 'whatsapp', 'two')
+  assert.equal(row('whatsapp').cost, o.settings.prices.whatsapp + o.settings.lateWhatsApp)
+  const deliver = o.deliver
+  o.deliver = (_, event) => o.notSent(event, 'whatsapp: 401 token expired')
+  o.send(asha, id, 'whatsapp', 'three')
+  assert.equal(row('whatsapp').trouble, 'whatsapp: 401 token expired')
+  o.deliver = deliver
+  clock.at += 2 * minute
+  o.retry()
+  assert.equal(row('whatsapp').trouble, '')
+  assert.ok(!JSON.stringify(gateway(o)).includes('Riya'))
 })

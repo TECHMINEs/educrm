@@ -31,6 +31,14 @@ export class Post {
     this.url = url.replace(/\/$/, '')
     this.keys = keys
     this.practice = practice
+    const has = (x: unknown) => (x ? 'on' : 'off') as 'on' | 'off'
+    office.connected = {
+      whatsapp: has(config.whatsapp?.token),
+      call: has(config.exotel?.sid),
+      sms: has(config.sms?.authKey),
+      email: has(config.email?.host),
+      webchat: has(url),
+    }
     office.deliver = (out, eventId) => {
       void this.send(out, eventId)
     }
@@ -54,6 +62,7 @@ export class Post {
       news = text !== this.told.text || Date.now() - this.told.at > 24 * 36e5
     const { letters } = await this.ask('/collect', { done: this.done, ...(news ? { about } : {}) })
     if (news) this.told = { text, at: Date.now() }
+    this.office.collected = { at: this.office.now(), problem: '' }
     this.done = []
     for (const letter of letters as { id: string; sealed: Sealed }[]) {
       try {

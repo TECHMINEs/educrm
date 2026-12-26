@@ -110,6 +110,7 @@ if (file.letterbox) {
     } catch (error) {
       wait = 15_000
       console.error((error as Error).message)
+      office.collected = { ...office.collected, problem: (error as Error).message.slice(0, 160) }
     }
     setTimeout(collect, wait)
   }

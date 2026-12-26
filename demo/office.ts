@@ -13,7 +13,10 @@ export type DemoTools = {
   seat: (name: string) => { send: Send; code: string }
 }
 
-export async function startDemo(progress: (part: number) => void): Promise<DemoTools> {
+export async function startDemo(
+  progress: (part: number) => void,
+  students: (count: number) => void,
+): Promise<DemoTools> {
   const sqlite3 = await sqlite3InitModule()
   const raw = new sqlite3.oo1.DB(':memory:'),
     ready = new Map<string, any>(),
@@ -67,8 +70,26 @@ export async function startDemo(progress: (part: number) => void): Promise<DemoT
     now: () => clock.at || Date.now(),
     settings: { practice: true, network: ['192.168.1.0/24'] },
   })
+  // The first file of a few students shows how fast this computer is. A slow one gets a smaller office, and opens it in seconds all the same.
+  const from = performance.now()
+  for (let i = 0; i < 25; i++) {
+    db.run('SAVEPOINT trial')
+    const { studentId } = office.receive({
+      channel: 'whatsapp',
+      kind: 'message',
+      from: { phone: `+9198009${10000 + i}` },
+      text: 'What is the fee for BBA?',
+    })
+    db.all('SELECT * FROM events WHERE student_id = ?', studentId)
+    db.run('ROLLBACK TO trial')
+    db.run('RELEASE trial')
+  }
+  const spent = performance.now() - from,
+    count = spent < 80 ? 420 : 170
+  if (location.search === '?speed') console.info(`25 trials in ${Math.round(spent)} ms`)
+  students(count)
   let shown = performance.now()
-  for (const part of seeding(office, clock))
+  for (const part of seeding(office, clock, count))
     if (performance.now() - shown > 60) {
       progress(part)
       await new Promise((r) => setTimeout(r, 0))

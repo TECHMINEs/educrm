@@ -1,0 +1,92 @@
+import { day, startOfToday, type Office } from './office.ts'
+import { channelNames, channels, type Channel } from './types.ts'
+
+/** Who carries each channel. To change a provider, change its entry in core/channels and its name here. */
+export const carriers: Record<Channel, string> = {
+  whatsapp: 'Meta, WhatsApp Cloud API',
+  call: 'Exotel, the office number in between',
+  sms: 'MSG91, registered texts only',
+  email: 'The college’s own mail server',
+  webchat: 'EduCRM’s own page, through the letterbox',
+  video: 'Straight from browser to browser',
+  walkin: 'The front desk, in EduCRM itself',
+}
+/** `own`: nothing has to be connected. `practice`: made-up messages only. */
+export type State = 'on' | 'off' | 'own' | 'practice'
+export type Way = {
+  channel: Channel
+  name: string
+  carrier: string
+  state: State
+  came: number
+  went: number
+  lastIn: number | null
+  lastOut: number | null
+  failed: number
+  /** What the provider said last, if the newest try failed. */
+  trouble: string
+  cost: number
+}
+/** Everything that comes and goes, for the last thirty days. Counts only, no names. */
+export function gateway(o: Office) {
+  const now = o.now(),
+    from = startOfToday(now) - 29 * day,
+    rows = new Map(
+      o.db
+        .all(
+          `SELECT channel, sum(direction = 'in') AS came, sum(direction = 'out' AND status NOT IN ('held','stopped')) AS went,
+             max(CASE WHEN direction = 'in' THEN at END) AS lastIn, max(CASE WHEN direction = 'out' AND status NOT IN ('held','stopped','failed','retry') THEN at END) AS lastOut,
+             sum(direction = 'out' AND status = 'failed') AS failed,
+             sum(CASE WHEN kind = 'call' THEN (coalesce(json_extract(extra, '$.seconds'), 0) + 59) / 60 ELSE 0 END) AS minutes
+           FROM events WHERE at >= ? AND channel <> 'office' GROUP BY channel`,
+          from,
+        )
+        .map((r) => [r.channel as Channel, r]),
+    )
+  // WhatsApp costs more when a student has been silent for a day.
+  const late = o.db.get(
+    `SELECT count(*) AS n FROM events e WHERE e.channel = 'whatsapp' AND e.direction = 'out' AND e.status NOT IN ('held','stopped','failed') AND e.at >= ?
+       AND NOT EXISTS (SELECT 1 FROM events i WHERE i.student_id = e.student_id AND i.channel = 'whatsapp' AND i.direction = 'in' AND i.at BETWEEN e.at - ${day} AND e.at)`,
+    from,
+  )!.n as number
+  const list: Way[] = channels.map((channel) => {
+    const r = rows.get(channel),
+      went = (r?.went as number) ?? 0,
+      price = o.settings.prices[channel],
+      last = o.db.get(
+        "SELECT o.problem, o.sent_at FROM outbox o JOIN events e ON e.id = o.event_id WHERE e.channel = ? AND e.status <> 'stopped' ORDER BY o.id DESC LIMIT 1",
+        channel,
+      ),
+      own = channel === 'walkin' || channel === 'video'
+    return {
+      channel,
+      name: channelNames[channel],
+      carrier: carriers[channel],
+      state: own ? 'own' : o.settings.practice ? 'practice' : (o.connected[channel] ?? 'off'),
+      came: (r?.came as number) ?? 0,
+      went,
+      lastIn: (r?.lastIn as number) ?? null,
+      lastOut: (r?.lastOut as number) ?? null,
+      failed: (r?.failed as number) ?? 0,
+      trouble: last && !last.sent_at && last.problem ? String(last.problem) : '',
+      cost:
+        channel === 'call'
+          ? ((r?.minutes as number) ?? 0) * price
+          : channel === 'whatsapp'
+            ? late * o.settings.lateWhatsApp + (went - late) * price
+            : went * price,
+    }
+  })
+  const seats = o.db.get(
+      "SELECT count(*) AS n FROM people WHERE role = 'counsellor' AND hidden = 0 AND left_at IS NULL",
+    )!.n as number,
+    cost = list.reduce((sum, w) => sum + w.cost, 0)
+  return {
+    list,
+    cost: Math.round(cost),
+    seats,
+    perSeat: seats ? Math.round(cost / seats) : 0,
+    prices: o.settings.prices,
+    letterbox: o.settings.practice ? null : { on: o.settings.outside, ...o.collected },
+  }
+}
