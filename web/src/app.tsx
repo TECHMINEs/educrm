@@ -83,13 +83,13 @@ export function App({ demo }: { demo?: DemoTools }) {
 
 /** Only with made-up students: change who you are, where you sit, or play the student. */
 function Practice({ demo, me, place, move, signIn, phone, setPhone }: { demo?: DemoTools; me: Me | null; place: string; move: (p: string) => void | Promise<void>; signIn: (id: number, p: string) => Promise<void>; phone: boolean; setPhone: (b: boolean) => void }) {
-  return <div className="practice">
+  return <header className="practice">
     <p><b>Practice office</b><span> {isDemo ? 'Runs in this browser tab. Made-up students.' : 'Made-up students.'}</span></p>
     <div className="choices" translate="no" role="group" aria-label="Who are you?">{([[5, 'Counsellor'], [2, 'Team lead'], [1, 'Manager']] as const).map(([id, name]) => <button key={id} translate="no" disabled={place !== 'office'} aria-pressed={me?.person.id === id} onClick={() => void act(() => signIn(id, 'practice'))}>{name}</button>)}</div>
     {demo && <label className="place">You are <select value={place} onChange={(e) => move(e.target.value)}><option value="office">at an office computer</option><option value="home">at home, same laptop</option><option value="phone">on your own phone, office Wi-Fi</option></select></label>}
     <TryThese ready={Boolean(me)} show={{ signIn: async (id) => { if (place !== 'office') await move('office'); if (me?.person.id !== id) await signIn(id, 'practice') }, go, phone: () => setPhone(true), home: demo ? () => move('home') : undefined }} />
     <button className={phone ? 'marigold on' : 'marigold'} disabled={!me} aria-pressed={phone} onClick={() => setPhone(!phone)}><Icon name="phone" />{phone ? 'Put the phone away' : 'Be the student'}</button>
-  </div>
+  </header>
 }
 
 function Door({ ranges, gate, why, signIn, registered, demo, place, back }: { ranges: string[]; gate: Gate; why: string; signIn: (id: number, p: string) => Promise<void>; registered: () => void; demo?: DemoTools; place: string; back: () => void }) {

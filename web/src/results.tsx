@@ -21,5 +21,5 @@ export function Results() {
 }
 function Days({ days }: { days: Data['daily'] }) {
   const [at, setAt] = useState<number | null>(null), max = Math.max(1, ...days.map((d) => d.arrived)), shown = at === null ? null : days[at]!
-  return <figure className="days" onMouseLeave={() => setAt(null)}><div role="list">{days.map((d, i) => <button key={d.at} role="listitem" aria-label={`${dateOf(d.at)}: ${some(d.arrived, 'student')}`} onMouseEnter={() => setAt(i)} onFocus={() => setAt(i)} onBlur={() => setAt(null)} className={i === at ? 'on' : ''}><i style={{ height: `${(d.arrived / max) * 100}%` }} /></button>)}</div><figcaption>{shown ? <><b>{shown.arrived}</b> on {dateOf(shown.at)}</> : <><span>{dateOf(days[0]!.at)}</span><span>most in a day: {max}</span><span>today</span></>}</figcaption></figure>
+  return <figure className="days" onMouseLeave={() => setAt(null)}><div>{days.map((d, i) => <button key={d.at} aria-label={`${dateOf(d.at)}: ${some(d.arrived, 'student')}`} onMouseEnter={() => setAt(i)} onFocus={() => setAt(i)} onBlur={() => setAt(null)} className={i === at ? 'on' : ''}><i style={{ height: `${(d.arrived / max) * 100}%` }} /></button>)}</div><figcaption>{shown ? <><b>{shown.arrived}</b> on {dateOf(shown.at)}</> : <><span>{dateOf(days[0]!.at)}</span><span>most in a day: {max}</span><span>today</span></>}</figcaption></figure>
 }

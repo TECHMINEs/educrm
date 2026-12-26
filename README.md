@@ -6,6 +6,10 @@ Built for TAWG Creatology's case in the NOVA '26 AI Hackathon, IIM Bangalore. Al
 
 **[Try it in your browser](https://techmines.github.io/educrm/)**: nothing to install, no login. Choose a role, then press *Be the student*, or open the *Break-in room* as manager.
 
+![The office, live](docs/pictures/office.png)
+
+Paper on a desk is a student who waits. Letters are locked in the letterbox and go up to a desk.
+
 ![One student, one timeline](docs/pictures/counsellor.png)
 
 | For the judges | |
@@ -13,7 +17,7 @@ Built for TAWG Creatology's case in the NOVA '26 AI Hackathon, IIM Bangalore. Al
 | Security note, one page | [docs/SECURITY-NOTE.md](docs/SECURITY-NOTE.md) · [PDF](docs/EduCRM-security-note.pdf) |
 | Cost per seat | [docs/COST.md](docs/COST.md) · [Excel](docs/EduCRM-cost-per-seat.xlsx) |
 | Architecture | [below](#how-it-is-built) |
-| Video, 2:20, with captions | [docs/EduCRM-video.mp4](docs/EduCRM-video.mp4) |
+| Video, 2:32, with captions | [docs/EduCRM-video.mp4](docs/EduCRM-video.mp4) |
 | Slides | [docs/EduCRM-slides.pptx](docs/EduCRM-slides.pptx) |
 | Load test | [docs/LOAD.md](docs/LOAD.md) |
 
@@ -42,6 +46,15 @@ Open http://localhost:4600 and type the code from the terminal to register your 
 3. Follow *First steps* on the first page: staff, courses and answers, the computers at the counters.
 4. Put up the letterbox on Cloudflare's free plan and connect your providers: [docs/SETTINGS.md](docs/SETTINGS.md).
 
+## What it does
+
+| For | |
+|---|---|
+| Counsellors | One queue, the longest wait on top. Suggested answers, documents with photos of marksheets, calls and video through the office number, planned steps, English or Hindi, `/` finds anything |
+| Team leads | Who is overloaded or away, one click to share out their students, a second pair of eyes for full numbers |
+| Managers | The office as a live picture, results, staff, settings, lists of leads, registered computers, the log, the break-in room, the privacy desk |
+| Students | A form and chat that lock every message in their own browser, STOP at any time, a parent's yes for those under 18 |
+
 ## How it is built
 
 ![Architecture](docs/architecture.svg)
@@ -55,12 +68,12 @@ Open http://localhost:4600 and type the code from the terminal to register your 
 | `web/` | The screens |
 | `demo/` | Runs the office inside a browser tab, for the public demo |
 
-**Where to start reading:** `enter()` in [core/office.ts](core/office.ts) is the gates, `receive()` is the gateway, and [core/words.ts](core/words.ts) holds the approved answers.
+**Where to start reading:** `enter()` in [core/office.ts](core/office.ts) is the gates, `receive()` is the gateway, and [core/words.ts](core/words.ts) holds the examples that the language reader learns from. To translate a screen, add to [web/src/lang/hindi.ts](web/src/lang/hindi.ts).
 
 ## What is not done
 
 - The WhatsApp, Exotel, MSG91 and email connections are written from the providers' documents and tested with made-up messages. No paid account has been connected.
 - Photos are shown, watermarked. Voice messages and PDFs are only noted in the timeline.
 - Video needs a relay (TURN) when both sides are behind strict networks. None is included.
-- The screens are in English. Suggested answers are in English and Hindi.
+- Counsellors and team leads work in English or Hindi. The manager's pages are in English.
 - Nobody outside has audited the security.

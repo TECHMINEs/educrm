@@ -101,7 +101,7 @@ function Timeline({ s, save, see }: { s: File; see: (photo: number) => void; sav
           {e.text && <p className="text"><Marked text={e.text} /></p>}
           {s.photos.filter((p) => p.eventId === e.id).map((p) => { const as = s.papers.find((k) => k.photo === p.id); return <button key={p.id} className="photo" onClick={() => see(p.id)}><Icon name="photo" />{as ? as.kind : 'Photo'}<span>{as ? 'In order' : 'Open and check'}</span></button> })}
           {found.map((f) => <p key={f.id} className="foundone"><Icon name="lock" size={16} />{f.kind === 'phone' ? 'A phone number' : 'An email address'} is in this message. Save it as <button className="link" onClick={() => save(f.id, 'student')}>the student’s</button> or <button className="link" onClick={() => save(f.id, 'parent')}>a parent’s</button>.</p>)}
-          {e.status === 'retry' && <p className="pending">Not delivered yet. It is tried again by itself.</p>}{e.status === 'failed' && <p className="problem">Not delivered, after several tries. {e.kind === 'call' ? 'Please call again.' : 'Please write on another channel.'}</p>}{e.direction === 'in' && e.extra.claims && <p className="pending">{`Somebody typed a contact of ${s.name.split(' ')[0]}. It may be someone else.`}</p>}</div>}
+          {e.status === 'retry' && <p className="pending">Not delivered yet. It is tried again by itself.</p>}{e.status === 'failed' && <p className="problem">Not delivered, after several tries. {e.kind === 'call' ? 'Please call again.' : 'Please write on another channel.'}</p>}{e.direction === 'in' && e.extra.claims && e.channel === 'webchat' && <p className="pending">{`Somebody typed a contact of ${s.name.split(' ')[0]}. It may be someone else.`}</p>}</div>}
     </li>
   })}</ol>
 }

@@ -12,7 +12,7 @@
 | Role | Counsellor, team lead, manager | Reaching another role's tools |
 | Own students | Checked for every student, with the same answer for "not yours" and "doesn't exist". Ten refusals in ten minutes sign the person out | Trying numbers one by one |
 
-**What people see.** Contacts are masked on the server, so the full number never reaches the screen. Numbers and emails are also hidden inside messages, in digits, words, Hindi and Hinglish. The same check stops a counsellor from sending a private number to a student. A full number needs a reason and a second person's yes, stays for one minute and is logged.
+**What people see.** Contacts are masked on the server, so the full number never reaches the screen. Numbers and emails are also hidden inside messages: digits, words, emoji, Hindi, Hinglish, or split over several messages. The same check stops a counsellor from sending a private number to a student. A full number needs a reason and a second person's yes, stays for one minute and is logged.
 
 **What can't be done.** No export exists for anyone. Lists show 25 names without contacts. In an hour, a counsellor can open 60 files and see 150 names; a lead or manager 120 files and 200 or 250 names. More raises an alarm.
 
