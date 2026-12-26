@@ -1,0 +1,22 @@
+import { useEffect, useState } from 'react'
+import { post } from './door.ts'
+import { Icon, Loading, act, useOffice } from './bits.tsx'
+
+type Answer = { key: string; name: string; english: string; hindi: string; changed: boolean }
+type Data = { college: string; network: string[]; courses: { name: string; fee: string }[]; lastDate: string; ownNumbers: string[]; answers: Answer[]; answersChecked: boolean; address: string }
+
+/** What a college changes without a programmer: its courses, its answers, its network. */
+export function SettingsPage() {
+  const { data, problem } = useOffice<Data>('/api/settings'), [f, set] = useState<Data | null>(null), [touched, setTouched] = useState(false), [answered, setAnswered] = useState(false)
+  useEffect(() => { if (data && !touched) set(data) }, [data, touched])
+  if (!f) return <Loading problem={problem} />
+  const put = (x: Partial<Data>) => { setTouched(true); set({ ...f, ...x }) }, course = (i: number, x: object) => put({ courses: f.courses.map((c, k) => (k === i ? { ...c, ...x } : c)) }), answer = (key: string, x: object) => { setAnswered(true); put({ answers: f.answers.map((a) => (a.key === key ? { ...a, ...x } : a)) }) }
+  const save = async () => { if (await act(() => post('/api/settings', { college: f.college, network: f.network, courses: f.courses, lastDate: f.lastDate, ownNumbers: f.ownNumbers, ...(answered || f.answersChecked ? { answers: Object.fromEntries(f.answers.map((a) => [a.key, { english: a.english, hindi: a.hindi }])) } : {}) }), 'Saved')) setTouched(false) }
+  return <div className="page settings"><header className="title"><h1>Settings</h1><p>Your college, in your own words.</p></header>
+    <section><h2>College</h2><label>Name<input value={f.college} onChange={(e) => put({ college: e.target.value })} /></label><label>Last date for applications<input value={f.lastDate} onChange={(e) => put({ lastDate: e.target.value })} /></label><label>The office’s own numbers and addresses, one in each line. Only these may be written to students<textarea rows={3} value={f.ownNumbers.join('\n')} onChange={(e) => put({ ownNumbers: e.target.value.split('\n') })} /></label></section>
+    <section><h2>Courses and fees</h2><ul className="courses">{f.courses.map((c, i) => <li key={i}><input aria-label="Course" value={c.name} onChange={(e) => course(i, { name: e.target.value })} /><input aria-label="Fee for a year" value={c.fee} onChange={(e) => course(i, { fee: e.target.value })} /><button className="plain square" aria-label={`Remove ${c.name}`} onClick={() => put({ courses: f.courses.filter((_, k) => k !== i) })}><Icon name="x" size={16} /></button></li>)}</ul><div><button className="small" onClick={() => put({ courses: [...f.courses, { name: '', fee: '₹' }] })}><Icon name="plus" size={16} />Course</button></div></section>
+    <section><h2>Suggested answers</h2>{!f.answersChecked && <div className="notice"><p><b>These are examples of a college that doesn’t exist.</b> Counsellors see no suggestions until you have made them your own and saved.</p></div>}<p className="hint">{'{name}, {course}, {fee} and {date} are filled in for each student.'}</p><ul className="answers">{f.answers.map((a) => <li key={a.key}><b>{a.name}</b><div><label>English<textarea rows={4} value={a.english} onChange={(e) => answer(a.key, { english: e.target.value })} /></label><label>Hindi<textarea rows={4} lang="hi" value={a.hindi} onChange={(e) => answer(a.key, { hindi: e.target.value })} /></label></div></li>)}</ul></section>
+    <section><h2>Office network</h2><p className="hint">Only computers with these addresses get in, and only if they are registered. You are at {f.address}.</p><label>Address ranges, one in each line<textarea rows={3} className="code" value={f.network.join('\n')} onChange={(e) => put({ network: e.target.value.split('\n') })} /></label></section>
+    {touched && <div className="savebar"><button className="main" onClick={() => void save()}>Save the changes</button><button onClick={() => { setTouched(false); set(data) }}>Take them back</button></div>}
+  </div>
+}

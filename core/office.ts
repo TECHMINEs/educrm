@@ -20,13 +20,13 @@ export class Refused extends Error {
 }
 export type Settings = {
   college: string; network: string[]; practice: boolean; outside: boolean; ownNumbers: string[]; opensPerHour: Record<Role, number>; namesPerHour: Record<Role, number>
-  sessionIdle: number; courses: { name: string; fee: string }[]; lastDate: string; prices: Record<Channel, number>
+  sessionIdle: number; courses: { name: string; fee: string }[]; lastDate: string; answers: Record<string, { english: string; hindi: string }>; answersChecked: boolean; prices: Record<Channel, number>
 }
 export const defaults: Settings = {
   college: 'Aravalli Institute, Gurgaon', network: ['127.0.0.1/32', '::1/128'], practice: false, outside: false, ownNumbers: ['+918047100100', 'admissions@aravalli.example'],
   opensPerHour: { counsellor: 60, lead: 120, manager: 120 }, namesPerHour: { counsellor: 150, lead: 200, manager: 250 }, sessionIdle: 10 * minute,
   courses: [{ name: 'BBA', fee: '₹1,85,000' }, { name: 'BCA', fee: '₹1,60,000' }, { name: 'B.Com', fee: '₹1,10,000' }, { name: 'B.Tech CSE', fee: '₹2,40,000' }, { name: 'MBA', fee: '₹3,90,000' }, { name: 'BA Design', fee: '₹2,10,000' }],
-  lastDate: '31 January', prices: { whatsapp: 0.115, call: 1, sms: 0.2, email: 0, webchat: 0, video: 0, walkin: 0 },
+  lastDate: '31 January', answers: {}, answersChecked: true, prices: { whatsapp: 0.115, call: 1, sms: 0.2, email: 0, webchat: 0, video: 0, walkin: 0 },
 }
 /** Channels that a counsellor can write on. */
 export const writable: Channel[] = ['whatsapp', 'sms', 'email', 'webchat']
@@ -65,6 +65,8 @@ export class Office {
     this.now = options.now ?? Date.now
     this.settings = { ...defaults, ...options.settings }
     prepare(this.db)
+    const kept = this.db.get("SELECT value FROM settings WHERE key = 'office'")
+    if (kept) Object.assign(this.settings, JSON.parse(kept.value))
     this.startedAt = this.now()
   }
 
@@ -152,6 +154,50 @@ export class Office {
     return { where: 's.owner_id = ?', values: [p.id] }
   }
 
+  // ─── What a manager can set ───────────────────────────────────────────────────────────────────
+
+  private keep(s: Partial<Settings>) {
+    Object.assign(this.settings, s)
+    const { college, network, courses, lastDate, ownNumbers, answers, answersChecked } = this.settings
+    this.db.run("INSERT INTO settings (key, value) VALUES ('office', ?) ON CONFLICT DO UPDATE SET value = excluded.value", JSON.stringify({ college, network, courses, lastDate, ownNumbers, answers, answersChecked }))
+  }
+  answers() { return topics.map((t) => ({ key: t.key, name: t.name, english: this.settings.answers[t.key]?.english ?? t.answer, hindi: this.settings.answers[t.key]?.hindi ?? t.hindi, changed: Boolean(this.settings.answers[t.key]) })) }
+  set(v: Visitor, b: any) {
+    const next: Partial<Settings> = {}, text = (x: unknown, n: number) => String(x ?? '').trim().slice(0, n)
+    if (b.college !== undefined) { next.college = text(b.college, 80); if (!next.college) throw new Refused(400, 'college', "Write the college's name.") }
+    if (b.network !== undefined) {
+      const list = (Array.isArray(b.network) ? b.network : []).map((x: unknown) => text(x, 60)).filter(Boolean) as string[]
+      for (const n of list) if (!validRange(n)) throw new Refused(400, 'network', `“${n}” is not an address range. It looks like 192.168.1.0/24.`)
+      if (list.some((n) => widthOf(n) < 16)) throw new Refused(400, 'network', 'This range is much larger than an office.')
+      if (!list.some((n) => inRange(v.address, n))) throw new Refused(400, 'network', `This would lock you out: your computer is ${v.address}.`)
+      next.network = list
+    }
+    if (b.courses !== undefined) next.courses = (Array.isArray(b.courses) ? b.courses : []).map((c: any) => ({ name: text(c?.name, 60), fee: text(c?.fee, 30) })).filter((c: { name: string }) => c.name).slice(0, 60)
+    if (b.lastDate !== undefined) next.lastDate = text(b.lastDate, 40)
+    if (b.ownNumbers !== undefined) next.ownNumbers = (Array.isArray(b.ownNumbers) ? b.ownNumbers : []).map((x: unknown) => cleanPhone(text(x, 40)) ?? cleanEmail(text(x, 100))).filter(Boolean).slice(0, 20) as string[]
+    if (b.answers !== undefined) {
+      next.answers = {}
+      next.answersChecked = true
+      for (const t of topics) { const a = b.answers?.[t.key]; if (a && (text(a.english, 1500) !== t.answer || text(a.hindi, 1500) !== t.hindi)) next.answers[t.key] = { english: text(a.english, 1500) || t.answer, hindi: text(a.hindi, 1500) || t.hindi } }
+      for (const a of Object.values(next.answers)) if (findContacts(`${a.english} ${a.hindi}`, true).some((f) => ![...this.settings.ownNumbers, ...(next.ownNumbers ?? [])].includes(f.value))) throw new Refused(400, 'answers', "An answer has a number or address in it that is not the office's own.")
+    }
+    this.keep(next)
+    this.log.write(this.now(), who(v), 'changed settings', Object.keys(next).join(', '))
+  }
+  /** The first start: nobody is known yet, so the code from the server's own window stands for the manager. */
+  setUp(address: string, b: { college: string; name: string; password: string; network: string }) {
+    if (this.db.get('SELECT 1 FROM people LIMIT 1')) throw new Refused(403, 'done', 'This office is set up already.')
+    if (!String(b.name ?? '').trim()) throw new Refused(400, 'name', 'Write your name.')
+    if (String(b.password ?? '').length < 10) throw new Refused(400, 'password', 'Take ten characters or more.')
+    if (!validRange(String(b.network)) || widthOf(String(b.network)) < 16) throw new Refused(400, 'network', 'This is not the range of an office. It looks like 192.168.1.0/24.')
+    this.addPerson({ name: String(b.name).trim().slice(0, 60), role: 'manager', password: b.password })
+    // The server itself always gets in, so that a wrong range can be put right there.
+    this.keep({ college: String(b.college ?? '').trim().slice(0, 80) || 'Our college', network: ['127.0.0.1/32', '::1/128', b.network],
+      // The examples in this program belong to a college that doesn't exist. No student may get them.
+      courses: [], ownNumbers: [], lastDate: '', answersChecked: false })
+    this.log.write(this.now(), { address }, 'office set up', b.network)
+  }
+
   // ─── Computers and people ─────────────────────────────────────────────────────────────────────
 
   makeDeviceCode(name: string, by: Who | null) {
@@ -161,7 +207,7 @@ export class Office {
     this.log.write(this.now(), by ?? {}, 'computer code made', name)
     return `${code.slice(0, 4)}-${code.slice(4)}`
   }
-  register(address: string, code: string, publicKey: string, proof: string) {
+  register(address: string, code: string, publicKey: string, proof: string, also: () => void = () => {}) {
     const now = this.now()
     if (!this.onOfficeNetwork(address)) { this.log.write(now, { address }, 'refused', 'Not on the office network'); throw new Refused(403, 'network', 'EduCRM opens only on the office network.') }
     const wrong = this.db.get("SELECT count(*) AS n FROM log WHERE action = 'refused' AND detail = 'Wrong computer code' AND address = ? AND at > ?", address, now - 10 * minute)!.n
@@ -170,6 +216,7 @@ export class Office {
     const row = this.db.get('SELECT * FROM device_codes WHERE print = ? AND used_at IS NULL AND expires_at > ?', print, now)
     if (!row || !signatureFits(`register\n${code}`, proof, publicKey)) { this.log.write(now, { address }, 'refused', 'Wrong computer code'); throw new Refused(403, 'code', 'This code is wrong or too old. Ask the manager for a new one.') }
     return together(this.db, () => {
+      also()
       this.db.run('UPDATE device_codes SET used_at = ? WHERE print = ?', now, print)
       this.db.run('INSERT INTO devices (name, public_key, added_by, added_at, seen_at) VALUES (?,?,?,?,?)', row.name, publicKey, row.made_by, now, now)
       const id = this.db.get('SELECT max(id) AS id FROM devices')!.id as number
@@ -476,7 +523,7 @@ export class Office {
   }
   private suggest(s: any, events: { direction: string; text: string; kind: string; extra: any }[]) {
     const last = events.filter((e) => e.direction !== 'office').at(-1) as { direction: string; text: string; kind: string; extra: any } | undefined
-    if (!last || last.direction !== 'in' || !last.text || !['message', 'form'].includes(last.kind) || s.stage === 'Closed') return []
+    if (!last || last.direction !== 'in' || !last.text || !['message', 'form'].includes(last.kind) || s.stage === 'Closed' || !this.settings.answersChecked) return []
     const course = this.settings.courses.find((c) => c.name === s.course)
     const hindi = s.language === 'Hindi' || /\p{Script=Devanagari}/u.test(last.text)
     const first = this.name(s).split(' ')[0]!
@@ -485,7 +532,7 @@ export class Office {
       if (last.extra.parent && topic === 'no') return null
       if ((topic === 'fees' || topic === 'eligibility' || topic === 'deadline') && !course) return null
       const fill = (x: string) => x.replaceAll('{name}', first.startsWith('New') ? '' : first).replaceAll('{course}', s.course || (hindi ? 'कोर्स' : 'the course')).replaceAll('{fee}', course?.fee ?? '').replaceAll('{date}', this.settings.lastDate).replace('Hi ,', 'Hi,').replace('नमस्ते ,', 'नमस्ते,')
-      return { topic, name: t.name, sure: Math.round(sure * 100), text: fill(hindi ? t.hindi : t.answer) }
+      return { topic, name: t.name, sure: Math.round(sure * 100), text: fill(this.settings.answers[topic]?.[hindi ? 'hindi' : 'english'] ?? (hindi ? t.hindi : t.answer)) }
     }).filter((x) => x !== null)
   }
   private contactValue(studentId: number, kind: string, whose = 'student') {
@@ -766,6 +813,8 @@ function toBits(address: string): string | null {
   const full = tail === undefined ? a : [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill('0'), ...b]
   return full.length === 8 && full.every((x) => /^[0-9a-f]{1,4}$/i.test(x)) ? '6' + full.map((x) => parseInt(x, 16).toString(2).padStart(16, '0')).join('') : null
 }
+export const validRange = (range: string) => { const [base = '', size] = range.split('/'), b = toBits(base); return Boolean(b && size !== undefined && /^\d+$/.test(size) && Number(size) <= b.length - 1) }
+const widthOf = (range: string) => { const [base = '', size] = range.split('/'); return base.includes(':') ? Number(size) - 32 : Number(size) }
 export function inRange(address: string, range: string): boolean {
   const [base, size] = range.split('/') as [string, string | undefined]
   const a = toBits(address), b = toBits(base)

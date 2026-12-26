@@ -56,9 +56,9 @@ test('gate 5: own students only, with the same answer for a student that does no
   for (const act of ['send', 'call', 'note', 'stage', 'next', 'number', 'privacy']) assert.notEqual((await a.ask('POST', `/api/students/${other}/${act}`, { text: 'x', channel: 'whatsapp', stage: 'Offer', kind: 'copy', contact: 1, reason: 'because' })).status, 200, act)
   assert.equal((await a.ask('GET', '/api/me')).status, 200)
 })
-test('every way in without a sign-in is closed, except three that name nobody', async () => {
+test('every way in without a sign-in is closed, except those that name nobody', async () => {
   const w = await office(), c = new Computer(w).register()
-  for (const r of w.app.routes.filter((r) => r.path.startsWith('/api/') && !['/api/hello', '/api/register', '/api/people', '/api/login', '/api/*'].includes(r.path))) {
+  for (const r of w.app.routes.filter((r) => r.path.startsWith('/api/') && !['/api/hello', '/api/register', '/api/setup', '/api/people', '/api/login', '/api/*'].includes(r.path))) {
     const path = r.path.replace(':id', '1001')
     assert.equal((await c.ask(r.method, path, r.method === 'GET' ? undefined : {})).status, 401, `${r.method} ${path}`)
     assert.equal((await c.ask(r.method, path, r.method === 'GET' ? undefined : {}, { headers: {} })).status, 403, `${r.method} ${path} unsigned`)

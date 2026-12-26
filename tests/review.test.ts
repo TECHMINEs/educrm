@@ -109,3 +109,16 @@ test('a list comes in once, says where from, keeps to what the students agreed, 
   assert.deepEqual(o.bringIn(manager, 'School fair', ['whatsapp'], rows), { added: 2, known: 1, unusable: ['No number'] }); assert.equal(o.bringIn(manager, 'School fair', ['whatsapp'], rows).added, 0); assert.equal(o.open(asha, id).name, 'Riya S')
   const t = o.open(manager, id + 1); assert.equal(t.source, 'School fair'); assert.equal(t.ways.find((w) => w.channel === 'whatsapp')!.ok, true); assert.equal(t.ways.find((w) => w.channel === 'sms')!.ok, false); assert.ok(t.waitingSince)
 })
+test('a new office is set up once, on the server itself, with the code from its window', async () => {
+  const w = makeOffice({ network: ['127.0.0.1/32'] }), c = new Computer(w, '127.0.0.1'), { p256 } = await import('@noble/curves/nist.js'), { bytes, toB64 } = await import('../core/crypto.ts')
+  const code = w.office.makeDeviceCode('Server', null), b = { college: 'New College', name: 'Meera', password: 'ten letters or more', network: '192.168.7.0/24', code, publicKey: toB64(p256.getPublicKey(c.key, false)), proof: toB64(p256.sign(bytes(`register\n${code}`), c.key, { prehash: true })) }
+  const ask = (body: object, address = '127.0.0.1') => c.ask('POST', '/api/setup', body, { headers: {}, address })
+  assert.equal((await ask(b, '192.168.7.4')).status, 403); assert.equal((await ask({ ...b, code: 'WRONG-ONE' })).status, 403); assert.equal((await ask({ ...b, password: 'short' })).status, 400); assert.equal((await ask({ ...b, network: '0.0.0.0/0' })).status, 400)
+  const d = await ask(b); assert.equal(d.status, 200); c.id = d.data.id; assert.equal((await ask(b)).status, 403)
+  assert.equal((await c.ask('POST', '/api/login', { person: 1, password: 'ten letters or more' })).status, 200); assert.equal((await c.ask('GET', '/api/me')).data.college, 'New College'); assert.ok(w.office.onOfficeNetwork('192.168.7.9')); assert.ok(!w.office.onOfficeNetwork('192.168.8.9'))
+  assert.equal((await c.ask('POST', '/api/settings', { network: ['10.0.0.0/24'] })).status, 400); assert.equal((await c.ask('POST', '/api/settings', { answers: { fees: { english: 'Call 98999 12345', hindi: '' } } })).status, 400)
+  const early = w.office.receive({ channel: 'sms', kind: 'message', from: { phone: '9810012344' }, text: 'hostel fees?' }).studentId; assert.equal((await c.ask('GET', `/api/students/${early}`)).data.suggestions.length, 0); assert.deepEqual((await c.ask('GET', '/api/settings')).data.courses, [])
+  assert.equal((await c.ask('POST', '/api/settings', { courses: [{ name: 'BSc', fee: '₹90,000' }], answers: { fees: { english: 'Hello {name}, {course} is {fee}.', hindi: '' } } })).status, 200)
+  const id = w.office.receive({ channel: 'sms', kind: 'message', from: { phone: '9810012345' }, text: 'what is the fee', about: { name: 'Riya S', course: 'BSc' } }).studentId
+  assert.equal((await c.ask('GET', `/api/students/${id}`)).data.suggestions[0].text, 'Hello Riya, BSc is ₹90,000.')
+})

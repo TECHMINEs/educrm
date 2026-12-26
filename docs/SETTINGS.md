@@ -1,19 +1,14 @@
 # Settings
 
-`data/office/settings.json`. Leave out what you don't use. The file holds secrets, so it stays on the office computer and is not in Git.
+The manager sets the college, courses, answers, network and the office's own numbers on the page *Settings*. Only what connects the office with the outside stands in a file, because it holds secrets: `data/office/settings.json`. It stays on the office computer and is not in Git. Leave out what you don't use, and start the server again after a change.
 
 ```json
 {
   "port": 4443,
   "letterbox": "https://educrm-letterbox.example.workers.dev",
   "settings": {
-    "college": "Your college",
-    "network": ["192.168.1.0/24"],
-    "ownNumbers": ["+918047100100", "admissions@yourcollege.example"],
     "opensPerHour": { "counsellor": 60, "lead": 120, "manager": 120 },
-    "namesPerHour": { "counsellor": 150, "lead": 200, "manager": 250 },
-    "lastDate": "31 January",
-    "courses": [{ "name": "BBA", "fee": "₹1,85,000" }]
+    "namesPerHour": { "counsellor": 150, "lead": 200, "manager": 250 }
   },
   "channels": {
     "whatsapp": { "token": "", "phoneId": "", "appSecret": "", "template": "follow_up", "language": "en" },
@@ -25,8 +20,6 @@
 }
 ```
 
-- `network`: the addresses of your office. Nothing else gets in, not even to the sign-in page.
-- `ownNumbers`: the only numbers and addresses that counsellors may write to students.
 - `desks`: which phone rings for which registered computer. The number after `desk-` is the computer's number under Security.
 - `EDUCRM_KEY`: where the office key lies. Put it on another drive than the data.
 

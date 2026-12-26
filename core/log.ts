@@ -28,8 +28,16 @@ export class Log {
     return h ? h.entries === entries && h.seal === seal && h.mac === this.keys.seal('head', `${entries}:${seal}`) : entries === 0
   }
 
-  check(): { ok: boolean; entries: number; brokenAt?: number; seal: string } {
-    let prev = 'start', expected = 1, entries = 0, from = 0
+  private known = { id: 0, seal: 'start', full: 0 }
+  /** For pages that ask often: everything every ten minutes, and only what is new in between. */
+  quickCheck(now: number): ReturnType<Log['check']> {
+    const k = this.known, entry = k.id ? this.db.get<Entry>('SELECT seal FROM log WHERE id = ?', k.id) : undefined
+    const r = now - k.full > 600_000 || entry?.seal !== k.seal ? this.check() : this.check(k.id, k.seal)
+    if (r.ok) this.known = { id: r.entries, seal: r.seal, full: now - k.full > 600_000 ? now : k.full }
+    return r
+  }
+  check(after = 0, seal = 'start'): { ok: boolean; entries: number; brokenAt?: number; seal: string } {
+    let prev = seal, expected = after + 1, entries = after, from = after
     for (;;) {
       const part = this.db.all<Entry>('SELECT * FROM log WHERE id > ? ORDER BY id LIMIT 2000', from)
       if (!part.length) return this.head(entries, prev === 'start' ? '' : prev) ? { ok: true, entries, seal: prev } : { ok: false, entries, brokenAt: entries + 1, seal: prev }

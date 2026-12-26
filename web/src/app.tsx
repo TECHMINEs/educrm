@@ -9,6 +9,7 @@ import { TryThese, did } from './try.tsx'
 import { Floor } from './floor.tsx'
 import { Results } from './results.tsx'
 import { Staff } from './staff.tsx'
+import { SettingsPage } from './settings.tsx'
 import { Security } from './security.tsx'
 import { BreakIn } from './breakin.tsx'
 import { Privacy } from './privacy.tsx'
@@ -19,7 +20,7 @@ import { keptLang, setLang, useLang } from './lang/lang.ts'
 import type { DemoTools } from '../../demo/office.ts'
 
 export type Me = { person: { id: number; name: string; role: 'counsellor' | 'lead' | 'manager'; team_id: number | null }; team: string | null; device: string; college: string; courses: string[]; stages: string[]; closedReasons: string[]; practice: boolean; outside: boolean; lock: number }
-type Gate = 'loading' | 'outside' | 'register' | 'signin' | 'in' | 'gone'
+type Gate = 'loading' | 'setup' | 'outside' | 'register' | 'signin' | 'in' | 'gone'
 export const roleName = { counsellor: 'Counsellor', lead: 'Team lead', manager: 'Manager' }
 
 const pages = {
@@ -30,6 +31,7 @@ const pages = {
   students: { name: 'Students', icon: 'students', roles: ['counsellor', 'lead', 'manager'], view: Students },
   results: { name: 'Results', icon: 'results', roles: ['manager'], view: Results },
   staff: { name: 'Staff', icon: 'staff', roles: ['manager'], view: Staff },
+  settings: { name: 'Settings', icon: 'settings', roles: ['manager'], view: SettingsPage },
   security: { name: 'Security', icon: 'lock', roles: ['manager'], view: Security },
   breakin: { name: 'Break-in room', icon: 'breakin', roles: ['manager'], view: BreakIn },
   privacy: { name: 'Privacy desk', icon: 'privacy', roles: ['manager'], view: Privacy },
@@ -46,13 +48,14 @@ export function useRoute() {
 export const go = (path: string) => { location.hash = `#/${path}` }
 
 export function App({ demo }: { demo?: DemoTools }) {
-  const [gate, setGate] = useState<Gate>('loading'), [me, setMe] = useState<Me | null>(null), [why, setWhy] = useState(''), [phone, setPhone] = useState(false), [place, setPlace] = useState('office')
+  const [gate, setGate] = useState<Gate>('loading'), [me, setMe] = useState<Me | null>(null), [why, setWhy] = useState(''), [phone, setPhone] = useState(false), [place, setPlace] = useState('office'), [ranges, setRanges] = useState<string[]>([])
   const enter = async () => {
     try {
       const hello = await get('/api/hello')
       if (!hello.inside) return setGate('outside')
+      if (hello.fresh) { setRanges(hello.ranges); return setGate('setup') }
       if (!thisDevice()) return setGate('register')
-      setMe(await get<Me>('/api/me')); setGate('in')
+      const m = await get<Me>('/api/me'); setMe(m); setGate('in'); if (hello.fresh || !location.hash) go(first[m.person.role])
     } catch (e: any) { if (e.status === undefined || e.code === 'broken') setGate('gone') }
   }
   useEffect(() => {
@@ -71,7 +74,7 @@ export function App({ demo }: { demo?: DemoTools }) {
   return <>
     {(isDemo || me?.practice) && <Practice demo={demo} me={me} place={place} move={move} signIn={signIn} phone={phone} setPhone={setPhone} />}
     <div className={`below ${phone ? 'withphone' : ''}`}>
-      {gate === 'in' && me ? <Shell key={me.person.id} me={me} signOut={signOut} /> : <Door gate={gate} why={why} signIn={signIn} registered={enter} demo={demo} place={place} back={() => move('office')} />}
+      {gate === 'in' && me ? <Shell key={me.person.id} me={me} signOut={signOut} /> : <Door ranges={ranges} gate={gate} why={why} signIn={signIn} registered={enter} demo={demo} place={place} back={() => move('office')} />}
       {phone && me && <Phone me={me} close={() => setPhone(false)} />}
     </div>
     <Tells />
@@ -89,12 +92,13 @@ function Practice({ demo, me, place, move, signIn, phone, setPhone }: { demo?: D
   </div>
 }
 
-function Door({ gate, why, signIn, registered, demo, place, back }: { gate: Gate; why: string; signIn: (id: number, p: string) => Promise<void>; registered: () => void; demo?: DemoTools; place: string; back: () => void }) {
+function Door({ ranges, gate, why, signIn, registered, demo, place, back }: { ranges: string[]; gate: Gate; why: string; signIn: (id: number, p: string) => Promise<void>; registered: () => void; demo?: DemoTools; place: string; back: () => void }) {
   if (gate === 'loading') return <main className="door"><div className="doorcard"><Mark /><p>Opening the office…</p></div></main>
   return <main className="door"><section className="front"><h2>The CRM that never leaves the office</h2><QuietOffice /><p>Every message is locked into a letterbox. The office collects it and gives it to one counsellor. Nothing on the internet can open a student’s file.</p></section><div className="doorcard">
     <Mark />
     {gate === 'gone' && <><h1>The office server doesn’t answer</h1><p>Check that this computer is on the office network. If others have the same problem, the server may be off.</p><button className="main" onClick={() => location.reload()}>Try again</button></>}
     {gate === 'outside' && <><Stamp>Outside the office</Stamp><h1>EduCRM opens only at the office</h1><p>This is not the office network, so nothing was loaded: no names, no lists, no sign-in form. The try was written down.</p>{demo && <button className="main" onClick={back}>Go back to the office</button>}</>}
+    {gate === 'setup' && <SetUp ranges={ranges} done={registered} />}
     {gate === 'register' && <Register why={why} registered={registered} demo={demo && place !== 'office' ? back : undefined} />}
     {gate === 'signin' && <SignIn why={why} signIn={signIn} />}
   </div></main>
@@ -102,6 +106,13 @@ function Door({ gate, why, signIn, registered, demo, place, back }: { gate: Gate
 const Mark = () => <p className="mark"><img src="./icon.svg" alt="" width="34" height="34" />EduCRM</p>
 export const Stamp = ({ children }: { children: string }) => <p className="stamp">{children}</p>
 
+/** The very first page of a real office. */
+function SetUp({ ranges, done }: { ranges: string[]; done: () => void }) {
+  const [f, set] = useState({ college: '', name: '', password: '', network: ranges[0] ?? '192.168.1.0/24', code: '' }), [problem, setProblem] = useState(''), put = (x: Partial<typeof f>) => set((o) => ({ ...o, ...x }))
+  const submit = async (e: FormEvent) => { e.preventDefault(); try { const { code, ...rest } = f; await registerDevice(code.trim().toUpperCase(), rest); const { people } = await get('/api/people'); await post('/api/login', { person: people[0].id, password: f.password }); done() } catch (x) { setProblem((x as Error).message) } }
+  return <><h1>Set up your office</h1><p>This takes a minute. Everything stays on this computer.</p><form onSubmit={submit}><label>Your college<input required value={f.college} onChange={(e) => put({ college: e.target.value })} /></label><label>Your name. You are the first manager<input required autoComplete="name" value={f.name} onChange={(e) => put({ name: e.target.value })} /></label><label>A password, ten characters or more<input required minLength={10} type="password" autoComplete="new-password" value={f.password} onChange={(e) => put({ password: e.target.value })} /></label>
+    <label>The office network. Only computers in it get in<input required list="ranges" value={f.network} onChange={(e) => put({ network: e.target.value })} /><datalist id="ranges">{ranges.map((r) => <option key={r} value={r} />)}</datalist></label><label>The code from the server’s window<input required className="code" value={f.code} onChange={(e) => put({ code: e.target.value })} placeholder="ABCD-2345" autoComplete="off" /></label>{problem && <p className="problem">{problem}</p>}<button className="main">Open the office</button></form></>
+}
 function Register({ why, registered, demo }: { why: string; registered: () => void; demo?: () => void }) {
   const [code, setCode] = useState(''), [problem, setProblem] = useState('')
   const submit = async (e: FormEvent) => { e.preventDefault(); try { await registerDevice(code.trim().toUpperCase()); registered() } catch (x) { setProblem((x as Error).message) } }

@@ -31,18 +31,16 @@ Open http://localhost:4600 and type the code from the terminal to register your 
 
 | Command | What it does |
 |---|---|
-| `npm test` | 53 tests: the gates, the gateway, hiding, the letterbox, the reader |
+| `npm test` | 56 tests: the gates, the gateway, hiding, the letterbox, the reader |
 | `npm run load -- 200 40` | 200 counsellors at work for 40 seconds |
 | `npm run whole-way` | Student's form, letterbox, office, answer and video, in two real browsers (needs Chrome) |
 
 ## Use it in a real office
 
-1. On the computer that stays on: `EDUCRM_PASSWORD="ten characters or more" npm start -- --manager "Your name"`. Stop it once it runs.
-2. Under *Staff*, make the teams and add people. Under *Security*, make a code for each computer.
-3. Copy the office key it names to a safe place. Without it, no backup can be opened.
-4. Write `data/office/settings.json`. Every setting is in [docs/SETTINGS.md](docs/SETTINGS.md).
-5. Start again with `npm start`, open the address it shows, and register the first computer with the code from the terminal.
-6. Put the letterbox on Cloudflare's free plan: [docs/SETTINGS.md](docs/SETTINGS.md#the-letterbox).
+1. On the computer that stays on: `npm start`. Open the address it shows, https://localhost:4443, and fill in the page. It asks for your college, your name, a password and the office network.
+2. Copy the office key that the window names to a safe place. Without it, no backup can be opened.
+3. Follow *First steps* on the first page: staff, courses and answers, the computers at the counters.
+4. Put up the letterbox on Cloudflare's free plan and connect your providers: [docs/SETTINGS.md](docs/SETTINGS.md).
 
 ## How it is built
 

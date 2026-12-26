@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { go, type Me } from './app.tsx'
 import { get } from './door.ts'
-import { Loading, channelName, clockTime, count, some } from './bits.tsx'
+import { Icon, Loading, channelName, clockTime, count, some } from './bits.tsx'
 import { Building, spot, type Desk } from './building.tsx'
 import type { Channel } from '../../core/types.ts'
 
-type Data = { teams: { id: number; name: string; mine: boolean; desks: Desk[] }[]; last: number; news: { id: number; channel: Channel; out: boolean; ref: string; owner: number | null; why: string; hidden: boolean }[]; channels: Record<string, number>; refused: number; lastRefused: { id: number; at: number; detail: string } | null; entries: number; computers: number }
+type Data = { teams: { id: number; name: string; mine: boolean; desks: Desk[] }[]; last: number; news: { id: number; channel: Channel; out: boolean; ref: string; owner: number | null; why: string; hidden: boolean }[]; channels: Record<string, number>; refused: number; lastRefused: { id: number; at: number; detail: string } | null; entries: number; computers: number; setup: { staff: boolean; answers: boolean; computers: boolean; letterbox: boolean } | null }
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** The whole office in one picture, with real data. Paper on a desk is a student who waits. */
@@ -35,6 +35,7 @@ export function Floor({ me }: { me: Me }) {
   if (!d) return <Loading problem={problem} />
   const desks = d.teams.flatMap((t) => t.desks), pick = chosen && desks.find((x) => x.id === chosen.id), waiting = desks.reduce((n, x) => n + x.waiting, 0), late = desks.reduce((n, x) => n + x.late, 0)
   return <div className="page floorpage"><header className="title"><h1>{waiting ? `${some(waiting, 'student')} waiting` : 'Nobody is waiting'}</h1><p>{`${late ? `${count(late)} of them for more than an hour. ` : ''}Each sheet of paper on a desk is one student.`}</p></header>
+    {d.setup && Object.values(d.setup).includes(false) && <section className="firststeps"><h2>First steps</h2><ol>{([['staff', 'Make a team and add your counsellors', 'staff'], ['answers', 'Write your courses, fees and answers', 'settings'], ['computers', 'Register the computers at the counters', 'security'], ['letterbox', 'Put up the letterbox, so that messages arrive. See docs/SETTINGS.md', '']] as const).map(([k, text, to]) => <li key={k} className={d.setup![k] ? 'done' : ''}>{d.setup![k] ? <Icon name="check" /> : <i />}<p>{text}</p>{!d.setup![k] && to && <button className="small" onClick={() => go(to)}>Do it now</button>}</li>)}</ol></section>}
     <div className="scene"><Building teams={d.teams} channels={d.channels} refused={d.refused} entries={d.entries} computers={d.computers} manager={me.person.role === 'manager'} chosen={pick?.id} choose={setChosen} go={go} air={air} /></div>
     <div className="under"><p className="news" aria-live="off">{line ?? 'Letters arrive on the left, are locked in the letterbox, and go up to a desk.'}</p>
       {pick ? <p className="who3"><b>{pick.name}</b> {pick.present ? `has ${some(pick.waiting, 'student')} waiting and ${pick.open} of ${pick.capacity} in all. Speaks ${pick.languages.join(', ')}.` : `is away. ${some(pick.waiting, 'student')} ${pick.waiting === 1 ? 'waits' : 'wait'} on the desk.`} <button className="small" onClick={() => go('team')}>Open the team</button></p> : d.lastRefused && <p className="who3"><b className="stopword">{some(d.refused, 'time')} turned away today.</b> Last at {clockTime(d.lastRefused.at)}: {d.lastRefused.detail}.</p>}</div>

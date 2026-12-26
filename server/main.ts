@@ -15,7 +15,7 @@ import { openDb } from './sqlite.ts'
 
 /**
  * The office server: one program on one computer in the office.
- *   npm start                 the office, over https, for the office network
+ *   npm start                 the office, over https, for the office network. The first time, it helps to set itself up
  *   npm run practice          made-up students, on this computer only
  */
 const has = (flag: string) => process.argv.includes(flag)
@@ -41,11 +41,6 @@ const clock = { at: 0 }
 const office = new Office({ db, key, now: () => clock.at || Date.now(), settings: { practice, outside: Boolean(file.letterbox), ...file.settings, ...(practice && !file.settings?.network ? { network: ['127.0.0.1/32', '::1/128'] } : {}) } })
 const empty = !db.get('SELECT 1 FROM people LIMIT 1')
 if (empty && practice) { clock.at = Date.now(); seed(office, clock, Number(after('--students') ?? 420)); clock.at = 0 }
-if (empty && !practice) {
-  const name = after('--manager'), password = process.env.EDUCRM_PASSWORD
-  if (!name || !password || password.length < 10) { console.log('First start: EDUCRM_PASSWORD="ten characters or more" npm start -- --manager "Your name"'); process.exit(1) }
-  office.addPerson({ name, role: 'manager', password })
-}
 if (has('--seed-only')) { console.log(`Made-up students: ${db.get('SELECT count(*) AS n FROM students')!.n}, in ${folder}`); process.exit() }
 
 const post = new Post(office, file.channels ?? {}, file.letterbox ?? '', letters, practice)
@@ -66,6 +61,8 @@ const safe: Record<string, string> = {
   'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; manifest-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
   'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY', 'cross-origin-opener-policy': 'same-origin', 'cross-origin-resource-policy': 'same-origin', 'permissions-policy': 'camera=(self), microphone=(self), geolocation=(), clipboard-read=()',
 }
+/** The networks that this computer is in, to choose from at the first start. */
+const ranges = Object.values(networkInterfaces()).flat().filter((a) => a && !a.internal && a.family === 'IPv4' && a.cidr).map((a) => { const [ip, size] = a!.cidr!.split('/') as [string, string], keep = Number(size); const n = ip.split('.').reduce((x, y) => x * 256 + Number(y), 0), base = Math.floor(n / 2 ** (32 - keep)) * 2 ** (32 - keep); return `${[24, 16, 8, 0].map((s) => Math.floor(base / 2 ** s) % 256).join('.')}/${size}` })
 const secure = !practice
 const cookieName = secure ? '__Host-educrm' : 'educrm'
 /** Counts while reading, because the length that a sender announces can be left out or wrong. */
@@ -96,7 +93,7 @@ async function answer(request: Request, bindings: any): Promise<Response> {
     if (body === null) return new Response('Too long', { status: 413, headers })
     const session = request.headers.get('cookie')?.split(/;\s*/).find((c) => c.startsWith(`${cookieName}=`))?.slice(cookieName.length + 1)
     let cookie: string | undefined
-    const res = await app.fetch(new Request(url, { method: request.method, headers: request.headers, ...(body ? { body } : {}) }), { address, session, setSession: (t) => { cookie = `${cookieName}=${t ?? ''}; Path=/; HttpOnly; SameSite=Strict${secure ? '; Secure' : ''}; Max-Age=${t ? 43200 : 0}` } })
+    const res = await app.fetch(new Request(url, { method: request.method, headers: request.headers, ...(body ? { body } : {}) }), { address, session, ranges, setSession: (t) => { cookie = `${cookieName}=${t ?? ''}; Path=/; HttpOnly; SameSite=Strict${secure ? '; Secure' : ''}; Max-Age=${t ? 43200 : 0}` } })
     for (const [k, v] of res.headers) headers.set(k, v)
     if (cookie) headers.append('set-cookie', cookie)
     return new Response(res.body, { status: res.status, headers })
@@ -126,6 +123,7 @@ else {
     console.log(`\n  EduCRM is open for ${office.settings.network.join(', ')}`)
     for (const a of ['localhost', ...addresses]) console.log(`    https://${a}:${port}`)
     if (made) console.log(`  The office key is new: ${keyPath}\n  Copy it to a safe place now. Without it, no backup can be opened.`)
-    if (!db.get('SELECT 1 FROM devices WHERE hidden = 0 AND blocked_at IS NULL')) console.log(`  Register the first computer with: ${office.makeDeviceCode("Manager's computer", null)} (ten minutes)`)
+    if (!db.get('SELECT 1 FROM people LIMIT 1')) console.log(`\n  Set the office up now, on this computer: https://localhost:${port}\n  The browser warns once, because this office makes its own certificate.\n  Code: ${office.makeDeviceCode('Server', null)} (ten minutes; start again for a new one)`)
+    else if (!db.get('SELECT 1 FROM devices WHERE hidden = 0 AND blocked_at IS NULL')) console.log(`  Register the first computer with: ${office.makeDeviceCode("Manager's computer", null)} (ten minutes)`)
   })
 }

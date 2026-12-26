@@ -8,7 +8,7 @@ import { attacks, runAttack } from './attacks.ts'
 import { closedReasons, stages, channelNames, type Channel, type Envelope } from './types.ts'
 
 /** What the server knows about a request from outside HTTP. It never trusts a forwarded address. */
-export type Env = { address: string; session?: string; setSession: (token: string | null) => void }
+export type Env = { address: string; session?: string; setSession: (token: string | null) => void; ranges?: string[] }
 type Vars = { visitor: Visitor; body: any }
 
 export function makeApp(o: Office) {
@@ -22,7 +22,9 @@ export function makeApp(o: Office) {
   app.use('*', async (c, next) => { await next(); c.header('Cache-Control', 'no-store') })
 
   /** The only questions an unknown computer may ask. The answers name nobody. */
-  app.get('/api/hello', (c) => c.json({ inside: o.onOfficeNetwork(c.env.address), college: o.settings.college }))
+  app.get('/api/hello', (c) => c.json({ inside: o.onOfficeNetwork(c.env.address), college: o.settings.college, ...(o.db.get('SELECT 1 FROM people LIMIT 1') ? {} : { fresh: true, ranges: c.env.ranges ?? [] }) }))
+  /** Works once, before anybody is known, and only together with the code that stands in the server's own window. */
+  app.post('/api/setup', async (c) => { const b = await c.req.json(); if (!o.onOfficeNetwork(c.env.address)) throw new Refused(403, 'network', 'Do this on the server itself.'); if (o.db.get('SELECT 1 FROM people LIMIT 1')) throw new Refused(403, 'done', 'This office is set up already.'); const d = o.register(c.env.address, String(b.code ?? ''), String(b.publicKey ?? ''), String(b.proof ?? ''), () => o.setUp(c.env.address, b)); return c.json(d) })
   app.post('/api/register', async (c) => { const b = await c.req.json(); return c.json(o.register(c.env.address, String(b.code ?? ''), String(b.publicKey ?? ''), String(b.proof ?? ''))) })
 
   const gate = (needPerson: boolean) => async (c: any, next: () => Promise<void>) => {
@@ -107,6 +109,8 @@ export function makeApp(o: Office) {
     return c.json(manage.floor(o, c.get('visitor'), Number(c.req.query('since')) || 0))
   })
   app.post('/api/list', only('manager'), (c) => { const b = c.get('body'); return c.json(o.bringIn(c.get('visitor'), String(b.list ?? ''), Array.isArray(b.allowed) ? b.allowed : [], Array.isArray(b.rows) ? b.rows : [])) })
+  app.get('/api/settings', only('manager'), (c) => c.json({ college: o.settings.college, network: o.settings.network, courses: o.settings.courses, lastDate: o.settings.lastDate, ownNumbers: o.settings.ownNumbers, answers: o.answers(), answersChecked: o.settings.answersChecked, address: c.get('visitor').address }))
+  app.post('/api/settings', only('manager'), (c) => { o.set(c.get('visitor'), c.get('body')); return c.json({ ok: true }) })
   app.get('/api/staff', only('manager'), (c) => c.json(manage.staff(o)))
   app.post('/api/staff', only('manager'), (c) => c.json(manage.savePerson(o, c.get('visitor'), c.get('body'))))
   app.post('/api/staff/:id/remove', only('manager'), (c) => c.json(manage.removePerson(o, c.get('visitor'), num(c.req.param('id')))))

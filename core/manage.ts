@@ -103,10 +103,15 @@ export function results(o: Office) {
   const byChannel = o.db.all("SELECT channel, count(*) AS n, sum(direction = 'in') AS came FROM events WHERE channel <> 'office' AND at > ? GROUP BY channel ORDER BY n DESC", now - 30 * day)
   const first = o.db.all('SELECT first_reply_at - created_at AS wait FROM students WHERE first_reply_at IS NOT NULL AND created_at > ? ORDER BY wait', now - 14 * day).map((r) => r.wait as number)
   const sources = o.db.all("SELECT source, count(*) AS n, sum(stage = 'Enrolled') AS enrolled FROM students GROUP BY source ORDER BY n DESC")
+  const topics = o.db.all("SELECT topic, count(*) AS n FROM students WHERE topic IS NOT NULL AND last_at > ? GROUP BY topic ORDER BY n DESC LIMIT 8", now - 30 * day)
+  const people = o.db.all("SELECT p.name, count(s.id) AS students, sum(s.stage = 'Enrolled') AS enrolled FROM people p JOIN students s ON s.owner_id = p.id WHERE p.role = 'counsellor' AND p.left_at IS NULL GROUP BY p.id ORDER BY enrolled DESC, students DESC").map((p) => ({ name: p.name as string, students: p.students as number, enrolled: p.enrolled as number, firstReply: null as number | null }))
+  const waits = new Map<string, number[]>()
+  for (const r of o.db.all('SELECT p.name, s.first_reply_at - s.created_at AS wait FROM students s JOIN people p ON p.id = s.owner_id WHERE s.first_reply_at IS NOT NULL AND s.created_at > ? ORDER BY wait', now - 30 * day)) waits.set(r.name, [...(waits.get(r.name) ?? []), r.wait])
+  for (const p of people) { const w = waits.get(p.name); if (w) p.firstReply = w[Math.floor(w.length / 2)]! }
   const closed = o.db.all("SELECT closed_reason AS reason, count(*) AS n FROM students WHERE stage = 'Closed' AND erased_at IS NULL GROUP BY closed_reason ORDER BY n DESC LIMIT 6")
   const teams = o.db.all(`SELECT t.name, count(s.id) AS students, sum(s.stage = 'Enrolled') AS enrolled, sum(s.waiting_since IS NOT NULL AND ${canAnswer}) AS waiting FROM teams t LEFT JOIN students s ON s.team_id = t.id GROUP BY t.id`)
   return { students: o.db.get('SELECT count(*) AS n FROM students WHERE erased_at IS NULL')!.n, waiting: o.db.get(`SELECT count(*) AS n FROM students s WHERE waiting_since IS NOT NULL AND ${canAnswer}`)!.n, enrolled: o.db.get("SELECT count(*) AS n FROM students WHERE stage = 'Enrolled'")!.n,
-    firstReply: first.length ? first[Math.floor(first.length / 2)]! : null, daily, reached, byChannel, sources, closed, teams }
+    firstReply: first.length ? first[Math.floor(first.length / 2)]! : null, daily, reached, byChannel, sources, closed, teams, topics, people }
 }
 
 export function security(o: Office) {
@@ -114,7 +119,7 @@ export function security(o: Office) {
   const count = (action: string) => o.db.get('SELECT count(*) AS n FROM log WHERE action = ? AND at > ?', action, since)!.n as number
   return {
     devices: o.db.all('SELECT id, name, added_at, seen_at, blocked_at FROM devices WHERE hidden = 0 ORDER BY blocked_at IS NOT NULL, name').map((d) => ({ id: d.id, name: d.name, addedAt: d.added_at, seenAt: d.seen_at, blockedAt: d.blocked_at })),
-    network: o.settings.network, refused: count('refused'), alarms: count('alarm'), opened: count('opened student'), numbers: count('saw full number'), log: o.log.check(),
+    network: o.settings.network, refused: count('refused'), alarms: count('alarm'), opened: count('opened student'), numbers: count('saw full number'), log: o.log.quickCheck(now),
   }
 }
 export function blockDevice(o: Office, v: Visitor, id: number, blocked: boolean) {
@@ -201,7 +206,7 @@ export function floor(o: Office, v: Visitor, since: number) {
   // A team lead sees that someone was turned away. Who and where is for the manager.
   const refused = o.db.get("SELECT count(*) AS n, max(id) AS id FROM log WHERE action = 'refused' AND person_id IS NULL AND at > ?", today)!
   const lastRefused = refused.id ? o.db.get('SELECT at, detail FROM log WHERE id = ?', refused.id) : undefined
-  return { teams, last, news, channels, refused: refused.n as number, lastRefused: lastRefused ? { id: refused.id as number, at: lastRefused.at as number, detail: lastRefused.detail as string } : null,
+  return { teams, last, news, channels, setup: v.person.role === 'manager' && !o.settings.practice ? { staff: teams.some((t) => t.desks.length > 0), answers: o.settings.answersChecked && o.settings.courses.length > 0, computers: o.db.get('SELECT count(*) AS n FROM devices WHERE hidden = 0 AND blocked_at IS NULL')!.n > 1, letterbox: o.settings.outside } : null, refused: refused.n as number, lastRefused: lastRefused ? { id: refused.id as number, at: lastRefused.at as number, detail: lastRefused.detail as string } : null,
     entries: o.db.get('SELECT coalesce(max(id), 0) AS n FROM log')!.n as number, computers: o.db.get('SELECT count(*) AS n FROM devices WHERE hidden = 0 AND blocked_at IS NULL')!.n as number }
 }
 

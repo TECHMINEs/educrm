@@ -29,10 +29,10 @@ export async function forgetDevice() { device = null; try { await store('readwri
 const sign = async (key: CryptoKey, message: string) => toB64(new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, bytes(message) as BufferSource)))
 
 /** Makes a key that the browser will use but never hand over, and has the office remember its public half. */
-export async function registerDevice(code: string) {
+export async function registerDevice(code: string, setup?: object) {
   const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify'])
   const publicKey = toB64(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey)))
-  const r = await send('POST', '/api/register', {}, JSON.stringify({ code, publicKey, proof: await sign(pair.privateKey, `register\n${code}`) }))
+  const r = await send('POST', setup ? '/api/setup' : '/api/register', {}, JSON.stringify({ ...setup, code, publicKey, proof: await sign(pair.privateKey, `register\n${code}`) }))
   const data = JSON.parse(r.text)
   if (r.status !== 200) throw new Stopped(r.status, data.code, data.message)
   device = { id: data.id, name: data.name, key: pair.privateKey }
