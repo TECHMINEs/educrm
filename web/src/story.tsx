@@ -399,10 +399,12 @@ export function Story({ demo, end }: { demo: DemoTools; end: (then?: 'student' |
             title={who[side] || 'Office computer'}
             inert
           />
-          {!who[side] && <p className="locked">
+          {!who[side] && (
+            <p className="locked">
               <Icon name="lock" />
               Locked until somebody signs in
-            </p>}
+            </p>
+          )}
           {side === 'right' && last && (
             <ol className="storylog">
               {log.map((e) => (

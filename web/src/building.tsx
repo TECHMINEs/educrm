@@ -1,6 +1,7 @@
 import type React from 'react'
 import { type RefObject, useEffect, useState } from 'react'
 import { Icon } from './bits.tsx'
+import { Bust } from './people.tsx'
 import { type Light, lightNow, Paints, Scenery } from './scenery.tsx'
 
 export type Desk = {
@@ -84,36 +85,15 @@ export function useLight() {
   return light
 }
 
-const skins = ['#8d5a3b', '#b07a52', '#74472a', '#c08a62'],
-  clothes = ['#2f6f58', '#a9523b', '#44548a', '#7c5677', '#4d7f92']
 function Chair({ x, y }: { x: number; y: number }) {
   return <path d={`M${x - 21} ${y + 48}v-30q0 -11 11 -11h20q11 0 11 11v30z`} fill="#4a3a2e" />
 }
-function Sitting({ id, x, y }: { id: number; x: number; y: number }) {
-  const skin = skins[id % 4]!,
-    cloth = clothes[(id * 3) % 5]!,
-    long = id % 2 === 1
-  return (
-    <g>
-      <Chair x={x} y={y} />
-      {long && <path d={`M${x - 15} ${y - 2}q-4 22 0 31h30q4 -9 0 -31z`} fill="#241812" />}
-      <path d={`M${x - 26} ${y + 47}v-8q1 -15 16 -18h20q15 3 16 18v8z`} fill={cloth} />
-      <path d={`M${x - 26} ${y + 47}v-8q1 -13 12 -17q-4 10 -3 25z`} fill="#000" opacity=".13" />
-      <path d={`M${x - 5.5} ${y + 10}h11v11q-5.5 7 -11 0z`} fill={skin} />
-      <path d={`M${x - 5.5} ${y + 13}q5.5 5 11 0v3q-5.5 5 -11 0z`} fill="#000" opacity=".16" />
-      <path d={`M${x - 9} ${y + 21}l9 9l9 -9`} fill="none" stroke="#fff" strokeOpacity=".75" strokeWidth="2.2" />
-      <ellipse cx={x} cy={y} rx="12.4" ry="13.4" fill={skin} />
-      <path
-        d={
-          long
-            ? `M${x - 14} ${y + 4}q-3 -20 14 -20t14 20q-3 -12 -11 -14q-9 5 -17 14z`
-            : `M${x - 13.4} ${y - 1}q-2 -16 13.4 -16t13.4 16q-2 -6 -6 -8q-10 3 -17 1q-3 2 -3.8 7z`
-        }
-        fill="#241812"
-      />
-    </g>
-  )
-}
+const Sitting = ({ id, x, y }: { id: number; x: number; y: number }) => (
+  <g>
+    <Chair x={x} y={y} />
+    <Bust id={id} x={x} y={y} />
+  </g>
+)
 function Plant({ x, y }: { x: number; y: number }) {
   return (
     <g transform={`translate(${x} ${y})`}>

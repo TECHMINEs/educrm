@@ -5,6 +5,7 @@ import { Today } from './today.tsx'
 import { Board, Students } from './lists.tsx'
 import { Team } from './team.tsx'
 import { QuietOffice, useLight } from './building.tsx'
+import { Face } from './people.tsx'
 import { TryThese, did } from './try.tsx'
 import { Floor } from './floor.tsx'
 import { Results } from './results.tsx'
@@ -542,6 +543,7 @@ function SignIn({
             ] as const
           ).map(([id, name, role, what]) => (
             <button key={id} onClick={() => void enter(id, 'practice')}>
+              <Face id={id} size={44} />
               <b>{role}</b>
               <span>{name}</span>
               <small>{what}</small>
@@ -850,7 +852,8 @@ function Shell({ me, signOut }: { me: Me; signOut: () => void }) {
             <Icon name="office" size={16} />
             <span>{me.device}</span>
           </p>
-          <p>
+          <p className="whois">
+            <Face id={me.person.id} />
             <b>{me.person.name}</b>
             <span>
               <i>{roleName[me.person.role]}</i>

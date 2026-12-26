@@ -14,6 +14,7 @@ import {
   useOffice,
   type Brief,
 } from './bits.tsx'
+import { Letters } from './people.tsx'
 import { Student } from './student.tsx'
 
 type Queue = {
@@ -59,9 +60,7 @@ export function Today({ me, id, openWalkIn }: { me: Me; id: string; openWalkIn: 
   const row = (s: Brief & { quickUntil?: number | null }, due?: boolean, quiet?: boolean) => (
     <li key={s.id}>
       <button aria-current={s.id === chosen} onClick={() => open(s.id)}>
-        <span className="chan">
-          <Icon name={s.lastChannel ?? 'office'} />
-        </span>
+        <Letters name={s.name} id={s.id} channel={s.lastChannel ?? 'office'} />
         <span className="who2">
           <b>{s.name}</b>
           <small>{about(s)}</small>

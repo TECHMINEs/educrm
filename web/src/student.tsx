@@ -21,6 +21,7 @@ import {
   useBusy,
   useCallNote,
 } from './bits.tsx'
+import { Face, Letters } from './people.tsx'
 import { languages } from './walkin.tsx'
 import { did } from './try.tsx'
 import { Papers, PhotoDialog, Voice } from './papers.tsx'
@@ -172,6 +173,7 @@ export function Student({
             <Icon name="back" />
           </button>
         )}
+        <Letters name={s.name} id={s.id} size={48} />
         <div>
           <h1>{s.name}</h1>
           <p>
@@ -689,6 +691,7 @@ function Move({ s, close, give }: { s: File; close: () => void; give: (id: numbe
             )
             .map((p) => (
               <button key={p.id} disabled={!p.present} onClick={() => give(p.id)}>
+                <Face id={p.id} away={!p.present} />
                 <b>{p.name}</b>
                 <span>{p.present ? `${p.languages.join(', ')} · ${p.open} of ${p.capacity}` : 'Away today'}</span>
               </button>
@@ -1089,74 +1092,74 @@ function Composer({
                 : `Write to ${to === 'parent' ? `${first}’s parent` : first} on ${channelName[channel]}`
           }
         />
-        <button
-          className="main"
-          disabled={(!text.trim() && !(sheet && channel !== 'note')) || busy}
-          onClick={() => void go()}
-        >
-          {channel === 'note' ? 'Save note' : 'Send'}
-        </button>
-      </div>
-      <div className="below2">
-        <small>
-          {offers
-            ? 'Ctrl and Enter takes this answer.'
-            : onward
-              ? 'Ctrl and Enter opens the next student.'
-              : channel === 'note'
-                ? 'Numbers in notes are hidden too.'
-                : way?.price
-                  ? `Costs about ${Math.round(way.price * 100)} paise to send. Ctrl and Enter sends.`
-                  : 'Free to send. Ctrl and Enter sends.'}
-        </small>
-        {channel !== 'note' && choices.length > 0 && (
-          <select
-            className="pull"
-            aria-label="Approved answers"
-            value=""
-            onChange={(e) => {
-              setText(choices[Number(e.target.value)]?.text ?? '')
-              box.current?.focus()
-            }}
-          >
-            <option value="" disabled>
-              {fixed ? 'SMS texts' : 'Answers'}
-            </option>
-            {choices.map((a, i) => (
-              <option key={a.text} value={i}>
-                {a.name}
+        <div className="below2">
+          <small>
+            {offers
+              ? 'Ctrl and Enter takes this answer.'
+              : onward
+                ? 'Ctrl and Enter opens the next student.'
+                : channel === 'note'
+                  ? 'Numbers in notes are hidden too.'
+                  : way?.price
+                    ? `Costs about ${Math.round(way.price * 100)} paise to send. Ctrl and Enter sends.`
+                    : 'Free to send. Ctrl and Enter sends.'}
+          </small>
+          {channel !== 'note' && choices.length > 0 && (
+            <select
+              className="pull"
+              aria-label="Approved answers"
+              value=""
+              onChange={(e) => {
+                setText(choices[Number(e.target.value)]?.text ?? '')
+                box.current?.focus()
+              }}
+            >
+              <option value="" disabled>
+                {fixed ? 'SMS texts' : 'Answers'}
               </option>
-            ))}
-          </select>
-        )}
-        {channel !== 'note' && (
-          <select
-            className="pull"
-            aria-label="Send when"
-            value={later ? 'later' : ''}
-            onChange={(e) => setLater(e.target.value === 'later')}
-          >
-            <option value="">Now</option>
-            <option value="later">Tomorrow, 10 AM</option>
-          </select>
-        )}
-        {(channel === 'whatsapp' || channel === 'email') && s.sheets.length > 0 && (
-          <select
-            className="pull"
-            aria-label="Send a file of the office"
-            value=""
-            onChange={(e) => setSheet(Number(e.target.value))}
-          >
-            <option value="" disabled>
-              Files
-            </option>
-            {s.sheets.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.name}
+              {choices.map((a, i) => (
+                <option key={a.text} value={i}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          )}
+          {channel !== 'note' && (
+            <select
+              className="pull"
+              aria-label="Send when"
+              value={later ? 'later' : ''}
+              onChange={(e) => setLater(e.target.value === 'later')}
+            >
+              <option value="">Now</option>
+              <option value="later">Tomorrow, 10 AM</option>
+            </select>
+          )}
+          {(channel === 'whatsapp' || channel === 'email') && s.sheets.length > 0 && (
+            <select
+              className="pull"
+              aria-label="Send a file of the office"
+              value=""
+              onChange={(e) => setSheet(Number(e.target.value))}
+            >
+              <option value="" disabled>
+                Files
               </option>
-            ))}
-          </select>
-        )}
+              {s.sheets.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
+                </option>
+              ))}
+            </select>
+          )}
+          <button
+            className="main"
+            disabled={(!text.trim() && !(sheet && channel !== 'note')) || busy}
+            onClick={() => void go()}
+          >
+            {channel === 'note' ? 'Save note' : 'Send'}
+          </button>
+        </div>
       </div>
     </div>
   )
