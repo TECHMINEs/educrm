@@ -1,6 +1,6 @@
 # Settings
 
-The manager sets the college, courses, answers, network and the office's own numbers on the page *Settings*. Only what connects the office with the outside stands in a file, because it holds secrets: `data/office/settings.json`. It stays on the office computer and is not in Git. Leave out what you don't use, and start the server again after a change.
+The manager sets the college, courses, answers, office hours, files for students, network and the office's own numbers on the page *Settings*. Only what connects the office with the outside stands in a file, because it holds secrets: `data/office/settings.json`. It stays on the office computer and is not in Git. Leave out what you don't use, and start the server again after a change.
 
 ```json
 {

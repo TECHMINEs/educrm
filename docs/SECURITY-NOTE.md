@@ -8,7 +8,7 @@
 |---|---|---|
 | Office network | Address of the connection itself. Forwarded addresses are never read | Home, cafés, mobile data |
 | Registered computer | Each browser makes its own key, marked non-exportable, and signs every request: method, address, time, one-time number and content | Personal phones, stolen passwords and cookies, copied or changed requests |
-| Person | Password (scrypt), five tries at each computer, lock after a 10-minute pause, sign-in tied to one computer | Guessing, borrowed sign-ins |
+| Person | Password (scrypt), five tries at each computer, lock after a 10-minute pause (a call keeps it open, 40 minutes at most), sign-in tied to one computer | Guessing, borrowed sign-ins |
 | Role | Counsellor, team lead, manager | Reaching another role's tools |
 | Own students | Checked for every student, with the same answer for "not yours" and "doesn't exist". Ten refusals in ten minutes sign the person out | Trying numbers one by one |
 
@@ -20,11 +20,11 @@
 
 **The log.** Every opened student, list and refusal. Each entry is sealed with the one before it, so a change shows, and where. Cutting off the end shows too. Write the day's seal down elsewhere to protect it from someone who holds server and key.
 
-**The law (DPDP Rules 2025, in force from 13 May 2027).** Rule 6's points on encryption and masking, access control, logs, backups and one-year logs are built in. Contracts with providers are for the college to sign. Consent is kept for each channel, and STOP ends it. Once a student is known to be under 18, nothing goes to them until a parent agrees, except one fixed question for a parent's number. The form asks for the age; for others the file asks the counsellor.
+**The law (DPDP Rules 2025, in force from 13 May 2027).** Rule 6's points on encryption and masking, access control, logs, backups and one-year logs are built in. Contracts with providers are for the college to sign. Consent is kept for each channel, and STOP ends it, also for a message that is already waiting to go out. Once a student is known to be under 18, nothing goes to them until a parent agrees, except one fixed question for a parent's number. The form asks for the age; for others the file asks the counsellor.
 
 **Who is who.** Anyone can type a phone number into a form. A typed number that belongs to a known student joins the timeline and changes nothing else. A new chat or email gets no answers until a counsellor has checked it. The privacy desk prepares the facts for the 72-hour report.
 
-**Tested.** 63 automatic tests, among them one for each hole that a hostile review found on 26 December,, twelve live attacks in the break-in room, and a run with two real browsers from the student's form to the counsellor's answer.
+**Tested.** 71 automatic tests, among them one for each hole that a hostile review found on 26 December, twelve live attacks in the break-in room, and a run with two real browsers from the student's form to the counsellor's answer.
 
 **Limits, plainly.**
 - A phone camera can photograph a screen. The photo shows masked contacts and a faint code that leads to the person, computer and time.

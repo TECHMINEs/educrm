@@ -572,8 +572,8 @@ export const topics: Topic[] = [
   {
     key: 'callme',
     name: 'Wants a call',
-    answer: 'Hi {name}, of course. I will call you from the office number. Is this evening at 5 good?',
-    hindi: 'नमस्ते {name}, ज़रूर। हम ऑफ़िस के नंबर से फ़ोन करेंगे। क्या आज शाम 5 बजे ठीक है?',
+    answer: 'Hi {name}, of course. I will call you from the office number. What time suits you?',
+    hindi: 'नमस्ते {name}, ज़रूर। हम ऑफ़िस के नंबर से फ़ोन करेंगे। आपको किस समय ठीक रहेगा?',
     examples: [
       'call me',
       'please call',

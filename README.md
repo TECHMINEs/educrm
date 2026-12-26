@@ -35,7 +35,7 @@ Open http://localhost:4600 and type the code from the terminal to register your 
 
 | Command | What it does |
 |---|---|
-| `npm test` | 63 tests: the gates, the gateway, hiding, the letterbox, the reader |
+| `npm test` | 71 tests: the gates, the gateway, hiding, the letterbox, the reader |
 | `npm run load -- 200 40` | 200 counsellors at work for 40 seconds |
 | `npm run whole-way` | Student's form, letterbox, office, answer and video, in two real browsers (needs Chrome) |
 
@@ -50,10 +50,10 @@ Open http://localhost:4600 and type the code from the terminal to register your 
 
 | For | |
 |---|---|
-| Counsellors | One queue, the longest wait on top. Suggested answers, documents with photos of marksheets, calls and video through the office number, planned steps, English or Hindi, `/` finds anything |
-| Team leads | Who is overloaded or away, one click to share out their students, a second pair of eyes for full numbers, one message to many students with the price and everyone who is left out |
-| Managers | The office as a live picture, results, staff, settings, lists of leads, registered computers, the log, the break-in room, the privacy desk |
-| Students | A form and chat that lock every message in their own browser, STOP at any time, a parent's yes for those under 18 |
+| Counsellors | One queue, the longest wait on top. Suggested answers, documents with photos of marksheets, calls and video through the office number, the caller’s file while the phone rings, the office’s own files, seven seconds to take a message back or a send time tomorrow, plans that come up at their time, English or Hindi, `/` finds anything |
+| Team leads | Who is overloaded or away, one click to share out their students, results of the team, a second pair of eyes for full numbers, one message to many students with the price and everyone who is left out |
+| Managers | The office as a live picture, results for any time and course compared with the time before, office hours, staff, settings, lists of leads, registered computers, the log, the break-in room, the privacy desk |
+| Students | A form and chat that lock every message in their own browser, STOP at any time, a parent's yes for those under 18. While the office is closed, one reply by itself that says when somebody will answer |
 
 ## How it is built
 
@@ -72,6 +72,8 @@ Open http://localhost:4600 and type the code from the terminal to register your 
 
 ## What is not done
 
+- The reply by itself is off until a manager switches it on. It uses only approved answers, but nobody reads it before it goes out.
+- The browser demo was tried in Chrome, Firefox and Safari's engine on a Mac. Windows and real phones were not tried.
 - The WhatsApp, Exotel, MSG91 and email connections are written from the providers' documents and tested with made-up messages. No paid account has been connected.
 - Photos are shown and voice messages played. PDFs are only noted in the timeline.
 - What is said in a voice message or seen in a photo can't be hidden. Opening either is logged.
