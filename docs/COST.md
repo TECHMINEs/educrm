@@ -10,7 +10,7 @@
 | Letterbox on the free plan, licences | ₹0 | ₹0 |
 | **One seat a month** | **₹3.16** | **₹11.51** |
 
-The figure for the contest is **₹3.16**: 100 seats, a computer that is there already, the free plan. The [Excel sheet](EduCRM-cost-per-seat.xlsx) has every price, source and formula. The prices of hardware and power are assumptions, not offers.
+The figure for the contest is **₹3.16**: 100 seats, a computer that is there already, the free plan. The [Excel sheet](EduCRM-cost-per-seat.xlsx) has every price, source and formula. In the demo, as manager on the page *Channels*, every assumption can be changed. The prices of hardware and power are assumptions, not offers.
 
 | Seats | Computer already there | New computer |
 |---|---|---|

@@ -22,6 +22,10 @@ npm run format       # before you commit
 | change who gets a new student | `choose()` in `core/allocate.ts` |
 | change what a student gets while the office is closed | `whileClosed()` in `core/office.ts`, the hours in `core/hours.ts` |
 | hide something new inside messages | `core/hide.ts`, and first a line in `tests/hide.test.ts` |
+| change which questions a reply answers | `covers()` in `core/office.ts`, the questions in `core/questions.ts` |
+| change how long a call takes a counsellor, or which times are offered | `core/slots.ts` |
+| add a line to the cost of a year | `core/estimate.ts` |
+| add a reason why a photo can't be used | `core/again.ts` |
 | teach the reader a topic | `core/words.ts` |
 | add a page | a file in `web/src/`, then a line in `pages` in `web/src/app.tsx` |
 | add Hindi words | `web/src/lang/hindi.ts`. In Hindi, type `untranslated` in the browser console to see what is missing |

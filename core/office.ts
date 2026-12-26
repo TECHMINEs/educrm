@@ -924,7 +924,9 @@ export class Office {
       const topic =
         raw && (e.kind === 'message' || e.kind === 'form') ? this.about(text, e.channel)[0]?.topic : undefined
       if (topic) this.db.run("UPDATE events SET extra = json_set(extra, '$.topic', ?) WHERE id = ?", topic, eventId)
-      if (raw && this.tracks && !claims && !fromParent && (e.kind === 'message' || e.kind === 'form'))
+      // Whoever sends a document answers something. Only with a question mark do they ask something too.
+      const sends = Boolean(e.photos?.length || e.media?.length) && !/\?/.test(raw)
+      if (raw && this.tracks && !sends && !claims && !fromParent && (e.kind === 'message' || e.kind === 'form'))
         hear(this, studentId, eventId, at, text, this.asksIn(text, e.channel))
       const finished = e.channel === 'walkin' || (e.kind === 'call' && !extra.missed) || e.kind === 'video'
       this.db.run(

@@ -96,6 +96,15 @@ test('one question alone is answered by any reply; small talk and a wish for a c
   assert.deepEqual(w.open(id), ['Fees'])
   w.o.send(w.asha, id, 'whatsapp', 'Let me look that up and come back to you.')
   assert.deepEqual([w.open(id), w.waits()], [[], []])
+  // A photo with its name under it is an answer.
+  w.o.receive({
+    channel: 'whatsapp',
+    kind: 'message',
+    from: { phone: '9810012345' },
+    text: 'My marksheet',
+    photos: [{ type: '', data: jpeg(9) }],
+  })
+  assert.deepEqual(w.open(id), [])
   // Words that nobody could sort, but with a question mark.
   w.says('Really?')
   assert.deepEqual(w.open(id), [])

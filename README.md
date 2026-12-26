@@ -12,12 +12,18 @@ Paper on a desk is a student who waits. Letters are locked in the letterbox and 
 
 ![One student, one timeline](docs/pictures/counsellor.png)
 
+![Three questions, one reply: two stay open](docs/pictures/questions.png)
+
+Ira asked three things. This reply answers one, so the others stay open for whoever has her file next.
+
+![The cost of a year, in Hindi, compared with another course](docs/pictures/cost.png)
+
 | For the judges | |
 |---|---|
 | Security note, one page | [docs/SECURITY-NOTE.md](docs/SECURITY-NOTE.md) · [PDF](docs/EduCRM-security-note.pdf) |
 | Cost per seat | [docs/COST.md](docs/COST.md) · [Excel](docs/EduCRM-cost-per-seat.xlsx) |
 | Architecture | [below](#how-it-is-built) |
-| Video, 2:50, with captions | [docs/EduCRM-video.mp4](docs/EduCRM-video.mp4) |
+| Video, 2:58, with captions | [docs/EduCRM-video.mp4](docs/EduCRM-video.mp4) |
 | Slides | [docs/EduCRM-slides.pptx](docs/EduCRM-slides.pptx) |
 | Load test | [docs/LOAD.md](docs/LOAD.md) |
 | What was found and what is open | [docs/OPEN.md](docs/OPEN.md) |
@@ -42,7 +48,7 @@ Open http://localhost:4600 and type the code from the terminal to register your 
 
 | Command | What it does |
 |---|---|
-| `npm test` | 140 tests: the gates, the gateway, consent, age, hiding, the letterbox, the reader, and nonsense sent to every address |
+| `npm test` | 153 tests: the gates, the gateway, consent, age, hiding, the letterbox, the reader, and nonsense sent to every address |
 | `npm run load -- 200 40` | 200 counsellors at work for 40 seconds |
 | `npm run whole-way` | Student's form, letterbox, office, answer and video, in two real browsers (needs Chrome) |
 
@@ -57,9 +63,9 @@ Open http://localhost:4600 and type the code from the terminal to register your 
 
 | For | |
 |---|---|
-| Counsellors | One queue, the longest wait on top. Suggested answers, documents with photos of marksheets, calls and video through the office number, the caller’s file while the phone rings, the office’s own files, seven seconds to take a message back or a send time tomorrow, plans that come up at their time, English or Hindi, `/` finds anything, and Ctrl with Enter alone works through the whole queue: take the answer, send, next |
+| Counsellors | One queue, the longest wait on top. Several questions of one student are followed one by one: a reply about the hostel leaves the fees open. Two families can’t both be promised eleven o’clock. The cost of a year from approved fees, in English or Hindi, compared with another course. Suggested answers, documents with photos of marksheets, and one of them asked for again with the reason, calls and video through the office number, the caller’s file while the phone rings, the office’s own files, seven seconds to take a message back or a send time tomorrow, plans that come up at their time, English or Hindi, `/` finds anything, and Ctrl with Enter alone works through the whole queue: take the answer, send, next |
 | Team leads | Who is overloaded or away, one click to share out their students, results of the team, one message to many students with the price and everyone who is left out |
-| Managers | The office as a live picture, results for any time and course compared with the time before, office hours, registered SMS texts (DLT), staff, settings, lists of leads, registered computers, the log, the break-in room, the privacy desk |
+| Managers | The office as a live picture, results for any time and course compared with the time before, office hours, registered SMS texts (DLT), staff, settings, lists of leads, registered computers, what a seat costs under other assumptions, the log, the break-in room, the privacy desk |
 | Students | A form and chat that lock every message in their own browser, STOP at any time, a parent's yes for those under 18. While the office is closed, one reply by itself that says when somebody will answer |
 
 ## How it is built
@@ -75,7 +81,7 @@ Open http://localhost:4600 and type the code from the terminal to register your 
 | `web/` | The screens |
 | `demo/` | Runs the office inside a browser tab, for the public demo |
 
-**To build on it:** [docs/DEVELOP.md](docs/DEVELOP.md). **Where to start reading:** `enter()` in [core/office.ts](core/office.ts) is the gates, `receive()` is the gateway, and [core/words.ts](core/words.ts) holds the examples that the language reader learns from. On messages it had never seen, it names the topic of 51 out of 53 questions and stays silent on 32 of 36 pieces of small talk. All of them were written for this test. On another set of 316 messages, written separately and not part of this repository, it named 248 (78%). Expect that rather than the first figure. To translate a screen, add to [web/src/lang/hindi.ts](web/src/lang/hindi.ts).
+**To build on it:** [docs/DEVELOP.md](docs/DEVELOP.md). **Where to start reading:** `enter()` in [core/office.ts](core/office.ts) is the gates, `receive()` is the gateway, and [core/words.ts](core/words.ts) holds the examples that the language reader learns from. On messages it had never seen, it names the topic of 51 out of 53 questions and stays silent on 32 of 36 pieces of small talk. All of them were written for this test. On another set of 400 messages, written separately and not part of this repository, it was right on 248 of 316 (78%) and on 68 of the 84 that were kept aside (81%). Expect that rather than the first figure. To translate a screen, add to [web/src/lang/hindi.ts](web/src/lang/hindi.ts).
 
 ## What is not done
 
