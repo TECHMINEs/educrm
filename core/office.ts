@@ -1201,6 +1201,10 @@ export class Office {
           e.status === 'held'
             ? (this.db.get('SELECT next_try FROM outbox WHERE event_id = ?', e.id)?.next_try as number)
             : null,
+        problem:
+          e.status === 'stopped'
+            ? (this.db.get('SELECT problem FROM outbox WHERE event_id = ?', e.id)?.problem as string)
+            : null,
         status: e.status,
       }))
     const found = this.db.all(
@@ -1449,22 +1453,54 @@ export class Office {
       this.log.write(this.now(), { address: 'gateway' }, 'not delivered', problem.slice(0, 80), e.student_id)
     }
   }
+  /** A message can wait for minutes or days. Whether it may still go out is asked again at the moment it goes. */
+  private mayGo(r: any) {
+    const s = this.db.get('SELECT * FROM students WHERE id = ?', r.student_id)
+    if (!s || s.erased_at) return 'The file is gone'
+    const said = this.db.get(
+      'SELECT allowed FROM consents WHERE student_id = ? AND channel = ? AND whose = ?',
+      r.student_id,
+      r.channel,
+      r.whose,
+    )
+    if (said?.allowed === 0) return `${r.whose === 'parent' ? 'The parent' : 'The student'} said no before it went out`
+    if (r.later && s.stage === 'Closed') return 'The file was closed before it went out'
+    const { sheet } = JSON.parse(r.extra)
+    if (sheet && !this.db.get('SELECT 1 FROM sheets WHERE id = ? AND gone_at IS NULL', sheet.id))
+      return 'The file with it was removed'
+    return ''
+  }
   retry() {
     for (const r of this.db.all(
-      "SELECT o.id, o.event_id, o.channel, o.whose, e.student_id, e.body_enc, e.extra FROM outbox o JOIN events e ON e.id = o.event_id WHERE o.sent_at IS NULL AND o.next_try > 0 AND o.next_try <= ? AND e.kind IN ('message','askparent') ORDER BY o.next_try LIMIT 60",
+      "SELECT o.id, o.event_id, o.channel, o.whose, o.tries, o.next_try, e.status, e.at, e.student_id, e.body_enc, e.extra FROM outbox o JOIN events e ON e.id = o.event_id WHERE o.sent_at IS NULL AND o.next_try > 0 AND o.next_try <= ? AND e.kind IN ('message','askparent') ORDER BY o.next_try LIMIT 60",
       this.now(),
     )) {
+      r.later = r.status === 'held' && r.next_try - r.at > minute
+      const no = this.mayGo(r)
+      if (no) {
+        this.db.run('UPDATE outbox SET next_try = 0, problem = ? WHERE id = ?', no, r.id)
+        this.db.run("UPDATE events SET status = 'stopped' WHERE id = ?", r.event_id)
+        this.changed(r.event_id)
+        // Nothing reached them. Unless they asked for silence, they wait for an answer again.
+        if (!no.includes('said no')) this.waitsAgain(r.student_id, r.at)
+        this.log.write(this.now(), { address: 'gateway' }, 'not sent', no, r.student_id)
+        continue
+      }
       this.db.run('UPDATE outbox SET next_try = ? WHERE id = ?', this.now() + 2 * minute, r.id)
       this.db.run("UPDATE events SET status = 'queued' WHERE id = ? AND status = 'held'", r.event_id)
+      // In the timeline it stands where it went out, not where it was written.
+      if (r.later) this.db.run('UPDATE events SET at = ? WHERE id = ?', this.now(), r.event_id)
       const text = this.keys.unlock(r.body_enc, `event:${r.student_id}`)
       this.pass(r.event_id, r.channel, r.student_id, text, this.sheetFor(r.extra), r.whose)
     }
   }
 
-  private answered(id: number, at: number) {
+  /** `reaches`: when the student gets it. An answer kept for tomorrow is not a quick answer. */
+  private answered(id: number, at: number, reaches = at) {
     this.db.run(
-      "UPDATE students SET waiting_since = NULL, first_reply_at = coalesce(first_reply_at, ?), last_at = ?, stage = CASE WHEN stage = 'New' THEN 'Contacted' ELSE stage END WHERE id = ?",
-      at,
+      "UPDATE students SET waiting_since = NULL, first_reply_at = min(coalesce(first_reply_at, ?), ?), last_at = ?, stage = CASE WHEN stage = 'New' THEN 'Contacted' ELSE stage END WHERE id = ?",
+      reaches,
+      reaches,
       at,
       id,
     )
@@ -1597,7 +1633,7 @@ export class Office {
         },
         status: more.hold ? 'held' : '',
       })
-      this.answered(id, at)
+      this.answered(id, at, at + (more.hold ?? 0))
       const about = [channelNames[channel], whose === 'parent' && 'parent', sheet && `file ${sheet.name}`]
       this.log.write(at, who(v), 'sent message', about.filter(Boolean).join(', '), id)
       if (more.hold) {
@@ -1613,14 +1649,15 @@ export class Office {
       return { eventId }
     })
   }
-  /** Whoever wrote a message can take it back while it still waits here. */
+  /** Whoever wrote a message can take it back while it still waits here. One kept for later, everybody who works on this file can. */
   takeBack(v: Visitor, id: number, eventId: number) {
     this.student(v, id)
     const e = this.db.get(
-      "SELECT e.*, o.id AS box FROM events e JOIN outbox o ON o.event_id = e.id WHERE e.id = ? AND e.student_id = ? AND e.person_id = ? AND e.status = 'held' AND o.tries = 0 AND o.sent_at IS NULL",
+      "SELECT e.*, o.id AS box FROM events e JOIN outbox o ON o.event_id = e.id WHERE e.id = ? AND e.student_id = ? AND (e.person_id = ? OR o.next_try > ?) AND e.status = 'held' AND o.tries = 0 AND o.sent_at IS NULL",
       eventId,
       id,
       v.person.id,
+      this.now() + minute,
     )
     if (!e) throw new Refused(409, 'gone', 'It is too late: this message is on its way.')
     const [waiting, first, stage] = JSON.parse(e.extra).before

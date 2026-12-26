@@ -366,6 +366,11 @@ export const words: Record<string, string> = {
   'before that': 'उससे पहले',
   'Read on this computer from their last message. No outside service sees it.':
     'इसी कंप्यूटर पर उनके आख़िरी संदेश से पढ़ा गया। कोई बाहरी सेवा इसे नहीं देखती।',
+  'is with someone else now': 'अब किसी और के पास हैं',
+  'The file was given away while you had it open. Whoever has it now sees everything that was said.':
+    'आपके खोले रहते यह फ़ाइल किसी और को दी गई। जिसके पास अब है, वह पूरी बातचीत देखता है।',
+  'You had begun to write:': 'आपने लिखना शुरू किया था:',
+  'Next student': 'अगला छात्र',
   Answers: 'जवाब',
   Files: 'फ़ाइलें',
   'Approved answers': 'स्वीकृत जवाब',
@@ -420,6 +425,10 @@ export const words: Record<string, string> = {
 }
 /** For words with something changing in them. $1 is translated too, where hindi.ts knows it. */
 export const patterns: [RegExp, string][] = [
+  [/^Not sent\. The student said no before it went out\.$/, 'नहीं भेजा गया। जाने से पहले छात्र ने मना कर दिया।'],
+  [/^Not sent\. The parent said no before it went out\.$/, 'नहीं भेजा गया। जाने से पहले अभिभावक ने मना कर दिया।'],
+  [/^Not sent\. The file was closed before it went out\.$/, 'नहीं भेजा गया। जाने से पहले फ़ाइल बंद हो गई।'],
+  [/^Not sent\. The file with it was removed\.$/, 'नहीं भेजा गया। साथ की फ़ाइल हटा दी गई।'],
   [/^([\d,]+) more than in the (\d+) days before$/, 'पिछले $2 दिनों से $1 ज़्यादा'],
   [/^([\d,]+) fewer than in the (\d+) days before$/, 'पिछले $2 दिनों से $1 कम'],
   [/^as many as in the (\d+) days before$/, 'पिछले $1 दिनों जितने'],

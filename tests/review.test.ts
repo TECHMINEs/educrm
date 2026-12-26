@@ -573,3 +573,44 @@ test('results count only the chosen days, course and team, and compare with the 
   assert.equal(manage.results(o, { ...lead, person: { ...lead.person, team_id: 2 } }, { days: 30 }).now.arrived, 0)
   assert.equal(manage.results(o, manager, { days: 365 }).step, 30)
 })
+
+test('a message that waits does not go out after a STOP, a closed file or a removed attachment', () => {
+  const { o, asha, manager, bala, lead, out, clock, student } = office(),
+    write = (phone: string, text: string) => o.receive({ channel: 'whatsapp', kind: 'message', from: { phone }, text }),
+    later = (id: number, more = {}) =>
+      o.send(asha, id, 'whatsapp', 'Good morning', 'student', { hold: 15 * hour, ...more }).eventId,
+    status = (id: number) => {
+      const e = o.open(manager, id).events.find((e) => e.direction === 'out')!
+      return [e.status, e.problem]
+    }
+  o.addSheet(manager, 'Fee sheet', new TextEncoder().encode('%PDF-1.4 fees'))
+  const [stops, closes, goes, moves, tries, sheet] = ['1', '2', '3', '4', '5', '6'].map((n) => student(`981003000${n}`))
+  for (const id of [stops!, closes!, goes!, moves!]) later(id)
+  later(sheet!, { sheet: o.sheets()[0]!.id })
+  o.removeSheet(manager, o.sheets()[0]!.id)
+  // One that failed and is tried again stops too.
+  const failed = o.send(asha, tries!, 'whatsapp', 'Hello').eventId
+  o.notSent(failed, 'No line')
+  write('9810030001', 'STOP')
+  write('9810030005', 'STOP')
+  o.move(asha, closes!, 'Closed', 'Not interested')
+  assert.throws(() => o.takeBack(bala, moves!, o.open(asha, moves!).events.at(-1)!.id))
+  assert.equal(
+    o.takeBack(lead, moves!, o.open(lead, moves!).events.find((e) => e.status === 'held')!.id).text,
+    'Good morning',
+  )
+  out.length = 0
+  clock.at += 15 * hour
+  o.retry()
+  assert.equal(out.length, 1)
+  assert.deepEqual(status(stops!), ['stopped', 'The student said no before it went out'])
+  assert.deepEqual(status(tries!), ['stopped', 'The student said no before it went out'])
+  assert.deepEqual(status(closes!), ['stopped', 'The file was closed before it went out'])
+  assert.deepEqual(status(sheet!), ['stopped', 'The file with it was removed'])
+  const waits = (id: number) => Boolean(o.open(manager, id).waitingSince)
+  assert.deepEqual([stops!, closes!, sheet!].map(waits), [false, false, true])
+  const sent = o.open(asha, goes!).events.find((e) => e.direction === 'out')!
+  assert.equal(sent.at, clock.at)
+  const first = o.db.get('SELECT first_reply_at - created_at AS wait FROM students WHERE id = ?', goes!)!.wait
+  assert.ok(first >= 15 * hour)
+})

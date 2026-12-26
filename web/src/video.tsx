@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { File } from './student.tsx'
 import type { Me } from './app.tsx'
 import { get, post } from './door.ts'
-import { Icon, useBusy } from './bits.tsx'
+import { Icon, useBusy, useCallNote } from './bits.tsx'
 import { nearLine, useCall, type Line, type Note } from './call.ts'
 
 /** Through the office server and the letterbox, to a student anywhere. */
@@ -47,7 +47,7 @@ export function VideoCall({
   const { mine, theirs, state } = useCall('office', () =>
       me.outside ? farLine(s.id, talk.event) : nearLine(String(talk.event)),
     ),
-    [note, setNote] = useState(''),
+    [note, setNote] = useCallNote(talk.event),
     first = s.name.split(' ')[0]
   return (
     <div className="composer talking">

@@ -361,3 +361,17 @@ export function useBusy() {
     return () => clearInterval(t)
   }, [])
 }
+
+/** Notes of a call that isn't over yet, while this page is open. They are never stored, and go when somebody locks. */
+const callNotes = new Map<number, string>()
+addEventListener('educrm-locked', () => callNotes.clear())
+export function useCallNote(eventId: number) {
+  const [note, set] = useState(callNotes.get(eventId) ?? '')
+  return [
+    note,
+    (text: string) => {
+      set(text)
+      callNotes.set(eventId, text)
+    },
+  ] as const
+}

@@ -17,6 +17,7 @@ import {
   useOffice,
   type Brief,
   useBusy,
+  useCallNote,
 } from './bits.tsx'
 import { languages } from './walkin.tsx'
 import { did } from './try.tsx'
@@ -34,6 +35,7 @@ type Event = {
   extra: any
   status: string
   goesAt: number | null
+  problem: string | null
 }
 type Contact = {
   id: number
@@ -96,6 +98,29 @@ export function Student({
   useEffect(() => {
     if (left && !talk) setTalk({ event: left.id, video: left.kind === 'video', from: left.at })
   }, [left?.id])
+  // Somebody else took over while this file was open. What was begun here is shown once more, so that it isn't lost.
+  const known = useRef('')
+  if (s) known.current = s.name
+  if (!s && problem && known.current)
+    return (
+      <section className="student handed">
+        <h2>
+          <span translate="no">{known.current}</span> <span>is with someone else now</span>
+        </h2>
+        <p>The file was given away while you had it open. Whoever has it now sees everything that was said.</p>
+        {begun.get(id) && (
+          <>
+            <p>You had begun to write:</p>
+            <blockquote translate="no">{begun.get(id)}</blockquote>
+          </>
+        )}
+        {(openNext || back) && (
+          <button className="main" onClick={() => (openNext ?? back)!()}>
+            {openNext ? 'Next student' : 'Back to the list'}
+          </button>
+        )}
+      </section>
+    )
   if (!s)
     return (
       <section className="student">
@@ -246,6 +271,7 @@ export function Student({
               />
             ) : (
               <Talking
+                event={talk.event}
                 s={s}
                 from={talk.from}
                 done={async (outcome, note) => {
@@ -706,6 +732,7 @@ function Timeline({
                     </button>
                   </p>
                 )}
+                {e.status === 'stopped' && <p className="problem">{`Not sent. ${e.problem}.`}</p>}
                 {e.status === 'queued' && <p className="pending">On its way.</p>}
                 {e.status === 'retry' && <p className="pending">Not delivered yet. It is tried again by itself.</p>}
                 {e.direction === 'out' && ['delivered', 'read'].includes(e.status) && (
@@ -953,9 +980,19 @@ function Composer({
   )
 }
 
-function Talking({ s, from, done }: { s: File; from: number; done: (outcome: string, note: string) => void }) {
+function Talking({
+  s,
+  event,
+  from,
+  done,
+}: {
+  s: File
+  event: number
+  from: number
+  done: (outcome: string, note: string) => void
+}) {
   useBusy()
-  const [note, setNote] = useState(''),
+  const [note, setNote] = useCallNote(event),
     [, tick] = useState(0)
   useEffect(() => {
     const t = setInterval(() => tick((n) => n + 1), 1000)
