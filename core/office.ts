@@ -1563,7 +1563,7 @@ export class Office {
     return this.settings.smsTexts.flatMap((t) => {
       const text = fillSms(t, values)
       return text
-        ? [{ topic: t.topic, name: topics.find((x) => x.key === t.topic)?.name ?? `${t.text.slice(0, 26)}…`, text }]
+        ? [{ topic: t.topic, name: topics.find((x) => x.key === t.topic)?.name ?? `${text.slice(0, 34)}…`, text }]
         : []
     })
   }
