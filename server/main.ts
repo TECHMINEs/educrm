@@ -1,0 +1,112 @@
+import { createServer } from 'node:https'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { extname, join, normalize, resolve } from 'node:path'
+import { networkInterfaces } from 'node:os'
+import { serve } from '@hono/node-server'
+import { generate } from 'selfsigned'
+import { makeApp } from '../core/app.ts'
+import { Office, minute, type Settings } from '../core/office.ts'
+import { practicePassword, seed } from '../core/seed.ts'
+import type { Config } from '../core/channels/index.ts'
+import { backUp, restore } from './backup.ts'
+import { letterKeys, officeKey } from './keys.ts'
+import { Post } from './post.ts'
+import { openDb } from './sqlite.ts'
+
+/**
+ * The office server: one program on one computer in the office.
+ *   npm start                 the office, over https, for the office network
+ *   npm run practice          made-up students, on this computer only
+ */
+const has = (flag: string) => process.argv.includes(flag)
+const after = (flag: string) => { const i = process.argv.indexOf(flag); return i < 0 ? undefined : process.argv[i + 1] }
+const practice = has('--practice')
+const folder = resolve(process.env.EDUCRM_DATA ?? (practice ? 'data/practice' : 'data/office'))
+const keyPath = resolve(process.env.EDUCRM_KEY ?? join(folder, '..', `${practice ? 'practice' : 'office'}.key`))
+mkdirSync(folder, { recursive: true, mode: 0o700 })
+
+type File = { port?: number; settings?: Partial<Settings>; letterbox?: string; channels?: Config }
+const settingsPath = join(folder, 'settings.json')
+const file: File = existsSync(settingsPath) ? JSON.parse(readFileSync(settingsPath, 'utf8')) : {}
+const { key, made } = officeKey(keyPath)
+const letters = letterKeys(key)
+
+if (after('--restore')) { restore(after('--restore')!, (new (await import('../core/crypto.ts')).Keys(key)).backup, join(folder, 'educrm.db')); console.log(`Restored to ${folder}`); process.exit() }
+if (has('--letterbox-keys')) { console.log(`OFFICE_KEY=${letters.openPublic}\nOFFICE_SIGN=${letters.signPublic}`); process.exit() }
+
+const db = openDb(join(folder, 'educrm.db'))
+const clock = { at: 0 }
+const office = new Office({ db, key, now: () => clock.at || Date.now(), settings: { practice, ...file.settings, ...(practice && !file.settings?.network ? { network: ['127.0.0.1/32', '::1/128'] } : {}) } })
+const empty = !db.get('SELECT 1 FROM people LIMIT 1')
+if (empty && practice) { clock.at = Date.now(); seed(office, clock, Number(after('--students') ?? 420)); clock.at = 0 }
+if (empty && !practice) {
+  const name = after('--manager'), password = process.env.EDUCRM_PASSWORD
+  if (!name || !password || password.length < 10) { console.log('First start: EDUCRM_PASSWORD="ten characters or more" npm start -- --manager "Your name"'); process.exit(1) }
+  office.addPerson({ name, role: 'manager', password })
+}
+if (has('--seed-only')) { console.log(`Made-up students: ${db.get('SELECT count(*) AS n FROM students')!.n}, in ${folder}`); process.exit() }
+
+const post = new Post(office, file.channels ?? {}, file.letterbox ?? '', letters, practice)
+if (file.letterbox) {
+  const collect = async () => { let wait = 2000; try { if ((await post.collect()) === 50) wait = 0 } catch (error) { wait = 15_000; console.error((error as Error).message) } setTimeout(collect, wait) }
+  void collect()
+}
+if (!practice) {
+  const daily = () => { try { backUp(db, office.keys.backup, join(folder, 'backups'), new Date().toISOString().slice(0, 10)) } catch (error) { console.error('Backup:', (error as Error).message) } }
+  setTimeout(daily, 10_000); setInterval(daily, 6 * 60 * minute)
+}
+
+const app = makeApp(office), web = resolve('dist')
+const types: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' }
+/** The page may load and talk to nothing but this server, so a script that slips in has nowhere to send anything. */
+const safe: Record<string, string> = {
+  'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; manifest-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+  'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY', 'cross-origin-opener-policy': 'same-origin', 'cross-origin-resource-policy': 'same-origin', 'permissions-policy': 'camera=(self), microphone=(self), geolocation=(), clipboard-read=()',
+}
+const secure = !practice
+const cookieName = secure ? '__Host-educrm' : 'educrm'
+async function answer(request: Request, bindings: any): Promise<Response> {
+  const url = new URL(request.url)
+  // The address of the connection itself. A forwarded address in a header could be made up, so it is never read.
+  const address: string = bindings.incoming.socket.remoteAddress ?? ''
+  const headers = new Headers(safe)
+  if (secure) headers.set('strict-transport-security', 'max-age=31536000')
+  if (url.pathname.startsWith('/api/')) {
+    const origin = request.headers.get('origin')
+    if (origin && new URL(origin).host !== request.headers.get('host')) return new Response('No', { status: 403, headers })
+    if (Number(request.headers.get('content-length') ?? 0) > 100_000) return new Response('Too long', { status: 413, headers })
+    const session = request.headers.get('cookie')?.split(/;\s*/).find((c) => c.startsWith(`${cookieName}=`))?.slice(cookieName.length + 1)
+    let cookie: string | undefined
+    const res = await app.fetch(request, { address, session, setSession: (t) => { cookie = `${cookieName}=${t ?? ''}; Path=/; HttpOnly; SameSite=Strict${secure ? '; Secure' : ''}; Max-Age=${t ? 43200 : 0}` } })
+    for (const [k, v] of res.headers) headers.set(k, v)
+    if (cookie) headers.append('set-cookie', cookie)
+    return new Response(res.body, { status: res.status, headers })
+  }
+  if (!office.onOfficeNetwork(address)) return new Response('EduCRM opens only on the office network.', { status: 403, headers })
+  const wanted = normalize(decodeURIComponent(url.pathname)), path = join(web, wanted === '/' ? 'index.html' : wanted)
+  if (!path.startsWith(web) || !existsSync(path) || !extname(path)) return new Response('Nothing is here.', { status: 404, headers })
+  headers.set('content-type', types[extname(path)] ?? 'application/octet-stream')
+  headers.set('cache-control', wanted.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache')
+  return new Response(readFileSync(path), { headers })
+}
+
+const port = Number(process.env.PORT ?? file.port ?? (practice ? 4600 : 4443))
+if (practice) serve({ fetch: answer, port, hostname: '127.0.0.1' }, () => {
+  console.log(`\n  EduCRM, practice office: http://localhost:${port}\n  Everyone's password: ${practicePassword}`)
+  if (!db.get("SELECT 1 FROM devices WHERE public_key NOT LIKE 'made-up%' AND hidden = 0 AND blocked_at IS NULL")) console.log(`  First, register this browser with: ${office.makeDeviceCode('This computer', null)}\n`)
+})
+else {
+  const certPath = join(folder, 'office-certificate.pem'), certKey = join(folder, 'office-certificate.key')
+  const addresses = Object.values(networkInterfaces()).flat().filter((a) => a && !a.internal && a.family === 'IPv4').map((a) => a!.address)
+  if (!existsSync(certPath)) {
+    const until = new Date(); until.setFullYear(until.getFullYear() + 2)
+    const pem = await generate([{ name: 'commonName', value: 'EduCRM office' }], { keySize: 2048, algorithm: 'sha256', notAfterDate: until, extensions: [{ name: 'basicConstraints', cA: false }, { name: 'subjectAltName', altNames: [{ type: 2, value: 'localhost' }, { type: 2, value: 'educrm.local' }, ...['127.0.0.1', ...addresses].map((ip) => ({ type: 7 as const, ip }))] }] } as any)
+    writeFileSync(certPath, pem.cert); writeFileSync(certKey, pem.private, { mode: 0o600 })
+  }
+  serve({ fetch: answer, port, hostname: '0.0.0.0', createServer, serverOptions: { cert: readFileSync(certPath), key: readFileSync(certKey) } }, () => {
+    console.log(`\n  EduCRM is open for ${office.settings.network.join(', ')}`)
+    for (const a of ['localhost', ...addresses]) console.log(`    https://${a}:${port}`)
+    if (made) console.log(`  The office key is new: ${keyPath}\n  Copy it to a safe place now. Without it, no backup can be opened.`)
+    if (!db.get('SELECT 1 FROM devices WHERE hidden = 0 AND blocked_at IS NULL')) console.log(`  Register the first computer with: ${office.makeDeviceCode("Manager's computer", null)} (ten minutes)`)
+  })
+}

@@ -1,0 +1,131 @@
+import { useEffect, useRef, useState } from 'react'
+import type { Channel } from '../../core/types.ts'
+import type { Me } from './app.tsx'
+import { get, post } from './door.ts'
+import { Dialog, Icon, Loading, act, channelName, clockTime, dayOf, howLong, refresh, tell, topicName, useOffice, type Brief } from './bits.tsx'
+import { VideoCall } from './video.tsx'
+
+type Event = { id: number; at: number; channel: Channel | 'office'; direction: 'in' | 'out' | 'office'; kind: string; person: string | null; text: string; extra: any; status: string }
+type Contact = { id: number; kind: 'phone' | 'email' | 'chat'; whose: 'student' | 'parent'; shown: string }
+export type File = Brief & { owner: string | null; givenWhy: string; closedReason: string | null; under18: boolean; parentOkAt: number | null; contacts: Contact[]; consents: Record<string, { allowed: boolean; at: number; how: string }>; events: Event[]; found: { id: number; event_id: number; kind: string }[]
+  ways: { channel: Channel; name: string; ok: boolean; why: string; price: number }[]; suggestions: { topic: string; name: string; sure: number; text: string }[]; request: { id: number; contactId: number; allowed: boolean | null; decidedAt: number | null; openedAt: number | null } | null; twins: Brief[] }
+
+export function Student({ me, id, next, openNext, back }: { me: Me; id: number; next?: Brief; openNext?: () => void; back?: () => void }) {
+  const { data: s, problem } = useOffice<File>(`/api/students/${id}`)
+  const [talk, setTalk] = useState<{ event: number; video: boolean; room?: string; from: number } | null>(null)
+  const [ask, setAsk] = useState<'' | 'close' | 'privacy' | 'move'>(''), [side, setSide] = useState(false)
+  if (!s) return <section className="student"><Loading problem={problem} /></section>
+  const act1 = (path: string, body: object, done?: string) => act(() => post(`/api/students/${id}/${path}`, body), done)
+  const call = async (video: boolean) => { try { const r = await post(`/api/students/${id}/call`, { video }); setTalk({ event: r.eventId, video, room: r.room, from: Date.now() }); refresh() } catch (e) { tell((e as Error).message, 'bad') } }
+  const way = (c: Channel) => s.ways.find((w) => w.channel === c)!
+  return <section className="student" aria-label={s.name}>
+    <header className="head">
+      {back && <button className="plain square onlysmall" aria-label="Back to the list" onClick={back}><Icon name="back" /></button>}
+      <div><h1>{s.name}</h1><p>{[s.course, s.city, s.language, s.ref].filter(Boolean).join(' · ')}</p></div>
+      <div className="acts">
+        <button disabled={!way('call').ok || Boolean(talk)} title={way('call').why || 'The office number rings you, then the student'} onClick={() => void call(false)}><Icon name="call" />Call</button>
+        <button disabled={!way('video').ok || Boolean(talk)} title={way('video').why} onClick={() => void call(true)}><Icon name="video" />Video</button>
+        <button className="onlymedium" aria-pressed={side} onClick={() => setSide(!side)}>File</button>
+      </div>
+      <Stages me={me} s={s} move={(stage) => stage === 'Closed' ? setAsk('close') : void act1('stage', { stage }, `${s.name.split(' ')[0]} is now in ${stage}`)} />
+    </header>
+    <div className={`two ${side ? 'side' : ''}`}>
+      <div className="middle">
+        {s.needsParent && <div className="notice"><p><b>{s.name.split(' ')[0]} is under 18.</b> A parent has to agree before you write or call.</p>{s.contacts.some((c) => c.whose === 'parent') ? <button onClick={() => void act1('parent', {}, 'The parent was asked on WhatsApp')}>Ask the parent</button> : <span>No parent’s number yet. When the student sends one, save it here.</span>}</div>}
+        {s.twins.length > 0 && <div className="notice"><p><b>Same person twice?</b> {s.twins[0]!.name} ({s.twins[0]!.ref}) has the same name, course and city.</p><button onClick={() => void act1('join', { other: s.twins[0]!.id }, 'The two files are one now')}>Join the files</button></div>}
+        <Timeline s={s} save={(found, whose) => act1('contact', { found, whose }, 'Saved, without showing it')} />
+        {talk ? (talk.video ? <VideoCall s={s} talk={talk} done={async (outcome, note) => { if (await act1('endcall', { event: talk.event, outcome, note, seconds: (Date.now() - talk.from) / 1000 }, 'Video call saved')) setTalk(null) }} />
+          : <Talking s={s} from={talk.from} done={async (outcome, note) => { if (await act1('endcall', { event: talk.event, outcome, note, seconds: outcome === 'Talked' ? (Date.now() - talk.from) / 1000 : 0 }, 'Call saved')) setTalk(null) }} />)
+          : <Composer key={s.events.filter((e) => e.direction === 'in').at(-1)?.id ?? 0} s={s} send={(channel, text) => act1('send', { channel, text })} note={(text) => act1('note', { text }, 'Note saved')} next={next} openNext={openNext} />}
+      </div>
+      <aside className="file">
+        <NextStep s={s} save={(step, at) => act1('next', { step, at }, 'Next step saved')} />
+        <section><h2>Contact</h2><ul className="contacts">{s.contacts.map((c) => <ContactRow key={c.id} c={c} s={s} />)}</ul></section>
+        <section><h2>May we write or call?</h2><ul className="consents">{s.ways.map((w) => <li key={w.channel} className={w.ok ? 'yes' : 'no'}><Icon name={w.channel} size={16} />{w.name}<span>{w.ok ? 'Yes' : w.why}</span></li>)}</ul></section>
+        <section><h2>Counsellor</h2><p>{s.owner ?? 'Nobody yet'}</p><small>{s.givenWhy}</small>{me.person.role !== 'counsellor' && <button className="small" onClick={() => setAsk('move')}>Give to someone else</button>}</section>
+        <section><h2>Came from</h2><p>{s.source}, {dayOf(s.createdAt)}</p><button className="small quiet" onClick={() => setAsk('privacy')}>Student asks for a copy, correction or deletion</button></section>
+      </aside>
+    </div>
+    {ask === 'close' && <Dialog title={`Close the file of ${s.name}`} close={() => setAsk('')}><p>Why? This helps the college see what to improve.</p><div className="choose">{me.closedReasons.map((r) => <button key={r} onClick={async () => { if (await act1('stage', { stage: 'Closed', reason: r }, 'File closed')) setAsk('') }}>{r}</button>)}</div></Dialog>}
+    {ask === 'privacy' && <Dialog title="What does the student ask for?" close={() => setAsk('')}><p>The manager gets the request. The law gives the office 90 days at most.</p><div className="choose">{([['copy', 'A copy of their data'], ['correct', 'A correction'], ['delete', 'Deletion']] as const).map(([k, t]) => <button key={k} onClick={async () => { if (await act1('privacy', { kind: k }, 'Passed to the manager')) setAsk('') }}>{t}</button>)}</div></Dialog>}
+    {ask === 'move' && <Move s={s} close={() => setAsk('')} give={async (person) => { if (await act1('assign', { person }, 'Given')) setAsk('') }} />}
+  </section>
+}
+
+function Move({ s, close, give }: { s: File; close: () => void; give: (id: number) => void }) {
+  const { data } = useOffice<{ people: { id: number; name: string; languages: string[]; courses: string[]; open: number; capacity: number; present: boolean }[] }>('/api/team')
+  return <Dialog title={`Give ${s.name} to`} close={close}><p>Speaks {s.language}, asks about {s.course || 'no course yet'}.</p>{!data ? <Loading /> : <div className="choose people">{data.people.filter((p) => p.id !== s.ownerId).sort((a, b) => Number(b.present) - Number(a.present) || Number(b.languages.includes(s.language)) - Number(a.languages.includes(s.language)) || a.open / a.capacity - b.open / b.capacity).map((p) => <button key={p.id} disabled={!p.present} onClick={() => give(p.id)}><b>{p.name}</b><span>{p.present ? `${p.languages.join(', ')} · ${p.open} of ${p.capacity}` : 'Away today'}</span></button>)}</div>}</Dialog>
+}
+
+function Stages({ me, s, move }: { me: Me; s: File; move: (stage: string) => void }) {
+  const list = me.stages.filter((x) => x !== 'Closed'), at = list.indexOf(s.stage)
+  if (s.stage === 'Closed') return <p className="closed">Closed: {s.closedReason} <button className="small" onClick={() => move('Contacted')}>Open again</button></p>
+  return <div className="stages" role="group" aria-label="Stage">{list.map((x, i) => <button key={x} className={i < at ? 'done' : i === at ? 'now' : ''} aria-current={i === at ? 'step' : undefined} disabled={i === 0 && at > 0} onClick={() => i !== at && move(x)}>{x}</button>)}<button className="end" onClick={() => move('Closed')}>Close</button></div>
+}
+
+function Timeline({ s, save }: { s: File; save: (found: number, whose: 'student' | 'parent') => void }) {
+  const end = useRef<HTMLLIElement>(null), last = s.events.at(-1)?.id
+  useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }) }, [last])
+  let day = ''
+  return <ol className="timeline" aria-label="Everything so far" tabIndex={0}>{s.events.map((e) => {
+    const d = dayOf(e.at), newDay = d !== day; day = d
+    const found = s.found.filter((f) => f.event_id === e.id)
+    const who = e.direction === 'in' ? (e.extra.parent ? 'Parent' : s.name.split(' ')[0]) : e.person
+    return <li key={e.id} className={`${e.direction} ${e.kind}`}>{newDay && <p className="day">{d}</p>}
+      <span className="dot" title={channelName[e.channel]}><Icon name={e.channel} size={16} /></span>
+      {e.direction === 'office' && e.kind !== 'note' ? <p className="line">{e.text}{e.person && <span> · {e.person}</span>}<time>{clockTime(e.at)}</time></p>
+        : <div className="card"><p className="by"><b>{who ?? 'EduCRM'}</b> {e.kind === 'note' ? 'note, only for the office' : channelName[e.channel]}{e.extra.parent && e.direction === 'out' ? ' to a parent' : ''}<time>{clockTime(e.at)}</time></p>
+          {(e.kind === 'call' || e.kind === 'video') && <p className="talk">{e.extra.open ? 'Not finished yet' : e.extra.missed ? 'Missed call' : [e.extra.outcome ?? (e.direction === 'in' ? 'Called us' : ''), e.extra.seconds ? howLong(Math.max(6e4, e.extra.seconds * 1000)) : ''].filter(Boolean).join(', ')}</p>}
+          {e.text && <p className="text"><Marked text={e.text} /></p>}
+          {found.map((f) => <p key={f.id} className="foundone"><Icon name="lock" size={16} />{f.kind === 'phone' ? 'A phone number' : 'An email address'} is in this message. Save it as <button className="link" onClick={() => save(f.id, 'student')}>the student’s</button> or <button className="link" onClick={() => save(f.id, 'parent')}>a parent’s</button>.</p>)}
+          {e.status === 'failed' && <p className="problem">Not sent yet. It is tried again when the provider answers.</p>}</div>}
+    </li>
+  })}<li ref={end} className="endofline" aria-hidden="true" /></ol>
+}
+const Marked = ({ text }: { text: string }) => <>{text.split(/(\[[^\]]*hidden\])/).map((p, i) => (/hidden\]$/.test(p) ? <mark key={i}>{p.slice(1, -1)}</mark> : p))}</>
+
+function Composer({ s, send, note, next, openNext }: { s: File; send: (c: Channel, t: string) => Promise<boolean>; note: (t: string) => Promise<boolean>; next?: Brief; openNext?: () => void }) {
+  const usable = s.ways.filter((w) => !['call', 'video'].includes(w.channel))
+  const lastIn = s.events.filter((e) => e.direction === 'in').at(-1)
+  const start = usable.find((w) => w.ok && w.channel === lastIn?.channel) ?? usable.find((w) => w.ok)
+  const [channel, setChannel] = useState<Channel | 'note'>(start?.channel ?? 'note'), [text, setText] = useState(''), [idea, setIdea] = useState(0), [busy, setBusy] = useState(false)
+  const box = useRef<HTMLTextAreaElement>(null)
+  const way = usable.find((w) => w.channel === channel), suggestion = s.suggestions[idea]
+  const answered = !s.waitingSince && s.events.filter((e) => e.direction !== 'office').at(-1)?.direction === 'out'
+  const go = async () => { if (!text.trim() || busy) return; setBusy(true); if (await (channel === 'note' ? note(text) : send(channel, text))) setText(''); setBusy(false) }
+  return <div className="composer">
+    {!text && channel !== 'note' && suggestion && s.waitingSince && <div className="idea"><p><b>Suggested answer</b>{s.suggestions.map((x, i) => <button key={x.topic} className="chip" aria-pressed={i === idea} onClick={() => setIdea(i)}>{x.name}</button>)}</p><p>{suggestion.text}</p><button onClick={() => { setText(suggestion.text); box.current?.focus() }}>Use this answer</button></div>}
+    {!text && answered && next && openNext && <button className="main nextone" onClick={openNext}>Next: {next.name}{next.waitingSince ? `, waiting ${howLong(Date.now() - next.waitingSince)}` : ''}<Icon name="next" /></button>}
+    <div className="tabs" role="group" aria-label="Send by">{usable.map((w) => <button key={w.channel} aria-pressed={channel === w.channel} disabled={!w.ok} title={w.why} onClick={() => setChannel(w.channel)}><Icon name={w.channel} size={16} />{w.name}</button>)}<button aria-pressed={channel === 'note'} onClick={() => setChannel('note')}><Icon name="note" size={16} />Note</button></div>
+    <div className="write"><textarea ref={box} rows={3} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void go() }} aria-label="Your message" placeholder={channel === 'note' ? 'A note that only the office can read' : `Write to ${s.name.split(' ')[0]} on ${channelName[channel]}`} />
+      <button className="main" disabled={!text.trim() || busy} onClick={() => void go()}>{channel === 'note' ? 'Save note' : 'Send'}</button></div>
+    <small>{channel === 'note' ? 'Numbers in notes are hidden too.' : way?.price ? `Costs about ₹${way.price} to send. Ctrl and Enter sends.` : 'Free to send. Ctrl and Enter sends.'}</small>
+  </div>
+}
+
+function Talking({ s, from, done }: { s: File; from: number; done: (outcome: string, note: string) => void }) {
+  const [note, setNote] = useState(''), [, tick] = useState(0)
+  useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t) }, [])
+  const sec = Math.floor((Date.now() - from) / 1000)
+  return <div className="composer talking"><p className="ring"><Icon name="call" /><b>{sec < 3 ? 'Your desk phone is ringing' : `Calling ${s.name.split(' ')[0]}`}</b><time>{Math.floor(sec / 60)}:{String(sec % 60).padStart(2, '0')}</time></p><p>Pick up your desk phone. The student sees only the office number, and you don’t see theirs.</p>
+    <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="What did you talk about?" aria-label="Note about the call" /><p className="how">How did it go?</p><div className="outcomes">{['Talked', 'No answer', 'Call back later', 'Wrong number'].map((o) => <button key={o} className={o === 'Talked' ? 'main' : ''} onClick={() => done(o, note)}>{o}</button>)}</div></div>
+}
+
+function NextStep({ s, save }: { s: File; save: (step: string, at: number | null) => void }) {
+  const [edit, setEdit] = useState(false), [step, setStep] = useState(s.nextStep), [when, setWhen] = useState(1)
+  const at = () => { const india = 5.5 * 36e5, d = Math.floor((Date.now() + india) / 864e5) * 864e5 - india; return d + when * 864e5 + 11 * 36e5 }
+  if (!edit) return <section className="nextstep"><h2>Next step</h2>{s.nextStep ? <p><b>{s.nextStep}</b>{s.nextAt && <span className={s.nextAt < Date.now() ? 'due late' : 'due'}>{dayOf(s.nextAt)}, {clockTime(s.nextAt)}</span>}</p> : <p>Nothing planned.</p>}<div className="row"><button className="small" onClick={() => { setStep(s.nextStep); setEdit(true) }}>{s.nextStep ? 'Change' : 'Plan something'}</button>{s.nextStep && <button className="small" onClick={() => save('', null)}><Icon name="check" size={16} />Done</button>}</div></section>
+  return <section className="nextstep"><h2>Next step</h2><form onSubmit={(e) => { e.preventDefault(); save(step, at()); setEdit(false) }}><input autoFocus value={step} onChange={(e) => setStep(e.target.value)} aria-label="Next step" placeholder="Send fee sheet" list="steps" /><datalist id="steps">{['Send fee sheet', 'Call after coaching', 'Fix campus visit', 'Ask for marksheet', 'Talk to parents'].map((x) => <option key={x} value={x} />)}</datalist><select value={when} aria-label="When" onChange={(e) => setWhen(Number(e.target.value))}><option value={0}>Today</option><option value={1}>Tomorrow</option><option value={2}>In 2 days</option><option value={7}>In a week</option></select><div className="row"><button className="small main" disabled={!step.trim()}>Save</button><button type="button" className="small" onClick={() => setEdit(false)}>Cancel</button></div></form></section>
+}
+
+/** A full number needs a reason and another person's yes. Then it is on the screen for one minute. */
+function ContactRow({ c, s }: { c: Contact; s: File }) {
+  const [asking, setAsking] = useState(false), [reason, setReason] = useState(''), [full, setFull] = useState<{ value: string; until: number } | null>(null), [, tick] = useState(0)
+  useEffect(() => { if (!full) return; const t = setInterval(() => { if (Date.now() > full.until) setFull(null); tick((n) => n + 1) }, 500); return () => clearInterval(t) }, [full])
+  const r = s.request?.contactId === c.id ? s.request : null
+  const fresh = r?.allowed && Date.now() - r.decidedAt! < 15 * 6e4 && (!r.openedAt || Date.now() - r.openedAt < 6e4)
+  return <li><Icon name={c.kind === 'phone' ? 'call' : c.kind === 'email' ? 'email' : 'webchat'} size={16} /><div><p className={full ? 'full' : ''}>{full?.value ?? c.shown}</p><small>{full ? `Hidden again in ${Math.max(0, Math.ceil((full.until - Date.now()) / 1000))} seconds` : c.whose === 'parent' ? 'Parent' : 'Student'}</small></div>
+    {!full && c.kind !== 'chat' && (fresh ? <button className="small marigold" onClick={async () => { try { setFull(await get(`/api/numbers/${r!.id}`)) } catch (e) { tell((e as Error).message, 'bad') } }}>Show for a minute</button> : r && r.allowed === null ? <small className="pending">Waiting for a yes</small> : <button className="plain square" aria-label="Ask to see it" title="Ask to see it" onClick={() => setAsking(true)}><Icon name="eye" size={16} /></button>)}
+    {asking && <Dialog title="Why do you need the full number?" close={() => setAsking(false)}><p>You can call and write without it. Your team lead or the manager decides, and it is written down.</p><form onSubmit={async (e) => { e.preventDefault(); if (await act(() => post(`/api/students/${s.id}/number`, { contact: c.id, reason }), 'Your team lead was asked')) setAsking(false) }}><input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Reason" placeholder="The courier needs it for the offer letter" /><button className="main" disabled={reason.trim().length < 5}>Ask</button></form></Dialog>}</li>
+}
+export { topicName }

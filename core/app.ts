@@ -120,7 +120,7 @@ export function makeApp(o: Office) {
       const kind = channel === 'call' ? 'call' : channel === 'video' ? 'video' : channel === 'walkin' ? 'visit' : b.form ? 'form' : 'message'
       const r = o.receive({ channel, kind, from, text: String(b.text ?? ''), about: b.about ?? {}, providerId: b.providerId || undefined })
       const s = o.db.get('SELECT owner_id, given_why FROM students WHERE id = ?', r.studentId)!
-      return c.json({ ...r, owner: s.owner_id ? o.person(s.owner_id)?.name : null, why: s.given_why })
+      return c.json({ ...r, ownerId: s.owner_id, owner: s.owner_id ? o.person(s.owner_id)?.name : null, why: s.given_why })
     })
     app.get('/api/practice/:id', (c) => c.json({ messages: o.db.all("SELECT * FROM events WHERE student_id = ? AND direction IN ('in','out') ORDER BY at, id", num(c.req.param('id'))).slice(-30).map((e) => ({ id: e.id, at: e.at, channel: e.channel, kind: e.kind, mine: e.direction === 'in', parent: Boolean(JSON.parse(e.extra).parent), text: o.keys.unlock(e.body_enc, `event:${e.student_id}`) })) }))
   }

@@ -93,7 +93,8 @@ export class Office {
       this.db.run('UPDATE sessions SET ended_at = ? WHERE print = ?', now, print)
       throw new Refused(401, 'idle', 'Locked after a pause. Please sign in again.')
     }
-    if (now - session.seen_at > 20_000) this.db.run('UPDATE sessions SET seen_at = ? WHERE print = ?', now, print)
+    // The page asks for news by itself. That is not a person at work, so it doesn't keep the sign-in alive.
+    if (now - session.seen_at > 20_000 && request.path !== '/api/pulse') this.db.run('UPDATE sessions SET seen_at = ? WHERE print = ?', now, print)
     return { ...nobody, person: this.person(session.person_id)!, sessionPrint: print }
   }
   private refuse(address: string, code: string, message: string, detail: string, deviceId: number | null = null) {

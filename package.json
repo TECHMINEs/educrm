@@ -9,7 +9,7 @@
   },
   "scripts": {
     "start": "node server/main.ts",
-    "seed": "node server/main.ts --seed-only",
+    "seed": "node server/main.ts --practice --seed-only",
     "dev": "vite -c web/vite.config.ts",
     "build": "vite build -c web/vite.config.ts",
     "build:demo": "DEMO=1 vite build -c web/vite.config.ts",
@@ -17,7 +17,8 @@
     "test": "node --test tests/*.test.ts",
     "attack": "node tools/attack.ts",
     "load": "node tools/load.ts",
-    "letterbox": "node letterbox/local.ts"
+    "letterbox": "node letterbox/local.ts",
+    "practice": "node server/main.ts --practice"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.13",

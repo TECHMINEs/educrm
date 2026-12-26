@@ -1,0 +1,75 @@
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Stopped, get } from './door.ts'
+import type { Channel } from '../../core/types.ts'
+
+const paths: Record<string, ReactNode> = {
+  whatsapp: <><path d="M3.2 16.8l1-3.4A7 7 0 1 1 7 16z" /><path d="M7.6 7.2c-.3 2.6 2.4 5.3 5 5.2l.7-1.5-1.9-.9-.8.8c-.9-.4-1.5-1-1.9-1.9l.8-.8-.8-1.9z" /></>,
+  call: <path d="M5 3h2.6l1.2 3.4-1.6 1.3a9 9 0 0 0 5 5l1.4-1.6 3.4 1.2V15a2 2 0 0 1-2.2 2A13.5 13.5 0 0 1 3 5.2 2 2 0 0 1 5 3z" />,
+  sms: <><path d="M3 4h14v9.5H8.5L5 16.8v-3.3H3z" /><path d="M6.5 7.3h7M6.5 10.2h4.5" /></>,
+  email: <><path d="M2.8 4.8h14.4v10.4H2.8z" /><path d="M3 5.2l7 5.6 7-5.6" /></>,
+  webchat: <><path d="M2.8 3.8h14.4v12.4H2.8zM2.8 7h14.4" /><path d="M6 10.2h5M6 12.9h3.2" /></>,
+  video: <path d="M2.8 5.6h9.4v8.8H2.8zM12.2 9l5-2.7v7.4l-5-2.7" />,
+  walkin: <><path d="M4 17V3h8v14M2.5 17h15M9.4 10v.6" /><path d="M12 5.5l3.5 1.2V17" /></>,
+  office: <path d="M3 17V8.4L10 3l7 5.4V17zM8 17v-4.5h4V17" />,
+  today: <><path d="M3 5h14v12H3zM3 8.6h14M7 3v3.4M13 3v3.4" /><path d="M7 12.6l2 2 4-3.8" /></>,
+  students: <><circle cx="7.4" cy="7" r="2.9" /><path d="M2.4 16.4c.3-3 2.2-4.6 5-4.6s4.7 1.6 5 4.6M12.6 4.5a2.7 2.7 0 0 1 0 5.1M14.4 12.2c1.9.6 3 2 3.2 4.2" /></>,
+  board: <path d="M3 3.5h3.8v13H3zM8.1 3.5h3.8v9H8.1zM13.2 3.5H17v6h-3.8z" />,
+  team: <><circle cx="10" cy="6" r="2.7" /><path d="M5 16.5c.2-3.2 2-5 5-5s4.8 1.8 5 5z" /></>,
+  results: <path d="M3 17h14M5 14v-3.5M9 14V5M13 14V8.5M16.5 14v-2" />,
+  lock: <><path d="M4.5 9h11v8h-11z" /><path d="M7 9V6.5a3 3 0 0 1 6 0V9M10 12.2v1.8" /></>,
+  breakin: <><path d="M4 17V3h12v14M2.5 17h15" /><path d="M10.8 3L8.6 8l2.9 2-2.3 7" /></>,
+  privacy: <path d="M10 2.8l6 2.2v4.5c0 3.7-2.3 6.3-6 7.7-3.7-1.4-6-4-6-7.7V5zM7.2 9.8l2 2 3.6-3.8" />,
+  search: <path d="M8.7 14.4a5.7 5.7 0 1 0 0-11.4 5.7 5.7 0 0 0 0 11.4zM13 13l4 4" />,
+  plus: <path d="M10 4v12M4 10h12" />, x: <path d="M5 5l10 10M15 5L5 15" />, check: <path d="M4 10.5l4 4 8-9" />, next: <path d="M4 10h12M11 5l5 5-5 5" />, back: <path d="M16 10H4M9 5l-5 5 5 5" />,
+  clock: <><circle cx="10" cy="10" r="7" /><path d="M10 6v4.3l2.8 1.7" /></>, note: <path d="M4 3h12v10l-4 4H4zM12 17v-4h4M7 7h6M7 10h4" />, eye: <><path d="M2.5 10S5.3 5 10 5s7.5 5 7.5 5-2.8 5-7.5 5-7.5-5-7.5-5z" /><circle cx="10" cy="10" r="2.2" /></>, phone: <path d="M6 2.5h8v15H6zM9 15h2" />, down: <path d="M5 8l5 5 5-5" />,
+}
+export const Icon = ({ name, size = 18 }: { name: string; size?: number }) => <svg className="icon" width={size} height={size} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">{paths[name] ?? paths.note}</svg>
+
+export const channelName: Record<Channel | 'office', string> = { whatsapp: 'WhatsApp', call: 'Call', sms: 'SMS', email: 'Email', webchat: 'Web chat', video: 'Video', walkin: 'Walk-in', office: 'Office' }
+export const topicName: Record<string, string> = { fees: 'Fees', scholarship: 'Scholarship', hostel: 'Hostel', eligibility: 'Can I apply?', deadline: 'Last date', documents: 'Documents', placement: 'Jobs after', visit: 'Campus visit', course: 'The course', callme: 'Wants a call', parent: 'Parent asking', payment: 'Payment problem', no: 'Not interested' }
+
+export type Brief = { id: number; ref: string; name: string; course: string; city: string; language: string; source: string; stage: string; ownerId: number | null; teamId: number | null; waitingSince: number | null; lastAt: number; lastChannel: Channel | null; createdAt: number; nextStep: string; nextAt: number | null; topic: string | null; needsParent: boolean }
+
+const zone = { timeZone: 'Asia/Kolkata' } as const
+export const clockTime = (t: number) => new Date(t).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', ...zone }).toUpperCase()
+export const dateOf = (t: number) => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', ...zone })
+export function dayOf(t: number) { const d = dateOf(t), now = Date.now(); return d === dateOf(now) ? 'Today' : d === dateOf(now - 864e5) ? 'Yesterday' : d === dateOf(now + 864e5) ? 'Tomorrow' : d }
+export function howLong(ms: number) { const m = Math.max(0, Math.round(ms / 6e4)); return m < 1 ? 'now' : m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h${m < 600 && m % 60 ? ` ${m % 60} min` : ''}` : `${Math.floor(m / 1440)} ${m < 2880 ? 'day' : 'days'}` }
+export const count = (n: number) => n.toLocaleString('en-IN')
+export const some = (n: number, one: string, many = `${one}s`) => `${count(n)} ${n === 1 ? one : many}`
+
+/** News from the office. Views ask again when the mark changes. */
+let mark = '', listeners = new Set<() => void>()
+export const setMark = (m: string) => { if (m !== mark) { mark = m; for (const l of listeners) l() } }
+export const refresh = () => { for (const l of listeners) l() }
+
+export function useOffice<T = any>(path: string | null) {
+  const [state, set] = useState<{ path: string | null; data: T | null; problem: string }>({ path, data: null, problem: '' })
+  const latest = useRef(path); latest.current = path
+  const load = useCallback(async () => {
+    if (!path) return
+    try { const data = await get<T>(path); if (latest.current === path) set({ path, data, problem: '' }) } catch (e) { if (latest.current === path) set({ path, data: null, problem: (e as Error).message }) }
+  }, [path])
+  useEffect(() => { void load(); listeners.add(load); return () => { listeners.delete(load) } }, [load])
+  return { data: state.path === path ? state.data : null, problem: state.path === path ? state.problem : '', load }
+}
+
+let say: (text: string, kind?: 'good' | 'bad') => void = () => {}
+export const tell = (text: string, kind: 'good' | 'bad' = 'good') => say(text, kind)
+export function Tells() {
+  const [list, set] = useState<{ id: number; text: string; kind: string }[]>([])
+  useEffect(() => { let n = 0; say = (text, kind = 'good') => { const id = ++n; set((l) => [...l.slice(-2), { id, text, kind }]); setTimeout(() => set((l) => l.filter((x) => x.id !== id)), kind === 'bad' ? 7000 : 3500) } }, [])
+  return <div className="tells" role="status" aria-live="polite">{list.map((t) => <p key={t.id} className={`tell ${t.kind}`}><Icon name={t.kind === 'bad' ? 'x' : 'check'} />{t.text}</p>)}</div>
+}
+/** Does something, shows what went wrong, and brings the screen up to date. */
+export async function act(work: () => Promise<unknown>, done?: string) {
+  try { await work(); if (done) tell(done); refresh(); return true } catch (e) { if (!(e instanceof Stopped && ['person', 'idle', 'network', 'device'].includes(e.code))) tell((e as Error).message, 'bad'); return false }
+}
+export function Dialog({ title, close, children, wide }: { title: string; close: () => void; children: ReactNode; wide?: boolean }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => { ref.current?.showModal() }, [])
+  return <dialog ref={ref} className={wide ? 'wide' : ''} onClose={close} onClick={(e) => { if (e.target === ref.current) ref.current.close() }}><div className="dialog"><header><h2>{title}</h2><button className="plain square" aria-label="Close" onClick={() => ref.current?.close()}><Icon name="x" /></button></header>{children}</div></dialog>
+}
+export const Waiting = ({ since }: { since: number }) => { const ms = Date.now() - since; return <span className={ms > 36e5 ? 'due late' : 'due'}>{howLong(ms) === 'now' ? 'just now' : howLong(ms)}</span> }
+export const Empty = ({ children }: { children: ReactNode }) => <p className="empty">{children}</p>
+export const Loading = ({ problem }: { problem?: string }) => problem ? <p className="empty bad">{problem}</p> : <div className="loading" aria-label="Loading"><i /><i /><i /></div>

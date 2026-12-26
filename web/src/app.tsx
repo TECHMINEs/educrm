@@ -1,0 +1,140 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { get, isDemo, loadDevice, post, registerDevice, thisDevice, whenStopped } from './door.ts'
+import { Icon, Tells, act, count, setMark, tell, useOffice } from './bits.tsx'
+import { Today } from './today.tsx'
+import { Board, Students } from './lists.tsx'
+import { Team } from './team.tsx'
+import { Results } from './results.tsx'
+import { Security } from './security.tsx'
+import { BreakIn } from './breakin.tsx'
+import { Privacy } from './privacy.tsx'
+import { WalkIn } from './walkin.tsx'
+import { Phone } from './phone.tsx'
+import type { DemoTools } from '../../demo/office.ts'
+
+export type Me = { person: { id: number; name: string; role: 'counsellor' | 'lead' | 'manager'; team_id: number | null }; team: string | null; device: string; college: string; courses: string[]; stages: string[]; closedReasons: string[]; practice: boolean; lock: number }
+type Gate = 'loading' | 'outside' | 'register' | 'signin' | 'in' | 'gone'
+export const roleName = { counsellor: 'Counsellor', lead: 'Team lead', manager: 'Manager' }
+
+const pages = {
+  today: { name: 'Today', icon: 'today', roles: ['counsellor', 'lead', 'manager'], view: Today },
+  team: { name: 'Team', icon: 'team', roles: ['lead', 'manager'], view: Team },
+  stages: { name: 'Stages', icon: 'board', roles: ['counsellor', 'lead', 'manager'], view: Board },
+  students: { name: 'Students', icon: 'students', roles: ['counsellor', 'lead', 'manager'], view: Students },
+  results: { name: 'Results', icon: 'results', roles: ['manager'], view: Results },
+  security: { name: 'Security', icon: 'lock', roles: ['manager'], view: Security },
+  breakin: { name: 'Break-in room', icon: 'breakin', roles: ['manager'], view: BreakIn },
+  privacy: { name: 'Privacy desk', icon: 'privacy', roles: ['manager'], view: Privacy },
+} as const
+type Page = keyof typeof pages
+const first: Record<Me['person']['role'], Page> = { counsellor: 'today', lead: 'team', manager: 'results' }
+
+export function useRoute() {
+  const read = () => { const [page = '', id = ''] = location.hash.replace(/^#\/?/, '').split('/'); return { page, id } }
+  const [route, set] = useState(read)
+  useEffect(() => { const f = () => set(read()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
+  return route
+}
+export const go = (path: string) => { location.hash = `#/${path}` }
+
+export function App({ demo }: { demo?: DemoTools }) {
+  const [gate, setGate] = useState<Gate>('loading'), [me, setMe] = useState<Me | null>(null), [why, setWhy] = useState(''), [phone, setPhone] = useState(false), [place, setPlace] = useState('office')
+  const enter = async () => {
+    try {
+      const hello = await get('/api/hello')
+      if (!hello.inside) return setGate('outside')
+      if (!thisDevice()) return setGate('register')
+      setMe(await get<Me>('/api/me')); setGate('in')
+    } catch (e: any) { if (e.status === undefined || e.code === 'broken') setGate('gone') }
+  }
+  useEffect(() => {
+    whenStopped((e) => { setMe(null); setWhy(e.code === 'person' ? '' : e.message); setGate(e.code === 'network' ? 'outside' : e.code === 'device' ? 'register' : 'signin') })
+    void loadDevice().then(enter)
+    const switched = () => { void get<Me>('/api/me').then(setMe) }
+    addEventListener('educrm-switched', switched)
+    return () => removeEventListener('educrm-switched', switched)
+  }, [])
+  const signIn = async (person: number, password: string) => { await post('/api/login', { person, password }); setWhy(''); const m = await get<Me>('/api/me'); setMe(m); setGate('in'); go(first[m.person.role]) }
+  const signOut = async () => { try { await post('/api/logout') } catch { /* already out */ } setMe(null); setGate('signin') }
+  const move = async (to: string) => { setPlace(to); setWhy(''); await demo!.moveTo(to as 'office'); setMe(null); setGate('loading'); await enter() }
+  return <>
+    {(isDemo || me?.practice) && <Practice demo={demo} me={me} place={place} move={move} signIn={signIn} phone={phone} setPhone={setPhone} />}
+    <div className={`below ${phone ? 'withphone' : ''}`}>
+      {gate === 'in' && me ? <Shell key={me.person.id} me={me} signOut={signOut} /> : <Door gate={gate} why={why} signIn={signIn} registered={enter} demo={demo} place={place} back={() => move('office')} />}
+      {phone && me && <Phone me={me} close={() => setPhone(false)} />}
+    </div>
+    <Tells />
+  </>
+}
+
+/** Only with made-up students: change who you are, where you sit, or play the student. */
+function Practice({ demo, me, place, move, signIn, phone, setPhone }: { demo?: DemoTools; me: Me | null; place: string; move: (p: string) => void; signIn: (id: number, p: string) => Promise<void>; phone: boolean; setPhone: (b: boolean) => void }) {
+  return <div className="practice">
+    <p><b>Practice office</b><span> {isDemo ? 'It runs inside this browser tab. All students are made up.' : 'All students are made up.'}</span></p>
+    <div className="choices" role="group" aria-label="Who are you?">{([[5, 'Counsellor'], [2, 'Team lead'], [1, 'Manager']] as const).map(([id, name]) => <button key={id} disabled={place !== 'office'} aria-pressed={me?.person.id === id} onClick={() => void act(() => signIn(id, 'practice'))}>{name}</button>)}</div>
+    {demo && <label className="place">You are <select value={place} onChange={(e) => move(e.target.value)}><option value="office">at an office computer</option><option value="home">at home, same laptop</option><option value="phone">on your own phone, office Wi-Fi</option></select></label>}
+    <button className={phone ? 'marigold on' : 'marigold'} disabled={!me} aria-pressed={phone} onClick={() => setPhone(!phone)}><Icon name="phone" />{phone ? 'Put the phone away' : 'Be the student'}</button>
+  </div>
+}
+
+function Door({ gate, why, signIn, registered, demo, place, back }: { gate: Gate; why: string; signIn: (id: number, p: string) => Promise<void>; registered: () => void; demo?: DemoTools; place: string; back: () => void }) {
+  if (gate === 'loading') return <main className="door"><div className="doorcard"><Mark /><p>Opening the office…</p></div></main>
+  return <main className="door"><div className="doorcard">
+    <Mark />
+    {gate === 'gone' && <><h1>The office server doesn’t answer</h1><p>Check that this computer is on the office network. If others have the same problem, the server may be off.</p><button className="main" onClick={() => location.reload()}>Try again</button></>}
+    {gate === 'outside' && <><Stamp>Outside the office</Stamp><h1>EduCRM opens only at the office</h1><p>This is not the office network, so nothing was loaded: no names, no lists, no sign-in form. The try was written down.</p>{demo && <button className="main" onClick={back}>Go back to the office</button>}</>}
+    {gate === 'register' && <Register why={why} registered={registered} demo={demo && place !== 'office' ? back : undefined} />}
+    {gate === 'signin' && <SignIn why={why} signIn={signIn} />}
+  </div></main>
+}
+const Mark = () => <p className="mark"><img src="./icon.svg" alt="" width="34" height="34" />EduCRM</p>
+export const Stamp = ({ children }: { children: string }) => <p className="stamp">{children}</p>
+
+function Register({ why, registered, demo }: { why: string; registered: () => void; demo?: () => void }) {
+  const [code, setCode] = useState(''), [problem, setProblem] = useState('')
+  const submit = async (e: FormEvent) => { e.preventDefault(); try { await registerDevice(code.trim().toUpperCase()); registered() } catch (x) { setProblem((x as Error).message) } }
+  return <><Stamp>Not registered</Stamp><h1>{demo ? 'This phone is not an office computer' : 'Register this computer'}</h1><p>{demo ? 'It is on the office Wi-Fi, and you know a password. It still gets nothing, because it has no key that the manager approved.' : why || 'The manager makes a code under Security. It works once, for ten minutes.'}</p>
+    <form onSubmit={submit}><label>Code from the manager<input value={code} onChange={(e) => setCode(e.target.value)} placeholder="ABCD-2345" autoComplete="off" autoFocus={!demo} className="code" /></label>{problem && <p className="problem">{problem}</p>}<button className={demo ? '' : 'main'} disabled={code.length < 8}>Register</button></form>
+    {demo && <button className="main" onClick={demo}>Go back to the office computer</button>}</>
+}
+function SignIn({ why, signIn }: { why: string; signIn: (id: number, p: string) => Promise<void> }) {
+  const { data } = useOffice<{ people: { id: number; name: string; role: keyof typeof roleName; team: string | null }[]; practice: boolean }>('/api/people')
+  const [person, setPerson] = useState(0), [password, setPassword] = useState(''), [problem, setProblem] = useState('')
+  if (!data) return <p>Opening the office…</p>
+  const enter = async (id: number, pass: string) => { try { await signIn(id, pass) } catch (e) { setProblem((e as Error).message); setPassword('') } }
+  if (data.practice) return <><h1>Whose work do you want to see?</h1>{why && <p className="problem">{why}</p>}<div className="who">
+    {([[5, 'Asha Verma', 'Counsellor', 'Answers students, one after another'], [2, 'Rohit Bansal', 'Team lead', 'Shares the work and helps out'], [1, 'Meera Kulkarni', 'Manager', 'Sees results and guards the data']] as const).map(([id, name, role, what]) => <button key={id} onClick={() => void enter(id, 'practice')}><b>{role}</b><span>{name}</span><small>{what}</small></button>)}</div>{problem && <p className="problem">{problem}</p>}</>
+  return <><h1>Sign in</h1>{why && <p className="problem">{why}</p>}<form onSubmit={(e) => { e.preventDefault(); void enter(person, password) }}>
+    <label>Your name<select value={person} onChange={(e) => setPerson(Number(e.target.value))}><option value={0}>Choose…</option>{data.people.map((p) => <option key={p.id} value={p.id}>{p.name}, {roleName[p.role].toLowerCase()}</option>)}</select></label>
+    <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></label>{problem && <p className="problem">{problem}</p>}<button className="main" disabled={!person || !password}>Sign in</button></form></>
+}
+
+function Shell({ me, signOut }: { me: Me; signOut: () => void }) {
+  const route = useRoute(), [walkin, setWalkin] = useState(false), [pulse, setPulse] = useState<{ waiting: number; asks: number; code: string } | null>(null)
+  const active = useRef(Date.now())
+  const mine = (Object.keys(pages) as Page[]).filter((p) => (pages[p].roles as readonly string[]).includes(me.person.role))
+  const page = mine.includes(route.page as Page) ? (route.page as Page) : first[me.person.role]
+  useEffect(() => {
+    let on = true, timer = 0
+    const beat = async () => {
+      if (Date.now() - active.current > me.lock) { signOut(); tell('Locked after a pause.', 'bad'); return }
+      try { const p = await get('/api/pulse'); if (on) { setPulse(p); setMark(p.mark) } } catch { /* the door shows what is wrong */ }
+      if (on) timer = window.setTimeout(beat, isDemo ? 1200 : 3000)
+    }
+    const stir = () => { active.current = Date.now() }
+    void beat()
+    addEventListener('pointerdown', stir); addEventListener('keydown', stir)
+    return () => { on = false; clearTimeout(timer); removeEventListener('pointerdown', stir); removeEventListener('keydown', stir) }
+  }, [])
+  const View = pages[page].view
+  return <div className="shell" onCopy={(e) => { if (!(e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement)) { e.preventDefault(); tell('Copying is switched off here.', 'bad') } }}>
+    <nav aria-label="Pages">
+      <p className="brand"><img src="./icon.svg" alt="" width="26" height="26" /><span>EduCRM</span></p>
+      {mine.map((p) => <a key={p} href={`#/${p}`} aria-current={p === page ? 'page' : undefined} title={pages[p].name}><Icon name={pages[p].icon} /><span>{pages[p].name}</span>{p === 'today' && Boolean(pulse?.waiting) && <b aria-label={`${pulse!.waiting} waiting`}>{count(pulse!.waiting)}</b>}{p === 'team' && Boolean(pulse?.asks) && <b aria-label={`${pulse!.asks} requests`}>{pulse!.asks}</b>}</a>)}
+      <div className="self"><p className="where" title="This computer is registered and on the office network"><Icon name="office" size={16} /><span>{me.device}</span></p><p><b>{me.person.name}</b><span>{roleName[me.person.role]}{me.team ? `, ${me.team}` : ''}</span></p><button className="quiet" onClick={signOut}><Icon name="lock" size={16} /><span>Lock</span></button></div>
+    </nav>
+    <main id="page"><View me={me} id={route.page === page ? route.id : ''} openWalkIn={() => setWalkin(true)} /></main>
+    {walkin && <WalkIn me={me} close={() => setWalkin(false)} />}
+    {pulse && <div className="screencode" aria-hidden="true">{Array.from({ length: 60 }, (_, i) => <span key={i}>{pulse.code}</span>)}</div>}
+  </div>
+}
