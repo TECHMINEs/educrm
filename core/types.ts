@@ -1,0 +1,27 @@
+export type Role = 'counsellor' | 'lead' | 'manager'
+export const channels = ['whatsapp', 'call', 'sms', 'email', 'webchat', 'video', 'walkin'] as const
+export type Channel = (typeof channels)[number]
+export const channelNames: Record<Channel, string> = { whatsapp: 'WhatsApp', call: 'Call', sms: 'SMS', email: 'Email', webchat: 'Web chat', video: 'Video', walkin: 'Walk-in' }
+export const stages = ['New', 'Contacted', 'Counselled', 'Applied', 'Documents', 'Offer', 'Enrolled', 'Closed'] as const
+export type Stage = (typeof stages)[number]
+export const closedReasons = ['Joined another college', 'Fees too high', 'Not eligible', "Can't be reached", 'Not interested', 'Sent by mistake'] as const
+
+export type Person = { id: number; name: string; role: Role; team_id: number | null; languages: string[]; courses: string[]; capacity: number; present: number }
+
+/** The one shape that every channel is turned into before EduCRM looks at it. */
+export type Envelope = {
+  channel: Channel
+  kind: 'message' | 'call' | 'visit' | 'video' | 'form'
+  from: { phone?: string; email?: string; chat?: string }
+  /** The provider's own number for this message. The same one never counts twice. */
+  providerId?: string
+  at?: number
+  text?: string
+  about?: {
+    name?: string; course?: string; city?: string; language?: string; under18?: boolean; parentPhone?: string
+    allowed?: Channel[]; seconds?: number; missed?: boolean; source?: string; chatKey?: string
+  }
+}
+/** What goes out. The contact is filled in on the server, at the last moment. */
+export type Outgoing = { channel: Channel; to: string; text: string; ref: string; link?: string; desk?: string; subject?: string; late?: boolean }
+export type Status = { channel: Channel; providerId: string; status: 'sent' | 'delivered' | 'read' | 'failed'; seconds?: number }

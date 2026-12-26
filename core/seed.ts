@@ -1,0 +1,110 @@
+import { hidePassword } from './crypto.ts'
+import { together } from './db.ts'
+import { day, hour, minute, startOfToday, type Office, type Visitor } from './office.ts'
+import { topics } from './words.ts'
+import type { Channel, Stage } from './types.ts'
+
+/** A made-up college with made-up students. Every record goes through the same gateway as a real one. No real person is in it. */
+export const practicePassword = 'practice'
+const staff: [string, 'manager' | 'lead' | 'counsellor', number, string[], string[]][] = [
+  ['Meera Kulkarni', 'manager', 0, [], []],
+  ['Rohit Bansal', 'lead', 1, [], []], ['Farah Siddiqui', 'lead', 2, [], []], ['Joseph Mathew', 'lead', 3, [], []],
+  ['Asha Verma', 'counsellor', 1, ['English', 'Hindi'], ['BBA', 'B.Com']], ['Karan Malhotra', 'counsellor', 1, ['English', 'Hindi', 'Punjabi'], ['BBA', 'MBA']],
+  ['Neha Joshi', 'counsellor', 1, ['English', 'Hindi', 'Marathi'], ['B.Com', 'BA Design']], ['Imran Khan', 'counsellor', 1, ['English', 'Hindi', 'Urdu'], ['BBA', 'B.Com']],
+  ['Divya Nair', 'counsellor', 2, ['English', 'Malayalam', 'Tamil'], ['BCA', 'B.Tech CSE']], ['Suresh Yadav', 'counsellor', 2, ['Hindi', 'English'], ['B.Tech CSE', 'BCA']],
+  ['Pooja Reddy', 'counsellor', 2, ['English', 'Telugu', 'Kannada'], ['B.Tech CSE']], ['Aman Gill', 'counsellor', 2, ['English', 'Punjabi', 'Hindi'], ['BCA']],
+  ['Ritika Sen', 'counsellor', 3, ['English', 'Bengali', 'Hindi'], ['BA Design', 'MBA']], ['Harsh Patel', 'counsellor', 3, ['English', 'Gujarati', 'Hindi'], ['MBA', 'BBA']],
+  ['Lakshmi Iyer', 'counsellor', 3, ['English', 'Tamil', 'Kannada'], ['MBA', 'BA Design']], ['Vikas Chauhan', 'counsellor', 3, ['Hindi', 'English'], ['BA Design', 'BBA']],
+]
+const first = 'Aarav Ishita Kabir Riya Arjun Ananya Vihaan Sneha Aditya Kavya Rohan Priya Dev Nisha Yash Tanvi Manav Simran Harshit Pallavi Nikhil Aisha Zoya Faisal Gurpreet Jasleen Ayesha Rahul Komal Tushar Megha Varun Shruti Ankit Bhavna Siddharth Muskan Parth Sakshi Raghav Aditi Kunal Swati Mohit Deepika Sahil Ira Naman Trisha Omkar'.split(' ')
+const last = 'Sharma Gupta Singh Mehta Rao Das Chopra Agarwal Mishra Thakur Saxena Bose Pillai Shaikh Arora Kapoor Jain Tiwari Naidu Dutta Bhatt Rawat Sethi Goswami Menon Ahuja Tyagi Kaur Dubey Hegde'.split(' ')
+const cities: [string, string[]][] = [['Gurgaon', ['Hindi', 'English']], ['Delhi', ['Hindi', 'English']], ['Faridabad', ['Hindi']], ['Rewari', ['Hindi']], ['Jaipur', ['Hindi', 'English']], ['Lucknow', ['Hindi']], ['Patna', ['Hindi']], ['Chandigarh', ['Punjabi', 'English']], ['Ludhiana', ['Punjabi']], ['Kolkata', ['Bengali', 'English']], ['Ahmedabad', ['Gujarati', 'Hindi']], ['Hyderabad', ['Telugu', 'English']], ['Bengaluru', ['Kannada', 'English']], ['Chennai', ['Tamil', 'English']], ['Kochi', ['Malayalam', 'English']], ['Pune', ['Marathi', 'English']]]
+const sources: [string, Channel, number][] = [['Website form', 'webchat', 24], ['WhatsApp', 'whatsapp', 26], ['Instagram ad', 'whatsapp', 16], ['Google ad', 'webchat', 9], ['Call', 'call', 9], ['Email', 'email', 5], ['Walk-in', 'walkin', 6], ['School fair', 'walkin', 5]]
+const notes = ['Father wants to see the campus before paying.', 'Comparing with a college in Noida. Fees matter most.', 'Good marks, waiting for the result of the scholarship test.', 'Prefers a call after 6 PM, she is at coaching till then.', 'Asked twice about hostel safety. Sent photos.', 'Wants BCA but maths is weak. Explained the bridge course.', 'Mother speaks Marathi, call her if needed.', 'Will decide after board practicals.']
+const steps = ['Send fee sheet', 'Call after coaching', 'Check scholarship', 'Fix campus visit', 'Ask for marksheet', 'Follow up on form', 'Talk to parents']
+
+function dice(seed: number) {
+  return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
+}
+
+export function seed(o: Office, clock: { at: number }, count = 420) {
+  const end = clock.at, r = dice(2026)
+  const pick = <T>(list: readonly T[]): T => list[Math.floor(r() * list.length)]!
+  const chance = (p: number) => r() < p
+  together(o.db, () => {
+    for (const [i, name] of ['Commerce', 'Technology', 'Design and MBA'].entries()) o.db.run('INSERT INTO teams (id, name) VALUES (?,?)', i + 1, name)
+    const hashed = hidePassword(practicePassword)
+    const people = staff.map(([name, role, team, languages, courses], i) => ({ id: o.addPerson({ name, role, team_id: team || null, languages, courses, capacity: 45 + (i % 3) * 5, password: '', hashed }), role }))
+    // The keys of these computers were thrown away: they fill the list, and nobody can use them.
+    for (let i = 1; i <= people.length; i++) o.db.run('INSERT INTO devices (name, public_key, added_by, added_at, seen_at) VALUES (?,?,1,?,?)', i === 1 ? 'Manager’s room' : i <= 4 ? `Team lead ${i - 1}` : `Counter ${i - 4}`, `made-up-${i}`, end - 60 * day, end - Math.floor(r() * 3 * hour))
+    o.db.run('INSERT INTO devices (name, public_key, added_by, added_at, seen_at, blocked_at) VALUES (?,?,1,?,?,?)', 'Old reception PC', 'made-up-old', end - 200 * day, end - 21 * day, end - 20 * day)
+    const at = (personId: number): Visitor => ({ person: o.person(personId)!, deviceId: personId, address: `192.168.1.${20 + personId}`, sessionPrint: '' })
+    const deliver = o.deliver
+    o.deliver = (out, eventId) => o.sent(eventId, `made-up-${eventId}`)
+
+    // Each step waits in a list by time, so that the log is written in the order in which things happened.
+    const plan: { at: number; do: () => void }[] = []
+    const inHours = (t: number) => { const d = startOfToday(t); const h = (t - d) / hour; return h < 9.5 ? d + 9.5 * hour + r() * hour : h > 18.5 ? d + day + 9.5 * hour + r() * 2 * hour : t }
+    const weights = sources.reduce((a, s) => a + s[2], 0)
+    for (let i = 0; i < count; i++) {
+      let w = r() * weights
+      const source = sources.find((s) => (w -= s[2]) < 0) ?? sources[0]!
+      const age = Math.pow(r(), 1.35) * 34 * day
+      const born = Math.min(end - minute * (3 + r() * 40), source[1] === 'walkin' || source[1] === 'call' ? Math.min(inHours(end - age), end - minute * 20) : end - age)
+      const [city, spoken] = pick(cities), language = pick(spoken), name = `${pick(first)} ${pick(last)}`
+      const course = pick(['BBA', 'BBA', 'BCA', 'BCA', 'B.Com', 'B.Tech CSE', 'B.Tech CSE', 'MBA', 'BA Design'])
+      const under18 = course !== 'MBA' && chance(0.16)
+      // 98000 0xxxx: one block, so that made-up numbers are easy to recognise.
+      const phone = `+9198000${String(10000 + i * 7).padStart(5, '0')}`, parentPhone = `+9198001${String(10000 + i * 7).padStart(5, '0')}`, email = `${name.toLowerCase().replace(' ', '.')}${i}@example.com`
+      const channel = source[1]
+      const topic = pick(topics.filter((t) => !['no', 'payment', 'parent'].includes(t.key)))
+      const say = () => { const t = pick(topics.filter((x) => !['no', 'parent', 'payment'].includes(x.key))); return pick(t.examples) }
+      const from = channel === 'email' ? { email, phone } : channel === 'webchat' ? { phone, email, chat: `chat-${i}` } : { phone }
+      const form = source[0] === 'Website form' || source[0] === 'Google ad'
+      let id = 0
+      const age0 = end - born
+      const goes = r() + Math.min(0.35, age0 / (60 * day))
+      const target: Stage = age0 < 2 * hour ? 'New' : goes < 0.2 ? 'New' : goes < 0.48 ? 'Contacted' : goes < 0.68 ? 'Counselled' : goes < 0.8 ? 'Applied' : goes < 0.9 ? 'Documents' : goes < 0.98 ? 'Offer' : goes < 1.13 ? 'Enrolled' : 'Closed'
+      plan.push({ at: Math.floor(born), do: () => {
+        id = o.receive({ channel, kind: form ? 'form' : channel === 'call' ? 'call' : channel === 'walkin' ? 'visit' : 'message', from, at: clock.at, text: channel === 'call' ? '' : channel === 'walkin' ? pick(notes) : pick(topic.examples),
+          about: { name, course, city, language, under18, parentPhone: under18 && chance(0.85) ? parentPhone : undefined, source: source[0], ...(channel === 'call' ? { seconds: 40 + Math.floor(r() * 300) } : {}), ...(form || channel === 'walkin' ? { allowed: (['whatsapp', 'call', 'email', 'sms', 'webchat', 'video'] as Channel[]).filter((c) => c === 'whatsapp' || c === 'webchat' || chance(0.75)) } : {}) } }).studentId
+      } })
+      if (target === 'New' && age0 < 20 * hour && chance(0.8)) continue
+      let t = born + minute * (4 + Math.pow(r(), 2) * 170)
+      const step = (gap: number, work: () => void) => { t = inHours(t + gap); if (t < end - 2 * minute) plan.push({ at: Math.floor(t), do: () => { try { work() } catch { /* consent or a parent stood in the way, as it would in the office */ } } }) }
+      const skip = (): never => { throw new Error('skip') }
+      const owner = () => at(o.db.get('SELECT owner_id FROM students WHERE id = ?', id)!.owner_id ?? 5)
+      const good = (want: Channel): Channel => { const c = o.open(owner(), id).ways.filter((x) => x.ok && ['whatsapp', 'email', 'sms', 'webchat'].includes(x.channel)); return (c.find((x) => x.channel === want) ?? c[0])?.channel ?? skip() }
+      if (under18) { step(0, () => { if (o.open(owner(), id).contacts.some((c) => c.whose === 'parent')) o.askParent(owner(), id) }); if (chance(0.7)) step(hour * r() * 5, () => { o.receive({ channel: 'whatsapp', kind: 'message', from: { phone: parentPhone }, text: pick(['Yes', 'haan ji', 'YES']) }) }) }
+      step(0, () => { const v = owner(), s = o.open(v, id).suggestions[0]; o.send(v, id, good(channel), s?.text ?? `Hello, I am ${v.person.name.split(' ')[0]} from ${o.settings.college}. How can I help you?`) })
+      const rounds = 1 + Math.floor(r() * 3)
+      for (let k = 0; k < rounds; k++) {
+        const c = pick<Channel>(['whatsapp', 'whatsapp', 'whatsapp', 'webchat', 'email', 'sms'])
+        step(hour * (0.3 + r() * 20), () => { o.receive({ channel: c === 'webchat' && !('chat' in from) ? 'whatsapp' : c, kind: 'message', from: c === 'email' ? { email, phone } : { phone }, text: chance(0.07) ? `my other number is 98002 ${String(10000 + i * 7)}` : say() }) })
+        if (chance(age0 > 1.5 * day ? 0.98 : 0.6)) step(minute * (3 + r() * 90), () => { const v = owner(), s = o.open(v, id).suggestions[0]; o.send(v, id, good(c), s?.text ?? 'Yes, of course. I will find out and write back today.') })
+      }
+      if (chance(0.55)) step(hour * r() * 26, () => { const v = owner(); if (o.open(v, id).needsParent) skip(); const call = o.call(v, id); const talked = chance(0.75); o.endCall(v, id, call.eventId, talked ? 'Talked' : 'No answer', talked && chance(0.6) ? pick(notes) : '', talked ? 60 + r() * 500 : 0) })
+      if (chance(0.12)) step(day * r(), () => { const v = owner(); if (!o.open(v, id).ways.find((w) => w.channel === 'video')?.ok) skip(); const call = o.call(v, id, true); o.endCall(v, id, call.eventId, 'Talked', 'Showed the campus and the hostel on video.', 300 + r() * 900) })
+      if (chance(0.1)) step(day * r() * 3, () => { o.receive({ channel: 'walkin', kind: 'visit', from: { phone }, text: 'Came with a parent and saw the campus.' }) })
+      const path: Stage[] = ['Contacted', 'Counselled', 'Applied', 'Documents', 'Offer', 'Enrolled']
+      if (target === 'Closed') step(day * r() * 2, () => o.move(owner(), id, 'Closed', pick(['Joined another college', 'Fees too high', 'Not interested', "Can't be reached", 'Not eligible'])))
+      else for (const s of path.slice(1, path.indexOf(target) + 1)) step(day * (0.2 + r() * 1.6), () => o.move(owner(), id, s))
+      if (target !== 'Enrolled' && target !== 'Closed' && chance(0.6)) plan.push({ at: Math.min(end - 3 * minute, t + minute), do: () => o.next(owner(), id, pick(steps), startOfToday(end) + day * (Math.floor(r() * 5) - 1) + (10 + Math.floor(r() * 7)) * hour) })
+    }
+    plan.sort((a, b) => a.at - b.at)
+    for (const p of plan) { clock.at = p.at; p.do() }
+
+    // A morning that needs a team lead: two people away, a few requests, one deletion.
+    clock.at = end - 90 * minute
+    const students = (person: number, more = '') => o.db.all(`SELECT id FROM students WHERE owner_id = ? AND stage NOT IN ('Enrolled','Closed') ${more} ORDER BY last_at DESC LIMIT 6`, person).map((s) => s.id as number)
+    o.db.run("UPDATE people SET present = 0 WHERE name IN ('Imran Khan','Aman Gill')")
+    for (const [person, reason] of [[5, 'Father asked me to call from the car, the bridge number was busy'], [9, 'Courier needs the number for the offer letter'], [13, 'Student changed the phone, checking the last digits']] as const) {
+      const id = students(person)[1]; const c = id && o.db.get("SELECT id FROM contacts WHERE student_id = ? AND kind = 'phone'", id)
+      if (id && c) o.askNumber(at(person), id, c.id, reason)
+    }
+    const add = (id: number | undefined, kind: string, ago: number) => { if (id) o.db.run('INSERT INTO privacy_requests (student_id, kind, asked_at, due_at) VALUES (?,?,?,?)', id, kind, end - ago * day, end + (90 - ago) * day) }
+    add(students(6)[3], 'copy', 12); add(students(10)[2], 'delete', 3); add(students(14)[4], 'correct', 31)
+    clock.at = end
+    o.deliver = deliver
+  })
+}

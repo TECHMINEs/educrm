@@ -1,0 +1,85 @@
+import { hmacHex, same } from '../crypto.ts'
+import { Refused } from '../office.ts'
+import type { Envelope, Outgoing, Status } from '../types.ts'
+
+/**
+ * One small reader and writer per provider. A reader turns what the provider sends into envelopes; a writer turns a message
+ * into the request that the provider expects. To change a provider, change its entry here and nothing else.
+ */
+export type Config = {
+  whatsapp?: { token: string; phoneId: string; appSecret: string; template: string; language: string }
+  exotel?: { sid: string; key: string; token: string; host: string; callerId: string; secret: string; desks: Record<string, string>; callback: string }
+  sms?: { authKey: string; template: string; secret: string }
+  email?: { host: string; port: number; user: string; password: string; from: string; secret: string }
+}
+export type Incoming = { provider: string; headers: Record<string, string>; raw: string }
+export type Read = { envelopes: Envelope[]; statuses: Status[] }
+type WebRequest = { url: string; method: 'POST'; headers: Record<string, string>; body: string }
+
+const forged = () => new Refused(403, 'forged', 'This message did not come from the provider.')
+const secretFits = (given: string | undefined, expected: string | undefined) => { if (!expected || !given || !same(given, expected)) throw forged() }
+
+export const readers: Record<string, (m: Incoming, c: Config) => Read> = {
+  /** WhatsApp Business Platform, Cloud API. Meta signs the body with the app secret. */
+  whatsapp(m, c) {
+    if (!c.whatsapp) throw forged()
+    secretFits(m.headers['x-hub-signature-256'], `sha256=${hmacHex(c.whatsapp.appSecret, m.raw)}`)
+    const out: Read = { envelopes: [], statuses: [] }
+    for (const entry of JSON.parse(m.raw).entry ?? []) for (const { value } of entry.changes ?? []) {
+      for (const x of value?.messages ?? []) {
+        const text = x.text?.body ?? x.button?.text ?? x.interactive?.button_reply?.title ?? x.interactive?.list_reply?.title ?? x[x.type]?.caption ?? `Sent ${x.type === 'image' ? 'a photo' : x.type === 'audio' ? 'a voice message' : `a ${x.type}`}`
+        out.envelopes.push({ channel: 'whatsapp', kind: 'message', from: { phone: x.from }, providerId: x.id, at: Number(x.timestamp) * 1000 || undefined, text, about: { name: value.contacts?.find((p: any) => p.wa_id === x.from)?.profile?.name, source: x.referral ? 'WhatsApp ad' : undefined } })
+      }
+      for (const s of value?.statuses ?? []) if (['sent', 'delivered', 'read', 'failed'].includes(s.status)) out.statuses.push({ channel: 'whatsapp', providerId: s.id, status: s.status })
+    }
+    return out
+  },
+  /** Exotel. It doesn't sign its calls to us, so the address carries a secret. */
+  exotel(m, c) {
+    secretFits(m.headers['x-path-secret'], c.exotel?.secret)
+    const f = new URLSearchParams(m.raw), id = f.get('CallSid') ?? undefined, seconds = Number(f.get('DialCallDuration') ?? f.get('ConversationDuration') ?? 0)
+    if (!(f.get('Direction') ?? 'incoming').startsWith('incoming')) return { envelopes: [], statuses: id ? [{ channel: 'call', providerId: id, status: f.get('Status') === 'completed' ? 'delivered' : 'failed', seconds }] : [] }
+    return { statuses: [], envelopes: [{ channel: 'call', kind: 'call', from: { phone: f.get('CallFrom') ?? f.get('From') ?? '' }, providerId: id, about: { seconds, missed: seconds === 0 } }] }
+  },
+  sms(m, c) {
+    secretFits(m.headers['x-path-secret'], c.sms?.secret)
+    const f = m.raw.trim().startsWith('{') ? JSON.parse(m.raw) : Object.fromEntries(new URLSearchParams(m.raw))
+    return { statuses: [], envelopes: [{ channel: 'sms', kind: 'message', from: { phone: String(f.mobile ?? f.sender ?? f.from ?? '') }, providerId: f.requestId ?? f.id, text: String(f.message ?? f.content ?? f.text ?? '') }] }
+  },
+  email(m, c) {
+    secretFits(m.headers['x-path-secret'], c.email?.secret)
+    const f = JSON.parse(m.raw), address = /<([^>]+)>/.exec(f.from)?.[1] ?? f.from
+    const text = String(f.text ?? '').split(/\n(?:On .+ wrote:|-{2,}\s*Original|>)/)[0]!.trim()
+    return { statuses: [], envelopes: [{ channel: 'email', kind: 'message', from: { email: address }, providerId: f.id, text: [f.subject && !/^re:/i.test(f.subject) ? f.subject : '', text].filter(Boolean).join('\n'), about: { name: /^"?([^"<]+?)"?\s*</.exec(f.from)?.[1] } }] }
+  },
+  /** Our own form and chat. The student's browser locked it for us, so there is nothing else to check, and nothing else to trust: limits are applied here. */
+  web(m) {
+    const f = JSON.parse(m.raw), s = (v: unknown, n: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : undefined)
+    const chat = s(f.chat, 200)
+    return { statuses: [], envelopes: [{ channel: 'webchat', kind: f.form ? 'form' : 'message', from: { chat, phone: f.form ? s(f.phone, 20) : undefined, email: f.form ? s(f.email, 120) : undefined }, providerId: s(f.id, 60), text: s(f.text, 2000) ?? '',
+      about: f.form ? { name: s(f.name, 80), course: s(f.course, 60), city: s(f.city, 60), language: s(f.language, 30), under18: f.under18 === true, parentPhone: s(f.parentPhone, 20), allowed: Array.isArray(f.allowed) ? f.allowed : [], source: 'Website form' } : { source: 'Web chat' } }] }
+  },
+}
+
+export const writers: Partial<Record<Outgoing['channel'], (o: Outgoing, c: Config) => WebRequest | null>> = {
+  whatsapp(o, c) {
+    if (!c.whatsapp) return null
+    const message = o.late ? { type: 'template', template: { name: c.whatsapp.template, language: { code: c.whatsapp.language }, components: [{ type: 'body', parameters: [{ type: 'text', text: o.text.replace(/\s+/g, ' ') }] }] } } : { type: 'text', text: { body: o.text } }
+    return { url: `https://graph.facebook.com/v23.0/${c.whatsapp.phoneId}/messages`, method: 'POST', headers: { authorization: `Bearer ${c.whatsapp.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ messaging_product: 'whatsapp', to: o.to.replace('+', ''), ...message }) }
+  },
+  /** Exotel rings the counsellor's desk first, then the student, and joins the two. Each sees only the office number. */
+  call(o, c) {
+    if (!c.exotel) return null
+    const desk = c.exotel.desks[o.desk ?? '']
+    if (!desk) throw new Error(`No phone is set for ${o.desk}`)
+    return { url: `https://${c.exotel.host}/v1/Accounts/${c.exotel.sid}/Calls/connect.json`, method: 'POST', headers: { authorization: `Basic ${btoa(`${c.exotel.key}:${c.exotel.token}`)}`, 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ From: desk, To: o.to, CallerId: c.exotel.callerId, StatusCallback: c.exotel.callback, CustomField: o.ref }).toString() }
+  },
+  sms(o, c) {
+    if (!c.sms) return null
+    return { url: 'https://control.msg91.com/api/v5/flow', method: 'POST', headers: { authkey: c.sms.authKey, 'content-type': 'application/json' }, body: JSON.stringify({ template_id: c.sms.template, recipients: [{ mobiles: o.to.replace('+', ''), message: o.text }] }) }
+  },
+}
+/** The provider's own number for what we sent, so that "delivered" and "read" find their way back. */
+export function idFrom(channel: string, answer: any): string | undefined {
+  return channel === 'whatsapp' ? answer?.messages?.[0]?.id : channel === 'call' ? answer?.Call?.Sid : answer?.request_id ?? answer?.message
+}

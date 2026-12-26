@@ -1,0 +1,72 @@
+import { Hono } from 'hono'
+import { cors } from 'hono/cors'
+import { signatureFits, random, toB64 } from '../core/crypto.ts'
+import { seal, type Sealed } from '../core/seal.ts'
+
+/**
+ * The letterbox. It is the only part of EduCRM on the internet, and it can't read what it keeps.
+ * Whatever arrives is locked with the office's public key at once. The office calls out to collect; nothing ever calls in to the office.
+ */
+export interface Box { put(id: string, value: string): Promise<void>; list(prefix: string, limit: number): Promise<{ id: string; value: string }[]>; remove(ids: string[]): Promise<void> }
+export type Bindings = { box: Box; officeKey: string; officeSign: string; verifyToken: string }
+type Letter = { sealed: Sealed }
+const maximum = 64 * 1024
+const stamp = () => `${Date.now().toString().padStart(14, '0')}-${toB64(random(6))}`
+
+export const letterbox = new Hono<{ Bindings: Bindings }>()
+letterbox.use('*', cors({ origin: '*', allowMethods: ['GET', 'POST'] }))
+letterbox.get('/', (c) => c.text('EduCRM letterbox. Nothing can be read here.'))
+letterbox.get('/key', (c) => c.json({ key: c.env.officeKey }))
+
+/** Meta asks once whether this address is ours. */
+letterbox.get('/in/whatsapp', (c) => (c.req.query('hub.verify_token') === c.env.verifyToken && c.env.verifyToken ? c.text(c.req.query('hub.challenge') ?? '') : c.text('No', 403)))
+letterbox.on(['GET', 'POST'], '/in/:provider/:secret?', async (c) => {
+  const provider = c.req.param('provider')
+  if (!['whatsapp', 'exotel', 'sms', 'email'].includes(provider)) return c.text('Unknown', 404)
+  const raw = c.req.method === 'GET' ? new URL(c.req.url).search.slice(1) : await c.req.text()
+  if (raw.length > maximum) return c.text('Too long', 413)
+  // The office checks who sent it. The letterbox has no provider secrets that could be stolen here.
+  const headers: Record<string, string> = {}
+  const signature = c.req.header('x-hub-signature-256'), secret = c.req.param('secret')
+  if (signature) headers['x-hub-signature-256'] = signature
+  if (secret) headers['x-path-secret'] = secret
+  await c.env.box.put(`in/${stamp()}`, JSON.stringify({ sealed: seal(c.env.officeKey, { provider, headers, raw }) } satisfies Letter))
+  return c.text('ok')
+})
+/** From the form and the chat: already locked in the student's browser. */
+letterbox.post('/web', async (c) => {
+  const text = await c.req.text()
+  if (text.length > maximum) return c.text('Too long', 413)
+  const s = JSON.parse(text) as Sealed
+  if (![s.key, s.nonce, s.data].every((x) => typeof x === 'string')) return c.text('Not locked', 400)
+  await c.env.box.put(`in/${stamp()}`, JSON.stringify({ sealed: { key: s.key, nonce: s.nonce, data: s.data } } satisfies Letter))
+  return c.text('ok')
+})
+/** Answers for one web chat, locked for that student's browser. */
+letterbox.get('/chat/:id', async (c) => c.json({ letters: (await c.env.box.list(`chat/${c.req.param('id').replace(/[^\w-]/g, '')}/`, 50)).map((l) => ({ id: l.id, ...JSON.parse(l.value) })) }))
+
+const office = async (c: any, next: () => Promise<void>) => {
+  const body = await c.req.text(), time = c.req.header('x-time') ?? ''
+  const fits = Math.abs(Date.now() - Number(time)) < 60_000 && signatureFits(`${new URL(c.req.url).pathname}\n${time}\n${body}`, c.req.header('x-signature') ?? '', c.env.officeSign)
+  if (!fits) return c.text('Only the office may ask this', 403)
+  c.set('body', body ? JSON.parse(body) : {})
+  await next()
+}
+letterbox.post('/collect', office, async (c: any) => {
+  const { done = [] } = c.get('body') as { done?: string[] }
+  if (done.length) await c.env.box.remove(done.filter((id) => id.startsWith('in/')))
+  return c.json({ letters: (await c.env.box.list('in/', 50)).map((l: { id: string; value: string }) => ({ id: l.id, ...JSON.parse(l.value) })) })
+})
+letterbox.post('/answer', office, async (c: any) => {
+  const { chat, sealed } = c.get('body')
+  await c.env.box.put(`chat/${String(chat).replace(/[^\w-]/g, '')}/${stamp()}`, JSON.stringify({ sealed }))
+  return c.json({ ok: true })
+})
+
+/** For trying it out on one computer. */
+export class MemoryBox implements Box {
+  readonly kept = new Map<string, string>()
+  async put(id: string, value: string) { this.kept.set(id, value) }
+  async list(prefix: string, limit: number) { return [...this.kept].filter(([id]) => id.startsWith(prefix)).sort(([a], [b]) => (a < b ? -1 : 1)).slice(0, limit).map(([id, value]) => ({ id, value })) }
+  async remove(ids: string[]) { for (const id of ids) this.kept.delete(id) }
+}

@@ -1,0 +1,61 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { letterbox, MemoryBox } from '../letterbox/app.ts'
+import { letterKeys } from '../server/keys.ts'
+import { Post } from '../server/post.ts'
+import { hmacHex, random } from '../core/crypto.ts'
+import { newPair, seal, unseal } from '../core/seal.ts'
+import { writers, type Config } from '../core/channels/index.ts'
+import { makeOffice } from './helpers.ts'
+
+function world() {
+  const w = makeOffice({ practice: true }), box = new MemoryBox(), keys = letterKeys(random(32)), bindings = { box, officeKey: keys.openPublic, officeSign: keys.signPublic, verifyToken: 'verify-me' }
+  w.db.run("INSERT INTO teams (id, name) VALUES (1, 'One')"); w.office.addPerson({ name: 'Asha', role: 'counsellor', team_id: 1, password: 'x' })
+  const config: Config = { whatsapp: { token: 't', phoneId: '77', appSecret: 'meta-secret', template: 'follow_up', language: 'en' }, exotel: { sid: 's', key: 'k', token: 't', host: 'api.in.exotel.com', callerId: '08047100100', secret: 'exo', desks: { 'desk-1': '09811111111' }, callback: 'https://x' }, sms: { authKey: 'a', template: 't1', secret: 'sms-secret' }, email: { host: 'h', port: 465, user: 'u', password: 'p', from: 'f', secret: 'mail-secret' } }
+  const real = globalThis.fetch
+  globalThis.fetch = ((url: string, init: RequestInit) => letterbox.fetch(new Request(url, init), bindings)) as typeof fetch
+  return { ...w, box, keys, config, post: new Post(w.office, config, 'https://letters.example', keys, true), ask: (path: string, init?: RequestInit) => letterbox.fetch(new Request(`https://letters.example${path}`, init), bindings), end: () => { globalThis.fetch = real } }
+}
+const meta = (text: string, id = 'wamid.A') => JSON.stringify({ entry: [{ changes: [{ value: { contacts: [{ wa_id: '919810012345', profile: { name: 'Riya Sharma' } }], messages: [{ from: '919810012345', id, timestamp: '1798266000', type: 'text', text: { body: text } }] } }] }] })
+
+test('every provider comes through the letterbox to one student; the letterbox keeps nothing it can read', async () => {
+  const w = world()
+  try {
+    const raw = meta('Fees kitni hai? secret words')
+    await w.ask('/in/whatsapp', { method: 'POST', body: raw, headers: { 'x-hub-signature-256': `sha256=${hmacHex('meta-secret', raw)}` } })
+    await w.ask('/in/exotel/exo?CallSid=c1&CallFrom=09810012345&Direction=incoming&DialCallDuration=62')
+    await w.ask('/in/sms/sms-secret', { method: 'POST', body: JSON.stringify({ mobile: '919810012345', message: 'hostel?', requestId: 's1' }) })
+    const chat = newPair()
+    await w.ask('/web', { method: 'POST', body: JSON.stringify(seal(w.keys.openPublic, { provider: 'web', headers: {}, raw: JSON.stringify({ form: true, chat: `abc.${chat.publicKey}`, phone: '98100 12345', email: 'riya@example.com', name: 'Riya Sharma', course: 'BBA', allowed: ['whatsapp', 'webchat'], text: 'Tell me more' }) })) })
+    await w.ask('/in/email/mail-secret', { method: 'POST', body: JSON.stringify({ from: 'Riya <riya@example.com>', subject: 'Documents', text: 'Which ones?\nOn Monday someone wrote:\n> old', id: 'm1' }) })
+    const kept = JSON.stringify([...w.box.kept]); assert.doesNotMatch(kept, /secret words|9810012345|riya|hostel/i)
+    assert.equal(await w.post.collect(), 5); assert.equal(await w.post.collect(), 0); assert.equal(w.box.kept.size, 0)
+    assert.equal(w.db.get('SELECT count(*) AS n FROM students')!.n, 1)
+    assert.deepEqual(w.db.all("SELECT channel FROM events WHERE direction = 'in' ORDER BY id").map((e) => e.channel), ['whatsapp', 'call', 'sms', 'webchat', 'email'])
+    // The answer to a web chat can be opened only by that browser.
+    const v = { person: w.office.person(1)!, deviceId: 1, address: 'x', sessionPrint: '' }, id = w.db.get('SELECT id FROM students')!.id
+    w.office.send(v, id, 'webchat', 'Hello Riya'); await new Promise((r) => setTimeout(r, 30))
+    const { letters } = await (await w.ask('/chat/abc')).json() as any
+    assert.equal(unseal(chat.secret, letters[0].sealed).text, 'Hello Riya'); assert.throws(() => unseal(newPair().secret, letters[0].sealed))
+  } finally { w.end() }
+})
+test('forged messages are refused, logged, and do not block the rest; strangers cannot collect', async () => {
+  const w = world()
+  try {
+    await w.ask('/in/whatsapp', { method: 'POST', body: meta('fake'), headers: { 'x-hub-signature-256': 'sha256=00' } })
+    await w.ask('/in/sms/wrong', { method: 'POST', body: '{"mobile":"9810012345","message":"fake"}' })
+    await w.ask('/web', { method: 'POST', body: JSON.stringify({ key: 'x', nonce: 'y', data: 'z' }) })
+    const raw = meta('real', 'wamid.B'); await w.ask('/in/whatsapp', { method: 'POST', body: raw, headers: { 'x-hub-signature-256': `sha256=${hmacHex('meta-secret', raw)}` } })
+    await w.post.collect()
+    assert.equal(w.db.get("SELECT count(*) AS n FROM events WHERE direction = 'in'")!.n, 1); assert.equal(w.db.get("SELECT count(*) AS n FROM log WHERE action = 'refused'")!.n, 3)
+    assert.equal((await w.ask('/collect', { method: 'POST', body: '{}' })).status, 403)
+    assert.equal(await (await w.ask('/in/whatsapp?hub.verify_token=verify-me&hub.challenge=42')).text(), '42'); assert.equal((await w.ask('/in/whatsapp?hub.verify_token=no&hub.challenge=42')).status, 403)
+  } finally { w.end() }
+})
+test('what we send has the shape the providers ask for', () => {
+  const { config, end } = world(); end()
+  const o = { channel: 'whatsapp', to: '+919810012345', text: 'Hi\nthere', ref: 'S-1' } as const
+  assert.deepEqual(JSON.parse(writers.whatsapp!(o, config)!.body), { messaging_product: 'whatsapp', to: '919810012345', type: 'text', text: { body: 'Hi\nthere' } })
+  assert.equal(JSON.parse(writers.whatsapp!({ ...o, late: true }, config)!.body).template.components[0].parameters[0].text, 'Hi there')
+  const call = new URLSearchParams(writers.call!({ ...o, channel: 'call', desk: 'desk-1' }, config)!.body); assert.equal(call.get('From'), '09811111111'); assert.equal(call.get('To'), '+919810012345'); assert.equal(call.get('CallerId'), '08047100100')
+})

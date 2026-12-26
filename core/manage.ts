@@ -1,0 +1,163 @@
+import { day, hour, minute, Refused, startOfToday as startOfDay, who, type Office, type Visitor } from './office.ts'
+import { loads, toPerson } from './allocate.ts'
+import { together } from './db.ts'
+import { stages } from './types.ts'
+
+/** Lists, results and the manager's tools. Nothing here gives out a contact. */
+const pageSize = 25
+
+export function queue(o: Office, v: Visitor) {
+  const scope = o.scope(v.person), now = o.now()
+  const list = (where: string, order: string, ...values: unknown[]) => o.db.all(`SELECT s.* FROM students s WHERE ${scope.where} AND s.erased_at IS NULL AND ${where} ORDER BY ${order} LIMIT ${pageSize}`, ...scope.values, ...values).map((s) => o.brief(s))
+  const count = (where: string, ...values: unknown[]) => o.db.get(`SELECT count(*) AS n FROM students s WHERE ${scope.where} AND s.erased_at IS NULL AND ${where}`, ...scope.values, ...values)!.n as number
+  const due = "s.waiting_since IS NULL AND s.next_at IS NOT NULL AND s.next_at < ? AND s.stage NOT IN ('Enrolled','Closed')"
+  const end = startOfDay(now) + day
+  o.log.write(now, who(v), 'saw list', 'Waiting and due today')
+  return { waiting: list('s.waiting_since IS NOT NULL', 's.waiting_since'), waitingCount: count('s.waiting_since IS NOT NULL'), due: list(due, 's.next_at', end), dueCount: count(due, end),
+    open: count("s.stage NOT IN ('Enrolled','Closed')"), enrolled: count("s.stage = 'Enrolled'") }
+}
+
+export function search(o: Office, v: Visitor, q: { text?: string; stage?: string; owner?: string; page?: number }) {
+  const scope = o.scope(v.person), wheres = [scope.where, 's.erased_at IS NULL'], values = [...scope.values]
+  if (q.stage) { wheres.push('s.stage = ?'); values.push(q.stage) }
+  if (q.owner === 'none') wheres.push('s.owner_id IS NULL')
+  else if (q.owner) { wheres.push('s.owner_id = ?'); values.push(Number(q.owner)) }
+  const page = Math.max(0, Math.min(200, q.page ?? 0)), text = (q.text ?? '').trim().toLowerCase()
+  o.log.write(o.now(), who(v), 'saw list', [q.stage, text && 'search', page && `page ${page + 1}`].filter(Boolean).join(', ') || 'All')
+  if (!text) {
+    const total = o.db.get(`SELECT count(*) AS n FROM students s WHERE ${wheres.join(' AND ')}`, ...values)!.n as number
+    return { total, page, pageSize, students: o.db.all(`SELECT s.* FROM students s WHERE ${wheres.join(' AND ')} ORDER BY s.last_at DESC LIMIT ${pageSize} OFFSET ?`, ...values, page * pageSize).map((s) => o.brief(s)) }
+  }
+  // Names are encrypted, so they are matched here, in memory, and only within what this person may see.
+  const found = o.db.all(`SELECT s.* FROM students s WHERE ${wheres.join(' AND ')} ORDER BY s.last_at DESC`, ...values)
+    .filter((s) => s.ref.toLowerCase() === text || o.name(s).toLowerCase().includes(text) || s.city.toLowerCase().startsWith(text) || s.course.toLowerCase() === text)
+  return { total: found.length, page, pageSize, students: found.slice(page * pageSize, (page + 1) * pageSize).map((s) => o.brief(s)) }
+}
+
+export function board(o: Office, v: Visitor) {
+  const scope = o.scope(v.person)
+  o.log.write(o.now(), who(v), 'saw list', 'Stages')
+  return stages.filter((s) => s !== 'Closed').map((stage) => ({
+    stage, count: o.db.get(`SELECT count(*) AS n FROM students s WHERE ${scope.where} AND s.erased_at IS NULL AND s.stage = ?`, ...scope.values, stage)!.n as number,
+    students: o.db.all(`SELECT s.* FROM students s WHERE ${scope.where} AND s.erased_at IS NULL AND s.stage = ? ORDER BY s.waiting_since IS NULL, s.waiting_since, s.last_at DESC LIMIT 8`, ...scope.values, stage).map((s) => o.brief(s)),
+  }))
+}
+
+export function team(o: Office, v: Visitor) {
+  const people = loads(o.db, v.person.role === 'lead' ? v.person.team_id : null), now = o.now()
+  const scope = o.scope(v.person)
+  const oldest = new Map(o.db.all('SELECT owner_id, min(waiting_since) AS at FROM students WHERE waiting_since IS NOT NULL GROUP BY owner_id').map((r) => [r.owner_id, r.at]))
+  const today = new Map(o.db.all("SELECT person_id, count(*) AS n FROM events WHERE at > ? AND direction = 'out' GROUP BY person_id", startOfDay(now)).map((r) => [r.person_id, r.n]))
+  const requests = o.db.all(`SELECT r.id, r.reason, r.asked_at, p.name AS asker, s.id AS sid FROM number_requests r JOIN people p ON p.id = r.asked_by JOIN students s ON s.id = r.student_id WHERE r.decided_at IS NULL AND r.asked_by <> ? AND ${scope.where} ORDER BY r.asked_at`, v.person.id, ...scope.values)
+    .map((r) => ({ id: r.id, reason: r.reason, askedAt: r.asked_at, asker: r.asker, student: o.brief(o.db.get('SELECT * FROM students WHERE id = ?', r.sid)) }))
+  const nobody = o.db.all(`SELECT s.* FROM students s WHERE s.owner_id IS NULL AND s.erased_at IS NULL AND s.stage NOT IN ('Enrolled','Closed') ORDER BY s.waiting_since LIMIT ${pageSize}`).map((s) => o.brief(s))
+  const late = o.db.all(`SELECT s.* FROM students s WHERE ${scope.where} AND s.waiting_since < ? ORDER BY s.waiting_since LIMIT 8`, ...scope.values, now - hour).map((s) => o.brief(s))
+  return { people: people.map((p) => ({ id: p.id, name: p.name, teamId: p.team_id, languages: p.languages, courses: p.courses, capacity: p.capacity, present: Boolean(p.present), open: p.open, waiting: p.waiting, oldest: oldest.get(p.id) ?? null, answeredToday: today.get(p.id) ?? 0 })), requests, nobody, late }
+}
+export function setPresent(o: Office, v: Visitor, personId: number, present: boolean) {
+  const p = o.person(personId)
+  if (!p || (v.person.role === 'lead' && p.team_id !== v.person.team_id)) throw new Refused(403, 'team', 'This person is not in your team.')
+  o.db.run('UPDATE people SET present = ? WHERE id = ?', present ? 1 : 0, personId)
+  o.log.write(o.now(), who(v), present ? 'marked present' : 'marked away', p.name)
+}
+/** Shares the waiting students of one person among the others, by the same rules as new ones. */
+export function shareOut(o: Office, v: Visitor, personId: number) {
+  const p = o.person(personId)
+  if (!p || (v.person.role === 'lead' && p.team_id !== v.person.team_id)) throw new Refused(403, 'team', 'This person is not in your team.')
+  if (p.present) setPresent(o, v, personId, false)
+  let moved = 0
+  for (const s of o.db.all('SELECT id FROM students WHERE owner_id = ? AND waiting_since IS NOT NULL', personId)) if (o.give(s.id)) moved++
+  o.log.write(o.now(), who(v), 'shared out', `${moved} students of ${p.name}`)
+  return { moved }
+}
+
+export function results(o: Office) {
+  const now = o.now(), from = startOfDay(now) - 13 * day
+  const daily = Array.from({ length: 14 }, (_, i) => ({ at: from + i * day, arrived: 0, enrolled: 0 }))
+  for (const s of o.db.all('SELECT created_at FROM students WHERE created_at >= ?', from)) { const d = daily[Math.floor((s.created_at - from) / day)]; if (d) d.arrived++ }
+  const reached = stages.slice(0, 7).map((stage, i) => ({ stage, count: o.db.get(`SELECT count(*) AS n FROM students WHERE stage IN (${stages.slice(i, 7).map(() => '?').join(',')})`, ...stages.slice(i, 7))!.n as number }))
+  const byChannel = o.db.all("SELECT channel, count(*) AS n, sum(direction = 'in') AS came FROM events WHERE channel <> 'office' AND at > ? GROUP BY channel ORDER BY n DESC", now - 30 * day)
+  const first = o.db.all('SELECT first_reply_at - created_at AS wait FROM students WHERE first_reply_at IS NOT NULL AND created_at > ? ORDER BY wait', now - 14 * day).map((r) => r.wait as number)
+  const sources = o.db.all("SELECT source, count(*) AS n, sum(stage = 'Enrolled') AS enrolled FROM students GROUP BY source ORDER BY n DESC")
+  const closed = o.db.all("SELECT closed_reason AS reason, count(*) AS n FROM students WHERE stage = 'Closed' AND erased_at IS NULL GROUP BY closed_reason ORDER BY n DESC LIMIT 6")
+  const teams = o.db.all(`SELECT t.name, count(s.id) AS students, sum(s.stage = 'Enrolled') AS enrolled, sum(s.waiting_since IS NOT NULL) AS waiting FROM teams t LEFT JOIN students s ON s.team_id = t.id GROUP BY t.id`)
+  return { students: o.db.get('SELECT count(*) AS n FROM students WHERE erased_at IS NULL')!.n, waiting: o.db.get('SELECT count(*) AS n FROM students WHERE waiting_since IS NOT NULL')!.n, enrolled: o.db.get("SELECT count(*) AS n FROM students WHERE stage = 'Enrolled'")!.n,
+    firstReply: first.length ? first[Math.floor(first.length / 2)]! : null, daily, reached, byChannel, sources, closed, teams }
+}
+
+export function security(o: Office) {
+  const now = o.now(), since = now - day
+  const count = (action: string) => o.db.get('SELECT count(*) AS n FROM log WHERE action = ? AND at > ?', action, since)!.n as number
+  return {
+    devices: o.db.all('SELECT id, name, added_at, seen_at, blocked_at FROM devices WHERE hidden = 0 ORDER BY blocked_at IS NOT NULL, name').map((d) => ({ id: d.id, name: d.name, addedAt: d.added_at, seenAt: d.seen_at, blockedAt: d.blocked_at })),
+    network: o.settings.network, refused: count('refused'), alarms: count('alarm'), opened: count('opened student'), numbers: count('saw full number'), log: o.log.check(),
+  }
+}
+export function blockDevice(o: Office, v: Visitor, id: number, blocked: boolean) {
+  const d = o.db.get('SELECT * FROM devices WHERE id = ?', id)
+  if (!d) throw new Refused(404, 'device', 'This computer was not found.')
+  if (id === v.deviceId) throw new Refused(400, 'device', "You can't block the computer you are using.")
+  o.db.run('UPDATE devices SET blocked_at = ? WHERE id = ?', blocked ? o.now() : null, id)
+  if (blocked) o.db.run('UPDATE sessions SET ended_at = ? WHERE device_id = ? AND ended_at IS NULL', o.now(), id)
+  o.log.write(o.now(), who(v), blocked ? 'blocked computer' : 'unblocked computer', d.name)
+}
+export function readLog(o: Office, q: { action?: string; person?: number; student?: string; before?: number }) {
+  const wheres = ['1=1'], values: unknown[] = []
+  if (q.action === 'stopped') wheres.push("l.action IN ('refused','alarm')")
+  else if (q.action) { wheres.push('l.action = ?'); values.push(q.action) }
+  if (q.person) { wheres.push('l.person_id = ?'); values.push(q.person) }
+  if (q.student) { wheres.push('s.ref = ?'); values.push(q.student.toUpperCase()) }
+  if (q.before) { wheres.push('l.id < ?'); values.push(q.before) }
+  return o.db.all(`SELECT l.id, l.at, l.action, l.detail, l.address, substr(l.seal, 1, 8) AS seal, p.name AS person, d.name AS device, s.ref AS student FROM log l LEFT JOIN people p ON p.id = l.person_id LEFT JOIN devices d ON d.id = l.device_id LEFT JOIN students s ON s.id = l.student_id WHERE ${wheres.join(' AND ')} ORDER BY l.id DESC LIMIT 60`, ...values)
+}
+export function trace(o: Office, v: Visitor, code: string) {
+  const row = o.db.get('SELECT c.*, p.name AS person, d.name AS device FROM screen_codes c JOIN people p ON p.id = c.person_id JOIN devices d ON d.id = c.device_id WHERE c.code = ?', code.trim().toUpperCase())
+  o.log.write(o.now(), who(v), 'traced photo', row ? 'Found' : 'Not found')
+  if (!row) throw new Refused(404, 'code', 'No screen has shown this code.')
+  const students = o.db.all("SELECT DISTINCT s.ref FROM log l JOIN students s ON s.id = l.student_id WHERE l.person_id = ? AND l.device_id = ? AND l.at BETWEEN ? AND ?", row.person_id, row.device_id, row.from_at, row.from_at + 5 * minute)
+  return { person: row.person, device: row.device, from: row.from_at, to: row.from_at + 5 * minute, students: students.map((s) => s.ref) }
+}
+
+// ─── Privacy desk ───────────────────────────────────────────────────────────────────────────────
+
+const kinds = ['copy', 'correct', 'delete'] as const
+export function privacy(o: Office) {
+  const list = o.db.all('SELECT * FROM privacy_requests ORDER BY done_at IS NOT NULL, due_at LIMIT 50').map((r) => ({ id: r.id, kind: r.kind, askedAt: r.asked_at, dueAt: r.due_at, doneAt: r.done_at, student: o.brief(o.db.get('SELECT * FROM students WHERE id = ?', r.student_id)) }))
+  const n = (sql: string) => o.db.get(sql)!.n as number
+  return { list, noParent: n("SELECT count(*) AS n FROM students WHERE under18 = 1 AND parent_ok_at IS NULL AND erased_at IS NULL"), under18: n('SELECT count(*) AS n FROM students WHERE under18 = 1 AND erased_at IS NULL'), saidNo: n("SELECT count(*) AS n FROM consents WHERE allowed = 0 AND how = 'Wrote STOP'"), consents: n('SELECT count(*) AS n FROM consents WHERE allowed = 1') }
+}
+export function askPrivacy(o: Office, v: Visitor, studentId: number, kind: string) {
+  o.student(v, studentId)
+  if (!kinds.includes(kind as 'copy')) throw new Refused(400, 'kind', 'Choose a copy, a correction or deletion.')
+  o.db.run('INSERT INTO privacy_requests (student_id, kind, asked_at, due_at) VALUES (?,?,?,?)', studentId, kind, o.now(), o.now() + 90 * day)
+  o.log.write(o.now(), who(v), 'privacy request', kind, studentId)
+}
+export function finishPrivacy(o: Office, v: Visitor, id: number) {
+  const r = o.db.get('SELECT * FROM privacy_requests WHERE id = ? AND done_at IS NULL', id)
+  if (!r) throw new Refused(404, 'request', 'This request was already done.')
+  together(o.db, () => {
+    if (r.kind === 'delete') {
+      const s = r.student_id
+      // Contacts go at once, so nobody can write or call. The text goes too. The log stays, as Rule 8 asks for a year.
+      for (const table of ['contacts', 'found_contacts', 'number_requests', 'consents']) o.db.run(`DELETE FROM ${table} WHERE student_id = ?`, s)
+      o.db.run("UPDATE events SET body_enc = '' WHERE student_id = ?", s)
+      o.db.run("UPDATE students SET name_enc = ?, city = '', stage = 'Closed', closed_reason = 'Deleted on request', waiting_since = NULL, next_step = '', next_at = NULL, erased_at = ? WHERE id = ?", o.keys.lock('Deleted', `name:${s}`), o.now(), s)
+    }
+    o.db.run('UPDATE privacy_requests SET done_at = ?, done_by = ? WHERE id = ?', o.now(), v.person.id, id)
+    o.log.write(o.now(), who(v), 'privacy request done', r.kind, r.student_id)
+  })
+}
+/** Everything the Board's 72-hour report needs that the log can answer. The office writes the rest. */
+export function breach(o: Office, v: Visitor, q: { person?: number; device?: number; from: number; to: number }) {
+  const wheres = ['at BETWEEN ? AND ?'], values: unknown[] = [q.from, q.to]
+  if (q.person) { wheres.push('person_id = ?'); values.push(q.person) }
+  if (q.device) { wheres.push('device_id = ?'); values.push(q.device) }
+  const where = wheres.join(' AND ')
+  const students = o.db.all(`SELECT DISTINCT student_id AS id FROM log WHERE ${where} AND student_id IS NOT NULL AND action IN ('opened student','saw full number')`, ...values)
+  const numbers = o.db.get(`SELECT count(DISTINCT student_id) AS n FROM log WHERE ${where} AND action = 'saw full number'`, ...values)!.n as number
+  const stopped = o.db.get(`SELECT count(*) AS n FROM log WHERE ${where} AND action IN ('refused','alarm')`, ...values)!.n as number
+  const under18 = students.filter((s) => o.db.get('SELECT under18 FROM students WHERE id = ?', s.id)?.under18).length
+  o.log.write(o.now(), who(v), 'prepared breach report', `${students.length} students`)
+  return { students: students.length, numbers, stopped, under18, reportBy: o.now() + 72 * hour, log: o.log.check(), person: q.person ? o.person(q.person)?.name : null, device: q.device ? o.db.get('SELECT name FROM devices WHERE id = ?', q.device)?.name : null, from: q.from, to: q.to }
+}
+export const everyone = (o: Office) => o.db.all('SELECT p.*, t.name AS team FROM people p LEFT JOIN teams t ON t.id = p.team_id WHERE p.hidden = 0 ORDER BY p.role, p.name').map((r) => ({ ...toPerson(r), team: r.team as string | null }))

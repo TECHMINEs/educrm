@@ -1,0 +1,128 @@
+import { Hono } from 'hono'
+import { Refused, type Office, type Visitor } from './office.ts'
+import * as manage from './manage.ts'
+import { attacks, runAttack } from './attacks.ts'
+import { closedReasons, stages, channelNames, type Channel, type Envelope } from './types.ts'
+
+/** What the server knows about a request from outside HTTP. It never trusts a forwarded address. */
+export type Env = { address: string; session?: string; setSession: (token: string | null) => void }
+type Vars = { visitor: Visitor; body: any }
+
+export function makeApp(o: Office) {
+  const app = new Hono<{ Bindings: Env; Variables: Vars }>()
+  app.onError((error, c) => {
+    if (error instanceof Refused) return c.json({ code: error.code, message: error.message }, error.status)
+    console.error(error)
+    return c.json({ code: 'broken', message: 'Something went wrong here. Nothing was changed.' }, 500)
+  })
+  app.notFound((c) => c.json({ code: 'nothing', message: 'Nothing is here.' }, 404))
+  app.use('*', async (c, next) => { await next(); c.header('Cache-Control', 'no-store') })
+
+  /** The only questions an unknown computer may ask. The answers name nobody. */
+  app.get('/api/hello', (c) => c.json({ inside: o.onOfficeNetwork(c.env.address), college: o.settings.college }))
+  app.post('/api/register', async (c) => { const b = await c.req.json(); return c.json(o.register(c.env.address, String(b.code ?? ''), String(b.publicKey ?? ''), String(b.proof ?? ''))) })
+
+  const gate = (needPerson: boolean) => async (c: any, next: () => Promise<void>) => {
+    const body = c.req.method === 'GET' ? '' : await c.req.text(), url = new URL(c.req.url)
+    const h = (name: string) => c.req.header(name)
+    c.set('visitor', o.enter({ address: c.env.address, method: c.req.method, path: url.pathname + url.search, body, device: h('x-device'), time: h('x-time'), once: h('x-once'), signature: h('x-signature'), session: c.env.session }, needPerson))
+    try { c.set('body', body ? JSON.parse(body) : {}) } catch { throw new Refused(400, 'body', 'This request could not be read.') }
+    await next()
+  }
+  app.get('/api/people', gate(false), (c) => c.json({ people: manage.everyone(o).map((p) => ({ id: p.id, name: p.name, role: p.role, team: p.team })), practice: o.settings.practice }))
+  app.post('/api/login', gate(false), (c) => {
+    const b = c.get('body')
+    c.env.setSession(o.signIn(c.get('visitor'), Number(b.person), String(b.password ?? '')))
+    return c.json({ ok: true })
+  })
+
+  app.use('/api/*', gate(true))
+  const num = (value: unknown) => { const n = Number(value); if (!Number.isInteger(n) || n < 1) throw new Refused(404, 'nothing', 'Nothing is here.'); return n }
+
+  app.get('/api/me', (c) => {
+    const v = c.get('visitor')
+    return c.json({ person: v.person, team: v.person.team_id ? o.db.get('SELECT name FROM teams WHERE id = ?', v.person.team_id)?.name : null, device: o.db.get('SELECT name FROM devices WHERE id = ?', v.deviceId)?.name, college: o.settings.college, courses: o.settings.courses.map((x) => x.name), stages, closedReasons, channelNames, practice: o.settings.practice, lock: o.settings.sessionIdle })
+  })
+  app.post('/api/logout', (c) => { o.signOut(c.get('visitor')); c.env.setSession(null); return c.json({ ok: true }) })
+  /** Small and asked often: has anything changed, and which code belongs on this screen? */
+  app.get('/api/pulse', (c) => {
+    const v = c.get('visitor'), scope = o.scope(v.person)
+    const r = o.db.get(`SELECT count(*) AS waiting, max(s.last_at) AS last FROM students s WHERE ${scope.where} AND s.waiting_since IS NOT NULL`, ...scope.values)!
+    const last = o.db.get('SELECT max(id) AS id FROM events')!.id
+    const asks = v.person.role === 'counsellor' ? 0 : manage.team(o, v).requests.length
+    return c.json({ waiting: r.waiting, mark: `${last}.${r.waiting}.${r.last}.${asks}`, asks, code: o.screenCode(v) })
+  })
+  app.get('/api/queue', (c) => c.json(manage.queue(o, c.get('visitor'))))
+  app.get('/api/board', (c) => c.json(manage.board(o, c.get('visitor'))))
+  app.get('/api/students', (c) => c.json(manage.search(o, c.get('visitor'), { text: c.req.query('text'), stage: c.req.query('stage'), owner: c.req.query('owner'), page: Number(c.req.query('page') ?? 0) || 0 })))
+  app.post('/api/students', (c) => {
+    const v = c.get('visitor'), b = c.get('body')
+    const e: Envelope = { channel: 'walkin', kind: 'visit', from: { phone: b.phone || undefined, email: b.email || undefined }, text: String(b.note ?? ''), about: { name: String(b.name ?? ''), course: String(b.course ?? ''), city: String(b.city ?? ''), language: String(b.language ?? 'English'), under18: Boolean(b.under18), parentPhone: b.parentPhone || undefined, allowed: Array.isArray(b.allowed) ? b.allowed : [], source: 'Walk-in' } }
+    if (!e.about!.name!.trim()) throw new Refused(400, 'name', "Write the student's name.")
+    const r = o.receive(e)
+    o.log.write(o.now(), { personId: v.person.id, deviceId: v.deviceId, address: v.address }, 'entered walk-in', '', r.studentId)
+    const s = o.db.get('SELECT ref, owner_id, given_why FROM students WHERE id = ?', r.studentId)!
+    // The person at the desk may not be allowed to open this student. They learn only where to send them.
+    return c.json({ ref: s.ref, id: r.studentId, created: r.created, owner: s.owner_id ? o.person(s.owner_id)?.name : null, why: s.given_why, mine: s.owner_id === v.person.id })
+  })
+  app.get('/api/students/:id', (c) => c.json(o.open(c.get('visitor'), num(c.req.param('id')))))
+  const act = (path: string, work: (v: Visitor, id: number, b: any) => unknown) => app.post(`/api/students/:id/${path}`, (c) => c.json((work(c.get('visitor'), num(c.req.param('id')), c.get('body')) as object) ?? { ok: true }))
+  act('send', (v, id, b) => o.send(v, id, b.channel as Channel, String(b.text ?? '')))
+  act('call', (v, id, b) => o.call(v, id, Boolean(b.video)))
+  act('endcall', (v, id, b) => o.endCall(v, id, num(b.event), String(b.outcome), String(b.note ?? ''), Number(b.seconds) || 0))
+  act('note', (v, id, b) => o.note(v, id, String(b.text ?? '')))
+  act('stage', (v, id, b) => o.move(v, id, String(b.stage), b.reason && String(b.reason)))
+  act('next', (v, id, b) => o.next(v, id, String(b.step ?? ''), Number(b.at) || null))
+  act('contact', (v, id, b) => o.saveFound(v, id, num(b.found), b.whose === 'parent' ? 'parent' : 'student'))
+  act('parent', (v, id) => o.askParent(v, id))
+  act('join', (v, id, b) => o.merge(v, id, num(b.other)))
+  act('number', (v, id, b) => o.askNumber(v, id, num(b.contact), String(b.reason ?? '')))
+  act('privacy', (v, id, b) => manage.askPrivacy(o, v, id, String(b.kind)))
+  act('assign', (v, id, b) => {
+    o.needs(v, 'lead', 'manager'); o.student(v, id)
+    const p = o.person(num(b.person))
+    if (!p || p.role !== 'counsellor' || (v.person.role === 'lead' && p.team_id !== v.person.team_id)) throw new Refused(403, 'team', 'Choose a counsellor of your team.')
+    o.assign(id, p.id, `moved by ${v.person.name}`, o.now(), v)
+  })
+  app.post('/api/numbers/:id', (c) => { o.decideNumber(c.get('visitor'), num(c.req.param('id')), Boolean(c.get('body').allowed)); return c.json({ ok: true }) })
+  app.get('/api/numbers/:id', (c) => c.json(o.showNumber(c.get('visitor'), num(c.req.param('id')))))
+
+  const only = (...roles: ('lead' | 'manager')[]) => async (c: any, next: () => Promise<void>) => { o.needs(c.get('visitor'), ...roles); await next() }
+  app.get('/api/team', only('lead', 'manager'), (c) => c.json(manage.team(o, c.get('visitor'))))
+  app.post('/api/team/:id/present', only('lead', 'manager'), (c) => { manage.setPresent(o, c.get('visitor'), num(c.req.param('id')), Boolean(c.get('body').present)); return c.json({ ok: true }) })
+  app.post('/api/team/:id/share', only('lead', 'manager'), (c) => c.json(manage.shareOut(o, c.get('visitor'), num(c.req.param('id')))))
+  app.get('/api/results', only('manager'), (c) => c.json(manage.results(o)))
+  app.get('/api/security', only('manager'), (c) => c.json(manage.security(o)))
+  app.post('/api/devices/code', only('manager'), (c) => { const v = c.get('visitor'), name = String(c.get('body').name ?? '').trim().slice(0, 40); if (!name) throw new Refused(400, 'name', 'Give this computer a name.'); return c.json({ code: o.makeDeviceCode(name, { personId: v.person.id, deviceId: v.deviceId, address: v.address }) }) })
+  app.post('/api/devices/:id/block', only('manager'), (c) => { manage.blockDevice(o, c.get('visitor'), num(c.req.param('id')), Boolean(c.get('body').blocked)); return c.json({ ok: true }) })
+  app.get('/api/log', only('manager'), (c) => c.json({ entries: manage.readLog(o, { action: c.req.query('action'), person: Number(c.req.query('person')) || undefined, student: c.req.query('student'), before: Number(c.req.query('before')) || undefined }) }))
+  app.post('/api/trace', only('manager'), (c) => c.json(manage.trace(o, c.get('visitor'), String(c.get('body').code ?? ''))))
+  app.get('/api/privacy', only('manager'), (c) => c.json(manage.privacy(o)))
+  app.post('/api/privacy/:id/done', only('manager'), (c) => { manage.finishPrivacy(o, c.get('visitor'), num(c.req.param('id'))); return c.json({ ok: true }) })
+  app.post('/api/breach', only('manager'), (c) => { const b = c.get('body'); return c.json(manage.breach(o, c.get('visitor'), { person: Number(b.person) || undefined, device: Number(b.device) || undefined, from: Number(b.from), to: Number(b.to) })) })
+  app.get('/api/attacks', only('manager'), (c) => c.json({ attacks }))
+  app.post('/api/attacks/:id', only('manager'), async (c) => {
+    if (!attacks.some((a) => a.id === c.req.param('id'))) throw new Refused(404, 'attack', 'This attack does not exist.')
+    return c.json(await runAttack(o, c.get('visitor'), c.req.param('id'), c.get('body').captured ?? null, c.env.session ?? '', (r, env) => app.fetch(r, env)))
+  })
+
+  /** Practice only: plays the student. Off in a real office, and then these addresses do not exist. */
+  if (o.settings.practice) {
+    app.post('/api/practice', (c) => {
+      const b = c.get('body'), channel = b.channel as Channel
+      let from: Envelope['from'] = { phone: b.phone || undefined, email: b.email || undefined, chat: b.chat || undefined }
+      if (b.student) {
+        const kind = channel === 'email' ? 'email' : channel === 'webchat' ? 'chat' : 'phone'
+        const value = o.practiceContact(num(b.student), kind, b.parent ? 'parent' : 'student')
+        if (!value) throw new Refused(400, 'contact', 'This student has no such contact.')
+        from = kind === 'email' ? { email: value } : kind === 'chat' ? { chat: value } : { phone: value }
+      }
+      const kind = channel === 'call' ? 'call' : channel === 'video' ? 'video' : channel === 'walkin' ? 'visit' : b.form ? 'form' : 'message'
+      const r = o.receive({ channel, kind, from, text: String(b.text ?? ''), about: b.about ?? {}, providerId: b.providerId || undefined })
+      const s = o.db.get('SELECT owner_id, given_why FROM students WHERE id = ?', r.studentId)!
+      return c.json({ ...r, owner: s.owner_id ? o.person(s.owner_id)?.name : null, why: s.given_why })
+    })
+    app.get('/api/practice/:id', (c) => c.json({ messages: o.db.all("SELECT * FROM events WHERE student_id = ? AND direction IN ('in','out') ORDER BY at, id", num(c.req.param('id'))).slice(-30).map((e) => ({ id: e.id, at: e.at, channel: e.channel, kind: e.kind, mine: e.direction === 'in', parent: Boolean(JSON.parse(e.extra).parent), text: o.keys.unlock(e.body_enc, `event:${e.student_id}`) })) }))
+  }
+  return app
+}
