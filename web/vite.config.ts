@@ -14,7 +14,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     define: { __DEMO__: JSON.stringify(demo) },
-    optimizeDeps: { exclude: ['@sqlite.org/sqlite-wasm'] },
+    optimizeDeps: { exclude: ['@sqlite.org/sqlite-wasm', 'screen-words/jsx-runtime', 'screen-words/jsx-dev-runtime'] },
     build: {
       outDir: demo ? '../dist-demo' : '../dist',
       emptyOutDir: true,
