@@ -73,6 +73,30 @@ CREATE INDEX IF NOT EXISTS log_person ON log (person_id, action, at);
 CREATE INDEX IF NOT EXISTS log_refused ON log (address, at);
 CREATE INDEX IF NOT EXISTS log_student ON log (student_id, at);
 `
+/** An office that began with an earlier version gets what is new. Nothing that is in it is lost. */
+function bringUpToDate(db: Db) {
+  const has = (table: string) => new Set(db.all(`SELECT name FROM pragma_table_info('${table}')`).map((c) => c.name)),
+    students = has('students')
+  if (!students.size) return
+  for (const [name, type] of [
+    ['closed_at', 'INTEGER'],
+    ['parent_said_at', 'INTEGER'],
+    ['parent_checked', 'TEXT'],
+  ])
+    if (!students.has(name)) db.run(`ALTER TABLE students ADD COLUMN ${name} ${type}`)
+  // One phone could belong to one student only. Now brothers and sisters can share it, so the table is made again.
+  if (!has('contacts').has('wrong_at'))
+    together(db, () => {
+      db.run('ALTER TABLE contacts RENAME TO contacts_before')
+      db.run('DROP INDEX IF EXISTS contacts_student')
+      for (const statement of schema.split(';')) if (/TABLE IF NOT EXISTS contacts /.test(statement)) db.run(statement)
+      const shared = 'id, student_id, kind, whose, value_enc, print, added_at, proven, checked'
+      db.run(`INSERT INTO contacts (${shared}) SELECT ${shared} FROM contacts_before`)
+      db.run('DROP TABLE contacts_before')
+      db.run('DROP TABLE IF EXISTS number_requests')
+    })
+}
 export function prepare(db: Db) {
+  bringUpToDate(db)
   for (const statement of schema.split(';')) if (statement.trim()) db.run(statement)
 }

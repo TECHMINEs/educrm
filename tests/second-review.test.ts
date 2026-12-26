@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Computer, makeOffice } from './helpers.ts'
+import { prepare } from '../core/db.ts'
 import { Refused, day, hour, minute, sameName, type Visitor } from '../core/office.ts'
 import * as law from '../core/law.ts'
 import { practicePassword, seed } from '../core/seed.ts'
@@ -413,4 +414,27 @@ test('law: files that were closed a year ago are erased, and what a student read
   assert.equal(law.eraseOld(o, manager).erased, 1)
   assert.deepEqual([o.open(manager, old!).name, o.open(manager, fresh!).name], ['Deleted', 'Kabir'])
   assert.equal(o.db.get('SELECT count(*) AS n FROM put_away')!.n, 0)
+})
+
+test('an office that began with the first version goes on with this one, and loses nothing', () => {
+  const { o, db, asha, fills, give } = office(),
+    id = fills('Riya', '9810012345', 'c1')
+  give(id, asha)
+  // Back to the tables of the first version.
+  db.run(
+    'CREATE TABLE old AS SELECT id, student_id, kind, whose, value_enc, print, added_at, proven, checked FROM contacts',
+  )
+  db.run('DROP TABLE contacts')
+  db.run(
+    "CREATE TABLE contacts (id INTEGER PRIMARY KEY, student_id INTEGER NOT NULL REFERENCES students(id), kind TEXT NOT NULL, whose TEXT NOT NULL DEFAULT 'student', value_enc TEXT NOT NULL, print TEXT NOT NULL UNIQUE, added_at INTEGER NOT NULL, proven INTEGER NOT NULL DEFAULT 0, checked INTEGER NOT NULL DEFAULT 1)",
+  )
+  db.run('CREATE INDEX contacts_student ON contacts (student_id)')
+  db.run('INSERT INTO contacts SELECT * FROM old')
+  db.run('DROP TABLE old')
+  for (const c of ['closed_at', 'parent_said_at', 'parent_checked']) db.run(`ALTER TABLE students DROP COLUMN ${c}`)
+  prepare(db)
+  prepare(db)
+  assert.equal(o.open(asha, id).contacts.length, 2)
+  o.send(asha, id, 'whatsapp', 'Still here')
+  assert.notEqual(fills('Aman', '9810012345', 'c2'), id)
 })
