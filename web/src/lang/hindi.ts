@@ -325,6 +325,8 @@ export const words: Record<string, string> = {
   Decide: 'फ़ैसला करें',
   'Write to them': 'उन्हें लिखें',
   'Worth doing now': 'अभी करने लायक़',
+  'Voice message': 'आवाज़ का संदेश',
+  Listen: 'सुनें',
   // the student's own page
   'I don’t know yet': 'अभी पता नहीं',
   'Ask us about admission': 'दाख़िले के बारे में पूछें',

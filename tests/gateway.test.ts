@@ -304,3 +304,19 @@ test('a marksheet photo is kept encrypted, opened only by its counsellor, logged
   manage.finishPrivacy(o, manager, manage.privacy(o, manager).list[0]!.id)
   assert.equal(o.db.get('SELECT count(*) AS n FROM files')!.n, 0)
 })
+
+test('a voice message is kept like a photo, played in the log, and never counts as a document', () => {
+  const { office: o, asha } = office()
+  const { studentId: id } = o.receive({
+    channel: 'whatsapp',
+    kind: 'message',
+    from: { phone: '9810012345' },
+    text: 'Sent a voice message',
+    photos: [{ type: '', data: new TextEncoder().encode('OggS and then the sound') }],
+  })
+  const file = o.open(asha, id).photos[0]!
+  assert.equal(file.voice, true)
+  assert.equal(o.photo(asha, id, file.id).type, 'audio/ogg')
+  assert.equal(o.db.get("SELECT count(*) AS n FROM log WHERE action = 'played voice message'")!.n, 1)
+  assert.throws(() => o.paper(asha, id, 'ID card', file.id, true), refused('photo'))
+})

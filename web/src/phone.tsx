@@ -25,7 +25,7 @@ type Line = {
   kind: string
   mine: boolean
   parent: boolean
-  photo: boolean
+  photo: string
   text: string
 }
 const tryThese: Partial<Record<Channel, string[]>> = {
@@ -168,7 +168,7 @@ export function Phone({ me, close }: { me: Me; close: () => void }) {
                 {l.parent && <small>{l.mine ? 'The parent' : 'To the parent'}</small>}
                 {l.photo && (
                   <span className="sentphoto">
-                    <Icon name="photo" size={26} />
+                    <Icon name={l.photo === 'audio' ? 'voice' : 'photo'} size={26} />
                   </span>
                 )}
                 {l.kind === 'call'
@@ -232,6 +232,12 @@ export function Phone({ me, close }: { me: Me; close: () => void }) {
                 <button onClick={() => void send({ text: 'My marksheet', specimen: true })}>
                   <Icon name="photo" size={16} />
                   Send a photo of a marksheet
+                </button>
+              )}
+              {channel === 'whatsapp' && (
+                <button onClick={() => void send({ text: 'Sent a voice message', specimen: 'voice' })}>
+                  <Icon name="voice" size={16} />
+                  Send a voice message
                 </button>
               )}
             </div>

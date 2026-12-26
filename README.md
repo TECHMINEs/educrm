@@ -35,7 +35,7 @@ Open http://localhost:4600 and type the code from the terminal to register your 
 
 | Command | What it does |
 |---|---|
-| `npm test` | 60 tests: the gates, the gateway, hiding, the letterbox, the reader |
+| `npm test` | 63 tests: the gates, the gateway, hiding, the letterbox, the reader |
 | `npm run load -- 200 40` | 200 counsellors at work for 40 seconds |
 | `npm run whole-way` | Student's form, letterbox, office, answer and video, in two real browsers (needs Chrome) |
 
@@ -68,12 +68,13 @@ Open http://localhost:4600 and type the code from the terminal to register your 
 | `web/` | The screens |
 | `demo/` | Runs the office inside a browser tab, for the public demo |
 
-**To build on it:** [docs/DEVELOP.md](docs/DEVELOP.md). **Where to start reading:** `enter()` in [core/office.ts](core/office.ts) is the gates, `receive()` is the gateway, and [core/words.ts](core/words.ts) holds the examples that the language reader learns from. To translate a screen, add to [web/src/lang/hindi.ts](web/src/lang/hindi.ts).
+**To build on it:** [docs/DEVELOP.md](docs/DEVELOP.md). **Where to start reading:** `enter()` in [core/office.ts](core/office.ts) is the gates, `receive()` is the gateway, and [core/words.ts](core/words.ts) holds the examples that the language reader learns from. On messages it had never seen, it names the topic of 50 out of 53 questions and stays silent on 33 of 36 pieces of small talk. All of them were written for this test, so expect less with real ones. To translate a screen, add to [web/src/lang/hindi.ts](web/src/lang/hindi.ts).
 
 ## What is not done
 
 - The WhatsApp, Exotel, MSG91 and email connections are written from the providers' documents and tested with made-up messages. No paid account has been connected.
-- Photos are shown, watermarked. Voice messages and PDFs are only noted in the timeline.
+- Photos are shown and voice messages played. PDFs are only noted in the timeline.
+- What is said in a voice message or seen in a photo can't be hidden. Opening either is logged.
 - Video needs a relay (TURN) when both sides are behind strict networks. None is included.
 - Counsellors and team leads work in English or Hindi. The manager's pages are in English.
 - Nobody outside has audited the security.

@@ -135,3 +135,34 @@ export function Papers({
     </section>
   )
 }
+
+/** Plays from memory. Like every look at a photo, listening is in the log. */
+export function Voice({ student, file }: { student: number; file: number }) {
+  const [source, setSource] = useState('')
+  const load = async () => {
+    try {
+      const f = await get<{ type: string; data: string }>(`/api/students/${student}/photos/${file}`)
+      setSource(`data:${f.type};base64,${f.data.replaceAll('-', '+').replaceAll('_', '/')}`)
+    } catch (e) {
+      tell((e as Error).message, 'bad')
+    }
+  }
+  if (!source)
+    return (
+      <button className="photo" onClick={() => void load()}>
+        <Icon name="voice" />
+        Voice message
+        <span>Listen</span>
+      </button>
+    )
+  return (
+    <audio
+      className="voice"
+      src={source}
+      autoPlay
+      controls
+      controlsList="nodownload noplaybackrate"
+      onContextMenu={(e) => e.preventDefault()}
+    />
+  )
+}

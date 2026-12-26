@@ -19,7 +19,7 @@ import {
 } from './bits.tsx'
 import { languages } from './walkin.tsx'
 import { did } from './try.tsx'
-import { Papers, PhotoDialog } from './papers.tsx'
+import { Papers, PhotoDialog, Voice } from './papers.tsx'
 import { VideoCall } from './video.tsx'
 
 type Event = {
@@ -54,7 +54,7 @@ export type File = Brief & {
   found: { id: number; event_id: number; kind: string }[]
   ways: { channel: Channel; name: string; ok: boolean; why: string; price: number }[]
   suggestions: { topic: string; name: string; sure: number; text: string }[]
-  photos: { id: number; eventId: number; at: number }[]
+  photos: { id: number; eventId: number; at: number; voice: boolean }[]
   papers: { kind: string; done: boolean; photo: number | null; by: string | null }[]
   request: {
     id: number
@@ -643,6 +643,7 @@ function Timeline({
                 {s.photos
                   .filter((p) => p.eventId === e.id)
                   .map((p) => {
+                    if (p.voice) return <Voice key={p.id} student={s.id} file={p.id} />
                     const as = s.papers.find((k) => k.photo === p.id)
                     return (
                       <button key={p.id} className="photo" onClick={() => see(p.id)}>

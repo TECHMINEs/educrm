@@ -840,13 +840,19 @@ export class Office {
         ? 'image/png'
         : starts(0x52, 0x49, 0x46, 0x46) && data[8] === 0x57
           ? 'image/webp'
-          : null
+          : starts(0x4f, 0x67, 0x67, 0x53)
+            ? 'audio/ogg'
+            : [0x66, 0x74, 0x79, 0x70].every((x, i) => data[4 + i] === x)
+              ? 'audio/mp4'
+              : starts(0x49, 0x44, 0x33) || starts(0xff, 0xfb)
+                ? 'audio/mpeg'
+                : null
     if (!type || data.length > 6_000_000) {
       this.log.write(
         at,
         { address: 'gateway' },
         'refused',
-        type ? 'Photo larger than 6 MB' : 'A file that is not a photo',
+        type ? 'File larger than 6 MB' : 'A file that is neither a photo nor a voice message',
         studentId,
       )
       return null
@@ -1181,8 +1187,8 @@ export class Office {
       ways: this.ways(s, contacts, consents),
       suggestions: this.suggest(s, events),
       photos: this.db
-        .all('SELECT id, event_id, at FROM files WHERE student_id = ? ORDER BY id', id)
-        .map((f) => ({ id: f.id, eventId: f.event_id, at: f.at })),
+        .all('SELECT id, event_id, at, type FROM files WHERE student_id = ? ORDER BY id', id)
+        .map((f) => ({ id: f.id, eventId: f.event_id, at: f.at, voice: f.type.startsWith('audio/') })),
       papers: papers.map((kind) => {
         const p = this.db.get('SELECT * FROM papers WHERE student_id = ? AND kind = ?', id, kind)
         return { kind, done: Boolean(p), photo: p?.file_id ?? null, by: p ? names.get(p.checked_by) : null }
@@ -1798,14 +1804,23 @@ export class Office {
     const f = this.db.get('SELECT * FROM files WHERE id = ? AND student_id = ?', fileId, id)
     if (!f) throw new Refused(404, 'photo', 'This photo was not found.')
     const code = this.screenCode(v)
-    this.log.write(this.now(), who(v), 'opened photo', `Screen ${code}`, id)
+    this.log.write(
+      this.now(),
+      who(v),
+      f.type.startsWith('audio/') ? 'played voice message' : 'opened photo',
+      `Screen ${code}`,
+      id,
+    )
     return { type: f.type as string, data: toB64(this.keys.unlockBytes(f.data_enc, `file:${id}`)), code }
   }
   paper(v: Visitor, id: number, kind: string, fileId: number | null, done: boolean) {
     this.student(v, id)
     if (!(papers as readonly string[]).includes(kind))
       throw new Refused(400, 'paper', 'This document is not on the list.')
-    if (fileId && !this.db.get('SELECT 1 FROM files WHERE id = ? AND student_id = ?', fileId, id))
+    if (
+      fileId &&
+      !this.db.get("SELECT 1 FROM files WHERE id = ? AND student_id = ? AND type LIKE 'image/%'", fileId, id)
+    )
       throw new Refused(404, 'photo', 'This photo was not found.')
     if (done)
       this.db.run(

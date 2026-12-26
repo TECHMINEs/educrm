@@ -47,13 +47,14 @@ export const readers: Record<string, (m: Incoming, c: Config) => Read> = {
               : x.type === 'document' && /^image\//.test(x.document?.mime_type ?? '')
                 ? x.document
                 : null
+          const voice = x.type === 'audio' ? x.audio : null
           const text =
             x.text?.body ??
             x.button?.text ??
             x.interactive?.button_reply?.title ??
             x.interactive?.list_reply?.title ??
             x[x.type]?.caption ??
-            `Sent ${photo ? 'a photo' : x.type === 'audio' ? 'a voice message' : `a ${x.type}`}`
+            `Sent ${photo ? 'a photo' : voice ? 'a voice message' : `a ${x.type}`}`
           out.envelopes.push({
             channel: 'whatsapp',
             kind: 'message',
@@ -61,7 +62,7 @@ export const readers: Record<string, (m: Incoming, c: Config) => Read> = {
             providerId: x.id,
             at: Number(x.timestamp) * 1000 || undefined,
             text,
-            media: photo?.id ? [String(photo.id)] : undefined,
+            media: (photo ?? voice)?.id ? [String((photo ?? voice).id)] : undefined,
             about: {
               name: value.contacts?.find((p: any) => p.wa_id === x.from)?.profile?.name,
               source: x.referral ? 'WhatsApp ad' : undefined,

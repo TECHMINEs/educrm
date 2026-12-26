@@ -3,7 +3,7 @@ import { Refused, canAnswer, type Office, type Visitor } from './office.ts'
 import * as manage from './manage.ts'
 import { practiceMoment } from './practice-day.ts'
 import { fromB64 } from './crypto.ts'
-import { specimen } from './specimen.ts'
+import { specimen, specimenVoice } from './specimen.ts'
 import { attacks, runAttack } from './attacks.ts'
 import { closedReasons, stages, channelNames, type Channel, type Envelope } from './types.ts'
 
@@ -418,7 +418,7 @@ export function makeApp(o: Office) {
         channel,
         kind,
         from,
-        photos: b.specimen ? [{ type: 'image/jpeg', data: fromB64(specimen) }] : [],
+        photos: b.specimen ? [{ type: '', data: fromB64(b.specimen === 'voice' ? specimenVoice : specimen) }] : [],
         text: String(b.text ?? ''),
         about: b.about ?? {},
         providerId: b.providerId || undefined,
@@ -446,7 +446,10 @@ export function makeApp(o: Office) {
             kind: e.kind,
             mine: e.direction === 'in',
             parent: Boolean(JSON.parse(e.extra).parent),
-            photo: Boolean(o.db.get('SELECT 1 FROM files WHERE event_id = ?', e.id)),
+            photo:
+              (o.db.get('SELECT type FROM files WHERE event_id = ?', e.id)?.type as string | undefined)?.split(
+                '/',
+              )[0] ?? '',
             text: o.keys.unlock(e.body_enc, `event:${e.student_id}`),
           })),
       }),

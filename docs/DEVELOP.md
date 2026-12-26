@@ -38,7 +38,7 @@ npm run format       # before you commit
 ## Good next steps
 
 - Connect real WhatsApp, Exotel and MSG91 accounts and compare what they send with the readers.
-- Voice messages and PDFs: fetch them like photos, and show them without a download.
+- PDFs: fetch them like photos, and draw them with the code of the screen.
 - One view over several branches, each with its own server.
 - A relay (TURN) for video through strict networks.
 - `core/office.ts` is one large class. When it grows further, contacts and consent would be the first part to take out.

@@ -75,6 +75,55 @@ const unseen: Record<string, string[]> = {
     'dont call me again',
   ],
 }
+/** Also never shown to the reader. A wrong suggestion here is worse than none. */
+const nothing = [
+  'hello',
+  'hi sir',
+  'good morning',
+  'ok thank you',
+  'thanks a lot',
+  'Sent a voice message',
+  'Sent a photo',
+  'haan ji',
+  'theek hai',
+  'I will tell you tomorrow',
+  'kal batata hu',
+  'who is this',
+  'are you there',
+  'please reply',
+  'Reached home. Thank you for the tour!',
+  'yes',
+  'my name is Rahul',
+  'how are you',
+  'sorry late reply',
+  'achha',
+  'Lunch time?',
+  'asdf qwer',
+  'what about the library',
+  'is there a gym',
+  'cricket team hai kya',
+  'can I bring my laptop',
+  'ragging hoti hai kya',
+  'rain today',
+  'नमस्ते',
+  'धन्यवाद',
+  'ठीक है',
+  'see you on monday',
+  'my brother says hi',
+  'abhi train me hu',
+  'network problem',
+  'ha bolo',
+]
+test('the reader stays silent when there is nothing to answer', () => {
+  const reader = new Reader(),
+    wrong = nothing.filter((t) => reader.read(t).length)
+  console.log(
+    `silent for ${nothing.length - wrong.length} of ${nothing.length}`,
+    wrong.map((t) => `${t} → ${reader.read(t)[0]!.topic}`).join('; '),
+  )
+  assert.ok(wrong.length <= 5)
+  assert.ok(!nothing.some((t) => reader.read(t)[0]?.topic === 'no'))
+})
 test('the reader finds the topic of messages it has never seen', () => {
   const reader = new Reader(),
     all = Object.entries(unseen).flatMap(([topic, texts]) => texts.map((text) => ({ topic, text })))
