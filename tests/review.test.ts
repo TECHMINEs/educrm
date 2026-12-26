@@ -756,3 +756,16 @@ test('one damaged message does not hold up the others', () => {
   assert.equal(o.open(asha, first).name, 'Damaged entry')
   assert.ok(manage.search(o, asha, {}))
 })
+
+test('no field of a file keeps a private number that somebody types into it', () => {
+  const { o, asha, student } = office(),
+    id = student(),
+    mine = '9811122334'
+  o.edit(asha, id, { name: `Call ${mine}`, city: mine, course: mine, language: mine })
+  o.next(asha, id, `write to ${mine}`, null)
+  o.askNumber(asha, id, o.open(asha, id).contacts[0]!.id, `call ${mine}`)
+  o.move(asha, id, 'Closed', `wrote ${mine}`)
+  assert.ok(!JSON.stringify(o.open(asha, id)).includes(mine))
+  assert.ok(!JSON.stringify(o.db.all('SELECT * FROM students')).includes(mine))
+  assert.ok(!JSON.stringify(o.db.all('SELECT detail FROM log')).includes(mine))
+})

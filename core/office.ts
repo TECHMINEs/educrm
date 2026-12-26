@@ -2067,6 +2067,7 @@ export class Office {
   move(v: Visitor, id: number, stage: string, reason?: string) {
     const s = this.student(v, id)
     if (!(stages as readonly string[]).includes(stage)) throw new Refused(400, 'stage', 'This stage does not exist.')
+    reason = reason ? hideContacts(String(reason).trim().slice(0, 80)).text : ''
     if (stage === 'Closed' && !reason) throw new Refused(400, 'reason', 'Choose why this file is closed.')
     if (s.stage === stage) return
     this.db.run(
