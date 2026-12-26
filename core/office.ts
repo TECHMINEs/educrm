@@ -744,6 +744,8 @@ export class Office {
     if (!closed.on || isOpen(hours, now) || !['whatsapp', 'email', 'webchat'].includes(channel)) return
     const s = this.db.get('SELECT * FROM students WHERE id = ?', studentId)!
     if (s.stage === 'Closed' || stopWords.test(text.slice(0, 200))) return
+    // After a day, WhatsApp wants a paid template. The server was off then, and a person answers now.
+    if (channel === 'whatsapp' && this.isLate(studentId, parent ? 'parent' : 'student')) return
     if (
       this.db.get(
         "SELECT 1 FROM events WHERE student_id = ? AND at >= ? AND direction = 'out' AND json_extract(extra, '$.auto') IS NOT NULL",

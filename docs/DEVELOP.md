@@ -20,6 +20,7 @@ npm run format       # before you commit
 | add or change a provider | `core/channels/index.ts`: one reader, one writer. Then allow its name in `letterbox/app.ts` |
 | add a request | `core/app.ts`. Everything below `app.use('/api/*', gate(true))` has passed the first three gates. Call `o.student(v, id)` before you touch a student |
 | change who gets a new student | `choose()` in `core/allocate.ts` |
+| change what a student gets while the office is closed | `whileClosed()` in `core/office.ts`, the hours in `core/hours.ts` |
 | hide something new inside messages | `core/hide.ts`, and first a line in `tests/hide.test.ts` |
 | teach the reader a topic | `core/words.ts` |
 | add a page | a file in `web/src/`, then a line in `pages` in `web/src/app.tsx` |
@@ -33,7 +34,8 @@ npm run format       # before you commit
 4. New columns with names, contacts or free text end in `_enc` and go through `keys.lock()`, with the record's own place as second argument.
 5. Text from people is shown inside an element with `translate="no"`.
 6. The page may load nothing from outside. The security header in `server/main.ts` would stop it anyway.
-7. For every hole you close, leave a test in `tests/review.test.ts`.
+7. A message can wait for days. `mayGo()` asks again, at the moment it goes, whether it still may.
+8. For every hole you close, leave a test in `tests/review.test.ts`.
 
 ## Good next steps
 

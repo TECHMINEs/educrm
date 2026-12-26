@@ -656,6 +656,10 @@ test('whoever writes while the office is closed gets one reply, and still waits 
   clock.at = Date.UTC(2026, 11, 28, 15)
   write('नमस्ते, फीस कितनी है?')
   assert.match(out.at(-1)!.text, /^नमस्ते Riya, .*कल 9:30 बजे से/)
+  // Written long ago, and collected only now, because the server was off.
+  const before = out.length
+  o.receive({ channel: 'whatsapp', kind: 'message', from: { phone: '9810012377' }, text: 'fees?', at: clock.at - 2 * day })
+  assert.equal(out.length, before)
   assert.throws(() => o.set(manager, { hours: { days: [], from: 1, to: 2 } }), refused('hours'))
   assert.throws(() => o.set(manager, { closed: { on: true, english: 'Call 98100 99999' } }), refused('closed'))
 })
