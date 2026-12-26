@@ -297,6 +297,21 @@ export class Office {
       (p.role === 'manager' ||
         (p.role === 'counsellor' ? s.owner_id === p.id : s.team_id === p.team_id || s.team_id === null))
     if (theirs) return s
+    // The file was open on their screen when it went to somebody else. The screen asks once more by itself, which is nobody's fault.
+    if (
+      s &&
+      this.db.get(
+        "SELECT 1 FROM events e WHERE e.student_id = ? AND e.kind = 'given' AND e.at > ? AND EXISTS (SELECT 1 FROM log l WHERE l.person_id = ? AND l.student_id = e.student_id AND l.action = 'opened student' AND l.at > ?) AND NOT EXISTS (SELECT 1 FROM log l WHERE l.person_id = ? AND l.student_id = e.student_id AND l.action = 'screen let go' AND l.at >= e.at)",
+        id,
+        this.now() - minute,
+        p.id,
+        this.now() - 12 * hour,
+        p.id,
+      )
+    ) {
+      this.log.write(this.now(), who(v), 'screen let go', 'Given to somebody else', id)
+      throw new Refused(404, 'notyours', 'This student is not on your list.')
+    }
     this.log.write(this.now(), who(v), 'refused', s ? 'Not their student' : 'No such student', s ? id : null)
     const tries = this.db.get(
       'SELECT count(*) AS n FROM log WHERE person_id = ? AND action = ? AND at > ?',

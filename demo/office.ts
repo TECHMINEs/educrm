@@ -4,10 +4,14 @@ import { random } from '../core/crypto.ts'
 import type { Db } from '../core/db.ts'
 import { Office } from '../core/office.ts'
 import { seeding } from '../core/seed.ts'
-import { forgetDevice, registerDevice, thisDevice, useDoor } from '../web/src/door.ts'
+import { forgetDevice, registerDevice, thisDevice, useDoor, type Send } from '../web/src/door.ts'
 
 /** The public demo: the same office program, running inside the browser tab instead of on the office computer. Nothing is sent anywhere. */
-export type DemoTools = { moveTo: (place: 'office' | 'home' | 'phone') => Promise<void> }
+export type DemoTools = {
+  moveTo: (place: 'office' | 'home' | 'phone') => Promise<void>
+  /** One more computer in the same office: its own way in, its own sign-in, and a code to register its own key. */
+  seat: (name: string) => { send: Send; code: string }
+}
 
 export async function startDemo(progress: (part: number) => void): Promise<DemoTools> {
   const sqlite3 = await sqlite3InitModule()
@@ -101,7 +105,28 @@ export async function startDemo(progress: (part: number) => void): Promise<DemoT
   await forgetDevice()
   const register = () => registerDevice(office.makeDeviceCode('Counter 13', null))
   await register()
+  let seats = 0
   return {
+    seat(name) {
+      let own: string | undefined
+      const from = `192.168.1.${40 + (seats++ % 60)}`
+      return {
+        code: office.makeDeviceCode(name, null),
+        send: async (method, path, headers, body) => {
+          const res = await app.fetch(
+            new Request(`https://office${path}`, { method, headers, ...(body ? { body } : {}) }),
+            {
+              address: from,
+              session: own,
+              setSession: (t) => {
+                own = t ?? undefined
+              },
+            },
+          )
+          return { status: res.status, text: await res.text() }
+        },
+      }
+    },
     async moveTo(place) {
       address = place === 'home' ? '103.21.58.14' : place === 'phone' ? '192.168.1.87' : '192.168.1.24'
       session = undefined

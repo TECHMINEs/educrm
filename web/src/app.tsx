@@ -16,6 +16,7 @@ import { Privacy } from './privacy.tsx'
 import { Finder } from './finder.tsx'
 import { WalkIn } from './walkin.tsx'
 import { Phone } from './phone.tsx'
+import { Story } from './story.tsx'
 import { keptLang, setLang, useLang } from './lang/lang.ts'
 import type { DemoTools } from '../../demo/office.ts'
 
@@ -69,7 +70,8 @@ export const go = (path: string) => {
   location.hash = `#/${path}`
 }
 
-export function App({ demo }: { demo?: DemoTools }) {
+export function App({ demo, seat }: { demo?: DemoTools; seat?: boolean }) {
+  const [story, setStory] = useState(false)
   const [gate, setGate] = useState<Gate>('loading'),
     [me, setMe] = useState<Me | null>(null),
     [why, setWhy] = useState(''),
@@ -101,7 +103,10 @@ export function App({ demo }: { demo?: DemoTools }) {
     })
     void loadDevice().then(enter)
     const switched = () => {
-      void get<Me>('/api/me').then(setMe)
+      void get<Me>('/api/me').then((m) => {
+        setMe(m)
+        setGate('in')
+      })
     }
     addEventListener('educrm-switched', switched)
     return () => removeEventListener('educrm-switched', switched)
@@ -128,7 +133,7 @@ export function App({ demo }: { demo?: DemoTools }) {
   // Managers' pages are in English. Counsellors and team leads choose.
   useLang()
   useEffect(() => {
-    setLang(me && me.person.role !== 'manager' ? keptLang() : 'en', false)
+    setLang(!seat && me && me.person.role !== 'manager' ? keptLang() : 'en', false)
   }, [me?.person.id])
   const move = async (to: string) => {
     if (to !== 'office') did('home')
@@ -139,10 +144,40 @@ export function App({ demo }: { demo?: DemoTools }) {
     setGate('loading')
     await enter()
   }
+  if (story && demo)
+    return (
+      <Story
+        demo={demo}
+        end={(then) => {
+          setStory(false)
+          void (async () => {
+            if (place !== 'office') await move('office')
+            if (then === 'student') {
+              await signIn(5, 'practice')
+              setPhone(true)
+            }
+            if (then === 'counsellor') await signIn(5, 'practice')
+            if (then === 'breakin') {
+              await signIn(1, 'practice')
+              go('breakin')
+            }
+          })()
+        }}
+      />
+    )
   return (
     <>
-      {(isDemo || me?.practice) && (
-        <Practice demo={demo} me={me} place={place} move={move} signIn={signIn} phone={phone} setPhone={setPhone} />
+      {!seat && (isDemo || me?.practice) && (
+        <Practice
+          demo={demo}
+          me={me}
+          place={place}
+          move={move}
+          signIn={signIn}
+          phone={phone}
+          setPhone={setPhone}
+          story={demo ? () => setStory(true) : undefined}
+        />
       )}
       <div className={`below ${phone ? 'withphone' : ''}`}>
         {gate === 'in' && me ? (
@@ -156,6 +191,7 @@ export function App({ demo }: { demo?: DemoTools }) {
             registered={enter}
             demo={demo}
             place={place}
+            story={demo ? () => setStory(true) : undefined}
             back={() => move('office')}
           />
         )}
@@ -175,7 +211,9 @@ function Practice({
   signIn,
   phone,
   setPhone,
+  story,
 }: {
+  story?: () => void
   demo?: DemoTools
   me: Me | null
   place: string
@@ -222,6 +260,7 @@ function Practice({
       <TryThese
         ready={Boolean(me)}
         show={{
+          story,
           signIn: async (id) => {
             if (place !== 'office') await move('office')
             if (me?.person.id !== id) await signIn(id, 'practice')
@@ -266,7 +305,9 @@ function Door({
   demo,
   place,
   back,
+  story,
 }: {
+  story?: () => void
   ranges: string[]
   gate: Gate
   why: string
@@ -320,7 +361,7 @@ function Door({
         {gate === 'register' && (
           <Register why={why} registered={registered} demo={demo && place !== 'office' ? back : undefined} />
         )}
-        {gate === 'signin' && <SignIn why={why} signIn={signIn} />}
+        {gate === 'signin' && <SignIn why={why} signIn={signIn} story={story} />}
       </div>
     </main>
   )
@@ -446,7 +487,15 @@ function Register({ why, registered, demo }: { why: string; registered: () => vo
     </>
   )
 }
-function SignIn({ why, signIn }: { why: string; signIn: (id: number, p: string) => Promise<void> }) {
+function SignIn({
+  why,
+  signIn,
+  story,
+}: {
+  why: string
+  signIn: (id: number, p: string) => Promise<void>
+  story?: () => void
+}) {
   const { data } = useOffice<{
     people: { id: number; name: string; role: keyof typeof roleName; team: string | null }[]
     practice: boolean
@@ -466,8 +515,20 @@ function SignIn({ why, signIn }: { why: string; signIn: (id: number, p: string) 
   if (data.practice)
     return (
       <>
-        <h1>Whose work do you want to see?</h1>
+        <h1>{story ? 'See it in one minute' : 'Whose work do you want to see?'}</h1>
         {why && <p className="problem">{why}</p>}
+        {story && (
+          <>
+            <button className="main playstory" onClick={story}>
+              <Icon name="next" />
+              <span>
+                <b>Follow one student</b>
+                <small>She writes, her counsellor changes, nothing gets lost and nobody sees her number</small>
+              </span>
+            </button>
+            <p className="orwho">Or sit down yourself:</p>
+          </>
+        )}
         <div className="who">
           {(
             [

@@ -5,6 +5,8 @@ import '@fontsource/ibm-plex-sans-devanagari/400.css'
 import '@fontsource/ibm-plex-sans-devanagari/600.css'
 import './style.css'
 import { App, Front } from './app.tsx'
+import { get, keepNothing, post, registerDevice, useDoor } from './door.ts'
+import type { DemoTools } from '../../demo/office.ts'
 declare const __DEMO__: boolean
 
 let tell: (part: number) => void = () => {}
@@ -31,14 +33,34 @@ function Opening() {
   )
 }
 const root = createRoot(document.getElementById('root')!)
-if (__DEMO__) {
+/** A frame of the guided story: a whole computer of its own, in the office that the page around it runs. */
+const seat = new URLSearchParams(location.search).get('seat'),
+  host = __DEMO__ && seat && window.parent !== window ? (window.parent as { educrm?: DemoTools }).educrm : undefined
+if (host) {
+  const s = host.seat(seat!)
+  keepNothing()
+  useDoor(s.send)
+  void registerDevice(s.code).then(async () => {
+    const be = async (person: number) => {
+      window.name = String(person)
+      await post('/api/login', { person, password: 'practice' })
+      dispatchEvent(new Event('educrm-switched'))
+    }
+    if (window.name) await be(Number(window.name))
+    Object.assign(window, { seat: { be, post, get } })
+    root.render(<App seat />)
+  })
+} else if (__DEMO__) {
   root.render(<Opening />)
   setTimeout(
     () =>
       void import('../../demo/office.ts')
         .then((d) => d.startDemo((part) => tell(part)))
         .then(
-          (demo) => root.render(<App demo={demo} />),
+          (demo) => {
+            Object.assign(window, { educrm: demo })
+            root.render(<App demo={demo} />)
+          },
           (e) => {
             console.error(e)
             root.render(

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Icon } from './bits.tsx'
 
-/** Practice only: the seven things worth trying, ticked off as they really happen. */
+/** Practice only: the things worth trying, ticked off as they really happen. */
 const things = [
+  ['story', 'Follow one student for a minute'],
   ['answer', 'Answer Riya as her counsellor'],
   ['student', 'Be a student and write your phone number'],
   ['poach', 'As a counsellor, send a student your own number'],
@@ -18,6 +19,7 @@ export type Show = {
   go: (path: string) => void
   phone: () => void
   home?: () => void | Promise<void>
+  story?: () => void
 }
 
 export function TryThese({ ready, show }: { ready: boolean; show: Show }) {
@@ -35,9 +37,10 @@ export function TryThese({ ready, show }: { ready: boolean; show: Show }) {
       removeEventListener('hashchange', look)
     }
   }, [])
-  const list = things.filter(([k]) => k !== 'home' || show.home)
+  const list = things.filter(([k]) => (k !== 'home' || show.home) && (k !== 'story' || show.story))
   const take = async (k: Thing) => {
     setOpen(false)
+    if (k === 'story') show.story!()
     if (k === 'answer' || k === 'poach') {
       await show.signIn(5)
       show.go('today')

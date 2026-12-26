@@ -54,7 +54,13 @@ const store = <T>(mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDBRequ
       }
     }
   })
+/** The computers of the guided story live in frames of one page. Each keeps its key to itself, and only while it is shown. */
+let kept = true
+export const keepNothing = () => {
+  kept = false
+}
 export async function loadDevice() {
+  if (!kept) return device
   try {
     device = (await store<Device | undefined>('readonly', (s) => s.get('this'))) ?? null
   } catch {
@@ -89,6 +95,7 @@ export async function registerDevice(code: string, setup?: object) {
   const data = JSON.parse(r.text)
   if (r.status !== 200) throw new Stopped(r.status, data.code, data.message)
   device = { id: data.id, name: data.name, key: pair.privateKey }
+  if (!kept) return device
   try {
     await store('readwrite', (s) => s.put(device, 'this'))
   } catch {
@@ -142,7 +149,9 @@ export async function ask<T = any>(method: 'GET' | 'POST', path: string, data?: 
   }
   if (r.status === 200) return answer
   const e = new Stopped(r.status, answer.code, answer.message)
-  if (['network', 'device', 'person', 'idle', 'guessing', 'session'].includes(e.code)) onStop(e)
+  // Only a closed gate shows the door. "You can't block your own computer" is an answer like any other.
+  if ([401, 403].includes(e.status) && ['network', 'device', 'person', 'idle', 'guessing', 'session'].includes(e.code))
+    onStop(e)
   throw e
 }
 export const get = <T = any>(path: string) => ask<T>('GET', path)

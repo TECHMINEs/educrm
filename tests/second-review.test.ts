@@ -170,10 +170,23 @@ test('a promise of the office stands when the student moves, and the new counsel
     [a, b] = [fills('Riya', '9810012345', 'c1'), fills('Kabir', '9810012346', 'c2')]
   for (const id of [a!, b!]) {
     give(id, asha)
+    o.open(asha, id)
     o.send(asha, id, 'whatsapp', 'I will send the fee sheet tomorrow', 'student', { hold: 15 * hour })
     give(id, bala)
   }
+  // The open screen lets go once, which is nobody's fault. Whoever tries again after that is refused in the log.
+  o.open(bala, a!)
   assert.throws(() => o.open(asha, a!), refused('notyours'))
+  assert.throws(() => o.open(asha, a!), refused('notyours'))
+  assert.deepEqual(
+    o.db
+      .all(
+        "SELECT action FROM log WHERE person_id = ? AND action IN ('screen let go','refused') ORDER BY id",
+        asha.person.id,
+      )
+      .map((l) => l.action),
+    ['screen let go', 'refused'],
+  )
   const e = o.open(bala, a!).events.find((x) => x.status === 'held')!
   assert.deepEqual([e.person, Boolean(e.goesAt)], ['Asha', true])
   assert.throws(() => o.takeBack(asha, a!, e.id), refused('notyours'))

@@ -2948,3 +2948,212 @@ legend {
 .write textarea[readonly] {
   background: var(--lane);
 }
+
+/* the guided story: one phone, two real computers, and what happens in words */
+.story {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 268px minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 14px;
+  padding: 14px;
+  background: var(--nav);
+}
+.storyphone {
+  display: flex;
+  min-height: 0;
+}
+.storyphone .phone {
+  min-height: 0;
+  max-height: none;
+}
+.storyphone .thread small {
+  color: inherit;
+  opacity: 0.78;
+  font-size: 11.5px;
+}
+.storydesk > .locked {
+  position: absolute;
+  inset: 39px 0 0;
+  background: var(--paper);
+  color: var(--soft);
+  justify-content: center;
+  font-size: 16px;
+}
+.storydesk {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--card);
+  position: relative;
+}
+.storydesk > p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  background: var(--frame);
+  color: #fff;
+  font-size: 14px;
+}
+.storydesk > p span {
+  margin-left: auto;
+  opacity: 0.72;
+  font-size: 12.5px;
+}
+.storydesk iframe {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  min-height: 0;
+}
+.storyphone,
+.storydesk {
+  opacity: 0.55;
+  transition: opacity 0.35s;
+}
+.story[data-look='phone'] .storyphone,
+.story[data-look='left'] .left,
+.story[data-look='right'] .right,
+.story[data-last] .storyphone,
+.story[data-last] .storydesk {
+  opacity: 1;
+}
+.storylog {
+  position: absolute;
+  inset: 39px 0 0;
+  background: var(--card);
+  overflow: auto;
+  padding: 6px 16px 14px;
+  font-size: 13.5px;
+}
+.storylog li {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1.3fr) minmax(0, 1fr) auto;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--hair);
+}
+.storylog time {
+  white-space: nowrap;
+}
+.storylog .stop {
+  color: var(--redtext);
+}
+.storylog code {
+  color: var(--soft);
+  font-size: 12px;
+}
+.storytext {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 32px;
+  align-items: center;
+  background: var(--card);
+  border-radius: 10px;
+  padding: 16px 22px;
+  min-height: 118px;
+}
+.storytext h1 {
+  font-size: 22px;
+}
+.storytext p {
+  max-width: 88ch;
+  font-size: 16px;
+  margin-top: 4px;
+}
+.storytext .real {
+  font-size: 14px;
+  color: var(--soft);
+}
+.storykeys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  max-width: 440px;
+}
+.storykeys ol {
+  display: flex;
+  gap: 5px;
+  flex-basis: 100%;
+  justify-content: flex-end;
+  margin-bottom: 4px;
+}
+.storykeys li {
+  width: 26px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+}
+.storykeys .done {
+  background: var(--passed);
+}
+.storykeys .now {
+  background: var(--marigold);
+}
+.playstory {
+  display: flex;
+  gap: 14px;
+  text-align: left;
+  white-space: normal;
+  width: 100%;
+  padding: 16px 18px;
+}
+.playstory span {
+  display: grid;
+  gap: 2px;
+}
+.playstory b {
+  font-size: 17px;
+}
+.playstory small {
+  font-weight: 400;
+  color: inherit;
+  opacity: 0.9;
+}
+.orwho {
+  color: var(--soft);
+  margin-top: 4px;
+}
+button.lit {
+  outline: 3px solid var(--marigold);
+  outline-offset: 2px;
+  background: var(--marigoldtint);
+  color: var(--ink);
+}
+@media (max-width: 1080px) {
+  .story {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .storyphone,
+  .storydesk {
+    grid-column: 1;
+    grid-row: 1;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .story[data-last] .storyphone,
+  .story[data-last] .left {
+    opacity: 0;
+  }
+  .storyphone {
+    justify-content: center;
+  }
+  .storyphone .phone {
+    max-width: 360px;
+  }
+  .storytext {
+    grid-template-columns: 1fr;
+    padding: 14px 16px;
+  }
+  .storykeys,
+  .storykeys ol {
+    justify-content: flex-start;
+  }
+}
