@@ -615,7 +615,7 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
         )
     }
     // Asha always has something planned for today, also in a small office where everybody else of hers waits.
-    let planned = students(5, 'AND waiting_since IS NULL')[0]
+    let planned: number | undefined = students(5, 'AND waiting_since IS NULL')[0]
     if (!planned) {
       planned = students(5).at(-1)
       if (planned) o.db.run('UPDATE students SET waiting_since = NULL WHERE id = ?', planned)
