@@ -118,12 +118,12 @@ export function seed(o: Office, clock: { at: number }, count = 420) {
     const waiting = (more: string, ...values: unknown[]) => o.db.all(`SELECT id, owner_id FROM students WHERE owner_id IS NOT NULL AND (under18 = 0 OR parent_ok_at IS NOT NULL) AND stage NOT IN ('Closed','Enrolled') AND ${more}`, ...values)
     plan.push({ at: end - 70 * minute, do: () => { for (const s of waiting('waiting_since IS NOT NULL AND (owner_id = 5 OR waiting_since < ?)', end - 26 * hour)) { const v = at(s.owner_id), way = o.open(v, s.id).ways.find((w) => w.ok && ['whatsapp', 'email', 'sms', 'webchat'].includes(w.channel)); if (way) o.send(v, s.id, way.channel, 'Thank you for waiting. I have checked, and yes, it is possible. Shall I call you today?') } } })
     const asks: [Channel, string][] = [['whatsapp', 'fees kitni hai sir'], ['whatsapp', 'hostel available for girls?'], ['webchat', 'last date kya hai'], ['sms', 'pls call me'], ['whatsapp', 'placement kaisa hai BBA ka'], ['email', 'What documents do I need?'], ['whatsapp', 'can my parents visit on Sunday'], ['whatsapp', 'payment ho gaya but receipt nahi mili']]
-    for (const [i, ago] of [41, 38, 35, 33, 30, 27, 25, 22, 20, 17, 15, 13, 11, 9, 7, 5, 4, 3, 2].entries()) plan.push({ at: end - ago * minute, do: () => {
-      const owner = [5, 6, 9, 5, 14, 10, 7, 5, 13, 11, 5, 15, 16, 9, 5, 10, 6, 14, 5][i]!, [channel, text] = asks[i % asks.length]!
-      const s = waiting('owner_id = ? AND waiting_since IS NULL', owner)[i % 5]
-      const c = s && o.db.get('SELECT * FROM contacts WHERE student_id = ? AND kind = ? AND whose = ?', s.id, channel === 'email' ? 'email' : channel === 'webchat' ? 'chat' : 'phone', 'student')
+    for (const [i, ago] of [41, 38, 35, 33, 30, 27, 25, 22, 20, 17, 15, 13, 11, 9, 7, 5, 4, 3, 2, 37, 31, 24, 19].entries()) plan.push({ at: end - ago * minute, do: () => {
+      const owner = [5, 6, 9, 5, 14, 10, 7, 5, 13, 11, 5, 15, 16, 9, 5, 10, 6, 14, 5, 8, 12, 8, 12][i]!, [channel, text] = asks[i % asks.length]!
+      const list = waiting('owner_id = ? AND waiting_since IS NULL', owner), kind = channel === 'email' ? 'email' : channel === 'webchat' ? 'chat' : 'phone'
+      const c = [...list.slice(i % 5), ...list].map((s) => o.db.get('SELECT * FROM contacts WHERE student_id = ? AND kind = ? AND whose = ?', s.id, kind, 'student')).find(Boolean)
       if (!c) return
-      const value = o.keys.unlock(c.value_enc, `contact:${s!.id}`)
+      const value = o.keys.unlock(c.value_enc, `contact:${c.student_id}`)
       o.receive({ channel, kind: 'message', from: c.kind === 'email' ? { email: value } : c.kind === 'chat' ? { chat: value } : { phone: value }, text })
     } })
     plan.sort((a, b) => a.at - b.at)

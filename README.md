@@ -13,7 +13,8 @@ Built for TAWG Creatology's case in the NOVA '26 AI Hackathon, IIM Bangalore. Al
 | Security note, one page | [docs/SECURITY-NOTE.md](docs/SECURITY-NOTE.md) · [PDF](docs/EduCRM-security-note.pdf) |
 | Cost per seat | [docs/COST.md](docs/COST.md) · [Excel](docs/EduCRM-cost-per-seat.xlsx) |
 | Architecture | [below](#how-it-is-built) |
-| Video, three minutes | [docs/EduCRM-video.mp4](docs/EduCRM-video.mp4) |
+| Video, 2:20, with captions | [docs/EduCRM-video.mp4](docs/EduCRM-video.mp4) |
+| Slides | [docs/EduCRM-slides.pptx](docs/EduCRM-slides.pptx) |
 | Load test | [docs/LOAD.md](docs/LOAD.md) |
 
 ## Run it
@@ -30,7 +31,7 @@ Open http://localhost:4600 and type the code from the terminal to register your 
 
 | Command | What it does |
 |---|---|
-| `npm test` | 32 tests: the gates, the gateway, hiding, the letterbox, the reader |
+| `npm test` | 36 tests: the gates, the gateway, hiding, the letterbox, the reader |
 | `npm run load -- 200 40` | 200 counsellors at work for 40 seconds |
 | `npm run whole-way` | Student's form, letterbox, office, answer and video, in two real browsers (needs Chrome) |
 

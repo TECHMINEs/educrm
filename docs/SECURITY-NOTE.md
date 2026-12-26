@@ -22,7 +22,7 @@
 
 **The law (DPDP Rules 2025, in force from 13 May 2027).** Rule 6's points on encryption and masking, access control, logs, backups and one-year logs are built in. Contracts with providers are for the college to sign. Consent is kept for each channel, and STOP ends it. Under 18, nothing goes to the student until a parent agrees. The privacy desk prepares the facts for the 72-hour report.
 
-**Tested.** 32 automatic tests, twelve live attacks in the break-in room, and a run with two real browsers from the student's form to the counsellor's answer.
+**Tested.** 36 automatic tests, twelve live attacks in the break-in room, and a run with two real browsers from the student's form to the counsellor's answer.
 
 **Limits, plainly.**
 - A phone camera can photograph a screen. The photo shows masked contacts and a faint code that leads to the person, computer and time.

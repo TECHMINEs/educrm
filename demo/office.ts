@@ -30,7 +30,7 @@ export async function startDemo(): Promise<DemoTools> {
     return { status: res.status, text: await res.text() }
   })
   await forgetDevice()
-  const register = () => registerDevice(office.makeDeviceCode('This computer', null))
+  const register = () => registerDevice(office.makeDeviceCode('Counter 13', null))
   await register()
   return {
     async moveTo(place) {
