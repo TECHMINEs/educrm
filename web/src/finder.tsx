@@ -61,7 +61,7 @@ export function Finder({
       key: `s${s.id}`,
       icon: s.lastChannel ?? 'office',
       name: s.name,
-      more: `${about(s)} · ${s.stage}`,
+      more: `${about(s)}, ${s.stage}`,
       person: true,
       take: () => go(`${me.person.role === 'counsellor' ? 'today' : 'students'}/${s.id}`),
     })),

@@ -137,6 +137,15 @@ export function Gates({
   )
 }
 
+/** The sealed letter: a message on its way. */
+export const Letter = ({ size = 44 }: { size?: number }) => (
+  <svg className="letter" width={size} height={(size * 30) / 44} viewBox="0 0 44 30" aria-hidden="true">
+    <rect x="1" y="1" width="42" height="28" rx="3" fill="#fffaf0" stroke="#8a7350" strokeWidth="1.4" />
+    <path d="M2 3L22 18L42 3" fill="none" stroke="#8a7350" strokeWidth="1.4" />
+    <circle cx="22" cy="18" r="6" fill="#b52a20" />
+  </svg>
+)
+
 /** The seal under the log: whole, or broken. */
 export const Seal = ({ whole, size = 64 }: { whole: boolean; size?: number }) => (
   <svg className="wax" width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">

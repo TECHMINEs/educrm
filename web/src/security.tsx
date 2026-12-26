@@ -17,6 +17,7 @@ import {
   useOffice,
 } from './bits.tsx'
 import { Seal } from './gates.tsx'
+import { Face } from './people.tsx'
 
 type Data = {
   devices: { id: number; name: string; addedAt: number; seenAt: number | null; blockedAt: number | null }[]
@@ -96,7 +97,10 @@ export function Security() {
                 name = his[0]!.name
               return (
                 <li key={id}>
-                  <b>{name}</b>
+                  <p className="whom">
+                    <Face id={Number(id)} size={32} />
+                    <b>{name}</b>
+                  </p>
                   <ul>
                     {his.map((u) => (
                       <li key={u.text}>

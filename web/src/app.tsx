@@ -5,6 +5,7 @@ import { Today } from './today.tsx'
 import { Board, Students } from './lists.tsx'
 import { Team } from './team.tsx'
 import { QuietOffice, useLight } from './building.tsx'
+import { Letter } from './gates.tsx'
 import { Face } from './people.tsx'
 import { TryThese, did } from './try.tsx'
 import { Floor } from './floor.tsx'
@@ -287,7 +288,7 @@ function Practice({
 }
 
 /** What a visitor reads first, also while a practice office is being built. */
-export function Front() {
+export function Front({ letters }: { letters?: boolean }) {
   return (
     <section className="front" data-light={useLight()}>
       <div className="words">
@@ -297,7 +298,7 @@ export function Front() {
           the internet can open a student’s file.
         </p>
       </div>
-      <QuietOffice />
+      <QuietOffice letters={letters} />
     </section>
   )
 }
@@ -333,7 +334,7 @@ function Door({
     )
   return (
     <main className="door">
-      <Front />
+      <Front letters />
       <div className="doorcard">
         <Mark />
         {gate === 'gone' && (
@@ -525,7 +526,7 @@ function SignIn({
         {story && (
           <>
             <button className="main playstory" onClick={story}>
-              <Icon name="next" />
+              <Letter />
               <span>
                 <b>Follow one student</b>
                 <small>She writes, her counsellor changes, nothing gets lost and nobody sees her number</small>
@@ -839,7 +840,13 @@ function Shell({ me, signOut }: { me: Me; signOut: () => void }) {
           <kbd translate="no">/</kbd>
         </button>
         {mine.map((p) => (
-          <a key={p} href={`#/${p}`} aria-current={p === page ? 'page' : undefined} title={pages[p].name}>
+          <a
+            key={p}
+            href={`#/${p}`}
+            className={p === 'results' || p === 'security' ? 'group' : undefined}
+            aria-current={p === page ? 'page' : undefined}
+            title={pages[p].name}
+          >
             <Icon name={pages[p].icon} />
             <span>{pages[p].name}</span>
             {p === 'today' && Boolean(pulse?.waiting) && (

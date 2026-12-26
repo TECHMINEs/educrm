@@ -1,5 +1,5 @@
 import type React from 'react'
-import { type RefObject, useEffect, useState } from 'react'
+import { type RefObject, useEffect, useRef, useState } from 'react'
 import { Icon } from './bits.tsx'
 import { Bust } from './people.tsx'
 import { type Light, lightNow, Paints, Postbox, Scenery } from './scenery.tsx'
@@ -55,7 +55,7 @@ const names: Record<string, string> = {
 }
 
 /** Where a letter lands. */
-export function spot(teams: Team[], person: number) {
+function spot(teams: Team[], person: number) {
   const floors = order(teams)
   for (let i = 0; i < floors.length; i++) {
     const k = floors[i]!.desks.findIndex((d) => d.id === person)
@@ -162,7 +162,7 @@ function DeskView({
       <rect x={x - 8} y={y + 7} width="176" height="118" rx="8" className="hit" fill="none" />
       {/* a window on the back wall, and the lamp over the desk */}
       <g>
-        <rect x={x + 110} y={y + 25} width="44" height="33" rx="2" fill="url(#sky)" />
+        <rect x={x + 110} y={y + 25} width="44" height="33" rx="2" fill="url(#pane)" />
         <path
           d={`M${x + 110} ${y + 25}h44v33h-44zM${x + 132} ${y + 25}v33`}
           fill="none"
@@ -250,6 +250,7 @@ export function Building({
   go,
   air,
   quiet,
+  narrow,
 }: {
   teams: Team[]
   channels: Record<string, number>
@@ -262,6 +263,7 @@ export function Building({
   go: (p: string) => void
   air?: RefObject<SVGGElement | null>
   quiet?: boolean
+  narrow?: boolean
 }) {
   const light = useLight(),
     floors = order(teams),
@@ -291,13 +293,13 @@ export function Building({
       className="building"
       data-light={light}
       viewBox={quiet ? '0 -480 1960 1096' : `0 ${sky} 1180 ${616 - sky}`}
-      preserveAspectRatio={quiet ? 'xMinYMax slice' : undefined}
+      preserveAspectRatio={quiet ? (narrow ? 'xMinYMax slice' : 'xMinYMax meet') : undefined}
       style={floors.length > 4 ? { maxHeight: 'none' } : undefined}
       role="group"
       aria-label="The office"
     >
       <Paints light={light} />
-      <Scenery light={light} top={quiet ? -640 : sky - 40} />
+      <Scenery light={light} top={quiet ? -3000 : sky - 40} />
       {/* outside: seven ways in, one letterbox */}
       {!quiet && (
         <text x="24" y="70" className="cap outside">
@@ -556,16 +558,123 @@ const nobody: Team[] = [3, 2, 1].map((t) => ({
     languages: [],
   })),
 }))
-export const QuietOffice = () => (
-  <Building
-    quiet
-    teams={nobody}
-    channels={{}}
-    refused={0}
-    entries={0}
-    computers={0}
-    manager={false}
-    choose={() => {}}
-    go={() => {}}
-  />
-)
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+let shown = false
+/**
+ * The one thing that moves by itself on the start page, and only once: three letters go from their channel into the letterbox, are sealed, and
+ * land on three desks as one more sheet each. That is the whole product in five seconds.
+ */
+export function QuietOffice({ letters }: { letters?: boolean }) {
+  const air = useRef<SVGGElement>(null),
+    [teams, setTeams] = useState(nobody),
+    [narrow, setNarrow] = useState(innerWidth <= 1000)
+  useEffect(() => {
+    const f = () => setNarrow(innerWidth <= 1000)
+    addEventListener('resize', f)
+    return () => removeEventListener('resize', f)
+  }, [])
+  useEffect(() => {
+    if (!letters || shown || calm()) return
+    shown = true
+    const sheet = (id: number) =>
+      setTeams((all) =>
+        all.map((t) => ({ ...t, desks: t.desks.map((d) => (d.id === id ? { ...d, waiting: d.waiting + 1 } : d)) })),
+      )
+    const timers = (
+      [
+        ['whatsapp', 0, 0],
+        ['email', 1, 1],
+        ['call', 2, 1],
+      ] as const
+    ).map(([channel, floor, desk], i) =>
+      setTimeout(
+        () => {
+          const id = nobody[floor]!.desks[desk]!.id
+          fly(air.current, nobody, { channel, owner: id }, () => sheet(id))
+        },
+        900 + i * 1100,
+      ),
+    )
+    return () => timers.forEach(clearTimeout)
+  }, [letters])
+  return (
+    <Building
+      quiet
+      narrow={narrow}
+      teams={teams}
+      channels={{}}
+      refused={0}
+      entries={0}
+      computers={0}
+      manager={false}
+      choose={() => {}}
+      go={() => {}}
+      air={air}
+    />
+  )
+}
+
+/** One letter on its way: from its channel to the letterbox, through the door, up the stairs, to the desk. Answers go the other way. */
+export function fly(
+  air: SVGGElement | null,
+  teams: Team[],
+  n: { channel: string; owner: number | null; out?: boolean },
+  landed?: () => void,
+) {
+  const to = n.owner ? spot(teams, n.owner) : null,
+    from = spot.channels[n.channel]
+  if (!air || !to || !from || calm() || document.hidden) return
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g')
+  g.innerHTML = `<rect x="-11" y="-7.5" width="22" height="15" rx="2" fill="${n.out ? '#0f5c43' : '#fff'}" stroke="#17211c" stroke-width="1.5"/><path d="M-10 -6L0 2L10 -6" fill="none" stroke="${n.out ? '#fff' : '#17211c'}" stroke-width="1.5"/><circle class="seal" cx="0" cy="3" r="4.5" fill="#b52a20" stroke="#17211c" stroke-width="1.2" opacity="0"/>`
+  air.append(g)
+  const inside: [number, number][] = [
+      [344, 548],
+      [372, 548],
+      [372, to.y],
+      [to.x, to.y],
+    ],
+    direct = n.channel === 'walkin' || n.channel === 'video'
+  const path: [number, number][] = [
+    from,
+    ...((direct
+      ? [
+          [from[0] + 60, 560],
+          [250, 560],
+        ]
+      : [
+          [176, 462],
+          [176, 500],
+          [230, 548],
+        ]) as [number, number][]),
+    ...inside,
+  ]
+  const points = n.out ? path.reverse() : path
+  const lengths = points.map((p, i) => (i ? Math.hypot(p[0] - points[i - 1]![0], p[1] - points[i - 1]![1]) : 0)),
+    total = lengths.reduce((a, b) => a + b, 0)
+  let gone = 0
+  const time = Math.max(2600, Math.min(4200, total * 3.6))
+  const move = g.animate(
+    points.map((p, i) => {
+      gone += lengths[i]!
+      return {
+        transform: `translate(${p[0]}px, ${p[1]}px)`,
+        offset: gone / total,
+        easing: 'cubic-bezier(.4,.1,.5,.95)',
+      }
+    }),
+    { duration: time, fill: 'forwards' },
+  )
+  // Between the letterbox and the office, a letter is sealed.
+  if (!direct)
+    g.querySelector('.seal')!.animate(
+      [0, 0.24, 0.27, 0.46, 0.5, 1].map((offset, i) => ({
+        offset: n.out ? 1 - [1, 0.5, 0.46, 0.27, 0.24, 0][i]! : offset,
+        opacity: i === 2 || i === 3 ? 1 : 0,
+      })),
+      { duration: time },
+    )
+  move.onfinish = () => {
+    landed?.()
+    g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: 'forwards' }).onfinish = () => g.remove()
+  }
+}

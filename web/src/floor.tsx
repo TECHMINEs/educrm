@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { go, type Me } from './app.tsx'
 import { get } from './door.ts'
 import { Icon, Loading, channelName, clockTime, count, some } from './bits.tsx'
-import { Building, spot, type Desk } from './building.tsx'
+import { Building, type Desk, fly } from './building.tsx'
 import type { Channel } from '../../core/types.ts'
 
 type Data = {
@@ -32,7 +32,6 @@ type Data = {
     letterbox: boolean
   } | null
 }
-const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** The whole office in one picture, with real data. Paper on a desk is a student who waits. */
 export function Floor({ me }: { me: Me }) {
@@ -57,7 +56,7 @@ export function Floor({ me }: { me: Me }) {
           x.news.forEach((n, i) =>
             setTimeout(() => {
               if (!on) return
-              fly(air.current, x, n)
+              fly(air.current, x.teams, n)
               setLine(
                 <>
                   <b>{channelName[n.channel]}</b>{' '}
@@ -183,69 +182,4 @@ export function Floor({ me }: { me: Me }) {
       </div>
     </div>
   )
-}
-
-/** One letter on its way: from its channel to the letterbox, through the door, up the stairs, to the desk. Answers go the other way. */
-function fly(air: SVGGElement | null, d: Data, n: Data['news'][number]) {
-  const to = n.owner ? spot(d.teams, n.owner) : null,
-    from = spot.channels[n.channel]
-  if (!air || !to || !from || calm() || document.hidden) return
-  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g')
-  g.innerHTML = `<rect x="-11" y="-7.5" width="22" height="15" rx="2" fill="${n.out ? '#0f5c43' : '#fff'}" stroke="#17211c" stroke-width="1.5"/><path d="M-10 -6L0 2L10 -6" fill="none" stroke="${n.out ? '#fff' : '#17211c'}" stroke-width="1.5"/><circle class="seal" cx="0" cy="3" r="4.5" fill="#f2ab1d" stroke="#17211c" stroke-width="1.2" opacity="0"/>`
-  air.append(g)
-  const inside: [number, number][] = [
-      [344, 548],
-      [372, 548],
-      [372, to.y],
-      [to.x, to.y],
-    ],
-    direct = n.channel === 'walkin' || n.channel === 'video'
-  const path: [number, number][] = [
-    from,
-    ...((direct
-      ? [
-          [from[0] + 60, 560],
-          [250, 560],
-        ]
-      : [
-          [176, 462],
-          [176, 500],
-          [230, 548],
-        ]) as [number, number][]),
-    ...inside,
-  ]
-  const points = n.out ? path.reverse() : path
-  const lengths = points.map((p, i) => (i ? Math.hypot(p[0] - points[i - 1]![0], p[1] - points[i - 1]![1]) : 0)),
-    total = lengths.reduce((a, b) => a + b, 0)
-  let gone = 0
-  const time = Math.max(2600, Math.min(4200, total * 3.6))
-  const move = g.animate(
-    points.map((p, i) => {
-      gone += lengths[i]!
-      return {
-        transform: `translate(${p[0]}px, ${p[1]}px)`,
-        offset: gone / total,
-        easing: 'cubic-bezier(.4,.1,.5,.95)',
-      }
-    }),
-    { duration: time, fill: 'forwards' },
-  )
-  // Between the letterbox and the office, a letter is sealed.
-  if (!direct)
-    g.querySelector('.seal')!.animate(
-      [
-        { opacity: 0 },
-        { opacity: 0, offset: 0.24 },
-        { opacity: 1, offset: 0.27 },
-        { opacity: 1, offset: 0.46 },
-        { opacity: 0, offset: 0.5 },
-        { opacity: 0 },
-      ]
-        .map((k) => ({ ...k, ...(n.out && k.offset ? { offset: 1 - k.offset } : {}) }))
-        .sort((a, b) => ((a as any).offset ?? (a === undefined ? 0 : 0.5)) - ((b as any).offset ?? 0.5)),
-      { duration: time },
-    )
-  move.onfinish = () => {
-    g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: 'forwards' }).onfinish = () => g.remove()
-  }
 }

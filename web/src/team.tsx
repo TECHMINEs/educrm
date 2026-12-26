@@ -65,6 +65,7 @@ export function Team({ me }: { me: Me }) {
             <thead>
               <tr>
                 <th>Name</th>
+                <th>Courses</th>
                 <th>Students</th>
                 <th>Waiting</th>
                 <th>Longest wait</th>
@@ -80,10 +81,9 @@ export function Team({ me }: { me: Me }) {
                     <button className="link" onClick={() => go(`students?owner=${p.id}`)}>
                       {p.name}
                     </button>
-                    <small>
-                      {p.languages.join(', ')} · {p.courses.join(', ')}
-                    </small>
+                    <small>{p.languages.join(', ')}</small>
                   </td>
+                  <td>{p.courses.join(', ')}</td>
                   <td>
                     <span className="load" role="img" aria-label={`${p.open} of ${p.capacity}`}>
                       <i

@@ -142,19 +142,21 @@ function FactorRow({ f }: { f: Factor }) {
           </li>
         ))}
       </ul>
-      <p className="hint">
-        {why[f.verdict]} {f.careful}
-      </p>
-      {next && (
-        <p className="todo">
-          <span>{next.todo}</span>
-          {next.button && (
-            <button className="small" onClick={() => go(next.button![1])}>
-              {next.button[0]}
-            </button>
-          )}
+      <div className="says">
+        <p className="hint">
+          {why[f.verdict]} {f.careful}
         </p>
-      )}
+        {next && (
+          <p className="todo">
+            <span>{next.todo}</span>
+            {next.button && (
+              <button className="small" onClick={() => go(next.button![1])}>
+                {next.button[0]}
+              </button>
+            )}
+          </p>
+        )}
+      </div>
     </li>
   )
 }

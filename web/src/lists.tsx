@@ -72,7 +72,9 @@ export function Board({ me, id }: { me: Me; id: string }) {
                     {s.needsParent ? (
                       <small className="topic">Waiting for a parent</small>
                     ) : s.waitingSince ? (
-                      <Waiting since={s.waitingSince} />
+                      <small className="topic">
+                        <i>Waiting</i> <Waiting since={s.waitingSince} />
+                      </small>
                     ) : s.nextAt ? (
                       <small className="topic">
                         {s.nextStep}, {dayIn(s.nextAt)}

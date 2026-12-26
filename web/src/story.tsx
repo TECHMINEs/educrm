@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { registerSeat } from './seat.ts'
 import { Icon, channelName, clockTime } from './bits.tsx'
 import { useLight } from './building.tsx'
+import { Letter } from './gates.tsx'
 import { Outside } from './scenery.tsx'
 import { did } from './try.tsx'
 import type { Channel } from '../../core/types.ts'
@@ -359,11 +360,7 @@ export function Story({ demo, end }: { demo: DemoTools; end: (then?: 'student' |
       </div>
       <div className="bench" aria-hidden="true" />
       <div className="flying" ref={letter} aria-hidden="true">
-        <svg width="44" height="30" viewBox="0 0 44 30">
-          <rect x="1" y="1" width="42" height="28" rx="3" fill="#fffaf0" stroke="#8a7350" strokeWidth="1.4" />
-          <path d="M2 3L22 18L42 3" fill="none" stroke="#8a7350" strokeWidth="1.4" />
-          <circle cx="22" cy="18" r="6" fill="#c23127" />
-        </svg>
+        <Letter />
       </div>
       <section className="storyphone" aria-label="The student’s phone">
         <div className="phone">

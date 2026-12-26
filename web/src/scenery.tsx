@@ -80,18 +80,18 @@ export const tones: Record<Light, Tone> = {
 
 /** Fixed places, so that the picture is the same on every screen. It goes on to both sides, for wide windows. */
 const from = -520,
-  wide = 2900
-const far = Array.from({ length: 44 }, (_, i) => ({
+  wide = 4600
+const far = Array.from({ length: 70 }, (_, i) => ({
   x: from + i * 66 + ((i * 29) % 17),
   w: 34 + ((i * 23) % 31),
   h: 190 + ((i * 71) % 150),
 }))
 const near = Array.from(
-  { length: 26 },
+  { length: 41 },
   (_, i) => [from + 14 + i * 112 + ((i * 37) % 23), 44 + ((i * 13) % 25), 138 + ((i * 47) % 74)] as const,
 )
 const stars = Array.from(
-  { length: 150 },
+  { length: 240 },
   (_, i) => [from + ((i * 211) % wide), ((i * 97) % 780) - 600, 0.7 + (i % 4) * 0.35] as const,
 )
 
@@ -177,7 +177,7 @@ export function Scenery({ light, top, low }: { light: Light; top: number; low?: 
           </g>
         )
       })}
-      {[-330, -170, 28, 1196, 1330, 1540, 1700, 1960].map((x, i) => (
+      {[-330, -170, 28, 1196, 1330, 1540, 1700, 1960, 2140, 2420, 2590, 2880, 3060, 3390, 3600].map((x, i) => (
         <Tree key={x} x={x} y={ground} s={1.02 + ((i * 3) % 4) * 0.09} tone={t} />
       ))}
       <rect x={from} y={ground} width={wide} height="90" fill="url(#street)" />
@@ -214,7 +214,12 @@ export function Paints({ light }: { light: Light }) {
     )
   return (
     <defs>
-      {down('sky', ...t.sky)}
+      <linearGradient id="sky" gradientUnits="userSpaceOnUse" x1="0" y1="-560" x2="0" y2="574">
+        {t.sky.map((c, i) => (
+          <stop key={c} offset={i / 2} stopColor={c} />
+        ))}
+      </linearGradient>
+      {down('pane', ...t.sky)}
       {down('street', ...t.street)}
       {down('room', ...t.room)}
       {down('shut', ...t.shut)}

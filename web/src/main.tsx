@@ -14,11 +14,18 @@ let tell: (part: number) => void = () => {},
   size: (count: number) => void = () => {}
 function Opening() {
   const [part, set] = useState(0),
-    [count, setCount] = useState(420)
+    [count, setCount] = useState(420),
+    [stuck, setStuck] = useState(false)
   useEffect(() => {
     tell = set
     size = setCount
   }, [])
+  // If nothing moves for ten seconds, say so and offer the way out.
+  useEffect(() => {
+    setStuck(false)
+    const t = setTimeout(() => setStuck(true), 10_000)
+    return () => clearTimeout(t)
+  }, [part])
   const filed = Math.round(part * count)
   return (
     <main className="door">
@@ -31,7 +38,14 @@ function Opening() {
         <h1>Opening a practice office in this tab</h1>
         <p>{`${count} made-up students are being filed, encrypted and logged, here in your browser.`}</p>
         <progress className="opening" value={part} aria-label="Opening" />
-        <p className="hint">{part ? `${filed} of ${count} filed` : 'Loading'}</p>
+        <p className="hint" role="status">
+          {stuck ? 'Nothing has moved for ten seconds.' : part ? `${filed} of ${count} filed` : 'Loading'}
+        </p>
+        {stuck && (
+          <button className="main" onClick={() => location.reload()}>
+            Open it again
+          </button>
+        )}
       </div>
     </main>
   )

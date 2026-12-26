@@ -103,7 +103,8 @@ export function Student({
   const [ask, setAsk] = useState<'' | 'close' | 'privacy' | 'move' | 'edit' | 'join' | 'parent'>(''),
     [side, setSide] = useState(false),
     [photo, setPhoto] = useState(0),
-    [draft, setDraft] = useState<{ text: string; n: number } | null>(null)
+    [draft, setDraft] = useState<{ text: string; n: number } | null>(null),
+    [asked, setBrief] = useState<boolean | null>(null)
   // A call that was left open, by looking at another student or by a reload, comes back where it was.
   const left = s?.events.find(
     (e) => e.extra.open && e.direction === 'out' && e.person === me.person.name && Date.now() - e.at < 3 * 36e5,
@@ -165,6 +166,8 @@ export function Student({
       theirs ? 'Good, you can answer there now' : 'Removed',
     )
   const way = (c: Channel) => s.ways.find((w) => w.channel === c)!
+  // Somebody who gets a student from a colleague sees the case in short at once.
+  const brief = asked ?? Boolean(s.newHere)
   return (
     <section className="student" aria-label={s.name}>
       <header className="head">
@@ -177,13 +180,23 @@ export function Student({
         <div>
           <h1>{s.name}</h1>
           <p>
-            {[s.course, s.city, s.language, s.ref].filter(Boolean).join(' · ')}{' '}
+            {[s.course, s.city, s.language].filter(Boolean).join(', ')} <span className="ref">{s.ref}</span>{' '}
             <button className="link" onClick={() => setAsk('edit')}>
               Correct
             </button>
           </p>
         </div>
         <div className="acts">
+          {s.short && s.short.messages > 3 && (
+            <button
+              aria-pressed={brief}
+              title="What this student asked and what is still open"
+              onClick={() => setBrief(!brief)}
+            >
+              <Icon name="note" />
+              In short
+            </button>
+          )}
           <button
             disabled={!way('call').ok || Boolean(talk)}
             title={way('call').why || 'The office number rings you, then the student'}
@@ -325,7 +338,7 @@ export function Student({
               <button onClick={() => void act1('plan', { event: s.offer!.event, take: false })}>Not needed</button>
             </div>
           )}
-          {s.short && s.short.messages > 3 && <InShort key={id} s={s} short={s.short} />}
+          {s.short && s.short.messages > 3 && brief && <InShort s={s} short={s.short} close={() => setBrief(false)} />}
           <Timeline
             s={s}
             see={setPhoto}
@@ -693,7 +706,7 @@ function Move({ s, close, give }: { s: File; close: () => void; give: (id: numbe
               <button key={p.id} disabled={!p.present} onClick={() => give(p.id)}>
                 <Face id={p.id} away={!p.present} />
                 <b>{p.name}</b>
-                <span>{p.present ? `${p.languages.join(', ')} · ${p.open} of ${p.capacity}` : 'Away today'}</span>
+                <span>{p.present ? `${p.languages.join(', ')}, ${p.open} of ${p.capacity}` : 'Away today'}</span>
               </button>
             ))}
         </div>
@@ -793,7 +806,7 @@ function Timeline({
             {e.direction === 'office' && e.kind !== 'note' ? (
               <p className="line">
                 <i>{e.text}</i>
-                {e.person && <span> · {e.person}</span>}
+                {e.person && <span>, {e.person}</span>}
                 <time>{clockTime(e.at)}</time>
               </p>
             ) : (
@@ -1013,62 +1026,61 @@ function Composer({
   }
   return (
     <div className="composer">
-      {offers && suggestion && (
-        <div className="idea">
-          <p>
-            <b>{s.quiet ? 'Gone quiet. Pick up the thread' : 'Suggested answer'}</b>
-            {s.suggestions.map((x, i) =>
-              x.topic === 'again' ? null : fixed && !fixed.some((t) => t.topic === x.topic) ? null : (
-                <button key={x.topic} className="chip" aria-pressed={i === idea} onClick={() => setIdea(i)}>
-                  {x.name}
-                </button>
-              ),
-            )}
-          </p>
-          <p translate="no">{suggestion.text}</p>
-          <button onClick={take}>Use this answer</button>
-        </div>
-      )}
       {!text && answered && next && openNext && (
         <button className="main nextone" onClick={openNext}>
           {`Next: ${next.name}${next.waitingSince ? `, waiting ${howLong(Date.now() - next.waitingSince)}` : ''}`}
-          <Icon name="next" />
         </button>
-      )}
-      <div className="tabs" role="group" aria-label="Send by">
-        {s.parentWays.length > 0 && (
-          <select className="to" aria-label="To" value={to} onChange={(e) => setTo(e.target.value as 'student')}>
-            <option value="student">{`To ${first}`}</option>
-            <option value="parent">To the parent</option>
-          </select>
-        )}
-        {usable.map((w) => (
-          <button
-            key={w.channel}
-            aria-pressed={channel === w.channel}
-            disabled={!w.ok}
-            title={w.why}
-            onClick={() => setChannel(w.channel)}
-          >
-            <Icon name={w.channel} size={16} />
-            {w.name}
-          </button>
-        ))}
-        <button aria-pressed={channel === 'note'} onClick={() => setChannel('note')}>
-          <Icon name="note" size={16} />
-          Note
-        </button>
-      </div>
-      {sheet > 0 && (
-        <p className="attached">
-          <Icon name="note" size={16} />
-          <b translate="no">{s.sheets.find((f) => f.id === sheet)?.name}</b>
-          <button className="link" onClick={() => setSheet(0)}>
-            Remove
-          </button>
-        </p>
       )}
       <div className="write">
+        <div className="tabs" role="group" aria-label="Send by">
+          {s.parentWays.length > 0 && (
+            <select className="to" aria-label="To" value={to} onChange={(e) => setTo(e.target.value as 'student')}>
+              <option value="student">{`To ${first}`}</option>
+              <option value="parent">To the parent</option>
+            </select>
+          )}
+          {usable.map((w) => (
+            <button
+              key={w.channel}
+              aria-pressed={channel === w.channel}
+              disabled={!w.ok}
+              title={w.why}
+              onClick={() => setChannel(w.channel)}
+            >
+              <Icon name={w.channel} size={16} />
+              {w.name}
+            </button>
+          ))}
+          <button aria-pressed={channel === 'note'} onClick={() => setChannel('note')}>
+            <Icon name="note" size={16} />
+            Note
+          </button>
+        </div>
+        {offers && suggestion && (
+          <div className="idea">
+            <p>
+              <b>{s.quiet ? 'Gone quiet. Pick up the thread' : 'Suggested answer'}</b>
+              {s.suggestions.map((x, i) =>
+                x.topic === 'again' ? null : fixed && !fixed.some((t) => t.topic === x.topic) ? null : (
+                  <button key={x.topic} className="chip" aria-pressed={i === idea} onClick={() => setIdea(i)}>
+                    {x.name}
+                  </button>
+                ),
+              )}
+            </p>
+            <p translate="no">{suggestion.text}</p>
+            <button onClick={take}>Use this answer</button>
+          </div>
+        )}
+        {sheet > 0 && (
+          <p className="attached">
+            <Icon name="note" size={16} />
+            <b translate="no">{s.sheets.find((f) => f.id === sheet)?.name}</b>
+            <button className="link" onClick={() => setSheet(0)}>
+              Remove
+            </button>
+          </p>
+        )}
         <textarea
           ref={box}
           rows={3}
@@ -1315,16 +1327,9 @@ function NextStep({ s, save }: { s: File; save: (step: string, at: number | null
 
 const hourOf = (h: number) => `${((h + 11) % 12) + 1} ${h % 24 < 12 ? 'AM' : 'PM'}`
 /** The case in a few lines. It stands open for whoever has never written to this student, and one press away for everybody else. */
-function InShort({ s, short }: { s: File; short: Short }) {
-  const [open, setOpen] = useState(s.newHere),
-    still = short.asked.filter((a) => a.open),
+function InShort({ s, short, close }: { s: File; short: Short; close: () => void }) {
+  const still = short.asked.filter((a) => a.open),
     done = short.asked.filter((a) => !a.open)
-  if (!open)
-    return (
-      <button className="link inshortlink" onClick={() => setOpen(true)}>
-        In short
-      </button>
-    )
   return (
     <section className="inshort" aria-label="In short">
       <header>
@@ -1335,7 +1340,7 @@ function InShort({ s, short }: { s: File; short: Short }) {
             <Icon key={c} name={c} size={16} />
           ))}
         </span>
-        <button className="plain square" aria-label="Close" onClick={() => setOpen(false)}>
+        <button className="plain square" aria-label="Close" onClick={close}>
           <Icon name="x" size={16} />
         </button>
       </header>
