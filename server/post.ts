@@ -1,5 +1,6 @@
 import { createTransport } from 'nodemailer'
 import {
+  errorIn,
   fetchPhoto,
   fileName,
   idFrom,
@@ -154,7 +155,8 @@ export class Post {
         const { url, ...rest } = request
         const res = await fetch(url, { ...rest, signal: AbortSignal.timeout(20_000) }),
           answer = await res.json().catch(() => ({}))
-        if (!res.ok) throw new Error(`${out.channel}: ${res.status}`)
+        const wrong = errorIn(answer)
+        if (!res.ok || wrong) throw new Error(`${out.channel}: ${res.status} ${wrong}`.trim())
         return this.office.sent(eventId, idFrom(out.channel, answer))
       }
       if (this.practice) return this.office.sent(eventId, `practice-${eventId}`)

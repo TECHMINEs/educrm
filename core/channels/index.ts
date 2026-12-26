@@ -310,6 +310,12 @@ export const writers: Partial<Record<Outgoing['channel'], (o: Outgoing, c: Confi
     }
   },
 }
+/** Some providers answer "200 OK" and put the error inside. MSG91 does so for a wrong key or template. */
+export function errorIn(answer: any): string {
+  const e = answer?.error ?? answer?.RestException
+  if (!e && answer?.type !== 'error') return ''
+  return String(e?.message ?? e?.Message ?? answer.message ?? 'refused').slice(0, 120)
+}
 /** The provider's own number for what we sent, so that "delivered" and "read" find their way back. */
 export function idFrom(channel: string, answer: any): string | undefined {
   return channel === 'whatsapp'

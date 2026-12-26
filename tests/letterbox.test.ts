@@ -229,3 +229,31 @@ test('the letterbox keeps no junk, answers broken input clearly, and counts a wh
     w.end()
   }
 })
+test('an error inside an answer that says OK counts as not sent, and is tried again', async () => {
+  const w = world(),
+    letters = globalThis.fetch
+  try {
+    const add = (name: string, role: 'counsellor') =>
+      w.office.addPerson({ name, role, team_id: null, password: 'correct horse', courses: ['BBA'] })
+    const v = { person: w.office.person(add('Asha', 'counsellor'))!, deviceId: 1, address: 'x', sessionPrint: '' }
+    const id = w.office.receive({
+      channel: 'sms',
+      kind: 'message',
+      from: { phone: '9810012345' },
+      text: 'fees?',
+    }).studentId
+    w.office.assign(id, v.person.id, 'test', w.clock.at, null)
+    const status = async (answer: object) => {
+      globalThis.fetch = (async () => Response.json(answer)) as typeof fetch
+      const { eventId } = w.office.send(v, id, 'sms', 'Hello')
+      await new Promise((r) => setTimeout(r, 30))
+      return w.db.get('SELECT status FROM events WHERE id = ?', eventId)!.status
+    }
+    assert.equal(await status({ type: 'error', message: 'Invalid authkey', code: '201' }), 'retry')
+    assert.match(String(w.db.get('SELECT problem FROM outbox')!.problem), /Invalid authkey/)
+    assert.equal(await status({ type: 'success', message: '3763646c3058373530393938' }), 'sent')
+  } finally {
+    globalThis.fetch = letters
+    w.end()
+  }
+})
