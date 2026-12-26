@@ -383,7 +383,7 @@ export function Building({
             {quiet ? 'Only registered' : `${computers} registered`}
           </text>
           <text x="1036" y="538" className="sub">
-            {quiet ? 'computers get in.' : 'computers'}
+            {quiet ? 'computers get in.' : computers === 1 ? 'computer' : 'computers'}
           </text>
         </>,
       )}
