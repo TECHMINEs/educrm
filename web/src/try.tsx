@@ -5,6 +5,7 @@ import { Icon } from './bits.tsx'
 const things = [
   ['story', 'Follow one student for a minute'],
   ['answer', 'Answer Riya as her counsellor'],
+  ['promise', 'Plan the call that Riya asks for in Hindi'],
   ['student', 'Be a student and write your phone number'],
   ['poach', 'As a counsellor, send a student your own number'],
   ['home', 'Take the laptop home'],
@@ -41,7 +42,7 @@ export function TryThese({ ready, show }: { ready: boolean; show: Show }) {
   const take = async (k: Thing) => {
     setOpen(false)
     if (k === 'story') show.story!()
-    if (k === 'answer' || k === 'poach') {
+    if (k === 'answer' || k === 'poach' || k === 'promise') {
       await show.signIn(5)
       show.go('today')
     }

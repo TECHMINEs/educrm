@@ -9,7 +9,7 @@ export type Standing = {
   counsellor: string
 }
 /** The student's words for our stages. "New" and "Contacted" are the same to them: we are talking. */
-export const standingSteps = ['Your question', 'Your application', 'Your documents', 'Your offer', 'Welcome'] as const
+export const standingSteps = ['Question', 'Applied', 'Documents', 'Offer', 'Welcome'] as const
 const stepOf: Record<string, number> = {
   New: 0,
   Contacted: 0,

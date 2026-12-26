@@ -313,9 +313,10 @@ export function Student({
               </p>
               <button
                 className="main"
-                onClick={() =>
+                onClick={() => {
+                  did('promise')
                   void act1('plan', { event: s.offer!.event, take: true }, 'It is in your plan. You will be reminded')
-                }
+                }}
               >
                 {`Plan it: ${dayOf(s.offer.at)}, ${clockTime(s.offer.at)}`}
               </button>
