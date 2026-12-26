@@ -11,6 +11,10 @@ import { closedReasons, stages, channelNames, type Channel, type Envelope } from
 export type Env = { address: string; session?: string; setSession: (token: string | null) => void; ranges?: string[] }
 type Vars = { visitor: Visitor; body: any }
 
+/** A field that poses as one of the language's own functions is left out. */
+const plain = (key: string, value: unknown) =>
+  ['toString', 'valueOf', 'toJSON', '__proto__', 'constructor'].includes(key) ? undefined : value
+
 export function makeApp(o: Office) {
   const app = new Hono<{ Bindings: Env; Variables: Vars }>()
   app.onError((error, c) => {
@@ -69,7 +73,7 @@ export function makeApp(o: Office) {
       ),
     )
     try {
-      c.set('body', body ? JSON.parse(body) : {})
+      c.set('body', body ? JSON.parse(body, plain) : {})
     } catch {
       throw new Refused(400, 'body', 'This request could not be read.')
     }

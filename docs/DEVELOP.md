@@ -5,7 +5,7 @@ npm install
 npm run practice     # the server with made-up students, on http://localhost:4600
 npm run dev          # in a second window: the screens with instant reload, on http://localhost:4610
 npm run check        # types
-npm test             # about four seconds
+npm test             # about five seconds
 npm run format       # before you commit
 ```
 
