@@ -82,18 +82,24 @@ export function Results({ me }: { me: Me }) {
       <dl className="figures">
         <div>
           <dt>New students</dt>
-          <dd>{count(d.now.arrived)}</dd>
-          <Change now={d.now.arrived} before={d.before.arrived} days={d.days} />
+          <dd>
+            {count(d.now.arrived)}
+            <Change now={d.now.arrived} before={d.before.arrived} days={d.days} />
+          </dd>
         </div>
         <div>
           <dt>Enrolled of these</dt>
-          <dd>{count(d.now.enrolled)}</dd>
-          <Change now={d.now.enrolled} before={d.before.enrolled} days={d.days} />
+          <dd>
+            {count(d.now.enrolled)}
+            <Change now={d.now.enrolled} before={d.before.enrolled} days={d.days} />
+          </dd>
         </div>
         <div>
           <dt>Usual wait for the first answer</dt>
-          <dd>{wait === null ? 'None yet' : howLong(wait)}</dd>
-          {wait !== null && earlier !== null && <small>{howLong(earlier)} before that</small>}
+          <dd>
+            {wait === null ? 'None yet' : howLong(wait)}
+            {wait !== null && earlier !== null && <small>{howLong(earlier)} before that</small>}
+          </dd>
         </div>
         <div>
           <dt>Waiting for an answer now</dt>

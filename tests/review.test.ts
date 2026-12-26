@@ -614,3 +614,62 @@ test('a message that waits does not go out after a STOP, a closed file or a remo
   const first = o.db.get('SELECT first_reply_at - created_at AS wait FROM students WHERE id = ?', goes!)!.wait
   assert.ok(first >= 15 * hour)
 })
+
+test('whoever writes while the office is closed gets one reply, and still waits for a person', () => {
+  const { o, asha, manager, out, clock, student } = office()
+  // Saturday, 26 December 2026, 10 PM in India. The office opens again on Monday.
+  clock.at = Date.UTC(2026, 11, 26, 16, 30)
+  const id = student()
+  assert.equal(out.length, 0)
+  o.set(manager, { closed: { on: true, answer: true }, hours: { days: [1, 2, 3, 4, 5, 6], from: 570, to: 1110 } })
+  const write = (text: string, phone = '9810012345') =>
+    o.receive({ channel: 'whatsapp', kind: 'message', from: { phone }, text, about: { name: 'Riya S', course: 'BBA' } })
+  write('What is the hostel fee? Is there a hostel for girls')
+  assert.match(
+    out[0]!.text,
+    /^Hello Riya, thank you for writing\. .* We will answer you on Monday from 9:30 AM\.\n\nWhat we can say already: Yes, there are separate hostels/,
+  )
+  write('hello?')
+  assert.equal(out.length, 1)
+  const s = o.open(asha, id)
+  assert.ok(s.waitingSince)
+  assert.equal(o.db.get('SELECT first_reply_at FROM students WHERE id = ?', id)!.first_reply_at, null)
+  // STOP gets silence, and so does somebody who isn't interested or a contact that was only typed.
+  write('STOP', '9810012346')
+  o.receive(form('someone', '9810012347'))
+  assert.equal(out.filter((x) => x.channel === 'whatsapp').length, 1)
+  // On Sunday night it is still the same closing. On Monday night it is a new one.
+  clock.at += day
+  write('anybody there')
+  assert.equal(out.filter((x) => x.to.includes('9810012345')).length, 1)
+  clock.at = Date.UTC(2026, 11, 28, 6)
+  write('good morning')
+  assert.equal(out.filter((x) => x.to.includes('9810012345')).length, 1)
+  clock.at = Date.UTC(2026, 11, 28, 15)
+  write('नमस्ते, फीस कितनी है?')
+  assert.match(out.at(-1)!.text, /^नमस्ते Riya, .*कल 9:30 बजे से/)
+  assert.throws(() => o.set(manager, { hours: { days: [], from: 1, to: 2 } }), refused('hours'))
+  assert.throws(() => o.set(manager, { closed: { on: true, english: 'Call 98100 99999' } }), refused('closed'))
+})
+
+test('an answer goes by the course that the question names', () => {
+  const { o, asha, manager, out, clock } = office()
+  const ask = (text: string, phone: string) =>
+    o.receive({ channel: 'whatsapp', kind: 'message', from: { phone }, text, about: { name: 'Riya S', course: 'BBA' } })
+      .studentId
+  const fee = (text: string, phone: string) => {
+    const id = ask(text, phone)
+    o.assign(id, asha.person.id, 'test', clock.at, null)
+    return o.open(asha, id).suggestions.find((x) => x.topic === 'fees')?.text ?? ''
+  }
+  assert.match(fee('What are the fees?', '9810040001'), /BBA fee is ₹1,85,000/)
+  assert.match(fee('bca ki fees kitni hai', '9810040002'), /₹1,60,000/)
+  assert.match(fee('Fees of B. Tech please', '9810040003'), /B\.Tech CSE fee is ₹2,40,000/)
+  assert.match(fee('b.com fees?', '9810040004'), /₹1,10,000/)
+  o.set(manager, { closed: { on: true, answer: true } })
+  clock.at = Date.UTC(2026, 11, 26, 16, 30)
+  ask('fees for BBA or BCA?', '9810040005')
+  assert.doesNotMatch(out.at(-1)!.text, /₹/)
+  ask('fees for BCA?', '9810040006')
+  assert.match(out.at(-1)!.text, /BCA fee is ₹1,60,000/)
+})

@@ -12,8 +12,22 @@ type Data = {
   ownNumbers: string[]
   answers: Answer[]
   answersChecked: boolean
+  hours: { days: number[]; from: number; to: number }
+  closed: { on: boolean; answer: boolean; english: string; hindi: string }
   address: string
 }
+
+const week = [
+  [1, 'Monday'],
+  [2, 'Tuesday'],
+  [3, 'Wednesday'],
+  [4, 'Thursday'],
+  [5, 'Friday'],
+  [6, 'Saturday'],
+  [0, 'Sunday'],
+] as const
+const clock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`,
+  minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
 
 /** What a college changes without a programmer: its courses, its answers, its network. */
 export function SettingsPage() {
@@ -44,6 +58,8 @@ export function SettingsPage() {
             courses: f.courses,
             lastDate: f.lastDate,
             ownNumbers: f.ownNumbers,
+            hours: f.hours,
+            closed: f.closed,
             ...(answered || f.answersChecked
               ? { answers: Object.fromEntries(f.answers.map((a) => [a.key, { english: a.english, hindi: a.hindi }])) }
               : {}),
@@ -101,6 +117,96 @@ export function SettingsPage() {
             Course
           </button>
         </div>
+      </section>
+      <section>
+        <h2>When the office is closed</h2>
+        <div className="week" role="group" aria-label="Days on which somebody is here">
+          {week.map(([d, name]) => (
+            <button
+              key={d}
+              type="button"
+              aria-pressed={f.hours.days.includes(d)}
+              onClick={() =>
+                put({
+                  hours: {
+                    ...f.hours,
+                    days: f.hours.days.includes(d) ? f.hours.days.filter((x) => x !== d) : [...f.hours.days, d],
+                  },
+                })
+              }
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+        <div className="times">
+          <label>
+            Opens
+            <input
+              type="time"
+              value={clock(f.hours.from)}
+              onChange={(e) => e.target.value && put({ hours: { ...f.hours, from: minutes(e.target.value) } })}
+            />
+          </label>
+          <label>
+            Closes
+            <input
+              type="time"
+              value={clock(f.hours.to % 1440)}
+              onChange={(e) => e.target.value && put({ hours: { ...f.hours, to: minutes(e.target.value) || 1440 } })}
+            />
+          </label>
+        </div>
+        <label className="tick">
+          <input
+            type="checkbox"
+            checked={f.closed.on}
+            onChange={(e) => put({ closed: { ...f.closed, on: e.target.checked } })}
+          />
+          Answer once by itself when a student writes and nobody is here
+        </label>
+        <p className="hint">
+          On WhatsApp, email and web chat. The student stays in the list and is answered by a person as well.
+        </p>
+        {f.closed.on && (
+          <>
+            <label className="tick">
+              <input
+                type="checkbox"
+                checked={f.closed.answer}
+                onChange={(e) => put({ closed: { ...f.closed, answer: e.target.checked } })}
+              />
+              Add the suggested answer when the question is clear, for example about fees
+            </label>
+            <ul className="answers">
+              <li>
+                <b>Reply</b>
+                <div>
+                  <label>
+                    English
+                    <textarea
+                      rows={4}
+                      value={f.closed.english}
+                      onChange={(e) => put({ closed: { ...f.closed, english: e.target.value } })}
+                    />
+                  </label>
+                  <label>
+                    Hindi
+                    <textarea
+                      rows={4}
+                      lang="hi"
+                      value={f.closed.hindi}
+                      onChange={(e) => put({ closed: { ...f.closed, hindi: e.target.value } })}
+                    />
+                  </label>
+                </div>
+              </li>
+            </ul>
+            <p className="hint">
+              {'{when} becomes “tomorrow from 9:30 AM”, or the next day on which somebody is here.'}
+            </p>
+          </>
+        )}
       </section>
       <section>
         <h2>Suggested answers</h2>

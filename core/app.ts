@@ -337,6 +337,8 @@ export function makeApp(o: Office) {
       ownNumbers: o.settings.ownNumbers,
       answers: o.answers(),
       answersChecked: o.settings.answersChecked,
+      hours: o.settings.hours,
+      closed: o.settings.closed,
       address: c.get('visitor').address,
     }),
   )

@@ -371,6 +371,7 @@ export const words: Record<string, string> = {
     'आपके खोले रहते यह फ़ाइल किसी और को दी गई। जिसके पास अब है, वह पूरी बातचीत देखता है।',
   'You had begun to write:': 'आपने लिखना शुरू किया था:',
   'Next student': 'अगला छात्र',
+  'by itself, the office was closed': 'अपने आप, कार्यालय बंद था',
   Answers: 'जवाब',
   Files: 'फ़ाइलें',
   'Approved answers': 'स्वीकृत जवाब',

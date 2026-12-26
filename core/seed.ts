@@ -208,6 +208,8 @@ export function seed(o: Office, clock: { at: number }, count = 420) {
       plan.push({
         at: Math.floor(born),
         do: () => {
+          // Whoever wrote at night has the reply that the office gives by itself.
+          o.settings.closed = { ...o.settings.closed, on: true }
           id = o.receive({
             channel,
             kind: form ? 'form' : channel === 'call' ? 'call' : channel === 'walkin' ? 'visit' : 'message',
@@ -232,6 +234,7 @@ export function seed(o: Office, clock: { at: number }, count = 420) {
                 : {}),
             },
           }).studentId
+          o.settings.closed = { ...o.settings.closed, on: false }
         },
       })
       if (target === 'New' && age0 < 20 * hour && chance(0.8)) continue
@@ -559,6 +562,8 @@ export function seed(o: Office, clock: { at: number }, count = 420) {
           person,
         )
         .map((s) => s.id as number)
+    o.settings.closed = { ...o.settings.closed, on: true }
+    o.keepSettings()
     o.db.run("UPDATE people SET present = 0 WHERE name IN ('Imran Khan','Aman Gill')")
     for (const [person, reason] of [
       [5, 'Father asked me to call from the car, the bridge number was busy'],

@@ -2000,6 +2000,10 @@ tbody tr[onclick],
 .figures small {
   display: block;
   max-width: 24ch;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: 0;
 }
 .title .choices button {
   min-height: 32px;
@@ -2024,6 +2028,28 @@ tbody tr[onclick],
   border-left: 3px solid var(--marigold);
   max-width: 60ch;
   user-select: none;
+}
+
+.week {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.week button[aria-pressed='true'] {
+  background: var(--greentint, var(--marigoldtint));
+  border-color: var(--green);
+  font-weight: 600;
+}
+.times {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.times input {
+  width: 9em;
+}
+.by .auto {
+  font-style: normal;
 }
 
 /* documents */

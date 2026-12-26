@@ -664,6 +664,7 @@ function Timeline({
                 <p className="by">
                   <b>{who ?? 'EduCRM'}</b> {e.kind === 'note' ? 'note, only for the office' : channelName[e.channel]}
                   {e.extra.parent && e.direction === 'out' ? ' to a parent' : ''}
+                  {e.extra.auto !== undefined && <i className="auto"> by itself, the office was closed</i>}
                   <time>{clockTime(e.at)}</time>
                 </p>
                 {(e.kind === 'call' || e.kind === 'video') && (

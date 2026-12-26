@@ -925,3 +925,12 @@ export const smallTalk = [
   'look at this',
   'ye dekhiye',
 ]
+
+/** What a student reads who writes while nobody is here. A manager switches it on and can change every word. */
+export const closedText = {
+  english: 'Hello {name}, thank you for writing. The admission office is closed now. We will answer you {when}.',
+  hindi: 'नमस्ते {name}, लिखने के लिए धन्यवाद। दाख़िला कार्यालय अभी बंद है। हम आपको {when} जवाब देंगे।',
+  also: { english: 'What we can say already:', hindi: 'इतना हम अभी बता सकते हैं:' },
+}
+/** Topics whose approved answer stands on its own. The others promise something that a person has to do. */
+export const standsAlone = ['fees', 'scholarship', 'hostel', 'eligibility', 'deadline', 'documents', 'course']

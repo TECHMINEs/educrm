@@ -4,7 +4,8 @@ import { Log, type Who } from './log.ts'
 import { acrossMessages, cleanEmail, cleanPhone, findContacts, hideContacts, mask } from './hide.ts'
 import { choose, loads, toPerson } from './allocate.ts'
 import { Reader } from './reader.ts'
-import { topics } from './words.ts'
+import { closedText, standsAlone, topics } from './words.ts'
+import { closedSince, inWords, isOpen, opensNext, type Hours } from './hours.ts'
 import {
   channelNames,
   channels,
@@ -48,6 +49,9 @@ export type Settings = {
   lastDate: string
   answers: Record<string, { english: string; hindi: string }>
   answersChecked: boolean
+  hours: Hours
+  /** One reply by itself to whoever writes while nobody is here. `answer`: with the approved answer, if the question is clear. */
+  closed: { on: boolean; answer: boolean; english: string; hindi: string }
   lateWhatsApp: number
   prices: Record<Channel, number>
 }
@@ -71,6 +75,8 @@ export const defaults: Settings = {
   lastDate: '31 January',
   answers: {},
   answersChecked: true,
+  hours: { days: [1, 2, 3, 4, 5, 6], from: 570, to: 1110 },
+  closed: { on: false, answer: true, english: closedText.english, hindi: closedText.hindi },
   lateWhatsApp: 0.8631,
   prices: { whatsapp: 0.115, call: 1, sms: 0.2, email: 0, webchat: 0, video: 0, walkin: 0 },
 }
@@ -319,12 +325,13 @@ export class Office {
 
   private keep(s: Partial<Settings>) {
     Object.assign(this.settings, s)
-    const { college, network, courses, lastDate, ownNumbers, answers, answersChecked } = this.settings
+    const { college, network, courses, lastDate, ownNumbers, answers, answersChecked, hours, closed } = this.settings
     this.db.run(
       "INSERT INTO settings (key, value) VALUES ('office', ?) ON CONFLICT DO UPDATE SET value = excluded.value",
-      JSON.stringify({ college, network, courses, lastDate, ownNumbers, answers, answersChecked }),
+      JSON.stringify({ college, network, courses, lastDate, ownNumbers, answers, answersChecked, hours, closed }),
     )
   }
+  keepSettings = () => this.keep({})
   answers() {
     return topics.map((t) => ({
       key: t.key,
@@ -383,6 +390,32 @@ export class Office {
           )
         )
           throw new Refused(400, 'answers', "An answer has a number or address in it that is not the office's own.")
+    }
+    if (b.hours !== undefined) {
+      const { days, from, to } = b.hours ?? {}
+      next.hours = {
+        days: [0, 1, 2, 3, 4, 5, 6].filter((d) => Array.isArray(days) && days.includes(d)),
+        from: Math.round(Number(from)),
+        to: Math.round(Number(to)),
+      }
+      if (!next.hours.days.length) throw new Refused(400, 'hours', 'Choose the days on which somebody is here.')
+      if (!(next.hours.from >= 0 && next.hours.from < next.hours.to && next.hours.to <= 1440))
+        throw new Refused(400, 'hours', 'The office has to open before it closes.')
+    }
+    if (b.closed !== undefined) {
+      const c = b.closed ?? {}
+      next.closed = {
+        on: Boolean(c.on),
+        answer: Boolean(c.answer),
+        english: text(c.english, 600) || closedText.english,
+        hindi: text(c.hindi, 600) || closedText.hindi,
+      }
+      if (
+        findContacts(`${next.closed.english} ${next.closed.hindi}`, true).some(
+          (f) => ![...this.settings.ownNumbers, ...(next.ownNumbers ?? [])].includes(f.value),
+        )
+      )
+        throw new Refused(400, 'closed', "This reply has a number or address in it that is not the office's own.")
     }
     this.keep(next)
     this.log.write(this.now(), who(v), 'changed settings', Object.keys(next).join(', '))
@@ -697,8 +730,84 @@ export class Office {
         channelNames[e.channel],
         studentId,
       )
+      if (!claims && (e.kind === 'message' || e.kind === 'form'))
+        this.whileClosed(studentId, e.channel, raw, fromParent)
       return { studentId, eventId, created, repeated: false }
     })
+  }
+  /** Outside the office hours, whoever writes learns once when they will be answered. They go on waiting for a person. */
+  private whileClosed(studentId: number, channel: Channel, text: string, parent: boolean) {
+    const { closed, hours } = this.settings,
+      now = this.now()
+    // SMS costs more than it is worth here, and needs its own approved wording.
+    if (!closed.on || isOpen(hours, now) || !['whatsapp', 'email', 'webchat'].includes(channel)) return
+    const s = this.db.get('SELECT * FROM students WHERE id = ?', studentId)!
+    if (s.stage === 'Closed' || stopWords.test(text.slice(0, 200))) return
+    if (
+      this.db.get(
+        "SELECT 1 FROM events WHERE student_id = ? AND at >= ? AND direction = 'out' AND json_extract(extra, '$.auto') IS NOT NULL",
+        studentId,
+        closedSince(hours, now),
+      )
+    )
+      return
+    // Somebody works late: they answer themselves.
+    if (
+      s.owner_id &&
+      this.db.get(
+        'SELECT 1 FROM sessions WHERE person_id = ? AND ended_at IS NULL AND seen_at > ?',
+        s.owner_id,
+        now - 10 * minute,
+      )
+    )
+      return
+    const contacts = this.db.all('SELECT kind, whose, checked FROM contacts WHERE student_id = ?', studentId) as {
+        kind: string
+        whose: string
+        checked: number
+      }[],
+      consents = Object.fromEntries(
+        this.db
+          .all("SELECT channel, allowed FROM consents WHERE student_id = ? AND whose = 'student'", studentId)
+          .map((c) => [c.channel, { allowed: Boolean(c.allowed) }]),
+      )
+    const way = (parent ? this.parentWays(s) : this.ways(s, contacts, consents)).find((w) => w.channel === channel)
+    if (!way?.ok) return
+    const read = this.reader.read(hideContacts(text).text)
+    if (read[0]?.topic === 'no') return
+    const hindi = s.language === 'Hindi' || /\p{Script=Devanagari}/u.test(text),
+      language = hindi ? 'hindi' : 'english',
+      opens = opensNext(hours, now),
+      first = this.name(s).split(' ')[0]!,
+      name = parent || first.startsWith('New') ? '' : first
+    const said = closed[language]
+      .replaceAll('{name}', name)
+      .replaceAll('{when}', opens ? inWords(opens, now, hindi) : '')
+      .replace(/ +([,.।])/g, '$1')
+    // Only an answer that is approved, needs nobody to do anything, and fits without doubt.
+    const clear =
+        this.coursesIn(text).length < 2 &&
+        closed.answer &&
+        !parent &&
+        read[0] &&
+        read[0].sure > 0.8 &&
+        standsAlone.includes(read[0].topic) &&
+        read[0].topic,
+      answer = clear && this.approved(s, text).find((a) => a.topic === clear)?.text
+    const body = answer
+      ? `${said}\n\n${closedText.also[language]} ${answer.replace(/^(Hi|Hello|नमस्ते)[^,]{0,40}, */, '').replace(/^./u, (x) => x.toUpperCase())}`
+      : said
+    const eventId = this.addEvent({
+      studentId,
+      at: now,
+      channel,
+      direction: 'out',
+      kind: 'message',
+      body,
+      extra: { auto: answer ? clear : '', ...(parent ? { parent: true } : {}) },
+    })
+    this.log.write(now, { address: 'gateway' }, 'sent message', `${channelNames[channel]}, office closed`, studentId)
+    this.queue(eventId, channel, studentId, body, {}, parent ? 'parent' : 'student')
   }
   /** The second report about the same call: it was picked up after all, or not. */
   private callWent(eventId: number, studentId: number, seconds: number) {
@@ -1324,28 +1433,50 @@ export class Office {
   private suggest(s: any, events: { direction: string; text: string; kind: string; extra: any }[]) {
     if (s.stage === 'Closed') return []
     // The last thing they wrote, unless somebody has written back since. A call in between changes nothing.
-    const written = events.filter((e) => ['message', 'form', 'askparent'].includes(e.kind) && e.direction !== 'office'),
-      last = written.at(-1)
+    const written = events.filter(
+        (e) =>
+          ['message', 'form', 'askparent'].includes(e.kind) && e.direction !== 'office' && e.extra.auto === undefined,
+      ),
+      last = written.at(-1),
+      // What the reply by itself has answered already isn't suggested once more.
+      told = events.at(-1)?.extra.auto
     if (!last || last.direction !== 'in' || !last.text) return []
     const all = this.approved(s, last.text)
     return this.reader
       .read(last.text)
-      .filter(({ topic }) => !(last.extra.parent && topic === 'no'))
+      .filter(({ topic }) => !(last.extra.parent && topic === 'no') && topic !== told)
       .flatMap(({ topic, sure }) => {
         const answer = all.find((a) => a.topic === topic)
         return answer ? [{ ...answer, sure: Math.round(sure * 100) }] : []
       })
   }
+  /** The courses that a message names: "btech", "B. Com" and "bca ki fees" count. */
+  private coursesIn(text: string) {
+    const plain = (x: string) =>
+        x
+          .toLowerCase()
+          .replace(/\b([bm])[. ]+(?=(tech|com|sc|ed|des|arch|pharm|a|b|c)\b)/g, '$1')
+          .replace(/\./g, ''),
+      all = this.settings.courses.map((c) => ({ ...c, words: plain(c.name).split(/\s+/) })),
+      said = plain(text)
+    return all.filter((c) => {
+      const short = c.words[0]!.length > 2 && all.filter((x) => x.words[0] === c.words[0]).length === 1,
+        key = (short ? c.words[0]! : c.words.join(' ')).replace(/[^\p{L}\p{N} ]/gu, '.')
+      return new RegExp(`(?<![\\p{L}\\p{N}])${key}(?![\\p{L}\\p{N}])`, 'u').test(said)
+    })
+  }
   /** Every approved answer, filled in for this student. Those that need a course are left out until there is one. */
   private approved(s: any, lastText = '') {
     if (!this.settings.answersChecked) return []
-    const course = this.settings.courses.find((c) => c.name === s.course),
+    // Whoever asks about another course than the one in the file gets the answer for that one.
+    const named = this.coursesIn(lastText),
+      course = named.length === 1 ? named[0] : this.settings.courses.find((c) => c.name === s.course),
       hindi = s.language === 'Hindi' || /\p{Script=Devanagari}/u.test(lastText),
       first = this.name(s).split(' ')[0]!
     const fill = (x: string) =>
       x
         .replaceAll('{name}', first.startsWith('New') ? '' : first)
-        .replaceAll('{course}', s.course || (hindi ? 'कोर्स' : 'the course'))
+        .replaceAll('{course}', course?.name || s.course || (hindi ? 'कोर्स' : 'the course'))
         .replaceAll('{fee}', course?.fee ?? '')
         .replaceAll('{date}', this.settings.lastDate)
         .replace('Hi ,', 'Hi,')
