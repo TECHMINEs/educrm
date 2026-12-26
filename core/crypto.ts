@@ -16,8 +16,10 @@ export function toB64(data: Uint8Array): string {
   return btoa(s).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
 }
 export function fromB64(value: string): Uint8Array {
-  const s = atob(value.replaceAll('-', '+').replaceAll('_', '/'))
-  return Uint8Array.from(s, (c) => c.charCodeAt(0))
+  const s = atob(value.replaceAll('-', '+').replaceAll('_', '/')),
+    out = new Uint8Array(s.length)
+  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i)
+  return out
 }
 export const hash = (value: string | Uint8Array) => toB64(sha256(typeof value === 'string' ? bytes(value) : value))
 

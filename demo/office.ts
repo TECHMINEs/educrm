@@ -3,16 +3,26 @@ import { makeApp } from '../core/app.ts'
 import { random } from '../core/crypto.ts'
 import type { Db } from '../core/db.ts'
 import { Office } from '../core/office.ts'
-import { seed } from '../core/seed.ts'
+import { seeding } from '../core/seed.ts'
 import { forgetDevice, registerDevice, thisDevice, useDoor } from '../web/src/door.ts'
 
 /** The public demo: the same office program, running inside the browser tab instead of on the office computer. Nothing is sent anywhere. */
 export type DemoTools = { moveTo: (place: 'office' | 'home' | 'phone') => Promise<void> }
 
-export async function startDemo(): Promise<DemoTools> {
+export async function startDemo(progress: (part: number) => void): Promise<DemoTools> {
   const sqlite3 = await sqlite3InitModule()
   const raw = new sqlite3.oo1.DB(':memory:'),
-    ready = new Map<string, any>()
+    ready = new Map<string, any>(),
+    columns = new Map<any, string[]>()
+  // Asking for the column names once for each statement, not for each row, makes the opening a good deal faster.
+  const row = (s: any) => {
+    let names = columns.get(s)
+    if (!names) columns.set(s, (names = s.getColumnNames([]) as string[]))
+    const values = s.get([]),
+      out: any = {}
+    for (let i = 0; i < names.length; i++) out[names[i]!] = values[i]
+    return out
+  }
   const bound = (sql: string, values: unknown[]) => {
     let s = ready.get(sql)
     if (!s) {
@@ -34,14 +44,14 @@ export async function startDemo(): Promise<DemoTools> {
     },
     get(sql, ...values) {
       const s = bound(sql, values)
-      const row = s.step() ? s.get({}) : undefined
+      const found = s.step() ? row(s) : undefined
       s.reset()
-      return row as any
+      return found
     },
     all(sql, ...values) {
       const s = bound(sql, values),
         rows: any[] = []
-      while (s.step()) rows.push(s.get({}))
+      while (s.step()) rows.push(row(s))
       s.reset()
       return rows
     },
@@ -53,7 +63,14 @@ export async function startDemo(): Promise<DemoTools> {
     now: () => clock.at || Date.now(),
     settings: { practice: true, network: ['192.168.1.0/24'] },
   })
-  seed(office, clock)
+  let shown = performance.now()
+  for (const part of seeding(office, clock))
+    if (performance.now() - shown > 60) {
+      progress(part)
+      await new Promise((r) => setTimeout(r, 0))
+      shown = performance.now()
+    }
+  progress(1)
   clock.at = 0
   office.deliver = (out, eventId) => {
     setTimeout(() => office.sent(eventId, `practice-${eventId}`), 0)

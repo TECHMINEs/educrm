@@ -1,5 +1,4 @@
 import { hidePassword } from './crypto.ts'
-import { together } from './db.ts'
 import { day, hour, minute, startOfToday, type Office, type Visitor } from './office.ts'
 import { topics } from './words.ts'
 import { fromB64 } from './crypto.ts'
@@ -93,11 +92,16 @@ function dice(seed: number) {
 }
 
 export function seed(o: Office, clock: { at: number }, count = 420) {
+  for (const _ of seeding(o, clock, count));
+}
+/** The same in small pieces, so that a browser can show how far it is. */
+export function* seeding(o: Office, clock: { at: number }, count = 420): Generator<number> {
   const end = clock.at,
     r = dice(2026)
   const pick = <T>(list: readonly T[]): T => list[Math.floor(r() * list.length)]!
   const chance = (p: number) => r() < p
-  together(o.db, () => {
+  o.db.run('SAVEPOINT seed')
+  try {
     for (const [i, name] of ['Commerce', 'Technology', 'Design and MBA'].entries())
       o.db.run('INSERT INTO teams (id, name) VALUES (?,?)', i + 1, name)
     const hashed = hidePassword(practicePassword)
@@ -258,14 +262,12 @@ export function seed(o: Office, clock: { at: number }, count = 420) {
       }
       const owner = () => at(o.db.get('SELECT owner_id FROM students WHERE id = ?', id)!.owner_id ?? 5)
       const good = (want: Channel): Channel => {
-        const c = o
-          .open(owner(), id)
-          .ways.filter((x) => x.ok && ['whatsapp', 'email', 'sms', 'webchat'].includes(x.channel))
+        const c = o.facts(id).ways.filter((x) => x.ok && ['whatsapp', 'email', 'sms', 'webchat'].includes(x.channel))
         return (c.find((x) => x.channel === want) ?? c[0])?.channel ?? skip()
       }
       if (under18) {
         step(0, () => {
-          if (o.open(owner(), id).contacts.some((c) => c.whose === 'parent')) o.askParent(owner(), id)
+          if (o.facts(id).hasParent) o.askParent(owner(), id)
         })
         if (hasParent && chance(0.8))
           step(hour * r() * 5, () => {
@@ -289,7 +291,7 @@ export function seed(o: Office, clock: { at: number }, count = 420) {
       })
       if (!under18 && chance(0.85))
         step(minute, () => {
-          if (!o.open(owner(), id).ageKnown) o.edit(owner(), id, { under18: false })
+          if (!o.facts(id).ageKnown) o.edit(owner(), id, { under18: false })
         })
       const rounds = 1 + Math.floor(r() * 3)
       for (let k = 0; k < rounds; k++) {
@@ -314,7 +316,7 @@ export function seed(o: Office, clock: { at: number }, count = 420) {
       if (chance(0.55))
         step(hour * r() * 26, () => {
           const v = owner()
-          if (o.open(v, id).needsParent) skip()
+          if (o.facts(id).needsParent) skip()
           const call = o.call(v, id)
           const talked = chance(0.75)
           o.endCall(
@@ -329,7 +331,7 @@ export function seed(o: Office, clock: { at: number }, count = 420) {
       if (chance(0.12))
         step(day * r(), () => {
           const v = owner()
-          if (!o.open(v, id).ways.find((w) => w.channel === 'video')?.ok) skip()
+          if (!o.facts(id).ways.find((w) => w.channel === 'video')?.ok) skip()
           const call = o.call(v, id, true)
           o.endCall(v, id, call.eventId, 'Talked', 'Showed the campus and the hostel on video.', 300 + r() * 900)
         })
@@ -495,7 +497,7 @@ export function seed(o: Office, clock: { at: number }, count = 420) {
       do: () => {
         for (const s of waiting('waiting_since IS NOT NULL AND (owner_id = 5 OR waiting_since < ?)', end - 26 * hour)) {
           const v = at(s.owner_id),
-            way = o.open(v, s.id).ways.find((w) => w.ok && ['whatsapp', 'email', 'sms', 'webchat'].includes(w.channel))
+            way = o.facts(s.id).ways.find((w) => w.ok && ['whatsapp', 'email', 'sms', 'webchat'].includes(w.channel))
           if (way)
             o.send(
               v,
@@ -503,7 +505,7 @@ export function seed(o: Office, clock: { at: number }, count = 420) {
               way.channel,
               'Thank you for waiting. I have checked, and yes, it is possible. Shall I call you today?',
             )
-          else if (o.open(v, s.id).ways.find((w) => w.channel === 'call')?.ok) {
+          else if (o.facts(s.id).ways.find((w) => w.channel === 'call')?.ok) {
             const c = o.call(v, s.id)
             o.endCall(v, s.id, c.eventId, 'Talked', '', 140)
           } else o.db.run('UPDATE students SET waiting_since = NULL WHERE id = ?', s.id)
@@ -548,10 +550,11 @@ export function seed(o: Office, clock: { at: number }, count = 420) {
     plan.sort((a, b) => a.at - b.at)
     // In a real morning, counsellors have asked "is this chat yours?" long ago. Two students are left, to show the question.
     const settle = () => o.db.run('UPDATE contacts SET checked = 1 WHERE checked = 0')
-    for (const p of plan) {
+    for (const [i, p] of plan.entries()) {
       clock.at = p.at
       p.do()
       settle()
+      if (i % 10 === 0) yield i / plan.length
     }
 
     // A morning that needs a team lead: two people away, a few requests, one deletion.
@@ -590,7 +593,12 @@ export function seed(o: Office, clock: { at: number }, count = 420) {
     add(students(14)[4], 'correct', 31)
     clock.at = end
     o.deliver = deliver
-  })
+    o.db.run('RELEASE seed')
+  } catch (error) {
+    o.db.run('ROLLBACK TO seed')
+    o.db.run('RELEASE seed')
+    throw error
+  }
 }
 
 /** The smallest PDF that a reader opens: one page, two lines. */

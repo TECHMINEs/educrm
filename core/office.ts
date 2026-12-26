@@ -761,17 +761,7 @@ export class Office {
       )
     )
       return
-    const contacts = this.db.all('SELECT kind, whose, checked FROM contacts WHERE student_id = ?', studentId) as {
-        kind: string
-        whose: string
-        checked: number
-      }[],
-      consents = Object.fromEntries(
-        this.db
-          .all("SELECT channel, allowed FROM consents WHERE student_id = ? AND whose = 'student'", studentId)
-          .map((c) => [c.channel, { allowed: Boolean(c.allowed) }]),
-      )
-    const way = (parent ? this.parentWays(s) : this.ways(s, contacts, consents)).find((w) => w.channel === channel)
+    const way = (parent ? this.parentWays(s) : this.waysNow(s)).find((w) => w.channel === channel)
     if (!way?.ok) return
     const read = this.reader.read(hideContacts(text).text)
     if (read[0]?.topic === 'no') return
@@ -1361,6 +1351,29 @@ export class Office {
       twins: this.twins(s, v),
     }
   }
+  private waysNow(s: any) {
+    const contacts = this.db.all('SELECT kind, whose, checked FROM contacts WHERE student_id = ?', s.id) as {
+      kind: string
+      whose: string
+      checked: number
+    }[]
+    const consents = Object.fromEntries(
+      this.db
+        .all("SELECT channel, allowed FROM consents WHERE student_id = ? AND whose = 'student'", s.id)
+        .map((c) => [c.channel, { allowed: Boolean(c.allowed) }]),
+    )
+    return this.ways(s, contacts, consents)
+  }
+  /** Only what can be done, and nothing about the person. The practice office is built with it. */
+  facts(id: number) {
+    const s = this.db.get('SELECT * FROM students WHERE id = ?', id)!
+    return {
+      ways: this.waysNow(s),
+      ageKnown: Boolean(s.age_known),
+      needsParent: Boolean(s.under18 && !s.parent_ok_at),
+      hasParent: Boolean(this.db.get("SELECT 1 FROM contacts WHERE student_id = ? AND whose = 'parent'", id)),
+    }
+  }
   /** Which channels can be used now, and if not, why. */
   private ways(
     s: any,
@@ -1638,17 +1651,7 @@ export class Office {
   }
   private way(v: Visitor, id: number, channel: Channel) {
     const s = this.student(v, id)
-    const contacts = this.db.all('SELECT kind, whose, checked FROM contacts WHERE student_id = ?', id) as {
-      kind: string
-      whose: string
-      checked: number
-    }[]
-    const consents = Object.fromEntries(
-      this.db
-        .all("SELECT * FROM consents WHERE student_id = ? AND whose = 'student'", id)
-        .map((c) => [c.channel, { allowed: Boolean(c.allowed) }]),
-    )
-    const way = this.ways(s, contacts, consents).find((w) => w.channel === channel)
+    const way = this.waysNow(s).find((w) => w.channel === channel)
     if (!way?.ok) {
       this.log.write(this.now(), who(v), 'refused', `${channelNames[channel]}: ${way?.why ?? 'not possible'}`, id)
       throw new Refused(403, 'consent', `${way?.why ?? 'This channel is not possible'}.`)
@@ -1841,17 +1844,7 @@ export class Office {
     )) {
       if (b.missing && this.db.get('SELECT count(*) AS n FROM papers WHERE student_id = ?', s.id)!.n >= papers.length)
         continue
-      const contacts = this.db.all('SELECT kind, whose, checked FROM contacts WHERE student_id = ?', s.id) as {
-        kind: string
-        whose: string
-        checked: number
-      }[]
-      const consents = Object.fromEntries(
-        this.db
-          .all("SELECT channel, allowed FROM consents WHERE student_id = ? AND whose = 'student'", s.id)
-          .map((c) => [c.channel, { allowed: Boolean(c.allowed) }]),
-      )
-      const way = this.ways(s, contacts, consents).find((w) => w.channel === b.channel)!
+      const way = this.waysNow(s).find((w) => w.channel === b.channel)!
       const why = !way.ok
         ? way.why
         : s.waiting_since

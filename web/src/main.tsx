@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/ibm-plex-sans/index.css'
 import '@fontsource/ibm-plex-sans-devanagari/400.css'
@@ -6,9 +7,14 @@ import './style.css'
 import { App } from './app.tsx'
 declare const __DEMO__: boolean
 
-const root = createRoot(document.getElementById('root')!)
-if (__DEMO__) {
-  root.render(
+let tell: (part: number) => void = () => {}
+function Opening() {
+  const [part, set] = useState(0)
+  useEffect(() => {
+    tell = set
+  }, [])
+  const filed = Math.round(part * 420)
+  return (
     <main className="door">
       <div className="doorcard">
         <p className="mark">
@@ -16,19 +22,20 @@ if (__DEMO__) {
           EduCRM
         </p>
         <h1>Opening a practice office in this tab</h1>
-        <p>420 made-up students are being filed, encrypted and logged. It takes a few seconds.</p>
-        <div className="loading">
-          <i />
-          <i />
-          <i />
-        </div>
+        <p>420 made-up students are being filed, encrypted and logged, here in your browser.</p>
+        <progress className="opening" value={part} aria-label="Opening" />
+        <p className="hint">{part ? `${filed} of 420 filed` : 'Loading'}</p>
       </div>
-    </main>,
+    </main>
   )
+}
+const root = createRoot(document.getElementById('root')!)
+if (__DEMO__) {
+  root.render(<Opening />)
   setTimeout(
     () =>
       void import('../../demo/office.ts')
-        .then((d) => d.startDemo())
+        .then((d) => d.startDemo((part) => tell(part)))
         .then(
           (demo) => root.render(<App demo={demo} />),
           (e) => {
