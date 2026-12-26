@@ -1,0 +1,10 @@
+{
+  "name": "educrm-letterbox",
+  "main": "worker.ts",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "../dist-letterbox" },
+  "durable_objects": { "bindings": [{ "name": "LETTERS", "class_name": "Letters" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Letters"] }],
+  // The two public keys come from: npm start -- --letterbox-keys. They are not secret.
+  "vars": { "OFFICE_KEY": "", "OFFICE_SIGN": "", "WHATSAPP_VERIFY": "" }
+}

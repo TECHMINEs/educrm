@@ -19,11 +19,11 @@ export class Refused extends Error {
   constructor(status: Refused['status'], code: string, message: string) { super(message); this.status = status; this.code = code }
 }
 export type Settings = {
-  college: string; network: string[]; practice: boolean; ownNumbers: string[]; opensPerHour: Record<Role, number>
+  college: string; network: string[]; practice: boolean; outside: boolean; ownNumbers: string[]; opensPerHour: Record<Role, number>
   sessionIdle: number; courses: { name: string; fee: string }[]; lastDate: string; prices: Record<Channel, number>
 }
 export const defaults: Settings = {
-  college: 'Aravalli Institute, Gurgaon', network: ['127.0.0.1/32', '::1/128'], practice: false, ownNumbers: ['+918047100100', 'admissions@aravalli.example'],
+  college: 'Aravalli Institute, Gurgaon', network: ['127.0.0.1/32', '::1/128'], practice: false, outside: false, ownNumbers: ['+918047100100', 'admissions@aravalli.example'],
   opensPerHour: { counsellor: 60, lead: 120, manager: 120 }, sessionIdle: 10 * minute,
   courses: [{ name: 'BBA', fee: '₹1,85,000' }, { name: 'BCA', fee: '₹1,60,000' }, { name: 'B.Com', fee: '₹1,10,000' }, { name: 'B.Tech CSE', fee: '₹2,40,000' }, { name: 'MBA', fee: '₹3,90,000' }, { name: 'BA Design', fee: '₹2,10,000' }],
   lastDate: '31 January', prices: { whatsapp: 0.115, call: 1, sms: 0.2, email: 0, webchat: 0, video: 0, walkin: 0 },
@@ -50,6 +50,8 @@ export class Office {
   readonly now: () => number
   /** What the outside world gets to see of a message that was sent. The server and the demo each plug in their own. */
   deliver: Deliver = () => {}
+  /** Greetings for a video call pass through here. Picture and sound never do. */
+  readonly rooms = new Map<string, { at: number; notes: unknown[]; say?: (note: unknown) => void }>()
   private once = new Map<string, number>()
 
   constructor(options: Options) {
@@ -407,12 +409,22 @@ export class Office {
     const channel: Channel = video ? 'video' : 'call'
     this.way(v, id, channel)
     return together(this.db, () => {
-      const at = this.now(), room = video ? toB64(random(12)) : undefined
+      const at = this.now(), room = video ? toB64(random(16)) : undefined
       const eventId = this.addEvent({ studentId: id, at, channel, direction: 'out', kind: channel, personId: v.person.id, extra: { open: true, ...(room ? { room } : {}) } })
       this.log.write(at, who(v), video ? 'started video' : 'started call', '', id)
-      this.queue(eventId, channel, id, video ? 'Your counsellor is waiting for you in a video call.' : '', { desk: `desk-${v.deviceId}`, link: room })
+      this.queue(eventId, video ? 'video' : 'call', id, video ? 'Your counsellor is waiting for you in a video call.' : '', { desk: `desk-${v.deviceId}`, link: room })
       return { eventId, room }
     })
+  }
+  room(v: Visitor, id: number, eventId: number) {
+    this.student(v, id)
+    const e = this.db.get("SELECT extra FROM events WHERE id = ? AND student_id = ? AND kind = 'video'", eventId, id)
+    const name = e && JSON.parse(e.extra).room
+    if (!name || !JSON.parse(e.extra).open) throw new Refused(404, 'room', 'This video call is over.')
+    for (const [k, r] of this.rooms) if (this.now() - r.at > 3 * hour) this.rooms.delete(k)
+    let r = this.rooms.get(name)
+    if (!r) { r = { at: this.now(), notes: [] }; this.rooms.set(name, r) }
+    return r
   }
   endCall(v: Visitor, id: number, eventId: number, outcome: string, note: string, seconds: number) {
     this.student(v, id)

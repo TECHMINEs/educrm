@@ -12,7 +12,7 @@ import { WalkIn } from './walkin.tsx'
 import { Phone } from './phone.tsx'
 import type { DemoTools } from '../../demo/office.ts'
 
-export type Me = { person: { id: number; name: string; role: 'counsellor' | 'lead' | 'manager'; team_id: number | null }; team: string | null; device: string; college: string; courses: string[]; stages: string[]; closedReasons: string[]; practice: boolean; lock: number }
+export type Me = { person: { id: number; name: string; role: 'counsellor' | 'lead' | 'manager'; team_id: number | null }; team: string | null; device: string; college: string; courses: string[]; stages: string[]; closedReasons: string[]; practice: boolean; outside: boolean; lock: number }
 type Gate = 'loading' | 'outside' | 'register' | 'signin' | 'in' | 'gone'
 export const roleName = { counsellor: 'Counsellor', lead: 'Team lead', manager: 'Manager' }
 

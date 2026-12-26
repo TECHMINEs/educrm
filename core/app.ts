@@ -41,7 +41,7 @@ export function makeApp(o: Office) {
 
   app.get('/api/me', (c) => {
     const v = c.get('visitor')
-    return c.json({ person: v.person, team: v.person.team_id ? o.db.get('SELECT name FROM teams WHERE id = ?', v.person.team_id)?.name : null, device: o.db.get('SELECT name FROM devices WHERE id = ?', v.deviceId)?.name, college: o.settings.college, courses: o.settings.courses.map((x) => x.name), stages, closedReasons, channelNames, practice: o.settings.practice, lock: o.settings.sessionIdle })
+    return c.json({ person: v.person, team: v.person.team_id ? o.db.get('SELECT name FROM teams WHERE id = ?', v.person.team_id)?.name : null, device: o.db.get('SELECT name FROM devices WHERE id = ?', v.deviceId)?.name, college: o.settings.college, courses: o.settings.courses.map((x) => x.name), stages, closedReasons, channelNames, practice: o.settings.practice, outside: o.settings.outside, lock: o.settings.sessionIdle })
   })
   app.post('/api/logout', (c) => { o.signOut(c.get('visitor')); c.env.setSession(null); return c.json({ ok: true }) })
   /** Small and asked often: has anything changed, and which code belongs on this screen? */
@@ -71,6 +71,8 @@ export function makeApp(o: Office) {
   act('send', (v, id, b) => o.send(v, id, b.channel as Channel, String(b.text ?? '')))
   act('call', (v, id, b) => o.call(v, id, Boolean(b.video)))
   act('endcall', (v, id, b) => o.endCall(v, id, num(b.event), String(b.outcome), String(b.note ?? ''), Number(b.seconds) || 0))
+  act('greet', (v, id, b) => { const r = o.room(v, id, num(b.event)); r.say?.(b.note); return { ok: true } })
+  app.get('/api/students/:id/greet/:event', (c) => { const r = o.room(c.get('visitor'), num(c.req.param('id')), num(c.req.param('event'))); return c.json({ notes: r.notes.slice(Number(c.req.query('from')) || 0) }) })
   act('note', (v, id, b) => o.note(v, id, String(b.text ?? '')))
   act('stage', (v, id, b) => o.move(v, id, String(b.stage), b.reason && String(b.reason)))
   act('next', (v, id, b) => o.next(v, id, String(b.step ?? ''), Number(b.at) || null))

@@ -36,6 +36,13 @@ export class Post {
     return letters.length
   }
   take(m: Incoming & { chat?: string }) {
+    if (m.provider === 'greet') {
+      const { room, key, note } = JSON.parse(m.raw), r = this.office.rooms.get(room)
+      if (!r || typeof key !== 'string' || r.notes.length > 200) return
+      r.notes.push(note)
+      r.say = (answer) => { void this.ask('/answer', { chat: room, sealed: seal(key, answer) }).catch(() => {}) }
+      return
+    }
     const read = readers[m.provider]
     if (!read) throw new Refused(400, 'provider', 'Unknown provider.')
     const { envelopes, statuses } = read(m, this.config)
@@ -44,6 +51,11 @@ export class Post {
   }
   async send(out: Outgoing, eventId: number) {
     try {
+      if (out.channel === 'video') {
+        if (this.practice && !this.url) return this.office.sent(eventId, `practice-${eventId}`)
+        // The invitation goes out as a WhatsApp message. Its link opens the student's page with this one room.
+        out = { ...out, channel: 'whatsapp', text: `${out.text} ${this.url}/#video=${out.link}` }
+      }
       if (out.channel === 'webchat' && this.url) {
         // The chat's contact is its own address and key: "<id>.<public key>". Only that browser can open the answer.
         const [chat, key] = out.to.split('.')

@@ -36,7 +36,7 @@ if (has('--letterbox-keys')) { console.log(`OFFICE_KEY=${letters.openPublic}\nOF
 
 const db = openDb(join(folder, 'educrm.db'))
 const clock = { at: 0 }
-const office = new Office({ db, key, now: () => clock.at || Date.now(), settings: { practice, ...file.settings, ...(practice && !file.settings?.network ? { network: ['127.0.0.1/32', '::1/128'] } : {}) } })
+const office = new Office({ db, key, now: () => clock.at || Date.now(), settings: { practice, outside: Boolean(file.letterbox), ...file.settings, ...(practice && !file.settings?.network ? { network: ['127.0.0.1/32', '::1/128'] } : {}) } })
 const empty = !db.get('SELECT 1 FROM people LIMIT 1')
 if (empty && practice) { clock.at = Date.now(); seed(office, clock, Number(after('--students') ?? 420)); clock.at = 0 }
 if (empty && !practice) {
