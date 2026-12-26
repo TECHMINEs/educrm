@@ -674,6 +674,30 @@ test('an answer goes by the course that the question names', () => {
   assert.match(fee('bca ki fees kitni hai', '9810040002'), /₹1,60,000/)
   assert.match(fee('Fees of B. Tech please', '9810040003'), /B\.Tech CSE fee is ₹2,40,000/)
   assert.match(fee('b.com fees?', '9810040004'), /₹1,10,000/)
+  const mba = (text: string, phone: string) => {
+    const id = ask(text, phone)
+    o.assign(id, asha.person.id, 'test', clock.at, null)
+    return o.open(asha, id).answers
+  }
+  const topicsOf = (list: { topic: string }[]) => list.map((x) => x.topic)
+  assert.match(
+    mba('Am I eligible for MBA?', '9810040007').find((x) => x.topic === 'eligibility')!.text,
+    /for MBA you need a degree/,
+  )
+  // What the college hasn't filled in is not offered, and no answer goes out with a hole in it.
+  o.set(manager, {
+    courses: [
+      { name: 'BBA', fee: '₹' },
+      { name: 'BCA', fee: '₹1,60,000' },
+    ],
+    lastDate: '',
+  })
+  const left = topicsOf(mba('hello', '9810040008'))
+  assert.deepEqual(
+    ['fees', 'eligibility', 'deadline'].filter((t) => left.includes(t)),
+    [],
+  )
+  assert.ok(left.includes('hostel'))
   o.set(manager, { closed: { on: true, answer: true } })
   clock.at = Date.UTC(2026, 11, 26, 16, 30)
   ask('fees for BBA or BCA?', '9810040005')

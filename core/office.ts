@@ -45,7 +45,8 @@ export type Settings = {
   opensPerHour: Record<Role, number>
   namesPerHour: Record<Role, number>
   sessionIdle: number
-  courses: { name: string; fee: string }[]
+  /** `needs`: what somebody has to have to apply, as it stands after "you need". */
+  courses: { name: string; fee: string; needs?: string }[]
   lastDate: string
   answers: Record<string, { english: string; hindi: string }>
   answersChecked: boolean
@@ -65,12 +66,12 @@ export const defaults: Settings = {
   namesPerHour: { counsellor: 150, lead: 200, manager: 250 },
   sessionIdle: 10 * minute,
   courses: [
-    { name: 'BBA', fee: '₹1,85,000' },
-    { name: 'BCA', fee: '₹1,60,000' },
-    { name: 'B.Com', fee: '₹1,10,000' },
-    { name: 'B.Tech CSE', fee: '₹2,40,000' },
-    { name: 'MBA', fee: '₹3,90,000' },
-    { name: 'BA Design', fee: '₹2,10,000' },
+    { name: 'BBA', fee: '₹1,85,000', needs: '50% in Class 12' },
+    { name: 'BCA', fee: '₹1,60,000', needs: '50% in Class 12' },
+    { name: 'B.Com', fee: '₹1,10,000', needs: '50% in Class 12' },
+    { name: 'B.Tech CSE', fee: '₹2,40,000', needs: '60% in Class 12 with Physics and Maths' },
+    { name: 'MBA', fee: '₹3,90,000', needs: 'a degree with 50%' },
+    { name: 'BA Design', fee: '₹2,10,000', needs: '50% in Class 12' },
   ],
   lastDate: '31 January',
   answers: {},
@@ -366,7 +367,7 @@ export class Office {
     }
     if (b.courses !== undefined)
       next.courses = (Array.isArray(b.courses) ? b.courses : [])
-        .map((c: any) => ({ name: text(c?.name, 60), fee: text(c?.fee, 30) }))
+        .map((c: any) => ({ name: text(c?.name, 60), fee: text(c?.fee, 30), needs: text(c?.needs, 120) }))
         .filter((c: { name: string }) => c.name)
         .slice(0, 60)
     if (b.lastDate !== undefined) next.lastDate = text(b.lastDate, 40)
@@ -1491,16 +1492,21 @@ export class Office {
         .replaceAll('{name}', first.startsWith('New') ? '' : first)
         .replaceAll('{course}', course?.name || s.course || (hindi ? 'कोर्स' : 'the course'))
         .replaceAll('{fee}', course?.fee ?? '')
+        .replaceAll('{needs}', course?.needs ?? '')
         .replaceAll('{date}', this.settings.lastDate)
         .replace('Hi ,', 'Hi,')
         .replace('नमस्ते ,', 'नमस्ते,')
+    // A gap that can't be filled, such as a course without a fee, leaves the whole answer out.
+    const known = { '{fee}': /\d/.test(course?.fee ?? ''), '{needs}': course?.needs, '{date}': this.settings.lastDate }
     return topics
       .filter((t) => course || !['fees', 'eligibility', 'deadline'].includes(t.key))
       .map((t) => ({
         topic: t.key,
         name: t.name,
-        text: fill(this.settings.answers[t.key]?.[hindi ? 'hindi' : 'english'] ?? (hindi ? t.hindi : t.answer)),
+        text: this.settings.answers[t.key]?.[hindi ? 'hindi' : 'english'] ?? (hindi ? t.hindi : t.answer),
       }))
+      .filter((a) => Object.entries(known).every(([gap, value]) => value || !a.text.includes(gap)))
+      .map((a) => ({ ...a, text: fill(a.text) }))
   }
   private contactValue(studentId: number, kind: string, whose = 'student', toCheck = false) {
     const c = this.db.get(

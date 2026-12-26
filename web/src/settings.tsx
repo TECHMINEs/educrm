@@ -7,7 +7,7 @@ type Answer = { key: string; name: string; english: string; hindi: string; chang
 type Data = {
   college: string
   network: string[]
-  courses: { name: string; fee: string }[]
+  courses: { name: string; fee: string; needs?: string }[]
   lastDate: string
   ownNumbers: string[]
   answers: Answer[]
@@ -101,6 +101,12 @@ export function SettingsPage() {
             <li key={i}>
               <input aria-label="Course" value={c.name} onChange={(e) => course(i, { name: e.target.value })} />
               <input aria-label="Fee for a year" value={c.fee} onChange={(e) => course(i, { fee: e.target.value })} />
+              <input
+                aria-label="What somebody needs to apply"
+                placeholder="Needs, like 50% in Class 12"
+                value={c.needs ?? ''}
+                onChange={(e) => course(i, { needs: e.target.value })}
+              />
               <button
                 className="plain square"
                 aria-label={`Remove ${c.name}`}
@@ -218,7 +224,11 @@ export function SettingsPage() {
             </p>
           </div>
         )}
-        <p className="hint">{'{name}, {course}, {fee} and {date} are filled in for each student.'}</p>
+        <p className="hint">
+          {
+            '{name}, {course}, {fee}, {needs} and {date} are filled in for each student. An answer with a gap that is empty above is not offered.'
+          }
+        </p>
         <ul className="answers">
           {f.answers.map((a) => (
             <li key={a.key}>

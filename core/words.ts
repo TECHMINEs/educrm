@@ -188,9 +188,8 @@ export const topics: Topic[] = [
   {
     key: 'eligibility',
     name: 'Can I apply?',
-    answer:
-      'Hi {name}, for {course} you need 50% in Class 12 from any recognised board. What was your stream and percentage?',
-    hindi: 'नमस्ते {name}, {course} के लिए किसी भी मान्य बोर्ड से 12वीं में 50% चाहिए। आपकी स्ट्रीम और प्रतिशत क्या था?',
+    answer: 'Hi {name}, for {course} you need {needs}. What was your stream and percentage?',
+    hindi: 'नमस्ते {name}, {course} के लिए चाहिए: {needs}। आपकी स्ट्रीम और प्रतिशत क्या था?',
     examples: [
       'am i eligible',
       'eligibility kya hai',
@@ -501,8 +500,8 @@ export const topics: Topic[] = [
     key: 'course',
     name: 'About the course',
     answer:
-      'Hi {name}, {course} is a three-year course with an internship each summer. I can send the full list of subjects. What do you want to do after it?',
-    hindi: 'नमस्ते {name}, {course} तीन साल का कोर्स है और हर गर्मी में इंटर्नशिप है। क्या हम विषयों की पूरी सूची भेजें?',
+      'Hi {name}, {course} comes with an internship each summer. I can send the full list of subjects. What do you want to do after it?',
+    hindi: 'नमस्ते {name}, {course} में हर गर्मी में इंटर्नशिप है। क्या हम विषयों की पूरी सूची भेजें?',
     examples: [
       'subjects in bba',
       'syllabus bhejo',
