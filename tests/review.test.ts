@@ -128,3 +128,7 @@ test('joining a look-alike file, or a number in a stranger’s message, does not
   o.receive({ ...form('other.key', '9810012345'), text: 'my new number is 98999 12345' }); assert.equal(o.open(asha, id).found.length, 0)
   const mail = o.open(asha, id).contacts.find((c) => c.kind === 'email')!; o.checkContact(asha, id, mail.id, true); o.send(asha, id, 'email', 'fine now')
 })
+test('the slow check of a long log finds what the quick one trusts', async () => {
+  const { o, db, clock } = office(); for (let i = 0; i < 3500; i++) o.log.write(clock.at, {}, 'test', String(i)); assert.equal(o.log.quickCheck(clock.at).ok, true)
+  db.run("UPDATE log SET detail = 'x' WHERE id = 1700"); await o.log.checkSlowly(o.now); assert.equal(o.log.quickCheck(clock.at).brokenAt, 1700); db.run("UPDATE log SET detail = '1699' WHERE id = 1700"); const d = db.get('SELECT detail FROM log WHERE id = 1699')!.detail; db.run('UPDATE log SET detail = ? WHERE id = 1700', String(Number(d) + 1)); await o.log.checkSlowly(o.now); assert.equal(o.log.quickCheck(clock.at).ok, true)
+})

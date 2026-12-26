@@ -29,17 +29,33 @@ export class Log {
   }
 
   private known = { id: 0, seal: 'start', full: 0 }
-  /** For pages that ask often: everything every ten minutes, and only what is new in between. */
-  quickCheck(now: number): ReturnType<Log['check']> {
+  private broken: ReturnType<Log['check']> | null = null
+  /** For pages: only what is new since the last full check. A small log is checked in full every ten minutes, a long one by `checkSlowly`. */
+  quickCheck(now: number): ReturnType<Log['check']> & { full: number } {
+    if (this.broken) return { ...this.broken, full: this.known.full }
     const k = this.known, entry = k.id ? this.db.get<Entry>('SELECT seal FROM log WHERE id = ?', k.id) : undefined
-    const r = now - k.full > 600_000 || entry?.seal !== k.seal ? this.check() : this.check(k.id, k.seal)
-    if (r.ok) this.known = { id: r.entries, seal: r.seal, full: now - k.full > 600_000 ? now : k.full }
-    return r
+    const whole = !k.full || entry?.seal !== k.seal || (k.id < 30_000 && now - k.full > 600_000)
+    const r = whole ? this.check() : this.check(k.id, k.seal)
+    if (r.ok) this.known = { id: r.entries, seal: r.seal, full: whole ? now : k.full }
+    return { ...r, full: this.known.full }
   }
-  check(after = 0, seal = 'start'): { ok: boolean; entries: number; brokenAt?: number; seal: string } {
+  /** Checks everything in small pieces, so that nobody has to wait meanwhile. */
+  async checkSlowly(now: () => number): Promise<void> {
+    let id = 0, seal = 'start'
+    for (;;) {
+      const r = this.check(id, seal, 1500)
+      if (!r.ok) { this.broken = r; return }
+      if (r.entries === id) break
+      id = r.entries; seal = r.seal
+      await new Promise((done) => setTimeout(done, 15))
+    }
+    this.broken = null
+    this.known = { id, seal, full: now() }
+  }
+  check(after = 0, seal = 'start', most = Infinity): { ok: boolean; entries: number; brokenAt?: number; seal: string } {
     let prev = seal, expected = after + 1, entries = after, from = after
     for (;;) {
-      const part = this.db.all<Entry>('SELECT * FROM log WHERE id > ? ORDER BY id LIMIT 2000', from)
+      const part = this.db.all<Entry>('SELECT * FROM log WHERE id > ? ORDER BY id LIMIT 1500', from)
       if (!part.length) return this.head(entries, prev === 'start' ? '' : prev) ? { ok: true, entries, seal: prev } : { ok: false, entries, brokenAt: entries + 1, seal: prev }
       for (const e of part) {
         if (e.id !== expected || e.prev !== prev || this.keys.seal(prev, written(e)) !== e.seal) return { ok: false, entries, brokenAt: Math.min(e.id, expected), seal: prev }
@@ -48,6 +64,7 @@ export class Log {
         entries++
       }
       from = part.at(-1)!.id
+      if (entries - after >= most) return { ok: true, entries, seal: prev }
     }
   }
 }

@@ -188,7 +188,7 @@ export function breach(o: Office, v: Visitor, q: { person?: number; device?: num
   const stopped = o.db.get(`SELECT count(*) AS n FROM log WHERE ${where} AND action IN ('refused','alarm')`, ...values)!.n as number
   const under18 = students.filter((s) => o.db.get('SELECT under18 FROM students WHERE id = ?', s.id)?.under18).length
   o.log.write(o.now(), who(v), 'prepared breach report', `${students.length} students`)
-  return { students: students.length, numbers, stopped, under18, reportBy: o.now() + 72 * hour, log: o.log.check(), person: q.person ? o.person(q.person)?.name : null, device: q.device ? o.db.get('SELECT name FROM devices WHERE id = ?', q.device)?.name : null, from: q.from, to: q.to }
+  return { students: students.length, numbers, stopped, under18, reportBy: o.now() + 72 * hour, log: o.log.quickCheck(o.now()), person: q.person ? o.person(q.person)?.name : null, device: q.device ? o.db.get('SELECT name FROM devices WHERE id = ?', q.device)?.name : null, from: q.from, to: q.to }
 }
 export const everyone = (o: Office) => o.db.all('SELECT p.*, t.name AS team FROM people p LEFT JOIN teams t ON t.id = p.team_id WHERE p.hidden = 0 AND p.left_at IS NULL ORDER BY p.role, p.name').map((r) => ({ ...toPerson(r), team: r.team as string | null }))
 

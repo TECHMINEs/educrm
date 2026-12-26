@@ -48,6 +48,8 @@ if (file.letterbox) {
   const collect = async () => { let wait = 2000; try { if ((await post.collect()) === 50) wait = 0 } catch (error) { wait = 15_000; console.error((error as Error).message) } setTimeout(collect, wait) }
   void collect()
 }
+void office.log.checkSlowly(office.now)
+setInterval(() => void office.log.checkSlowly(office.now), 60 * minute)
 setInterval(() => { try { office.retry(); office.giveWaiting() } catch (error) { console.error('Retry:', (error as Error).message) } }, 20_000)
 if (!practice) {
   const daily = () => { try { backUp(db, office.keys.backup, join(folder, 'backups'), new Date().toISOString().slice(0, 10)) } catch (error) { console.error('Backup:', (error as Error).message) } }

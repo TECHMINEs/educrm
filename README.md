@@ -35,7 +35,7 @@ Open http://localhost:4600 and type the code from the terminal to register your 
 
 | Command | What it does |
 |---|---|
-| `npm test` | 57 tests: the gates, the gateway, hiding, the letterbox, the reader |
+| `npm test` | 58 tests: the gates, the gateway, hiding, the letterbox, the reader |
 | `npm run load -- 200 40` | 200 counsellors at work for 40 seconds |
 | `npm run whole-way` | Student's form, letterbox, office, answer and video, in two real browsers (needs Chrome) |
 
