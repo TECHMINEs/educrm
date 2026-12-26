@@ -1,6 +1,7 @@
 import type React from 'react'
-import type { RefObject } from 'react'
+import { type RefObject, useEffect, useState } from 'react'
 import { Icon } from './bits.tsx'
+import { type Light, lightNow, Paints, Scenery } from './scenery.tsx'
 
 export type Desk = {
   id: number
@@ -66,26 +67,75 @@ spot.channels = Object.fromEntries(channels.map(([k, x, y]) => [k, [x + 10, y + 
   [number, number]
 >
 
-const skins = ['#8d5a3b', '#a66f4a', '#754628', '#b98058'],
-  clothes = ['#2f6f58', '#7b8b82', '#c9d6ce', '#3c4a42']
+const read = (): Light => (document.documentElement.dataset.look === 'dark' ? 'night' : lightNow())
+/** The light in the picture is the light outside. The dark look is always the evening. */
+export function useLight() {
+  const [light, set] = useState(read)
+  useEffect(() => {
+    const again = () => set(read()),
+      eye = new MutationObserver(again),
+      timer = setInterval(again, 60_000)
+    eye.observe(document.documentElement, { attributes: true, attributeFilter: ['data-look'] })
+    return () => {
+      eye.disconnect()
+      clearInterval(timer)
+    }
+  }, [])
+  return light
+}
+
+const skins = ['#8d5a3b', '#b07a52', '#74472a', '#c08a62'],
+  clothes = ['#2f6f58', '#a9523b', '#44548a', '#7c5677', '#4d7f92']
+function Chair({ x, y }: { x: number; y: number }) {
+  return <path d={`M${x - 21} ${y + 48}v-30q0 -11 11 -11h20q11 0 11 11v30z`} fill="#4a3a2e" />
+}
 function Sitting({ id, x, y }: { id: number; x: number; y: number }) {
   const skin = skins[id % 4]!,
-    cloth = clothes[(id * 3) % 4]!,
+    cloth = clothes[(id * 3) % 5]!,
     long = id % 2 === 1
   return (
     <g>
-      {long && <path d={`M${x - 14} ${y - 2}q-3 24 1 32h26q4 -8 1 -32z`} fill="#231a15" />}
-      <path d={`M${x - 25} ${y + 47}v-9q1 -14 15 -17h20q14 3 15 17v9z`} fill={cloth} />
-      <path d={`M${x - 5} ${y + 11}h10v10q-5 5 -10 0z`} fill={skin} />
-      <circle cx={x} cy={y} r="13" fill={skin} />
+      <Chair x={x} y={y} />
+      {long && <path d={`M${x - 15} ${y - 2}q-4 22 0 31h30q4 -9 0 -31z`} fill="#241812" />}
+      <path d={`M${x - 26} ${y + 47}v-8q1 -15 16 -18h20q15 3 16 18v8z`} fill={cloth} />
+      <path d={`M${x - 26} ${y + 47}v-8q1 -13 12 -17q-4 10 -3 25z`} fill="#000" opacity=".13" />
+      <path d={`M${x - 5.5} ${y + 10}h11v11q-5.5 7 -11 0z`} fill={skin} />
+      <path d={`M${x - 5.5} ${y + 13}q5.5 5 11 0v3q-5.5 5 -11 0z`} fill="#000" opacity=".16" />
+      <path d={`M${x - 9} ${y + 21}l9 9l9 -9`} fill="none" stroke="#fff" strokeOpacity=".75" strokeWidth="2.2" />
+      <ellipse cx={x} cy={y} rx="12.4" ry="13.4" fill={skin} />
       <path
         d={
           long
-            ? `M${x - 14} ${y + 2}q-2 -18 14 -18t14 18q-5 -9 -14 -10t-14 10z`
-            : `M${x - 13.5} ${y - 1}q-1 -15 13.5 -15t13.5 15q-4 -6 -13.5 -6t-13.5 6z`
+            ? `M${x - 14} ${y + 4}q-3 -20 14 -20t14 20q-3 -12 -11 -14q-9 5 -17 14z`
+            : `M${x - 13.4} ${y - 1}q-2 -16 13.4 -16t13.4 16q-2 -6 -6 -8q-10 3 -17 1q-3 2 -3.8 7z`
         }
-        fill="#231a15"
+        fill="#241812"
       />
+    </g>
+  )
+}
+function Plant({ x, y }: { x: number; y: number }) {
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <path
+        d="M0 -16C-3 -34 -15 -38 -17 -46C-6 -46 -1 -36 0 -28C1 -42 4 -52 13 -58C15 -44 8 -34 2 -16z"
+        fill="#3f7d57"
+      />
+      <path d="M0 -16C5 -28 14 -30 20 -30C17 -21 9 -17 0 -14z" fill="#5a9a6e" />
+      <path d="M-10 -17H12L9 0H-7z" fill="#b5633f" />
+      <path d="M-11 -19H13V-14H-11z" fill="#c9774f" />
+    </g>
+  )
+}
+/** Words on a small board, so that they can be read in every light. */
+function Board({ x, y, children, stop }: { x: number; y: number; children: string; stop?: boolean }) {
+  const w = children.length * 6.9 + 22
+  return (
+    <g>
+      <rect x={x - w / 2} y={y - 15} width={w} height="22" rx="7" fill="var(--card)" stroke="#17201b1f" />
+      <text x={x} y={y + 0.5} textAnchor="middle" className={`cap small ${stop ? 'stopfill' : ''}`}>
+        {children}
+      </text>
     </g>
   )
 }
@@ -97,6 +147,7 @@ function DeskView({
   chosen,
   choose,
   quiet,
+  lit,
 }: {
   d: Desk
   x: number
@@ -104,10 +155,13 @@ function DeskView({
   chosen: boolean
   choose: (d: Desk) => void
   quiet?: boolean
+  lit?: boolean
 }) {
   const table = y + 98,
     sheets = Math.min(d.waiting, 15),
-    firstName = d.name.split(' ')[0]
+    firstName = d.name.split(' ')[0]!,
+    plate = d.present ? firstName : `${firstName}, away`,
+    high = table - 9 - sheets * 4
   const press = quiet
     ? {}
     : {
@@ -125,22 +179,30 @@ function DeskView({
       }
   return (
     <g {...press}>
-      <rect x={x - 6} y={y + 8} width="172" height="116" rx="6" className="hit" fill="none" />
-      {d.present ? (
-        <Sitting id={d.id} x={x + 88} y={y + 52} />
-      ) : (
+      <rect x={x - 8} y={y + 7} width="176" height="118" rx="8" className="hit" fill="none" />
+      {/* a window on the back wall, and the lamp over the desk */}
+      <g>
+        <rect x={x + 110} y={y + 25} width="44" height="33" rx="2" fill="url(#sky)" />
         <path
-          d={`M${x + 70} ${table}v-44q0 -8 8 -8h20q8 0 8 8v44`}
+          d={`M${x + 110} ${y + 25}h44v33h-44zM${x + 132} ${y + 25}v33`}
           fill="none"
-          stroke="var(--off)"
-          strokeWidth="3"
-          strokeDasharray="4 5"
+          stroke="#8a5f3b"
+          strokeWidth="2.4"
         />
-      )}
+      </g>
+      {lit && d.present && <path d={`M${x + 58} ${y + 21}h12l34 77H${x + 24}z`} fill="url(#cone)" className="cone" />}
+      <path d={`M${x + 64} ${y + 5}v11`} stroke="#5b4636" strokeWidth="1.6" />
+      <path d={`M${x + 53} ${y + 22}q1 -8 11 -8t11 8z`} fill={d.present ? 'url(#green)' : '#8b8478'} />
+      {d.present ? <Sitting id={d.id} x={x + 88} y={y + 52} /> : <Chair x={x + 88} y={y + 52} />}
       <g transform={`translate(${x + 118} ${table - 33})`}>
-        <rect width="36" height="25" rx="2.5" fill={d.present ? 'var(--screen)' : 'var(--off)'} />
-        <rect x="14" y="25" width="8" height="8" fill={d.present ? 'var(--screen)' : 'var(--off)'} />
-        {d.present && <rect x="29" y="4" width="3" height="3" fill="#6fc79f" />}
+        <path d="M14 24h8v6h5v3H9v-3h5z" fill="#3a4244" />
+        <rect width="36" height="25" rx="3" fill={d.present ? 'url(#screen)' : '#8f9390'} />
+        {d.present && (
+          <>
+            <path d="M5 7h13M5 12h21M5 17h17" stroke="#8fd0b0" strokeWidth="1.8" strokeLinecap="round" opacity=".85" />
+            <circle cx="30.5" cy="6.5" r="1.8" fill="#6fdca8" />
+          </>
+        )}
       </g>
       <g>
         {Array.from({ length: sheets }, (_, i) => (
@@ -150,23 +212,48 @@ function DeskView({
             x={x + 8 + ((i * 7) % 3) - 1}
             y={table - 4 - i * 4}
             width="36"
-            height="3.3"
-            fill={i < d.late ? '#f2ab1d' : 'var(--sheet)'}
-            stroke="var(--pen)"
-            strokeWidth=".8"
+            height="3.4"
+            rx=".6"
+            fill={i < d.late ? '#f2ab1d' : '#fffdf8'}
+            stroke={i < d.late ? '#a86f00' : '#a8977c'}
+            strokeWidth=".7"
           />
         ))}
       </g>
       {d.waiting > 0 && !quiet && (
-        <text x={x + 26} y={table - 9 - sheets * 4} textAnchor="middle" className="num">
-          {d.waiting}
-        </text>
+        <g>
+          <rect
+            x={x + 26 - 13}
+            y={high - 15}
+            width="26"
+            height="19"
+            rx="6"
+            fill={d.late ? '#f2ab1d' : '#fff'}
+            stroke={d.late ? 'none' : '#17201b26'}
+          />
+          <text x={x + 26} y={high - 0.5} textAnchor="middle" className="num">
+            {d.waiting}
+          </text>
+        </g>
       )}
-      <rect x={x} y={table} width="160" height="7" rx="1.5" fill="var(--wood)" />
-      <path d={`M${x + 8} ${table + 7}v18M${x + 152} ${table + 7}v18`} stroke="var(--wood)" strokeWidth="5" />
-      <text x={x + 80} y={table + 22} textAnchor="middle" className="nm">
-        {quiet ? '' : d.present ? firstName : `${firstName}, away`}
-      </text>
+      <rect x={x + 4} y={table + 5} width="152" height="21" fill="url(#teakfront)" />
+      <rect x={x} y={table} width="160" height="6.5" rx="2" fill="url(#teak)" />
+      <path d={`M${x + 2} ${table + 1}h156`} stroke="#e0ad78" strokeWidth="1" opacity=".7" />
+      {!quiet && (
+        <g>
+          <rect
+            x={x + 80 - (plate.length * 3.7 + 9)}
+            y={table + 8.5}
+            width={plate.length * 7.4 + 18}
+            height="16"
+            rx="3"
+            fill="#f7ecd2"
+          />
+          <text x={x + 80} y={table + 20.5} textAnchor="middle" className="nm">
+            {plate}
+          </text>
+        </g>
+      )}
     </g>
   )
 }
@@ -196,9 +283,12 @@ export function Building({
   air?: RefObject<SVGGElement | null>
   quiet?: boolean
 }) {
-  const floors = order(teams),
+  const light = useLight(),
+    floors = order(teams),
     top = floorY(0, floors.length),
-    sky = Math.min(0, top - 62)
+    sky = Math.min(0, top - 92),
+    bottom = ground + floorHeight,
+    lit = light !== 'day'
   const place = (path: string, label: string, children: React.ReactNode) =>
     manager && !quiet ? (
       <g
@@ -219,82 +309,104 @@ export function Building({
   return (
     <svg
       className="building"
-      viewBox={`0 ${sky} 1180 ${616 - sky}`}
+      data-light={light}
+      viewBox={quiet ? '0 -434 1840 1050' : `0 ${sky} 1180 ${616 - sky}`}
+      preserveAspectRatio={quiet ? 'xMinYMax slice' : undefined}
       style={floors.length > 4 ? { maxHeight: 'none' } : undefined}
       role="group"
       aria-label="The office"
     >
-      <rect x="0" y="574" width="1180" height="42" fill="var(--street)" />
-      <path d="M0 574H1180" stroke="var(--pen)" strokeWidth="2" />
+      <Paints light={light} />
+      <Scenery light={light} top={quiet ? -640 : sky - 40} />
       {/* outside: seven ways in, one letterbox */}
-      <text x="24" y="70" className="cap">
-        Students
-      </text>
+      {!quiet && (
+        <text x="24" y="70" className="cap outside">
+          Students
+        </text>
+      )}
+      <g className="route" fill="none" strokeWidth="2" strokeDasharray="1 7" strokeLinecap="round">
+        {channels.slice(0, 6).map(([k, , y]) => (
+          <path key={k} d={`M144 ${y + 10}h20q12 0 12 12V446`} />
+        ))}
+        <path d="M206 520C236 520 262 562 330 562" />
+        <path d="M156 556h40" />
+      </g>
       {channels.map(([k, x, y]) => (
         <g key={k} transform={`translate(${x} ${y})`} className="chan3">
-          <rect x="-10" y="-9" width="40" height="38" rx="8" fill="var(--card)" stroke="var(--edge)" />
-          <g transform="translate(1 1)">
+          <rect x="-10" y="-9" width="118" height="38" rx="10" fill="var(--card)" stroke="#17201b1f" />
+          <rect x="-5" y="-4" width="28" height="28" rx="7" fill="var(--greentint)" />
+          <g transform="translate(0 1)" color="var(--link)">
             <Icon name={k} />
           </g>
-          <text x="40" y="8">
+          <text x="32" y={quiet ? 15 : 7.5} className="nm2">
             {names[k]}
           </text>
-          {!quiet && <text x="40" y="25" className="sub">{`${counts[k] ?? 0} today`}</text>}
+          {!quiet && <text x="32" y="23" className="sub">{`${counts[k] ?? 0} today`}</text>}
         </g>
       ))}
-      <path
-        d="M160 102C196 102 178 300 177 440M160 318C174 330 176 380 176.5 440"
-        fill="none"
-        stroke="var(--edge)"
-        strokeWidth="1.5"
-        strokeDasharray="3 5"
-      />
+      {/* the letterbox at the gate, red as every letterbox in India */}
       <g>
-        <rect x="170" y="520" width="12" height="54" fill="var(--pen)" />
-        <path d="M144 524v-46q0 -24 32 -24t32 24v46z" fill="#0b3d2c" stroke="var(--pen)" strokeWidth="2" />
-        <rect x="157" y="477" width="38" height="6" rx="3" fill="#f2ab1d" />
-        <g transform="translate(166 491)" color="#cfe0d6">
-          <Icon name="lock" size={20} />
+        <ellipse cx="178" cy="576" rx="40" ry="5" fill="#000" opacity=".18" />
+        <path d="M150 568h52v7h-52z" fill="#23201e" />
+        <path d="M153 476h46v92h-46z" fill="url(#post)" />
+        <path d="M147 476q2 -24 29 -26q27 2 29 26z" fill="url(#post)" />
+        <path d="M146 474h60v6h-60z" fill="#8f1f19" />
+        <rect x="160" y="487" width="32" height="6" rx="3" fill="#2a0b08" />
+        <path d="M158 485.5h36" stroke="#ffb3a6" strokeWidth="1.2" opacity=".6" />
+        <rect x="161" y="502" width="30" height="32" rx="4" fill="url(#brass)" />
+        <g transform="translate(167 509)" color="#4a3306">
+          <Icon name="lock" size={18} />
         </g>
-        <text x="164" y="597" textAnchor="middle" className="cap small">
+        <Board x={156} y={600}>
           Letterbox
+        </Board>
+      </g>
+      {/* the building */}
+      <path d={`M${left - 12} ${bottom}h${right - left + 24}l-10 5H${left - 2}z`} fill="#000" opacity=".2" />
+      {/* on the roof: the water tank and some plants */}
+      <g>
+        <path d={`M1046 ${top - 14}v-16M1092 ${top - 14}v-16`} stroke="#5d554b" strokeWidth="4" />
+        <path d={`M1036 ${top - 30}v-30q0 -5 8 -6l14 -4h20l14 4q8 1 8 6v30z`} fill="#2b3036" />
+        <path d={`M1036 ${top - 40}h64M1036 ${top - 50}h64`} stroke="#444b53" strokeWidth="2" />
+        <Plant x={384} y={top - 14} />
+        <Plant x={424} y={top - 14} />
+        <Plant x={988} y={top - 14} />
+      </g>
+      <rect x={left - 12} y={top - 6} width={right - left + 24} height={bottom - top + 6} fill="url(#facade)" />
+      <rect x={left - 18} y={top - 16} width={right - left + 36} height="12" rx="2" className="slab" />
+      <path d={`M${left - 14} ${top - 3.5}h${right - left + 28}`} stroke="#000" strokeOpacity=".16" strokeWidth="3" />
+      <g>
+        <path d={`M680 ${top - 16}v-10M816 ${top - 16}v-10`} stroke="#5d554b" strokeWidth="5" />
+        <rect x="640" y={top - 62} width="216" height="38" rx="8" fill="url(#green)" />
+        <rect x="644" y={top - 58} width="208" height="30" rx="5" fill="none" stroke="#e3bf6c" strokeWidth="1.2" />
+        <text x="748" y={top - 37} textAnchor="middle" className="sign">
+          The office
         </text>
       </g>
-      <path
-        d="M212 512C250 512 262 548 326 548"
-        fill="none"
-        stroke="var(--pen)"
-        strokeWidth="1.5"
-        strokeDasharray="3 5"
-      />
-      {/* the building */}
-      <path d={`M${left - 14} ${top}H${right + 14}L${right - 6} ${top - 26}H${left + 6}z`} fill="var(--roof)" />
-      <rect
-        x={left}
-        y={top}
-        width={right - left}
-        height={ground - top + floorHeight}
-        fill="var(--wall)"
-        stroke="var(--pen)"
-        strokeWidth="3"
-      />
-      <text x={(left + right) / 2} y={top - 8} textAnchor="middle" className="sign">
-        The office
-      </text>
       {floors.map((t, i) => {
         const y = floorY(i, floors.length),
-          lit = t.desks.some((d) => d.present) || !t.mine || quiet
+          on = t.desks.some((d) => d.present) || !t.mine || quiet
         return (
-          <g key={t.key}>
+          <g key={t.key} className={on ? 'inside' : 'inside shut'}>
             <rect
               x={left + 60}
-              y={y + 2}
-              width={right - left - 62}
-              height={floorHeight - 3}
-              fill={lit ? 'var(--room)' : 'var(--roomoff)'}
+              y={y}
+              width={right - left - 60}
+              height={floorHeight}
+              fill={on ? 'url(#room)' : 'url(#shut)'}
             />
-            <path d={`M${left} ${y + floorHeight}H${right}`} stroke="var(--pen)" strokeWidth="3" />
-            <text x={right - 14} y={y + 20} textAnchor="end" className="cap small">
+            <path
+              d={`M${left + 60} ${y + 2}h${right - left - 60}`}
+              stroke="#5b3b1e"
+              strokeOpacity=".22"
+              strokeWidth="5"
+            />
+            <path
+              d={`M${left + 60} ${y + floorHeight - 8}h${right - left - 60}v8h-${right - left - 60}z`}
+              fill="#7a4e2b"
+              opacity=".28"
+            />
+            <text x={right - 8} y={y + 18} textAnchor="end" className="cap small">
               {t.again ? '' : t.name}
             </text>
             {t.mine && !quiet && !t.desks.length && (
@@ -311,6 +423,7 @@ export function Building({
                 chosen={chosen === d.id}
                 choose={choose}
                 quiet={quiet}
+                lit={lit}
               />
             ))}
             {!t.mine && (
@@ -318,88 +431,139 @@ export function Building({
                 Another team’s students stay with that team.
               </text>
             )}
+            <rect x={left - 12} y={y + floorHeight - 3} width={right - left + 24} height="6" className="slab" />
           </g>
         )
       })}
+      {/* ground floor: the front desk, the server behind its own walls, the manager */}
+      <rect x={left + 60} y={ground + 3} width="194" height={floorHeight - 3} fill="url(#room)" />
+      <rect x="590" y={ground + 3} width="290" height={floorHeight - 3} fill="url(#cool)" />
+      <rect x="880" y={ground + 3} width={right - 880} height={floorHeight - 3} fill="url(#room)" />
       {/* stairs */}
-      <rect x={left + 1.5} y={top + 1} width="58" height={ground - top + floorHeight - 3} fill="var(--stairs)" />
-      <path d={`M${left + 60} ${top}V${ground + floorHeight}`} stroke="var(--pen)" strokeWidth="2" />
-      {Array.from({ length: Math.floor((ground - top + floorHeight - 24) / 23) }, (_, i) => (
-        <path key={i} d={`M${left + 14} ${top + 18 + i * 23}h32`} stroke="var(--stair)" strokeWidth="2" />
-      ))}
-      {/* ground floor */}
-      <rect x={left - 4} y="522" width="8" height="52" fill="#f2ab1d" stroke="var(--pen)" strokeWidth="1.5" />
-      {place(
-        'log',
-        'Front desk',
-        <>
-          <text x="426" y={ground + 24} className="cap small">
-            Front desk
-          </text>
-          <path d="M430 556h118v18h-118z" fill="var(--wood)" />
-          <Sitting id={6} x={488} y={510} />
-        </>,
-      )}
-      {place(
-        'security',
-        'Server and log',
-        <>
-          <text x="610" y={ground + 24} className="cap small">
-            Server
-          </text>
-          <rect x="610" y="486" width="64" height="88" rx="3" fill="var(--screen)" />
-          {[0, 1, 2, 3].map((i) => (
-            <g key={i}>
-              <rect x="617" y={494 + i * 19} width="50" height="13" rx="2" fill="#2b3a32" />
-              <circle
-                className="led"
-                style={{ animationDelay: `${i * 0.4}s` }}
-                cx="659"
-                cy={500.5 + i * 19}
-                r="2.5"
-                fill="#6fc79f"
-              />
-            </g>
-          ))}
-          <text x="686" y="508" className="sub">
-            All student data
-          </text>
-          <text x="686" y="526" className="sub">
-            is on this computer.
-          </text>
-          {!quiet && <text x="686" y="544" className="sub">{`Log: ${entries.toLocaleString('en-IN')} entries`}</text>}
-        </>,
-      )}
-      {place(
-        'security',
-        'Registered computers',
-        <>
-          <text x="900" y={ground + 24} className="cap small">
-            Manager
-          </text>
-          <path d="M906 556h110v18H906z" fill="var(--wood)" />
-          <Sitting id={3} x={961} y={510} />
-          <text x="1036" y="520" className="sub">
-            {quiet ? 'Only registered' : `${computers} registered`}
-          </text>
-          <text x="1036" y="538" className="sub">
-            {quiet ? 'computers get in.' : computers === 1 ? 'computer' : 'computers'}
-          </text>
-        </>,
-      )}
-      <path d="M590 448V574M880 448V574" stroke="var(--pen)" strokeWidth="2" />
-      {/* the door */}
-      <g>
-        <g transform="translate(262 552)">
-          <circle r="19" fill="var(--redtint)" stroke="var(--redtext)" strokeWidth="2" />
-          <g transform="translate(-10 -10)" color="var(--redtext)">
-            <Icon name="phone" size={20} />
+      <rect x={left} y={top - 2} width="60" height={bottom - top + 2} fill="url(#room)" />
+      <rect x={left} y={top - 2} width="60" height={bottom - top + 2} fill="#5b3b1e" opacity=".16" />
+      {Array.from({ length: floors.length }, (_, i) => {
+        const y = bottom - i * floorHeight
+        return (
+          <g key={i} fill="none" strokeLinejoin="round">
+            <path
+              d={`M${left + 6} ${y}${'h5.4v-8'.repeat(8)}h5v5L${left + 12} ${y}z`}
+              fill="#9a6a41"
+              stroke="#754a29"
+              strokeWidth="1"
+            />
+            <path
+              d={`M${left + 54} ${y - 64}${'h-5.4v-8'.repeat(8)}h-5v5L${left + 48} ${y - 64}z`}
+              fill="#855934"
+              stroke="#6a4224"
+              strokeWidth="1"
+            />
+            <path
+              d={`M${left + 9} ${y - 22}L${left + 50} ${y - 78}M${left + 51} ${y - 86}L${left + 10} ${y - 142}`}
+              stroke="#5b4636"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              opacity=".5"
+            />
           </g>
-          <path d="M-14 14L14 -14" stroke="var(--redtext)" strokeWidth="2.5" />
+        )
+      })}
+      <path d={`M${left + 60} ${top - 2}V${bottom}`} className="wallline" />
+      <g className="inside">
+        {place(
+          'log',
+          'Front desk',
+          <>
+            <text x="416" y={ground + 26} className="cap small">
+              Front desk
+            </text>
+            <Plant x={568} y={bottom} />
+            <Sitting id={6} x={484} y={509} />
+            <rect x="426" y="557" width="118" height="17" fill="url(#teakfront)" />
+            <rect x="420" y="551" width="130" height="7" rx="2" fill="url(#teak)" />
+            <path d="M436 551v-3q0 -6 7 -6t7 6v3z" fill="url(#brass)" />
+          </>,
+        )}
+        {place(
+          'security',
+          'Server and log',
+          <>
+            <text x="610" y={ground + 26} className="cap small">
+              Server
+            </text>
+            <rect x="608" y="482" width="70" height="92" rx="5" fill="#1b2528" />
+            <rect x="612" y="486" width="62" height="84" rx="3" fill="#29363a" />
+            {[0, 1, 2, 3].map((i) => (
+              <g key={i}>
+                <rect x="616" y={490 + i * 20} width="54" height="16" rx="2.5" fill="#151d20" />
+                <path d={`M621 ${495 + i * 20}h24M621 ${501 + i * 20}h24`} stroke="#43565b" strokeWidth="2" />
+                <circle
+                  className="led"
+                  style={{ animationDelay: `${i * 0.4}s` }}
+                  cx="662"
+                  cy={498 + i * 20}
+                  r="2.6"
+                  fill="#5fe0a0"
+                />
+              </g>
+            ))}
+            <text x="694" y="506" className="sub">
+              All student data
+            </text>
+            <text x="694" y="524" className="sub">
+              is on this computer.
+            </text>
+            {!quiet && <text x="694" y="546" className="sub">{`Log: ${entries.toLocaleString('en-IN')} entries`}</text>}
+          </>,
+        )}
+        {place(
+          'security',
+          'Registered computers',
+          <>
+            <text x="900" y={ground + 26} className="cap small">
+              Manager
+            </text>
+            <Sitting id={3} x={958} y={509} />
+            <rect x="902" y="557" width="112" height="17" fill="url(#teakfront)" />
+            <rect x="896" y="551" width="124" height="7" rx="2" fill="url(#teak)" />
+            <g transform="translate(980 526)">
+              <path d="M12 18h6v7h-6z" fill="#3a4244" />
+              <rect width="30" height="20" rx="3" fill="url(#screen)" />
+              <circle cx="25" cy="5" r="1.7" fill="#6fdca8" />
+            </g>
+            <text x="1036" y="520" className="sub">
+              {quiet ? 'Only registered' : `${computers} registered`}
+            </text>
+            <text x="1036" y="538" className="sub">
+              {quiet ? 'computers get in.' : computers === 1 ? 'computer' : 'computers'}
+            </text>
+          </>,
+        )}
+      </g>
+      <path d={`M590 ${ground + 3}V${bottom}M880 ${ground + 3}V${bottom}`} className="wallline" />
+      {/* the door, its awning, and the sign for computers that nobody registered */}
+      <g>
+        <rect x={left - 12} y="516" width="12" height="58" fill="url(#brass)" />
+        <path d={`M${left - 11} 500h-42l-6 18h48z`} fill="url(#green)" />
+        <path
+          d={`M${left - 59} 518q4 7 8 0q4 7 8 0q4 7 8 0q4 7 8 0q4 7 8 0q4 7 8 0z`}
+          fill="#f3e8d4"
+          stroke="#0b4632"
+          strokeWidth=".8"
+        />
+      </g>
+      <g>
+        <path d="M250 574v-60" stroke="#5d6a64" strokeWidth="4" />
+        <g transform="translate(250 496)">
+          <circle r="21" fill="#fff" stroke="#c23127" strokeWidth="5" />
+          <g transform="translate(-9 -9)" color="#2b2320">
+            <Icon name="phone" size={18} />
+          </g>
+          <path d="M-13.5 -13.5L13.5 13.5" stroke="#c23127" strokeWidth="4.5" />
         </g>
-        <text x="272" y="597" textAnchor="middle" className="cap small stopfill">
+        <Board x={284} y={600} stop>
           {refused ? `${refused} turned away` : 'Strangers stay out'}
-        </text>
+        </Board>
       </g>
       <g ref={air} />
     </svg>

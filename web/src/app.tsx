@@ -4,7 +4,7 @@ import { Dialog, Icon, Tells, act, count, setMark, tell, useOffice, clockTime, s
 import { Today } from './today.tsx'
 import { Board, Students } from './lists.tsx'
 import { Team } from './team.tsx'
-import { QuietOffice } from './building.tsx'
+import { QuietOffice, useLight } from './building.tsx'
 import { TryThese, did } from './try.tsx'
 import { Floor } from './floor.tsx'
 import { Results } from './results.tsx'
@@ -288,13 +288,15 @@ function Practice({
 /** What a visitor reads first, also while a practice office is being built. */
 export function Front() {
   return (
-    <section className="front">
-      <h2>The CRM that never leaves the office</h2>
+    <section className="front" data-light={useLight()}>
+      <div className="words">
+        <h2>The CRM that never leaves the office</h2>
+        <p>
+          Every message is locked into a letterbox. The office collects it and gives it to one counsellor. Nothing on
+          the internet can open a student’s file.
+        </p>
+      </div>
       <QuietOffice />
-      <p>
-        Every message is locked into a letterbox. The office collects it and gives it to one counsellor. Nothing on the
-        internet can open a student’s file.
-      </p>
     </section>
   )
 }

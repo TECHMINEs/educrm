@@ -172,16 +172,8 @@ button,
 input,
 select,
 textarea {
-  min-height: 38px;
-  padding: 7px 12px;
-  border: 1px solid var(--edge);
-  border-radius: var(--r);
-  background: var(--card);
-  width: 100%;
-  min-width: 0;
-  transition:
-    border-color 0.14s var(--ease),
-    box-shadow 0.14s var(--ease);
+  font: inherit;
+  color: inherit;
 }
 button {
   display: inline-flex;
@@ -278,12 +270,15 @@ input,
 select,
 textarea {
   min-height: 36px;
-  padding: 6px 10px;
+  padding: 6px 12px;
   border: 1px solid var(--edge);
   border-radius: var(--r);
   background: var(--card);
   width: 100%;
   min-width: 0;
+  transition:
+    border-color 0.14s var(--ease),
+    box-shadow 0.14s var(--ease);
 }
 input:hover,
 select:hover,
@@ -464,51 +459,72 @@ code {
   min-width: 0;
 }
 
-/* door */
+/* door: the office in its light, and one card in front of it */
 .door {
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(360px, 1fr);
   align-items: center;
-  justify-items: center;
-  gap: 44px;
-  padding: 28px 44px;
+  justify-items: end;
+  padding: 32px 48px;
   overflow: auto;
   background: var(--paper);
 }
 .front {
-  width: 100%;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.front .words {
+  position: absolute;
+  z-index: 1;
+  left: 48px;
+  top: 36px;
   display: grid;
-  gap: 14px;
+  gap: 12px;
+  color: #14262e;
+}
+.front[data-light='night'] .words,
+.front[data-light='dusk'] .words {
+  color: #fff;
 }
 .front h2 {
-  font-size: 34px;
-  line-height: 1.12;
-  letter-spacing: -0.02em;
-  max-width: 15ch;
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: clamp(34px, 3.5vw, 56px);
+  line-height: 1.08;
+  letter-spacing: -0.022em;
+  max-width: 18ch;
 }
-.front > p {
-  color: var(--soft);
+.front p {
   font-size: 17px;
-  max-width: 58ch;
+  line-height: 1.5;
+  max-width: 50ch;
 }
 .front .building {
+  position: fixed;
+  inset: 0;
+  height: 100%;
   min-width: 0;
-  max-height: 56vh;
+  max-height: none;
+  border-radius: 0;
 }
 .door > .doorcard:only-child {
-  grid-column: 1 / -1;
+  justify-self: center;
 }
 .doorcard {
-  width: min(520px, 100%);
+  position: relative;
+  z-index: 2;
+  width: min(440px, 100%);
   background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 34px 36px 36px;
+  border-radius: 18px;
+  box-shadow: var(--float);
+  padding: 28px 32px 32px;
   display: grid;
-  gap: 15px;
+  gap: 16px;
 }
 .doorcard h1 {
-  font-size: 25px;
+  font-size: 26px;
+  letter-spacing: -0.01em;
 }
 .doorcard form {
   display: grid;
@@ -568,6 +584,34 @@ code {
 }
 .who small {
   font-weight: 400;
+}
+
+/* Narrow windows: the words stand above the card, and the office looks out from behind it. */
+@media (max-width: 1000px) {
+  .door {
+    grid-template-columns: minmax(0, 480px);
+    justify-content: center;
+    justify-items: stretch;
+    align-content: start;
+    gap: 24px;
+    padding: 28px 16px 200px;
+  }
+  .front {
+    display: contents;
+  }
+  .front .words {
+    position: relative;
+  }
+  .front h2 {
+    font-size: 34px;
+  }
+  .front p {
+    font-size: 16px;
+  }
+  .doorcard {
+    width: 100%;
+    padding: 24px 20px;
+  }
 }
 
 /* shell */
@@ -1654,7 +1698,9 @@ tbody tr[onclick],
 }
 .figures > div {
   padding: 18px 20px 20px;
-  box-shadow: -1px 0 0 var(--hair), 0 -1px 0 var(--hair);
+  box-shadow:
+    -1px 0 0 var(--hair),
+    0 -1px 0 var(--hair);
 }
 .figures dt {
   color: var(--soft);
@@ -2344,12 +2390,17 @@ dialog.wide {
 .scene {
   overflow-x: auto;
 }
+.scene {
+  border-radius: 18px;
+  box-shadow: var(--rise);
+}
 .building {
   display: block;
   width: 100%;
   min-width: 880px;
-  max-height: calc(100vh - 330px);
+  max-height: calc(100vh - 300px);
   font-family: inherit;
+  border-radius: 18px;
 }
 .building text {
   fill: var(--ink);
@@ -2366,18 +2417,37 @@ dialog.wide {
   fill: var(--soft);
   font-size: 12.5px;
 }
+.building .nm2 {
+  font-weight: 560;
+}
+.building .inside text {
+  fill: #33271a;
+}
+.building .inside .sub {
+  fill: #5a4a37;
+}
+.building[data-light='night'] .shut text,
+.building[data-light='dusk'] .shut text {
+  fill: #fff;
+}
+.building .shut .desk .nm {
+  fill: #33271a;
+}
 .building .sign {
   fill: #fff;
-  font-weight: 600;
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: 18px;
+}
+.building .inside .num {
+  fill: #2b1c00;
+  font-weight: 620;
   font-size: 14px;
+  font-variant-numeric: tabular-nums;
 }
-.building .num {
-  font-weight: 600;
-  font-size: 15px;
-}
-.building .nm {
-  font-size: 13px;
-  font-weight: 520;
+.building .inside .nm {
+  font-size: 12.5px;
+  font-weight: 560;
 }
 .building .stopfill {
   fill: var(--redtext);
@@ -2385,27 +2455,61 @@ dialog.wide {
 .building .icon {
   overflow: visible;
 }
+.building .outside {
+  fill: #20333a;
+}
+.building[data-light='night'] .outside,
+.building[data-light='dusk'] .outside {
+  fill: #fff;
+}
+.building .route {
+  stroke: #4c666d;
+}
+.building[data-light='night'] .route,
+.building[data-light='dusk'] .route {
+  stroke: #ffe3ad;
+}
+.building .slab {
+  fill: #f7eedd;
+}
+.building[data-light='dusk'] .slab {
+  fill: #e9cda6;
+}
+.building[data-light='night'] .slab {
+  fill: #c2a071;
+}
+.building .wallline {
+  stroke: #cdb48d;
+  stroke-width: 5;
+}
+.building[data-light='night'] .wallline {
+  stroke: #a08055;
+}
+.building .cone {
+  opacity: 0.5;
+}
 .desk {
   cursor: pointer;
   outline: none;
 }
 .desk .hit {
   fill: transparent;
+  transition: fill 0.14s var(--ease);
 }
 .desk:hover .hit {
-  fill: var(--deskhover);
+  fill: #ffffff8c;
 }
 .desk.on .hit,
 .desk:focus-visible .hit {
-  fill: var(--deskhover);
-  stroke: var(--green);
+  fill: #ffffffa6;
+  stroke: #0d5c42;
   stroke-width: 2;
 }
 .place3 {
   cursor: pointer;
 }
-.place3:hover text {
-  fill: var(--link);
+.building .place3:hover text {
+  fill: #0d5c42;
 }
 .led {
   animation: led 2.4s infinite;
@@ -2577,8 +2681,8 @@ legend {
 }
 .phone {
   background: var(--card);
-  border: 7px solid var(--frame);
-  border-radius: 26px;
+  border: 8px solid #1b2326;
+  border-radius: 34px;
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -2587,7 +2691,7 @@ legend {
   overflow: hidden;
 }
 .phone header {
-  padding: 11px 16px 8px;
+  padding: 16px 18px 10px;
   display: grid;
 }
 .apps {
@@ -2618,8 +2722,8 @@ legend {
 .thread p:not(.hint) {
   white-space: pre-line;
   background: var(--lane);
-  border-radius: 10px 10px 10px 2px;
-  padding: 7px 11px;
+  border-radius: 14px 14px 14px 4px;
+  padding: 8px 12px;
   max-width: 86%;
   align-self: flex-start;
   font-size: 14px;
@@ -2629,7 +2733,7 @@ legend {
   background: var(--green);
   color: #fff;
   align-self: flex-end;
-  border-radius: 10px 10px 2px 10px;
+  border-radius: 14px 14px 4px 14px;
 }
 .thread small {
   display: block;
@@ -2746,18 +2850,6 @@ legend {
   }
 }
 @media (max-width: 900px) {
-  .door {
-    grid-template-columns: 1fr;
-    padding: 18px 14px;
-    gap: 20px;
-    align-content: start;
-  }
-  .front {
-    order: 2;
-  }
-  .front h2 {
-    font-size: 24px;
-  }
   .trybox {
     order: 4;
   }
@@ -3039,53 +3131,150 @@ legend {
 }
 
 /* the guided story: one phone, two real computers, and what happens in words */
+/* The stage: outside there is the student with a phone, inside there are the computers, and in the wall between them a slot. */
 .story {
   position: fixed;
   inset: 0;
   display: grid;
-  grid-template-columns: 268px minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto;
-  gap: 14px;
-  padding: 14px;
-  background: var(--nav);
+  grid-template-columns: 296px 28px minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) 34px auto;
+  background: var(--card);
+  overflow: hidden;
+}
+.outdoors {
+  grid-area: 1 / 1 / 3 / 2;
+  position: relative;
+  overflow: hidden;
+}
+.outdoors svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.indoors {
+  grid-area: 1 / 3 / 3 / 5;
+  background: linear-gradient(180deg, #e9d7b4, #fbf0d9 22%, #f6e5c3);
+}
+.wall {
+  grid-area: 1 / 2 / 3 / 3;
+  position: relative;
+  background: linear-gradient(90deg, #cdb38a, #f0dfc2 30%, #e6d2ae 70%, #bfa27a);
+}
+.wall i {
+  position: absolute;
+  left: -5px;
+  right: -5px;
+  top: 40%;
+  height: 92px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #a97b22, #f0cf7a 45%, #c9962f);
+  box-shadow: 0 2px 6px #0004;
+  color: #4a3306;
+  display: grid;
+  place-items: end center;
+  padding-bottom: 8px;
+}
+.wall i::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  width: 7px;
+  height: 46px;
+  margin-left: -3.5px;
+  border-radius: 4px;
+  background: #2a1c06;
+}
+.bench {
+  grid-area: 2 / 3 / 3 / 5;
+  position: relative;
+  align-self: end;
+  height: 18px;
+  background: linear-gradient(180deg, #b87e4b, #8a5730 40%, #6c4224);
+  box-shadow: inset 0 1px 0 #e0ad78;
+}
+.bench::before,
+.bench::after {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  left: 25%;
+  width: 96px;
+  height: 16px;
+  margin-left: -48px;
+  background: linear-gradient(180deg, #2b3437, #141b1d);
+  clip-path: polygon(32% 0, 68% 0, 72% 72%, 100% 100%, 0 100%, 28% 72%);
+}
+.bench::after {
+  left: 75%;
+}
+.flying {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 5;
+  opacity: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 8px #0005);
 }
 .storyphone {
+  grid-area: 1 / 1 / 3 / 2;
   display: flex;
+  align-items: center;
   min-height: 0;
+  padding: 20px;
+  z-index: 1;
 }
 .storyphone .phone {
+  position: relative;
   min-height: 0;
-  max-height: none;
+  height: 100%;
+  max-height: 600px;
+  box-shadow: var(--float);
 }
 .storyphone .thread small {
   color: inherit;
   opacity: 0.78;
   font-size: 11.5px;
 }
-.storydesk > .locked {
-  position: absolute;
-  inset: 39px 0 0;
-  background: var(--paper);
-  color: var(--soft);
-  justify-content: center;
-  font-size: 16px;
-}
 .storydesk {
+  grid-area: 1 / 3;
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  border-radius: 10px;
+  margin: 20px 20px 0 24px;
+  border: 9px solid #1b2326;
+  border-radius: 16px;
   overflow: hidden;
   background: var(--card);
   position: relative;
+  z-index: 1;
+  box-shadow: 0 18px 36px -18px #3b260f99;
+}
+.storydesk.right {
+  grid-column: 4;
+  margin: 20px 24px 0 4px;
+}
+.storydesk > .locked {
+  position: absolute;
+  inset: 36px 0 0;
+  height: auto;
+  padding: 0 0 24px;
+  background: linear-gradient(180deg, #14493a, #0c3527);
+  color: #dbe8e0;
+  justify-content: center;
+  font-size: 16px;
 }
 .storydesk > p {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 9px 14px;
-  background: var(--frame);
+  height: 36px;
+  flex: none;
+  padding: 0 12px 6px;
+  background: #1b2326;
   color: #fff;
   font-size: 14px;
 }
@@ -3100,21 +3289,27 @@ legend {
   border: 0;
   min-height: 0;
 }
-.storyphone,
-.storydesk {
-  opacity: 0.55;
-  transition: opacity 0.35s;
+/* the light falls on the one who acts */
+.storyphone .phone::after,
+.storydesk::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #1a221f;
+  opacity: 0.22;
+  transition: opacity 0.36s var(--ease);
+  pointer-events: none;
 }
-.story[data-look='phone'] .storyphone,
-.story[data-look='left'] .left,
-.story[data-look='right'] .right,
-.story[data-last] .storyphone,
-.story[data-last] .storydesk {
-  opacity: 1;
+.story[data-look='phone'] .phone::after,
+.story[data-look='left'] .left::after,
+.story[data-look='right'] .right::after,
+.story[data-last] .phone::after,
+.story[data-last] .storydesk::after {
+  opacity: 0;
 }
 .storylog {
   position: absolute;
-  inset: 39px 0 0;
+  inset: 36px 0 0;
   background: var(--card);
   overflow: auto;
   padding: 6px 16px 14px;
@@ -3139,17 +3334,21 @@ legend {
 }
 .storytext {
   grid-column: 1 / -1;
+  grid-row: 3;
+  position: relative;
+  z-index: 2;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px 32px;
+  gap: 8px 40px;
   align-items: center;
   background: var(--card);
-  border-radius: 10px;
-  padding: 16px 22px;
-  min-height: 118px;
+  padding: 20px 28px;
+  min-height: 128px;
+  box-shadow: 0 -1px 0 var(--line);
 }
 .storytext h1 {
-  font-size: 22px;
+  font-size: 26px;
+  letter-spacing: -0.01em;
 }
 .storytext p {
   max-width: 88ch;
@@ -3219,13 +3418,33 @@ button.lit {
 @media (max-width: 1080px) {
   .story {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .wall,
+  .bench,
+  .indoors {
+    display: none;
+  }
+  .outdoors {
+    grid-area: 1 / 1;
+  }
+  .storytext {
+    grid-row: 2;
   }
   .storyphone,
-  .storydesk {
+  .storydesk,
+  .storydesk.right {
+    margin: 12px;
     grid-column: 1;
     grid-row: 1;
     opacity: 0;
     pointer-events: none;
+  }
+  .story[data-look='phone'] .storyphone,
+  .story[data-look='left'] .left,
+  .story[data-look='right'] .right,
+  .story[data-last] .storydesk.right {
+    opacity: 1;
   }
   .story[data-last] .storyphone,
   .story[data-last] .left {

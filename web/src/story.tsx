@@ -1,6 +1,8 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { registerSeat } from './seat.ts'
 import { Icon, channelName, clockTime } from './bits.tsx'
+import { useLight } from './building.tsx'
+import { Outside } from './scenery.tsx'
 import { did } from './try.tsx'
 import type { Channel } from '../../core/types.ts'
 import type { DemoTools } from '../../demo/office.ts'
@@ -313,9 +315,56 @@ export function Story({ demo, end }: { demo: DemoTools; end: (then?: 'student' |
   useEffect(() => {
     box.current?.scrollTo({ top: box.current.scrollHeight })
   }, [lines.length])
+  // Every new message flies from the phone through the slot in the wall to the computers, or back.
+  const stage = useRef<HTMLElement>(null),
+    letter = useRef<HTMLDivElement>(null),
+    seen = useRef(0),
+    light = useLight()
+  useEffect(() => {
+    const m = lines.at(-1),
+      more = lines.length > seen.current
+    seen.current = lines.length
+    const el = letter.current,
+      at = (q: string) => {
+        const a = stage.current!.querySelector(q)!.getBoundingClientRect()
+        return `translate(${a.x + a.width / 2 - 22}px, ${a.y + a.height / 2 - 15}px)`
+      }
+    if (!m || !more || !el || matchMedia('(prefers-reduced-motion: reduce), (max-width: 1080px)').matches) return
+    const way = [at('.storyphone'), at('.wall i'), at(look === 'right' ? '.right' : '.left')]
+    if (!m.mine) way.reverse()
+    const flight = el.animate(
+      [
+        { transform: `${way[0]} scale(.6)`, opacity: 0 },
+        { transform: `${way[0]} scale(1)`, opacity: 1, offset: 0.12 },
+        { transform: `${way[1]} scale(.8)`, opacity: 1, offset: 0.48 },
+        { transform: `${way[1]} scale(.8)`, opacity: 1, offset: 0.58 },
+        { transform: `${way[2]} scale(1)`, opacity: 1, offset: 0.9 },
+        { transform: `${way[2]} scale(.6)`, opacity: 0 },
+      ],
+      { duration: 1500, easing: 'cubic-bezier(0.4, 0, 0.3, 1)' },
+    )
+    return () => flight.cancel()
+  }, [lines.length])
   const step = steps[Math.max(0, at)]!
   return (
-    <main className="story" data-look={look} data-last={last || undefined}>
+    <main className="story" ref={stage} data-look={look} data-last={last || undefined}>
+      <div className="outdoors" aria-hidden="true">
+        <Outside light={light} />
+      </div>
+      <div className="indoors" aria-hidden="true" />
+      <div className="wall" aria-hidden="true">
+        <i>
+          <Icon name="lock" size={14} />
+        </i>
+      </div>
+      <div className="bench" aria-hidden="true" />
+      <div className="flying" ref={letter} aria-hidden="true">
+        <svg width="44" height="30" viewBox="0 0 44 30">
+          <rect x="1" y="1" width="42" height="28" rx="3" fill="#fffaf0" stroke="#8a7350" strokeWidth="1.4" />
+          <path d="M2 3L22 18L42 3" fill="none" stroke="#8a7350" strokeWidth="1.4" />
+          <circle cx="22" cy="18" r="6" fill="#c23127" />
+        </svg>
+      </div>
       <section className="storyphone" aria-label="The student’s phone">
         <div className="phone">
           <header>
@@ -350,7 +399,10 @@ export function Story({ demo, end }: { demo: DemoTools; end: (then?: 'student' |
             title={who[side] || 'Office computer'}
             inert
           />
-          {!who[side] && <p className="locked">Locked until somebody signs in</p>}
+          {!who[side] && <p className="locked">
+              <Icon name="lock" />
+              Locked until somebody signs in
+            </p>}
           {side === 'right' && last && (
             <ol className="storylog">
               {log.map((e) => (
