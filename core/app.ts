@@ -148,6 +148,7 @@ export function makeApp(o: Office) {
       waiting,
       mark: `${last}.${waiting}.${asks}.${o.changesFor(v.person.id)}`,
       asks,
+      ringing: o.ringing(v),
       code: o.screenCode(v),
     })
   })
@@ -211,7 +212,8 @@ export function makeApp(o: Office) {
   act('send', (v, id, b) =>
     o.send(v, id, b.channel as Channel, String(b.text ?? ''), b.to === 'parent' ? 'parent' : 'student', {
       sheet: Number(b.sheet) || undefined,
-      hold: 7000,
+      // Seven seconds to change one's mind, or until a time within the next week.
+      hold: Math.max(7000, Math.min(7 * 24 * 36e5, (Number(b.at) || 0) - o.now())),
     }),
   )
   act('takeback', (v, id, b) => o.takeBack(v, id, num(b.event)))

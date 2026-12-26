@@ -589,13 +589,46 @@ function NewPassword({ close }: { close: () => void }) {
     </Dialog>
   )
 }
+type Ring = { id: number; name: string; course: string; call: string }
+/** The file is a click away while the phone still rings. */
+function Ringing({ r }: { r: Ring }) {
+  return (
+    <div className="ringing" role="alert">
+      <Icon name="call" size={22} />
+      <p>
+        <b translate="no">{r.name}</b> <span>is calling</span>
+        {r.course && <small>{r.course}</small>}
+      </p>
+      <button className="main" onClick={() => go(`today/${r.id}`)}>
+        Open the file
+      </button>
+      {r.call && (
+        <button
+          onClick={() =>
+            void act(async () => {
+              await post('/api/practice', {
+                student: r.id,
+                channel: 'call',
+                providerId: r.call,
+                about: { seconds: 95 },
+              })
+              go(`today/${r.id}`)
+            }, 'Picked up, in practice')
+          }
+        >
+          Pick up
+        </button>
+      )}
+    </div>
+  )
+}
 function Shell({ me, signOut }: { me: Me; signOut: () => void }) {
   const route = useRoute(),
     [walkin, setWalkin] = useState(false),
     [key, setKey] = useState(false),
     [find, setFind] = useState(false),
     [away, setAway] = useState(false),
-    [pulse, setPulse] = useState<{ waiting: number; asks: number; code: string } | null>(null)
+    [pulse, setPulse] = useState<{ waiting: number; asks: number; ringing: Ring | null; code: string } | null>(null)
   const active = useRef(Date.now())
   const mine = (Object.keys(pages) as Page[]).filter((p) =>
     (pages[p].roles as readonly string[]).includes(me.person.role),
@@ -738,6 +771,7 @@ function Shell({ me, signOut }: { me: Me; signOut: () => void }) {
         </div>
       </nav>
       <main id="page">
+        {pulse?.ringing && <Ringing r={pulse.ringing} />}
         {away && (
           <p className="offline" role="alert">
             The office server doesn’t answer. What you wrote stays here until it is back.

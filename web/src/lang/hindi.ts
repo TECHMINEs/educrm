@@ -329,6 +329,12 @@ export const words: Record<string, string> = {
   Listen: 'सुनें',
   'Open these students': 'ये छात्र खोलें',
   'Nobody works here yet.': 'यहाँ अभी कोई नहीं है।',
+  'is calling': 'का फ़ोन आ रहा है',
+  'Pick up': 'उठाएँ',
+  'Send when': 'कब भेजें',
+  Now: 'अभी',
+  'Tomorrow, 10 AM': 'कल सुबह 10 बजे',
+  'Ringing now': 'अभी फ़ोन आ रहा है',
   Answers: 'जवाब',
   Files: 'फ़ाइलें',
   'Approved answers': 'स्वीकृत जवाब',
@@ -383,6 +389,7 @@ export const words: Record<string, string> = {
 }
 /** For words with something changing in them. $1 is translated too, where hindi.ts knows it. */
 export const patterns: [RegExp, string][] = [
+  [/^Goes out (today|tomorrow|.+) at (.+)\.$/, '$1 $2 पर जाएगा।'],
   [/^(\d+) students? answered today$/, 'आज $1 छात्रों को जवाब दिया'],
   [/^New file (S-\d+)\.$/, 'नई फ़ाइल $1।'],
   [/^Already known: added to the file (S-\d+)\.$/, 'पहले से हैं: फ़ाइल $1 में जोड़ा।'],

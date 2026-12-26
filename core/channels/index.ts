@@ -80,7 +80,10 @@ export const readers: Record<string, (m: Incoming, c: Config) => Read> = {
     secretFits(m.headers['x-path-secret'], c.exotel?.secret)
     const f = new URLSearchParams(m.raw),
       id = f.get('CallSid') ?? undefined,
-      seconds = Number(f.get('DialCallDuration') ?? f.get('ConversationDuration') ?? 0)
+      seconds = Number(f.get('DialCallDuration') ?? f.get('ConversationDuration') ?? 0),
+      over =
+        ['DialCallStatus', 'DialCallDuration', 'ConversationDuration', 'EndTime'].some((k) => f.get(k)) ||
+        /completed|no-answer|busy|failed|cancell?ed/.test(f.get('Status') ?? f.get('CallStatus') ?? '')
     if (!(f.get('Direction') ?? 'incoming').startsWith('incoming'))
       return {
         envelopes: [],
@@ -103,7 +106,7 @@ export const readers: Record<string, (m: Incoming, c: Config) => Read> = {
           kind: 'call',
           from: { phone: f.get('CallFrom') ?? f.get('From') ?? '' },
           providerId: id,
-          about: { seconds, missed: seconds === 0 },
+          about: over ? { seconds, missed: seconds === 0 } : { ringing: true },
         },
       ],
     }

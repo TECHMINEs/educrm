@@ -606,7 +606,10 @@ export class Office {
           e.channel,
           e.providerId,
         )
-        if (seen) return { studentId: seen.student_id, eventId: seen.id, created: false, repeated: true }
+        if (seen) {
+          if (e.kind === 'call' && !e.about?.ringing) this.callWent(seen.id, seen.student_id, e.about?.seconds ?? 0)
+          return { studentId: seen.student_id, eventId: seen.id, created: false, repeated: true }
+        }
       }
       // Proven: the message really came from this number, address or chat. Typed: somebody wrote it into a form, and anybody can write anything.
       const known = this.contactsOf(e.from).map((c) => ({
@@ -648,7 +651,8 @@ export class Office {
       }
       const extra: Record<string, unknown> = {}
       if (e.about?.seconds !== undefined) extra.seconds = e.about.seconds
-      if (e.about?.missed) extra.missed = true
+      if (e.about?.missed || e.about?.ringing) extra.missed = true
+      if (e.about?.ringing) extra.ringing = true
       if (fromParent) extra.parent = true
       if (claims) extra.claims = true
       if (found.length) extra.hidden = found.length
@@ -678,7 +682,7 @@ export class Office {
 
       const topic = raw && (e.kind === 'message' || e.kind === 'form') ? this.reader.read(text)[0]?.topic : undefined
       if (topic) this.db.run("UPDATE events SET extra = json_set(extra, '$.topic', ?) WHERE id = ?", topic, eventId)
-      const finished = e.channel === 'walkin' || (e.kind === 'call' && !e.about?.missed) || e.kind === 'video'
+      const finished = e.channel === 'walkin' || (e.kind === 'call' && !extra.missed) || e.kind === 'video'
       this.db.run(
         `UPDATE students SET last_at = max(last_at, ?), last_channel = ?, topic = coalesce(?, topic), waiting_since = ${finished ? 'waiting_since' : 'coalesce(waiting_since, ?)'} WHERE id = ?`,
         ...[at, e.channel, topic ?? null, ...(finished ? [] : [at]), studentId],
@@ -695,6 +699,34 @@ export class Office {
       )
       return { studentId, eventId, created, repeated: false }
     })
+  }
+  /** The second report about the same call: it was picked up after all, or not. */
+  private callWent(eventId: number, studentId: number, seconds: number) {
+    const e = this.db.get('SELECT at, extra FROM events WHERE id = ?', eventId)!,
+      { ringing, missed, ...rest } = JSON.parse(e.extra)
+    if (!ringing && !missed) return
+    const extra = seconds > 0 ? { ...rest, seconds } : { ...rest, seconds: 0, missed: true }
+    this.db.run('UPDATE events SET extra = ? WHERE id = ?', JSON.stringify(extra), eventId)
+    // Whoever was waiting before this call still waits. Whoever only called has been answered.
+    if (seconds > 0)
+      this.db.run('UPDATE students SET waiting_since = NULL WHERE id = ? AND waiting_since = ?', studentId, e.at)
+    this.changed(eventId)
+  }
+  /** Who is calling this person at this moment? */
+  ringing(v: Visitor) {
+    const e = this.db.get(
+      "SELECT e.id, e.provider_id, s.* FROM events e JOIN students s ON s.id = e.student_id WHERE e.at > ? AND e.channel = 'call' AND json_extract(e.extra, '$.ringing') = 1 AND s.owner_id = ? ORDER BY e.id DESC LIMIT 1",
+      this.now() - 45_000,
+      v.person.id,
+    )
+    return e
+      ? {
+          id: e.id as number,
+          name: this.name(e),
+          course: e.course as string,
+          call: this.settings.practice ? (e.provider_id as string) : '',
+        }
+      : null
   }
   /** Looks at the last messages of the same direction together, and hides the parts that are already in the timeline. */
   private splitNumber(studentId: number, direction: 'in' | 'out', text: string, at: number, strict = false) {
@@ -1165,6 +1197,10 @@ export class Office {
         person: e.person_id ? names.get(e.person_id) : null,
         text: this.keys.unlock(e.body_enc, `event:${id}`),
         extra: JSON.parse(e.extra),
+        goesAt:
+          e.status === 'held'
+            ? (this.db.get('SELECT next_try FROM outbox WHERE event_id = ?', e.id)?.next_try as number)
+            : null,
         status: e.status,
       }))
     const found = this.db.all(
@@ -1282,17 +1318,11 @@ export class Office {
       .map((o) => this.brief(o))
   }
   private suggest(s: any, events: { direction: string; text: string; kind: string; extra: any }[]) {
-    const last = events.filter((e) => e.direction !== 'office').at(-1) as
-      { direction: string; text: string; kind: string; extra: any } | undefined
-    if (
-      !last ||
-      last.direction !== 'in' ||
-      !last.text ||
-      !['message', 'form'].includes(last.kind) ||
-      s.stage === 'Closed' ||
-      !this.settings.answersChecked
-    )
-      return []
+    if (s.stage === 'Closed') return []
+    // The last thing they wrote, unless somebody has written back since. A call in between changes nothing.
+    const written = events.filter((e) => ['message', 'form', 'askparent'].includes(e.kind) && e.direction !== 'office'),
+      last = written.at(-1)
+    if (!last || last.direction !== 'in' || !last.text) return []
     const all = this.approved(s, last.text)
     return this.reader
       .read(last.text)
@@ -1375,6 +1405,7 @@ export class Office {
     if (!to) return this.notSent(eventId, 'No contact')
     // WhatsApp lets an office write freely only for a day after the last message from there. Later it has to be an approved template.
     const late = channel === 'whatsapp' && this.isLate(studentId, whose)
+    if (late && more.file) return this.notSent(eventId, 'WhatsApp no longer takes a file here')
     this.deliver(
       { channel, to, text, late, ref: this.db.get('SELECT ref FROM students WHERE id = ?', studentId)!.ref, ...more },
       eventId,

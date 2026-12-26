@@ -521,3 +521,37 @@ test('only the office’s own files go out, by channels that carry them', () => 
   o.removeSheet(manager, sheet)
   assert.throws(() => o.send(asha, id, 'whatsapp', '', 'student', { sheet }), refused('file'))
 })
+
+test('the file of whoever is calling comes up, and a call reported twice ends up right', () => {
+  const { o, asha, bala, clock, student } = office(),
+    id = student()
+  o.send(asha, id, 'whatsapp', 'hello')
+  const call = (about: Envelope['about']) =>
+    o.receive({ channel: 'call', kind: 'call', from: { phone: '9810012345' }, providerId: 'c1', about })
+  clock.at += minute
+  call({ ringing: true })
+  assert.equal(o.ringing(asha)!.name, 'Riya S')
+  assert.equal(o.ringing(bala), null)
+  assert.ok(o.open(asha, id).waitingSince)
+  call({ seconds: 80 })
+  const e = o.open(asha, id).events.at(-1)!
+  assert.deepEqual(
+    [e.extra.seconds, e.extra.missed, o.ringing(asha), o.open(asha, id).waitingSince],
+    [80, undefined, null, null],
+  )
+  o.receive({
+    channel: 'call',
+    kind: 'call',
+    from: { phone: '9810012345' },
+    providerId: 'c2',
+    about: { ringing: true },
+  })
+  o.receive({
+    channel: 'call',
+    kind: 'call',
+    from: { phone: '9810012345' },
+    providerId: 'c2',
+    about: { seconds: 0, missed: true },
+  })
+  assert.ok(o.open(asha, id).waitingSince)
+})

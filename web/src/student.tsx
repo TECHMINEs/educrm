@@ -33,6 +33,7 @@ type Event = {
   text: string
   extra: any
   status: string
+  goesAt: number | null
 }
 type Contact = {
   id: number
@@ -269,9 +270,9 @@ export function Student({
               draft={draft}
               key={s.events.filter((e) => e.direction === 'in').at(-1)?.id ?? 0}
               s={s}
-              send={async (channel, text, to, sheet) => {
+              send={async (channel, text, to, sheet, at) => {
                 try {
-                  await post(`/api/students/${id}/send`, { channel, text, to, sheet })
+                  await post(`/api/students/${id}/send`, { channel, text, to, sheet, at })
                   did('answer')
                   refresh()
                   return true
@@ -643,14 +644,16 @@ function Timeline({
                   <p className="talk">
                     {e.extra.open
                       ? 'Not finished yet'
-                      : e.extra.missed
-                        ? 'Missed call'
-                        : [
-                            e.extra.outcome ?? (e.direction === 'in' ? 'Called us' : ''),
-                            e.extra.seconds ? howLong(Math.max(6e4, e.extra.seconds * 1000)) : '',
-                          ]
-                            .filter(Boolean)
-                            .join(', ')}
+                      : e.extra.ringing && Date.now() - e.at < 45_000
+                        ? 'Ringing now'
+                        : e.extra.missed
+                          ? 'Missed call'
+                          : [
+                              e.extra.outcome ?? (e.direction === 'in' ? 'Called us' : ''),
+                              e.extra.seconds ? howLong(Math.max(6e4, e.extra.seconds * 1000)) : '',
+                            ]
+                              .filter(Boolean)
+                              .join(', ')}
                   </p>
                 )}
                 {e.text && (
@@ -693,7 +696,11 @@ function Timeline({
                 )}
                 {e.status === 'held' && (
                   <p className="pending">
-                    Goes out in a few seconds.{' '}
+                    <i>
+                      {e.goesAt && e.goesAt - Date.now() > 60_000
+                        ? `Goes out ${dayOf(e.goesAt).toLowerCase()} at ${clockTime(e.goesAt)}.`
+                        : 'Goes out in a few seconds.'}
+                    </i>{' '}
                     <button className="link" onClick={() => takeBack(e.id)}>
                       Take it back
                     </button>
@@ -735,6 +742,10 @@ const Marked = ({ text }: { text: string }) => (
   </>
 )
 
+const tomorrowAtTen = () => {
+  const india = 5.5 * 36e5
+  return Math.floor((Date.now() + india) / 864e5) * 864e5 - india + 864e5 + 10 * 36e5
+}
 /** What was begun for each student, while this page is open. It is never stored, and goes when somebody locks. */
 const begun = new Map<number, string>()
 addEventListener('educrm-locked', () => begun.clear())
@@ -748,7 +759,7 @@ function Composer({
 }: {
   draft: { text: string; n: number } | null
   s: File
-  send: (c: Channel, t: string, to: 'student' | 'parent', sheet: number) => Promise<boolean>
+  send: (c: Channel, t: string, to: 'student' | 'parent', sheet: number, at: number) => Promise<boolean>
   note: (t: string) => Promise<boolean>
   next?: Brief
   openNext?: () => void
@@ -763,7 +774,8 @@ function Composer({
     [text, write] = useState(begun.get(s.id) ?? ''),
     [idea, setIdea] = useState(0),
     [busy, setBusy] = useState(false),
-    [sheet, setSheet] = useState(0)
+    [sheet, setSheet] = useState(0),
+    [later, setLater] = useState(false)
   const setText = (t: string) => {
     write(t)
     if (t) begun.set(s.id, t)
@@ -787,9 +799,10 @@ function Composer({
   const go = async () => {
     if ((!text.trim() && !sheet) || busy) return
     setBusy(true)
-    if (await (channel === 'note' ? note(text) : send(channel, text, to, sheet))) {
+    if (await (channel === 'note' ? note(text) : send(channel, text, to, sheet, later ? tomorrowAtTen() : 0))) {
       setText('')
       setSheet(0)
+      setLater(false)
     }
     setBusy(false)
   }
@@ -905,6 +918,17 @@ function Composer({
                 {a.name}
               </option>
             ))}
+          </select>
+        )}
+        {channel !== 'note' && (
+          <select
+            className="pull"
+            aria-label="Send when"
+            value={later ? 'later' : ''}
+            onChange={(e) => setLater(e.target.value === 'later')}
+          >
+            <option value="">Now</option>
+            <option value="later">Tomorrow, 10 AM</option>
           </select>
         )}
         {(channel === 'whatsapp' || channel === 'email') && s.sheets.length > 0 && (

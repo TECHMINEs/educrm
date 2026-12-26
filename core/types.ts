@@ -60,6 +60,8 @@ export type Envelope = {
     allowed?: Channel[]
     seconds?: number
     missed?: boolean
+    /** The phone rings right now. How the call went comes later, with the same number. */
+    ringing?: boolean
     source?: string
     chatKey?: string
   }

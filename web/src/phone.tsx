@@ -105,6 +105,24 @@ export function Phone({ me, close }: { me: Me; close: () => void }) {
       tell((e as Error).message, 'bad')
     }
   }
+  const [rings, setRings] = useState(false)
+  const ring = async () => {
+    const providerId = `ring-${Date.now()}`,
+      about = id ? {} : { name: person.name, course: 'BBA', city: 'Gurgaon', language: 'Hindi' }
+    setRings(true)
+    await send({ providerId, about: { ...about, ringing: true } })
+    setTimeout(() => {
+      setRings(false)
+      void post('/api/practice', {
+        channel: 'call',
+        phone: person.phone,
+        ...(who ? { student: who.id } : {}),
+        providerId,
+        about: { seconds: 0 },
+        over: true,
+      }).then(refresh, () => {})
+    }, 14_000)
+  }
   const form = async (f: {
     name: string
     course: string
@@ -209,21 +227,12 @@ export function Phone({ me, close }: { me: Me; close: () => void }) {
           <div className="phonewrite">
             <button
               className="main"
+              disabled={rings}
               onClick={() =>
-                void send(
-                  channel === 'call'
-                    ? {
-                        about: {
-                          ...(id ? {} : { name: person.name, course: 'BBA', city: 'Gurgaon', language: 'Hindi' }),
-                          missed: true,
-                          seconds: 0,
-                        },
-                      }
-                    : { text: 'Came to the front desk and asked about admission.' },
-                )
+                void (channel === 'call' ? ring() : send({ text: 'Came to the front desk and asked about admission.' }))
               }
             >
-              {channel === 'call' ? 'Ring the college' : 'Walk in'}
+              {rings ? 'Ringing…' : channel === 'call' ? 'Ring the college' : 'Walk in'}
             </button>
           </div>
         ) : (
