@@ -2,7 +2,7 @@
  * The notice that a student reads before sending anything (Act, section 5; Rules, rule 3): what is asked for, why, who sees it, how long it stays,
  * and how to stop it. It has to be understood without anything else around it. `version` is kept with every permission, so that the college can prove which words were read.
  */
-export const version = 1
+export const version = 2
 export type About = { college: string; contact: string }
 export type Notice = { title: string; points: [string, string][]; board: string }
 export function noticeOf(lang: 'en' | 'hi', a: About): Notice {
@@ -21,7 +21,10 @@ export function noticeOf(lang: 'en' | 'hi', a: About): Notice {
             `${a.college || 'कॉलेज'} के काउंसलर, सिर्फ़ कार्यालय में। WhatsApp, फ़ोन और ईमेल कंपनियाँ वही संदेश पहुँचाती हैं जो आप उनसे भेजते हैं।`,
           ],
           ['कब तक', 'आख़िरी संपर्क के एक साल बाद मिटा दी जाती है, अगर आप यहाँ पढ़ने नहीं आते।'],
-          ['आपका हक़', 'कभी भी STOP लिखें। अपनी जानकारी की कॉपी, सुधार या मिटाना माँगें, इसी पन्ने पर या लिखकर।'],
+          [
+            'आपका हक़',
+            'कभी भी STOP लिखें। अपनी जानकारी की कॉपी, सुधार या मिटाना माँगें, या किसी को अपनी ओर से चुनें, इसी पन्ने पर या लिखकर।',
+          ],
         ],
         board: `सवाल या शिकायत: ${ask}। जवाब 90 दिन के अंदर। उसके बाद आप भारत के डेटा संरक्षण बोर्ड से शिकायत कर सकते हैं।`,
       }
@@ -38,7 +41,10 @@ export function noticeOf(lang: 'en' | 'hi', a: About): Notice {
             `Counsellors of ${a.college || 'the college'}, only inside the office. WhatsApp, phone and email companies carry the messages that you send through them.`,
           ],
           ['How long', 'Until one year after our last contact. Longer only if you become a student here.'],
-          ['Your rights', 'Write STOP any time. Ask for a copy, a correction or deletion, on this page or in writing.'],
+          [
+            'Your rights',
+            'Write STOP any time. Ask for a copy, a correction or deletion, or name somebody who acts for you, on this page or in writing.',
+          ],
         ],
         board: `Questions or a complaint: ${ask}. You get an answer within 90 days. After that you can complain to the Data Protection Board of India.`,
       }

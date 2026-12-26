@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react'
 import type { Channel } from '../../core/types.ts'
 import type { Short } from '../../core/short.ts'
 import type { Me } from './app.tsx'
@@ -50,6 +50,7 @@ type Contact = {
 }
 export type File = Brief & {
   ageKnown: boolean
+  ageAsked: number | null
   answers: { topic: string; name: string; text: string }[]
   /** The registered SMS texts, filled in. null: any words may go out. */
   smsTexts: { topic: string; name: string; text: string }[] | null
@@ -67,7 +68,7 @@ export type File = Brief & {
   events: Event[]
   found: { id: number; event_id: number; kind: string }[]
   ways: { channel: Channel; name: string; ok: boolean; why: string; price: number }[]
-  suggestions: { topic: string; name: string; sure: number; text: string }[]
+  suggestions: { topic: string; name: string; sure: number; text: string; other: string; hindi: boolean }[]
   photos: { id: number; eventId: number; at: number; voice: boolean }[]
   papers: { kind: string; done: boolean; photo: number | null; by: string | null }[]
   family: { id: number; mine: boolean; name: string; with: string }[]
@@ -104,7 +105,8 @@ export function Student({
     [side, setSide] = useState(false),
     [photo, setPhoto] = useState(0),
     [draft, setDraft] = useState<{ text: string; n: number } | null>(null),
-    [asked, setBrief] = useState<boolean | null>(null)
+    [asked, setBrief] = useState<boolean | null>(null),
+    [all, setAll] = useState(false)
   // A call that was left open, by looking at another student or by a reload, comes back where it was.
   const left = s?.events.find(
     (e) => e.extra.open && e.direction === 'out' && e.person === me.person.name && Date.now() - e.at < 3 * 36e5,
@@ -166,6 +168,127 @@ export function Student({
       theirs ? 'Good, you can answer there now' : 'Removed',
     )
   const way = (c: Channel) => s.ways.find((w) => w.channel === c)!
+  const first = s.name.split(' ')[0]!
+  // One question at a time: what blocks everything first, small things last.
+  const questions: ReactNode[] = [
+    s.needsParent && (
+      <div className="notice">
+        <p>
+          <b>{`${s.name.split(' ')[0]} is under 18.`}</b>{' '}
+          {s.parentSaidAt
+            ? 'The parent’s phone said yes. Check once that it is an adult and the parent.'
+            : 'A parent has to agree before you write or call.'}
+        </p>
+        {s.parentSaidAt ? (
+          <button className="main" onClick={() => setAsk('parent')}>
+            Check who said yes
+          </button>
+        ) : s.contacts.some((c) => c.whose === 'parent') ? (
+          <button onClick={() => void act1('parent', {}, 'The parent was asked on WhatsApp')}>Ask the parent</button>
+        ) : (
+          <>
+            <button onClick={() => void act1('parent', { number: true }, 'Asked for a parent’s number')}>
+              Ask for a parent’s number
+            </button>
+            <button onClick={() => setAsk('edit')}>I have it</button>
+          </>
+        )}
+        {!s.parentSaidAt && <button onClick={() => setAsk('parent')}>The parent is here</button>}
+      </div>
+    ),
+    unchecked.length > 0 && (
+      <div className="notice">
+        <p>
+          <b>{`Is this really ${s.name.split(' ')[0]}?`}</b>{' '}
+          <span>{`Anyone could have typed ${unchecked.map((c) => (c.kind === 'email' ? 'the email address' : c.kind === 'phone' ? 'the phone number' : 'in the web chat')).join(' and ')}. Call and ask once.`}</span>
+        </p>
+        <button onClick={() => void settle(true)}>Yes, it is</button>
+        <button onClick={() => void settle(false)}>No</button>
+      </div>
+    ),
+    again && (
+      <div className="notice">
+        <p>
+          <b>{`STOP on ${channelName[again.channel]}, and then a new message.`}</b> Is it a question? Then you may
+          answer it, for one day. Nothing else goes there.
+        </p>
+        <button
+          onClick={() => void act1('permit', { channel: again.channel, how: 'question' }, 'You can answer for one day')}
+        >
+          Yes, answer it
+        </button>
+      </div>
+    ),
+    s.offer && !talk && (
+      <div className="notice quietly promise">
+        <p>
+          <b>
+            {s.offer.ours
+              ? 'A promise.'
+              : s.offer.what === 'visit'
+                ? `${s.name.split(' ')[0]} wants to come.`
+                : `${s.name.split(' ')[0]} wants a call.`}
+          </b>{' '}
+          <q translate="no">{s.offer.said}</q>
+        </p>
+        <button
+          className="main"
+          onClick={() => {
+            did('promise')
+            void act1('plan', { event: s.offer!.event, take: true }, 'It is in your plan. You will be reminded')
+          }}
+        >
+          {`Plan it: ${dayOf(s.offer.at)}, ${clockTime(s.offer.at)}`}
+        </button>
+        <button onClick={() => void act1('plan', { event: s.offer!.event, take: false })}>Not needed</button>
+      </div>
+    ),
+    !s.ageKnown && s.stage !== 'Closed' && (
+      <div className="notice quietly age">
+        <p>
+          <b>{`Is ${first} 18 or older?`}</b>{' '}
+          <span>
+            {s.ageAsked
+              ? `Asked at ${clockTime(s.ageAsked)}. The answer is noted by itself.`
+              : 'Under 18, a parent has to agree first.'}
+          </span>
+        </p>
+        {!s.ageAsked && (
+          <button className="main" onClick={() => void act1('age', {}, `${first} was asked`)}>
+            {`Ask ${first}`}
+          </button>
+        )}
+        <button onClick={() => void act1('edit', { under18: false }, 'Noted')}>Yes</button>
+        <button onClick={() => void act1('edit', { under18: true }, 'Noted. A parent has to agree now')}>No</button>
+      </div>
+    ),
+    s.twins.length > 0 && (
+      <div className="notice">
+        <p>
+          <b>Same person twice?</b> {s.twins[0]!.name} ({s.twins[0]!.ref}) has the same name, course and city.
+        </p>
+        <button onClick={() => setAsk('join')}>Join the files</button>
+      </div>
+    ),
+    promised && (
+      <div className="notice quietly">
+        <p>
+          <b>{`${promised.person} promised a message.`}</b>{' '}
+          <span>{`It goes out ${dayIn(promised.goesAt!)} at ${clockTime(promised.goesAt!)}, unless you take it back.`}</span>
+        </p>
+        <button
+          onClick={() =>
+            void act(async () => {
+              const r = await post(`/api/students/${id}/takeback`, { event: promised.id })
+              setDraft({ text: r.text, n: Date.now() })
+            }, 'Taken back. Nothing was sent')
+          }
+        >
+          Take it back
+        </button>
+      </div>
+    ),
+  ].filter(Boolean)
   // Somebody who gets a student from a colleague sees the case in short at once.
   const brief = asked ?? Boolean(s.newHere)
   return (
@@ -176,9 +299,8 @@ export function Student({
             <Icon name="back" />
           </button>
         )}
-        <Letters name={s.name} id={s.id} size={48} />
-        <div>
-          <h1>{s.name}</h1>
+        <div className="whoisit">
+          <h1 translate="no">{s.name}</h1>
           <p>
             {[s.course, s.city, s.language].filter(Boolean).join(', ')} <span className="ref">{s.ref}</span>{' '}
             <button className="link" onClick={() => setAsk('edit')}>
@@ -187,156 +309,78 @@ export function Student({
           </p>
         </div>
         <div className="acts">
+          {s.stage !== 'Closed' && (
+            <Stages
+              me={me}
+              s={s}
+              move={(stage) =>
+                stage === 'Closed'
+                  ? setAsk('close')
+                  : void act1('stage', { stage }, `${s.name.split(' ')[0]} is now in ${stage}`)
+              }
+            />
+          )}
           {s.short && s.short.messages > 3 && (
             <button
+              className="square"
+              aria-label="In short"
               aria-pressed={brief}
-              title="What this student asked and what is still open"
+              title="In short: what this student asked and what is still open"
               onClick={() => setBrief(!brief)}
             >
               <Icon name="note" />
-              In short
             </button>
           )}
           <button
+            className="square"
+            aria-label="Call"
             disabled={!way('call').ok || Boolean(talk)}
-            title={way('call').why || 'The office number rings you, then the student'}
+            title={way('call').why || 'Call. The office number rings you, then the student'}
             onClick={() => void call(false)}
           >
             <Icon name="call" />
-            Call
           </button>
-          <button disabled={!way('video').ok || Boolean(talk)} title={way('video').why} onClick={() => void call(true)}>
+          <button
+            className="square"
+            aria-label="Video"
+            disabled={!way('video').ok || Boolean(talk)}
+            title={way('video').why || 'Video call'}
+            onClick={() => void call(true)}
+          >
             <Icon name="video" />
-            Video
           </button>
           <button className="onlymedium" aria-pressed={side} onClick={() => setSide(!side)}>
             File
           </button>
         </div>
-        <Stages
-          me={me}
-          s={s}
-          move={(stage) =>
-            stage === 'Closed'
-              ? setAsk('close')
-              : void act1('stage', { stage }, `${s.name.split(' ')[0]} is now in ${stage}`)
-          }
-        />
+        {s.stage !== 'Closed' && (
+          <i
+            className="road"
+            aria-hidden="true"
+            style={{ '--p': (me.stages.indexOf(s.stage) + 1) / (me.stages.length - 1) } as React.CSSProperties}
+          />
+        )}
       </header>
+      {s.stage === 'Closed' && (
+        <p className="closed">
+          {`Closed: ${s.closedReason}`}{' '}
+          <button
+            className="small"
+            onClick={() => void act1('stage', { stage: 'Contacted' }, `${first} is now in Contacted`)}
+          >
+            Open again
+          </button>
+        </p>
+      )}
       <div className={`two ${side ? 'side' : ''}`}>
         <div className="middle">
-          {!s.ageKnown && s.stage !== 'Closed' && (
-            <div className="notice quietly">
-              <p>
-                <b>{`Is ${s.name.split(' ')[0]} 18 or older?`}</b> Ask once. Under 18, a parent has to agree first.
-              </p>
-              <button onClick={() => void act1('edit', { under18: false }, 'Noted')}>Yes</button>
-              <button onClick={() => void act1('edit', { under18: true }, 'Noted. A parent has to agree now')}>
-                No, under 18
-              </button>
-            </div>
-          )}
-          {s.needsParent && (
-            <div className="notice">
-              <p>
-                <b>{`${s.name.split(' ')[0]} is under 18.`}</b>{' '}
-                {s.parentSaidAt
-                  ? 'The parent’s phone said yes. Check once that it is an adult and the parent.'
-                  : 'A parent has to agree before you write or call.'}
-              </p>
-              {s.parentSaidAt ? (
-                <button className="main" onClick={() => setAsk('parent')}>
-                  Check who said yes
-                </button>
-              ) : s.contacts.some((c) => c.whose === 'parent') ? (
-                <button onClick={() => void act1('parent', {}, 'The parent was asked on WhatsApp')}>
-                  Ask the parent
-                </button>
-              ) : (
-                <>
-                  <button onClick={() => void act1('parent', { number: true }, 'Asked for a parent’s number')}>
-                    Ask for a parent’s number
-                  </button>
-                  <button onClick={() => setAsk('edit')}>I have it</button>
-                </>
-              )}
-              {!s.parentSaidAt && <button onClick={() => setAsk('parent')}>The parent is here</button>}
-            </div>
-          )}
-          {unchecked.length > 0 && (
-            <div className="notice">
-              <p>
-                <b>{`Is this really ${s.name.split(' ')[0]}?`}</b>{' '}
-                <span>{`Anyone could have typed ${unchecked.map((c) => (c.kind === 'email' ? 'the email address' : c.kind === 'phone' ? 'the phone number' : 'in the web chat')).join(' and ')}. Call and ask once.`}</span>
-              </p>
-              <button onClick={() => void settle(true)}>Yes, it is</button>
-              <button onClick={() => void settle(false)}>No</button>
-            </div>
-          )}
-          {again && (
-            <div className="notice">
-              <p>
-                <b>{`STOP on ${channelName[again.channel]}, and then a new message.`}</b> Is it a question? Then you may
-                answer it, for one day. Nothing else goes there.
-              </p>
-              <button
-                onClick={() =>
-                  void act1('permit', { channel: again.channel, how: 'question' }, 'You can answer for one day')
-                }
-              >
-                Yes, answer it
-              </button>
-            </div>
-          )}
-          {promised && (
-            <div className="notice quietly">
-              <p>
-                <b>{`${promised.person} promised a message.`}</b>{' '}
-                <span>{`It goes out ${dayIn(promised.goesAt!)} at ${clockTime(promised.goesAt!)}, unless you take it back.`}</span>
-              </p>
-              <button
-                onClick={() =>
-                  void act(async () => {
-                    const r = await post(`/api/students/${id}/takeback`, { event: promised.id })
-                    setDraft({ text: r.text, n: Date.now() })
-                  }, 'Taken back. Nothing was sent')
-                }
-              >
-                Take it back
-              </button>
-            </div>
-          )}
-          {s.twins.length > 0 && (
-            <div className="notice">
-              <p>
-                <b>Same person twice?</b> {s.twins[0]!.name} ({s.twins[0]!.ref}) has the same name, course and city.
-              </p>
-              <button onClick={() => setAsk('join')}>Join the files</button>
-            </div>
-          )}
-          {s.offer && !talk && (
-            <div className="notice quietly promise">
-              <p>
-                <b>
-                  {s.offer.ours
-                    ? 'A promise.'
-                    : s.offer.what === 'visit'
-                      ? `${s.name.split(' ')[0]} wants to come.`
-                      : `${s.name.split(' ')[0]} wants a call.`}
-                </b>{' '}
-                <q translate="no">{s.offer.said}</q>
-              </p>
-              <button
-                className="main"
-                onClick={() => {
-                  did('promise')
-                  void act1('plan', { event: s.offer!.event, take: true }, 'It is in your plan. You will be reminded')
-                }}
-              >
-                {`Plan it: ${dayOf(s.offer.at)}, ${clockTime(s.offer.at)}`}
-              </button>
-              <button onClick={() => void act1('plan', { event: s.offer!.event, take: false })}>Not needed</button>
-            </div>
+          {questions.slice(0, all ? undefined : 1).map((q, i) => (
+            <Fragment key={i}>{q}</Fragment>
+          ))}
+          {questions.length > 1 && (
+            <button className="link morequestions" aria-expanded={all} onClick={() => setAll(!all)}>
+              {all ? 'Only the first' : `${questions.length - 1} more to settle`}
+            </button>
           )}
           {s.short && s.short.messages > 3 && brief && <InShort s={s} short={s.short} close={() => setBrief(false)} />}
           <Timeline
@@ -718,32 +762,15 @@ function Move({ s, close, give }: { s: File; close: () => void; give: (id: numbe
 function Stages({ me, s, move }: { me: Me; s: File; move: (stage: string) => void }) {
   const list = me.stages.filter((x) => x !== 'Closed'),
     at = list.indexOf(s.stage)
-  if (s.stage === 'Closed')
-    return (
-      <p className="closed">
-        {`Closed: ${s.closedReason}`}{' '}
-        <button className="small" onClick={() => move('Contacted')}>
-          Open again
-        </button>
-      </p>
-    )
   return (
-    <div className="stages" role="group" aria-label="Stage">
+    <select className="stagepick" aria-label="Stage" value={s.stage} onChange={(e) => move(e.target.value)}>
       {list.map((x, i) => (
-        <button
-          key={x}
-          className={i < at ? 'done' : i === at ? 'now' : ''}
-          aria-current={i === at ? 'step' : undefined}
-          disabled={i === 0 && at > 0}
-          onClick={() => i !== at && move(x)}
-        >
+        <option key={x} value={x} disabled={i === 0 && at > 0}>
           {x}
-        </button>
+        </option>
       ))}
-      <button className="end" onClick={() => move('Closed')}>
-        Close
-      </button>
-    </div>
+      <option value="Closed">Close the file</option>
+    </select>
   )
 }
 
@@ -779,7 +806,8 @@ function Timeline({
     watch.observe(list.current!)
     return () => watch.disconnect()
   }, [])
-  let day = ''
+  let day = '',
+    before: File['events'][number] | null = null
   return (
     <ol
       ref={list}
@@ -796,13 +824,20 @@ function Timeline({
           newDay = d !== day
         day = d
         const found = s.found.filter((f) => f.event_id === e.id)
+        // Several messages in a row from the same person need only one name.
+        const same =
+          !newDay &&
+          before?.direction === e.direction &&
+          before.channel === e.channel &&
+          before.person === e.person &&
+          before.kind === e.kind &&
+          Boolean(before.extra.parent) === Boolean(e.extra.parent) &&
+          e.at - before.at < 10 * 6e4
+        before = e
         const who = e.direction === 'in' ? (e.extra.parent ? 'Parent' : s.name.split(' ')[0]) : e.person
         return (
           <li key={e.id} className={`${e.direction} ${e.kind}`}>
             {newDay && <p className="day">{d}</p>}
-            <span className="dot" title={channelName[e.channel]}>
-              <Icon name={e.channel} size={16} />
-            </span>
             {e.direction === 'office' && e.kind !== 'note' ? (
               <p className="line">
                 <i>{e.text}</i>
@@ -811,12 +846,18 @@ function Timeline({
               </p>
             ) : (
               <div className="card">
-                <p className="by">
-                  <b>{who ?? 'EduCRM'}</b> {e.kind === 'note' ? 'note, only for the office' : channelName[e.channel]}
-                  {e.extra.parent && e.direction === 'out' ? ' to a parent' : ''}
-                  {e.extra.auto !== undefined && <i className="auto"> by itself, the office was closed</i>}
-                  <time>{clockTime(e.at)}</time>
-                </p>
+                {!same && (
+                  <p className="by">
+                    <Icon name={e.kind === 'note' ? 'note' : e.channel} size={14} />
+                    <b translate="no">{who ?? 'EduCRM'}</b>
+                    <span>
+                      {e.kind === 'note' ? 'Note, only for the office' : channelName[e.channel]}
+                      {e.extra.parent && e.direction === 'out' ? ', to a parent' : ''}
+                      {e.extra.auto !== undefined && <i className="auto">, by itself, the office was closed</i>}
+                    </span>
+                    <time>{clockTime(e.at)}</time>
+                  </p>
+                )}
                 {(e.kind === 'call' || e.kind === 'video') && (
                   <p className="talk">
                     {e.extra.open
@@ -834,9 +875,12 @@ function Timeline({
                   </p>
                 )}
                 {e.text && (
-                  <p className="text">
-                    <Marked text={e.text} />
-                  </p>
+                  <>
+                    <p className="text">
+                      <Marked text={e.text} />
+                    </p>
+                    <InEnglish text={e.text} />
+                  </>
                 )}
                 {s.photos
                   .filter((p) => p.eventId === e.id)
@@ -919,6 +963,41 @@ function Timeline({
         )
       })}
     </ol>
+  )
+}
+/** Chrome and Edge can translate on the computer itself. The words go nowhere; only the language pack is fetched, once. */
+type OnThisComputer = {
+  availability: (o: object) => Promise<string>
+  create: (o: object) => Promise<{ translate: (t: string) => Promise<string> }>
+}
+const pair = { sourceLanguage: 'hi', targetLanguage: 'en' }
+let translator: Promise<{ translate: (t: string) => Promise<string> }> | undefined
+function InEnglish({ text }: { text: string }) {
+  const [said, setSaid] = useState(''),
+    tool = (window as { Translator?: OnThisComputer }).Translator
+  if (!tool || !/\p{Script=Devanagari}{3}/u.test(text) || document.documentElement.lang === 'hi') return null
+  if (said)
+    return (
+      <p className="inenglish" translate="no">
+        {said}
+      </p>
+    )
+  return (
+    <button
+      className="link inenglish"
+      title="Translated on this computer. Nothing is sent anywhere."
+      onClick={() => {
+        translator ??= tool.create(pair)
+        translator
+          .then((t) => t.translate(text))
+          .then(setSaid, () => {
+            translator = undefined
+            tell('This browser can’t translate here.', 'bad')
+          })
+      }}
+    >
+      In English
+    </button>
   )
 }
 const Marked = ({ text }: { text: string }) => (
@@ -1005,11 +1084,15 @@ function Composer({
   useEffect(() => {
     if (byKeys) box.current?.focus()
   }, [])
+  // The office has every approved answer in both languages, so this is no machine translation.
+  const spoken = !fixed && s.suggestions[idea]?.other ? s.suggestions[idea]! : null,
+    [turned, setTurned] = useState(false),
+    shown = turned && spoken ? spoken.other : (suggestion?.text ?? '')
   const answered = !s.waitingSince && s.events.filter((e) => e.direction !== 'office').at(-1)?.direction === 'out'
   const offers = !text && channel !== 'note' && Boolean(suggestion) && Boolean(s.waitingSince || s.quiet),
     onward = !text && !sheet && answered && Boolean(next && openNext)
   const take = () => {
-    setText(suggestion!.text)
+    setText(shown)
     box.current?.focus()
   }
   /** One pair of keys for the whole list: it takes the answer, sends it, and opens the next student. */
@@ -1031,47 +1114,31 @@ function Composer({
           {`Next: ${next.name}${next.waitingSince ? `, waiting ${howLong(Date.now() - next.waitingSince)}` : ''}`}
         </button>
       )}
-      <div className="write">
-        <div className="tabs" role="group" aria-label="Send by">
-          {s.parentWays.length > 0 && (
-            <select className="to" aria-label="To" value={to} onChange={(e) => setTo(e.target.value as 'student')}>
-              <option value="student">{`To ${first}`}</option>
-              <option value="parent">To the parent</option>
-            </select>
-          )}
-          {usable.map((w) => (
-            <button
-              key={w.channel}
-              aria-pressed={channel === w.channel}
-              disabled={!w.ok}
-              title={w.why}
-              onClick={() => setChannel(w.channel)}
-            >
-              <Icon name={w.channel} size={16} />
-              {w.name}
-            </button>
-          ))}
-          <button aria-pressed={channel === 'note'} onClick={() => setChannel('note')}>
-            <Icon name="note" size={16} />
-            Note
-          </button>
-        </div>
-        {offers && suggestion && (
-          <div className="idea">
-            <p>
-              <b>{s.quiet ? 'Gone quiet. Pick up the thread' : 'Suggested answer'}</b>
-              {s.suggestions.map((x, i) =>
+      {offers && suggestion && (
+        <div className="idea">
+          <p>
+            <b>{s.quiet ? 'Gone quiet. Pick up the thread' : 'Suggested answer'}</b>
+            {s.suggestions.length > 1 &&
+              s.suggestions.map((x, i) =>
                 x.topic === 'again' ? null : fixed && !fixed.some((t) => t.topic === x.topic) ? null : (
                   <button key={x.topic} className="chip" aria-pressed={i === idea} onClick={() => setIdea(i)}>
                     {x.name}
                   </button>
                 ),
               )}
-            </p>
-            <p translate="no">{suggestion.text}</p>
-            <button onClick={take}>Use this answer</button>
-          </div>
-        )}
+            {spoken && (
+              <button className="link" translate="no" onClick={() => setTurned(!turned)}>
+                {spoken.hindi !== turned ? 'Show in English' : 'हिंदी में दिखाएँ'}
+              </button>
+            )}
+          </p>
+          <p translate="no">{shown}</p>
+          <button className="main" onClick={take}>
+            Use this answer
+          </button>
+        </div>
+      )}
+      <div className="write">
         {sheet > 0 && (
           <p className="attached">
             <Icon name="note" size={16} />
@@ -1105,6 +1172,25 @@ function Composer({
           }
         />
         <div className="below2">
+          {s.parentWays.length > 0 && (
+            <select className="pull to" aria-label="To" value={to} onChange={(e) => setTo(e.target.value as 'student')}>
+              <option value="student">{`To ${first}`}</option>
+              <option value="parent">To the parent</option>
+            </select>
+          )}
+          <select
+            className="pull by2"
+            aria-label="Send by"
+            value={channel}
+            onChange={(e) => setChannel(e.target.value as Channel | 'note')}
+          >
+            {usable.map((w) => (
+              <option key={w.channel} value={w.channel} disabled={!w.ok}>
+                {w.ok ? w.name : `${w.name}: ${w.why}`}
+              </option>
+            ))}
+            <option value="note">Note for the office</option>
+          </select>
           <small>
             {offers
               ? 'Ctrl and Enter takes this answer.'

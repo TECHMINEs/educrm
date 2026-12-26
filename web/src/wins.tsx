@@ -65,7 +65,7 @@ export function Wins() {
         )}
       </p>
       <p className="hint">
-        {`${some(d.students, 'student')} who arrived two weeks to six months ago. ${count(d.won)} of them applied.`}
+        {`${some(d.students, 'student')} who arrived two weeks to six months ago. ${count(d.won)} of them applied. Nobody under 18 is counted.`}
       </p>
       <ul className="factors">
         {d.factors.map((f) => (

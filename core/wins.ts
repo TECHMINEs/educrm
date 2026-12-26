@@ -34,7 +34,7 @@ function winsIn(o: Office, scope: { where: string; values: unknown[] }) {
          AND (json_extract(e.extra, '$.outcome') = 'Talked' OR (e.direction = 'in' AND coalesce(json_extract(e.extra, '$.seconds'), 0) > 0))) AS talked,
        EXISTS (SELECT 1 FROM events e WHERE e.student_id = s.id AND e.kind = 'visit' AND e.at < s.created_at + ${14 * day}) AS visited,
        (SELECT count(DISTINCT e.channel) FROM events e WHERE e.student_id = s.id AND e.direction = 'in' AND e.at < s.created_at + ${7 * day}) AS ways
-     FROM students s WHERE ${scope.where} AND s.erased_at IS NULL AND s.created_at BETWEEN ? AND ?`,
+     FROM students s WHERE ${scope.where} AND s.erased_at IS NULL AND s.under18 = 0 AND s.created_at BETWEEN ? AND ?`,
     ...scope.values,
     from,
     to,

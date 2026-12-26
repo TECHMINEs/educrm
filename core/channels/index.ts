@@ -212,7 +212,7 @@ export const readers: Record<string, (m: Incoming, c: Config) => Read> = {
               }
             : {
                 source: 'Web chat',
-                ...(['copy', 'correct', 'delete', 'complaint'].includes(f.asks) ? { asks: f.asks } : {}),
+                ...(['copy', 'correct', 'delete', 'nominate', 'complaint'].includes(f.asks) ? { asks: f.asks } : {}),
               },
         },
       ],

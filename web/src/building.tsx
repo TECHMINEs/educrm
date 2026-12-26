@@ -567,9 +567,9 @@ let shown = false
 export function QuietOffice({ letters }: { letters?: boolean }) {
   const air = useRef<SVGGElement>(null),
     [teams, setTeams] = useState(nobody),
-    [narrow, setNarrow] = useState(innerWidth <= 1000)
+    [narrow, setNarrow] = useState(innerWidth <= 880)
   useEffect(() => {
-    const f = () => setNarrow(innerWidth <= 1000)
+    const f = () => setNarrow(innerWidth <= 880)
     addEventListener('resize', f)
     return () => removeEventListener('resize', f)
   }, [])

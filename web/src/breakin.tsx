@@ -115,7 +115,7 @@ export function BreakIn() {
       <section className="limits">
         <h2>What this can’t stop</h2>
         <p>
-          A phone camera pointed at the screen. The photo shows masked contacts and a faint code that leads back to the
+          A phone camera pointed at the screen. The photo shows masked contacts and a small code that leads back to the
           person, computer and time. And anyone who has both the server and the office key can read everything, so keep
           the key somewhere else.
         </p>

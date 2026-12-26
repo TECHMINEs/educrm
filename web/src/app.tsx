@@ -80,6 +80,7 @@ export function App({ demo, seat }: { demo?: DemoTools; seat?: boolean }) {
     [me, setMe] = useState<Me | null>(null),
     [why, setWhy] = useState(''),
     [phone, setPhone] = useState(false),
+    small = useSmall(1180),
     [place, setPlace] = useState('office'),
     [ranges, setRanges] = useState<string[]>([])
   const enter = async () => {
@@ -183,7 +184,7 @@ export function App({ demo, seat }: { demo?: DemoTools; seat?: boolean }) {
           story={demo ? () => setStory(true) : undefined}
         />
       )}
-      <div className={`below ${phone ? 'withphone' : ''}`}>
+      <div className={`below ${phone ? 'withphone' : ''} ${phone || small ? 'rail' : ''}`}>
         {gate === 'in' && me ? (
           <Shell key={me.person.id} me={me} signOut={signOut} />
         ) : (
@@ -253,8 +254,8 @@ function Practice({
       </div>
       {demo && (
         <label className="place">
-          You are{' '}
-          <select value={place} onChange={(e) => move(e.target.value)}>
+          <span>You are</span>
+          <select aria-label="Where you are" value={place} onChange={(e) => move(e.target.value)}>
             <option value="office">at an office computer</option>
             <option value="home">at home, same laptop</option>
             <option value="phone">on your own phone, office Wi-Fi</option>
@@ -593,6 +594,18 @@ function SignIn({
   )
 }
 
+/** Is the window at most this wide? */
+function useSmall(width: number) {
+  const [small, set] = useState(innerWidth <= width)
+  useEffect(() => {
+    const m = matchMedia(`(max-width: ${width}px)`),
+      f = () => set(m.matches)
+    f()
+    m.addEventListener('change', f)
+    return () => m.removeEventListener('change', f)
+  }, [width])
+  return small
+}
 function Speak() {
   const lang = useLang()
   return (
@@ -821,6 +834,7 @@ function Shell({ me, signOut }: { me: Me; signOut: () => void }) {
   return (
     <div
       className="shell"
+      style={{ '--code': `"${pulse?.code ?? ''}"` } as React.CSSProperties}
       onCopy={(e) => {
         if (!(e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement)) {
           e.preventDefault()
@@ -917,13 +931,6 @@ function Shell({ me, signOut }: { me: Me; signOut: () => void }) {
       )}
       {key && <NewPassword close={() => setKey(false)} />}
       {walkin && <WalkIn me={me} close={() => setWalkin(false)} />}
-      {pulse && (
-        <div className="screencode" aria-hidden="true">
-          {Array.from({ length: 60 }, (_, i) => (
-            <span key={i}>{pulse.code}</span>
-          ))}
-        </div>
-      )}
     </div>
   )
 }

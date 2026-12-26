@@ -16,6 +16,15 @@ export const words: Record<string, string> = {
   Pages: 'पन्ने',
   'This computer is registered and on the office network': 'यह कंप्यूटर पंजीकृत है और ऑफ़िस के नेटवर्क पर है',
   // today
+  'Under 18, a parent has to agree first.': '18 से कम हो तो पहले माता या पिता की सहमति चाहिए।',
+  'Said to be 18 or older': 'बताया: 18 या उससे ज़्यादा',
+  'Said to be under 18': 'बताया: 18 से कम',
+  'Somebody else acts for me': 'मेरी ओर से कोई और',
+  'Only the first': 'सिर्फ़ पहली',
+  'Close the file': 'फ़ाइल बंद करें',
+  'Note for the office': 'दफ़्तर के लिए नोट',
+  Planned: 'योजना में',
+  'Show in English': 'अंग्रेज़ी में दिखाएँ',
   'Nobody is waiting': 'कोई इंतज़ार में नहीं',
   'Walk-in': 'सामने आए',
   'Planned up to today': 'आज तक की योजना',
@@ -534,6 +543,11 @@ export const words: Record<string, string> = {
 }
 /** For words with something changing in them. $1 is translated too, where hindi.ts knows it. */
 export const patterns: [RegExp, string][] = [
+  [/^(\d+) min left$/, '$1 मिनट बाकी'],
+  [/^Ask (\S+)$/, '$1 से पूछें'],
+  [/^(.+) was asked$/, '$1 से पूछा गया'],
+  [/^Asked at (.+)\. The answer is noted by itself\.$/, '$1 पर पूछा। जवाब अपने आप लिख लिया जाएगा।'],
+  [/^(\d+) more to settle$/, '$1 और बातें'],
   [/^([\d,]+) to ([\d,]+) of ([\d,]+)$/, '$3 में से $1 से $2'],
   [/^New: (\d+) min for a quick first answer$/, 'नया: पहले जवाब के लिए $1 मिनट'],
   [/^(\d) of (\d) documents are in order\.$/, '$2 में से $1 दस्तावेज़ ठीक हैं।'],

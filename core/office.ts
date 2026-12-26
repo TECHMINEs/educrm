@@ -1502,6 +1502,7 @@ export class Office {
     const s = this.student(v, id),
       now = this.now()
     if (s.age_known) throw new Refused(400, 'age', 'The age is known already.')
+    if (s.stage === 'Closed') throw new Refused(400, 'age', 'This file is closed.')
     if ((this.ageAsked(id) ?? 0) > now - day) throw new Refused(429, 'once', 'This was asked today already.')
     const said = new Map(
       this.db

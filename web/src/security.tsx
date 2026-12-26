@@ -225,7 +225,7 @@ export function Security() {
         </section>
         <section>
           <h2>Someone photographed a screen</h2>
-          <p className="hint">Every screen carries a faint code. Find it in the photo and type it here.</p>
+          <p className="hint">Every screen carries a small code. Find it in the photo and type it here.</p>
           <form className="inline" onSubmit={trace}>
             <input
               className="code"

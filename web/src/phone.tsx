@@ -240,6 +240,12 @@ export function Phone({ me, close }: { me: Me; close: () => void }) {
             </button>
           </div>
         )}
+        {lines.at(-1)?.kind === 'askage' && lines.at(-1)!.channel === channel && (
+          <div className="tries">
+            <button onClick={() => void send({ text: 'Yes' })}>Yes</button>
+            <button onClick={() => void send({ text: 'No, I am 17' })}>No, I am 17</button>
+          </div>
+        )}
         {channel === 'webchat' && !id ? null : channel === 'call' || channel === 'walkin' ? (
           <div className="phonewrite">
             <button

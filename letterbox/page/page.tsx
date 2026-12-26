@@ -356,6 +356,7 @@ function MyData({ address, said }: { address: string; said: (text: string) => vo
             ['copy', 'Please send me a copy of my data.', 'Send me a copy'],
             ['correct', 'Something about me is wrong. Please correct it.', 'Something is wrong'],
             ['delete', 'Please delete my data.', 'Delete my data'],
+            ['nominate', 'I want to name somebody who may act for me about my data.', 'Somebody else acts for me'],
             ['complaint', 'I have a complaint about my data.', 'I have a complaint'],
           ] as const
         ).map(([asks, text, name]) => (

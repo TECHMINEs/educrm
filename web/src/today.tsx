@@ -7,6 +7,7 @@ import {
   Waiting,
   channelName,
   clockTime,
+  count,
   dayOf,
   howLong,
   some,
@@ -41,7 +42,7 @@ export function Today({ me, id, openWalkIn }: { me: Me; id: string; openWalkIn: 
   useEffect(() => {
     if (data && !chosen) {
       const s = data.waiting[0] ?? data.due[0]
-      if (s && innerWidth > 900) {
+      if (s && innerWidth > 720) {
         setChosen(s.id)
         history.replaceState(null, '', `#/today/${s.id}`)
         dispatchEvent(new Event('hashchange'))
@@ -60,41 +61,43 @@ export function Today({ me, id, openWalkIn }: { me: Me; id: string; openWalkIn: 
   const row = (s: Brief & { quickUntil?: number | null }, due?: boolean, quiet?: boolean) => (
     <li key={s.id}>
       <button aria-current={s.id === chosen} onClick={() => open(s.id)}>
-        <Letters name={s.name} id={s.id} channel={s.lastChannel ?? 'office'} />
+        <Letters name={s.name} id={s.id} size={32} />
         <span className="who2">
-          <b>{s.name}</b>
-          <small>{about(s)}</small>
-          <small className="topic">
-            {quiet
-              ? `${s.stage}${s.topic ? `, asked: ${topicName[s.topic] ?? s.topic}` : ''}`
-              : due
-                ? s.nextStep
-                : s.needsParent
-                  ? 'Under 18'
-                  : s.lastChannel === 'call'
-                    ? 'Missed call'
-                    : s.topic
-                      ? `${channelName[s.lastChannel ?? 'office']}: ${topicName[s.topic] ?? s.topic}`
-                      : channelName[s.lastChannel ?? 'office']}
-          </small>
-          {s.quickUntil && s.quickUntil > Date.now() && (
-            <small
-              className="quick"
+          <b translate="no">{s.name}</b>
+          {quiet ? (
+            <span className="due">{howLong(Date.now() - s.lastAt)}</span>
+          ) : due ? (
+            <span className="due">{dayOf(s.nextAt!) === 'Today' ? clockTime(s.nextAt!) : dayOf(s.nextAt!)}</span>
+          ) : s.quickUntil && s.quickUntil > Date.now() ? (
+            <span
+              className="due late"
               title="In this office, a first answer within 30 minutes clearly goes together with applications."
             >
-              {`New: ${Math.max(1, Math.ceil((s.quickUntil - Date.now()) / 6e4))} min for a quick first answer`}
-            </small>
+              {`${Math.max(1, Math.ceil((s.quickUntil - Date.now()) / 6e4))} min left`}
+            </span>
+          ) : s.needsParent ? (
+            <span className="due">{howLong(Date.now() - s.waitingSince!)}</span>
+          ) : (
+            <Waiting since={s.waitingSince!} />
           )}
+          <small>
+            <Icon name={s.lastChannel ?? 'office'} size={14} />
+            <span>
+              <i>
+                {due
+                  ? s.nextStep
+                  : s.needsParent && !quiet
+                    ? 'Under 18'
+                    : s.lastChannel === 'call' && !quiet
+                      ? 'Missed call'
+                      : s.topic
+                        ? (topicName[s.topic] ?? s.topic)
+                        : channelName[s.lastChannel ?? 'office']}
+              </i>
+              {s.course && <i translate="no">{`, ${s.course}`}</i>}
+            </span>
+          </small>
         </span>
-        {quiet ? (
-          <span className="due">{howLong(Date.now() - s.lastAt)}</span>
-        ) : due ? (
-          <span className="due">{dayOf(s.nextAt!) === 'Today' ? clockTime(s.nextAt!) : dayOf(s.nextAt!)}</span>
-        ) : s.needsParent ? (
-          <span className="due">{howLong(Date.now() - s.waitingSince!)}</span>
-        ) : (
-          <Waiting since={s.waitingSince!} />
-        )}
       </button>
     </li>
   )
@@ -102,12 +105,11 @@ export function Today({ me, id, openWalkIn }: { me: Me; id: string; openWalkIn: 
     <div className={`today ${chosen ? 'chosen' : ''}`}>
       <section className="queue" aria-label="Students waiting">
         <header>
-          <h1>{data.waitingCount ? `${some(data.waitingCount, 'student')} waiting` : 'Nobody is waiting'}</h1>
+          <h1>{data.waitingCount ? `${count(data.waitingCount)} waiting` : 'Nobody is waiting'}</h1>
           <button className="main" onClick={openWalkIn}>
             <Icon name="plus" />
             Walk-in
           </button>
-          {data.answeredToday > 0 && <small>{`${some(data.answeredToday, 'student')} answered today`}</small>}
         </header>
         {data.waiting.length ? (
           <ul>{data.waiting.map((s) => row(s))}</ul>
@@ -117,10 +119,11 @@ export function Today({ me, id, openWalkIn }: { me: Me; id: string; openWalkIn: 
         {data.waitingCount > data.waiting.length && (
           <p className="more">{some(data.waitingCount - data.waiting.length, 'more student')} after these.</p>
         )}
+        {data.answeredToday > 0 && <p className="more">{`${some(data.answeredToday, 'student')} answered today`}</p>}
         {data.due.length > 0 && (
           <>
             <h2>
-              Planned up to today <small>{data.dueCount}</small>
+              Planned <small>{data.dueCount}</small>
             </h2>
             <ul>{data.due.map((s) => row(s, true))}</ul>
           </>

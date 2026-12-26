@@ -66,7 +66,7 @@ export type Envelope = {
     /** Which version of the notice they read before they sent the form. */
     notice?: number
     /** A wish about their own data, pressed on the student's page. */
-    asks?: 'copy' | 'correct' | 'delete' | 'complaint'
+    asks?: 'copy' | 'correct' | 'delete' | 'nominate' | 'complaint'
   }
 }
 /** What goes out. The contact is filled in on the server, at the last moment. */

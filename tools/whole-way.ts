@@ -114,7 +114,7 @@ try {
   await student.getByText('there are rooms left').waitFor({ timeout: 15000 })
   check('the answer appears on the student’s page', true)
   // How far she is comes up on her own page, and a photo goes back from there, locked.
-  await office.getByRole('button', { name: 'Documents', exact: true }).click()
+  await office.locator('.stagepick').selectOption('Documents')
   await student.getByText('0 of 4 documents are in order').waitFor({ timeout: 20000 })
   const before = sent.length
   await student

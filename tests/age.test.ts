@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { makeOffice } from './helpers.ts'
 import { under18In } from '../core/age.ts'
 import { Refused, day, minute, type Visitor } from '../core/office.ts'
+import { readers, type Config } from '../core/channels/index.ts'
 import type { Outgoing } from '../core/types.ts'
 
 function office() {
@@ -112,4 +113,50 @@ test('every suggested answer is there in the other language too', () => {
   assert.match(first.text, /[\u0900-\u097f]/)
   assert.match(first.other, /^Hi Tara, the BBA fee/)
   assert.equal(first.hindi, true)
+})
+
+test('the question goes to nobody who wrote STOP, and not into a closed file; every step is in the log', () => {
+  const { o, out, asha, says } = office() as any
+  const id = says('Is there a hostel?')
+  says('STOP')
+  const before = out.length
+  assert.throws(
+    () => o.askAge(asha, id),
+    (e) => e instanceof Refused && e.status === 403,
+  )
+  assert.equal(out.length, before)
+  const other = o.receive({
+    channel: 'whatsapp',
+    kind: 'message',
+    from: { phone: '9810099999' },
+    text: 'BBA fees?',
+    about: { name: 'Dev Das', course: 'BBA' },
+  }).studentId
+  o.askAge(asha, other)
+  o.receive({ channel: 'whatsapp', kind: 'message', from: { phone: '9810099999' }, text: '17' })
+  const log = o.db.all('SELECT action FROM log WHERE student_id = ?', other).map((r: any) => r.action)
+  assert.ok(log.includes('asked for the age') && log.includes('age noted'))
+  // From here on a parent has to agree first, so nothing more goes to the student.
+  assert.throws(
+    () => o.send(asha, other, 'whatsapp', 'Hello'),
+    (e) => e instanceof Refused,
+  )
+})
+
+test('law: all five requests about their data arrive from the student’s own page, each with its last day', () => {
+  const { o } = office() as any
+  for (const asks of ['copy', 'correct', 'delete', 'nominate', 'complaint']) {
+    const { envelopes } = readers.web!(
+      { provider: 'web', headers: {}, raw: JSON.stringify({ id: asks, chat: 'room.key', text: 'Please', asks }) },
+      {} as Config,
+    )
+    assert.equal(envelopes[0]!.about?.asks, asks)
+    o.receive(envelopes[0]!)
+  }
+  const kept = o.db.all('SELECT kind, asked_at, due_at FROM privacy_requests ORDER BY id')
+  assert.deepEqual(
+    kept.map((r: any) => r.kind),
+    ['copy', 'correct', 'delete', 'nominate', 'complaint'],
+  )
+  assert.ok(kept.every((r: any) => r.due_at - r.asked_at === 90 * day))
 })
