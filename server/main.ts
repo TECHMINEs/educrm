@@ -106,7 +106,7 @@ if (file.letterbox) {
   const collect = async () => {
     let wait = 2000
     try {
-      if ((await post.collect()) === 50) wait = 0
+      if ((await post.collect()) >= 12) wait = 0
     } catch (error) {
       wait = 15_000
       console.error((error as Error).message)

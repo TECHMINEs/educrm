@@ -22,7 +22,11 @@ export type Bindings = {
   contact?: string
 }
 type Letter = { sealed: Sealed }
-const maximum = 64 * 1024
+const maximum = 64 * 1024,
+  /** A photo of a marksheet, made small and locked in the student's browser. */
+  largest = 1_400_000,
+  /** How many letters the office takes at once. With photos in them, more would be a heavy load for one answer. */
+  handful = 12
 /** Letters that arrive in the same millisecond keep their order. */
 let turn = 0
 const stamp = () =>
@@ -70,7 +74,7 @@ letterbox.on(['GET', 'POST'], '/in/:provider/:secret?', async (c) => {
 })
 /** Thirty letters in ten minutes are plenty for one student. The address is only counted, in memory, and never kept. */
 const lately = new Map<string, { n: number; until: number }>()
-function tooMany(from: string | undefined) {
+function tooMany(from: string | undefined, weight = 1) {
   if (!from) return false
   // One home or phone has a whole range of the long addresses, so its first half counts.
   const address = from.includes(':') ? from.split(':').slice(0, 4).join(':') : from
@@ -78,16 +82,18 @@ function tooMany(from: string | undefined) {
     seen = lately.get(address)
   if (lately.size > 5000) for (const [a, x] of lately) if (x.until < now) lately.delete(a)
   if (!seen || seen.until < now) {
-    lately.set(address, { n: 1, until: now + 600_000 })
+    lately.set(address, { n: weight, until: now + 600_000 })
     return false
   }
-  return ++seen.n > 30
+  return (seen.n += weight) > 30
 }
 /** From the form and the chat: already locked in the student's browser. */
 letterbox.post('/web', async (c) => {
-  if (tooMany(c.req.header('cf-connecting-ip'))) return c.text('Please wait a few minutes', 429)
   const text = await c.req.text()
-  if (text.length > maximum) return c.text('Too long', 413)
+  if (text.length > largest) return c.text('Too long', 413)
+  // A photo counts as three letters.
+  if (tooMany(c.req.header('cf-connecting-ip'), text.length > maximum ? 3 : 1))
+    return c.text('Please wait a few minutes', 429)
   let s: Partial<Sealed> | null = null
   try {
     s = JSON.parse(text)
@@ -126,7 +132,7 @@ letterbox.post('/collect', office, async (c: any) => {
   if (done.length) await c.env.box.remove(done.filter((id) => id.startsWith('in/')))
   if (about) await c.env.box.put('about', JSON.stringify(about).slice(0, 8000))
   return c.json({
-    letters: (await c.env.box.list('in/', 50)).map((l: { id: string; value: string }) => ({
+    letters: (await c.env.box.list('in/', handful)).map((l: { id: string; value: string }) => ({
       id: l.id,
       ...JSON.parse(l.value),
     })),

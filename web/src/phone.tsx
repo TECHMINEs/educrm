@@ -7,6 +7,8 @@ import { languages } from './walkin.tsx'
 import { did } from './try.tsx'
 import { StudentVideo } from './video.tsx'
 import { NoticeText } from './notice.tsx'
+import { StandingCard } from './standing.tsx'
+import type { Standing } from '../../core/standing.ts'
 import { version } from '../../core/notice.ts'
 
 /** Practice only: the student's side. One made-up student who can write on every channel. */
@@ -45,6 +47,7 @@ export function Phone({ me, close }: { me: Me; close: () => void }) {
     [channel, setChannel] = useState<Channel>('whatsapp'),
     [text, setText] = useState(''),
     [lines, setLines] = useState<Line[]>([]),
+    [standing, setStanding] = useState<Standing | null>(null),
     [went, setWent] = useState<{ id: number; ownerId: number | null; owner: string | null; why: string } | null>(null)
   const said = useRef(new Map<number, string>()),
     end = useRef<HTMLDivElement>(null),
@@ -58,7 +61,10 @@ export function Phone({ me, close }: { me: Me; close: () => void }) {
     const load = async () => {
       try {
         const r = await get(`/api/practice/${id}`)
-        if (on) setLines(r.messages)
+        if (on) {
+          setLines(r.messages)
+          setStanding(r.standing)
+        }
       } catch {
         /* signed out for a moment */
       }
@@ -181,6 +187,9 @@ export function Phone({ me, close }: { me: Me; close: () => void }) {
             </button>
           ))}
         </div>
+        {channel === 'webchat' && id > 0 && standing && (
+          <StandingCard key={id} s={standing} send={(kind) => send({ text: kind, specimen: true })} />
+        )}
         <div className="thread">
           {channel === 'webchat' && !id ? (
             <Form me={me} name={person.name} send={form} />

@@ -6,6 +6,7 @@ import { choose, loads, toPerson } from './allocate.ts'
 import { copyOf } from './copy.ts'
 import { shorten } from './short.ts'
 import { planIn, type Plan } from './promises.ts'
+import { standingOf, type Standing } from './standing.ts'
 import { isQuiet, threadAgain, usualHours } from './quiet.ts'
 import { Reader } from './reader.ts'
 import { closedText, standsAlone, topics } from './words.ts'
@@ -136,6 +137,17 @@ export class Office {
   connected: Partial<Record<Channel, 'on' | 'off'>> = {}
   /** When the letterbox was emptied last, and what was wrong if it didn't answer. */
   collected: { at: number | null; problem: string } = { at: null, problem: '' }
+  /** Shows a student on their own page how far they are. The server and the demo each plug in their own. */
+  show: (chat: string, standing: Standing) => void = () => {}
+  private showStanding(id: number) {
+    const chat = this.waysNow(this.db.get('SELECT * FROM students WHERE id = ?', id)!).find(
+        (w) => w.channel === 'webchat',
+      )?.ok
+        ? this.contactValue(id, 'chat')
+        : null,
+      standing = chat && standingOf(this, id)
+    if (chat && standing) this.show(chat, standing)
+  }
   /** Greetings for a video call pass through here. Picture and sound never do. */
   readonly rooms = new Map<string, { at: number; notes: unknown[]; say?: (note: unknown) => void }>()
   private once = new Map<string, number>()
@@ -875,6 +887,7 @@ export class Office {
       )
       if (!claims && (e.kind === 'message' || e.kind === 'form'))
         this.whileClosed(studentId, e.channel, raw, fromParent)
+      if (!claims && e.channel === 'webchat') this.showStanding(studentId)
       return { studentId, eventId, created, repeated: false }
     })
   }
@@ -1629,6 +1642,7 @@ export class Office {
       body: `Given to ${p.name}: ${why}`,
     })
     this.log.write(at, by ? who(by) : { address: 'gateway' }, 'student given', `${p.name}: ${why}`, id)
+    this.showStanding(id)
   }
 
   // ─── What a person does with a student ────────────────────────────────────────────────────────
@@ -1848,6 +1862,7 @@ export class Office {
           write: `Write to ${name}`,
         }[plan.what],
         plan.at,
+        plan.what === 'call' || plan.what === 'visit' ? plan.what : null,
       )
     }
   }
@@ -2740,6 +2755,7 @@ export class Office {
       body: stage === 'Closed' ? `Closed: ${reason}` : `${s.stage} → ${stage}`,
     })
     this.log.write(this.now(), who(v), 'moved stage', `${s.stage} → ${stage}`, id)
+    this.showStanding(id)
   }
   /** Corrects what is written about a student. Each change is in the timeline, without the old value. */
   edit(
@@ -2791,15 +2807,17 @@ export class Office {
     })
     this.log.write(this.now(), who(v), 'corrected file', changed.join(', '), id)
   }
-  next(v: Visitor, id: number, step: string, at: number | null) {
+  next(v: Visitor, id: number, step: string, at: number | null, kind: 'call' | 'visit' | null = null) {
     this.student(v, id)
     this.db.run(
-      'UPDATE students SET next_step_enc = ?, next_at = ? WHERE id = ?',
+      'UPDATE students SET next_step_enc = ?, next_at = ?, next_kind = ? WHERE id = ?',
       step.trim() ? this.keys.lock(hideContacts(step.slice(0, 200)).text, `next:${id}`) : '',
       step.trim() ? at : null,
+      step.trim() ? kind : null,
       id,
     )
     this.log.write(this.now(), who(v), 'set next step', '', id)
+    this.showStanding(id)
   }
   /** A name that comes up by itself is a view too. Once for each is enough. */
   private sawName(v: Visitor, id: number, why: 'Caller' | 'Reminder') {
@@ -2876,6 +2894,7 @@ export class Office {
       theirs ? 'It is them' : 'It is not them',
       id,
     )
+    this.showStanding(id)
   }
   /** One picture for the screen. Every look is in the log. */
   photo(v: Visitor, id: number, fileId: number) {
@@ -2921,6 +2940,7 @@ export class Office {
       body: done ? `${kind} is in order` : `${kind} is missing again`,
     })
     this.log.write(this.now(), who(v), done ? 'accepted document' : 'took back document', kind, id)
+    this.showStanding(id)
   }
   askParent(v: Visitor, id: number) {
     const s = this.student(v, id)

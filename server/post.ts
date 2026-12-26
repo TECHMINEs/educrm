@@ -39,6 +39,12 @@ export class Post {
       email: has(config.email?.host),
       webchat: has(url),
     }
+    office.show = (to, standing) => {
+      const [chat, key] = to.split('.')
+      // If it doesn't arrive, the next change brings the newest state anyway.
+      if (this.url && chat && key)
+        void this.ask('/answer', { chat, sealed: seal(key, { standing, at: office.now() }) }).catch(() => {})
+    }
     office.deliver = (out, eventId) => {
       void this.send(out, eventId)
     }

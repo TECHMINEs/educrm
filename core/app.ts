@@ -3,6 +3,7 @@ import { Refused, canAnswer, type Office, type Visitor } from './office.ts'
 import * as manage from './manage.ts'
 import * as law from './law.ts'
 import { gateway } from './gateway.ts'
+import { standingOf } from './standing.ts'
 import { dayInWords } from './quiet.ts'
 import { practiceMoment } from './practice-day.ts'
 import { fromB64 } from './crypto.ts'
@@ -512,6 +513,7 @@ export function makeApp(o: Office) {
     })
     app.get('/api/practice/:id', (c) =>
       c.json({
+        standing: standingOf(o, num(c.req.param('id'))),
         messages: o.db
           .all(
             "SELECT * FROM events WHERE student_id = ? AND direction IN ('in','out') AND status NOT IN ('held','stopped') ORDER BY at, id",

@@ -9,6 +9,8 @@ import { newPair, publicOf, seal, unseal } from '../../core/seal.ts'
 import { keptLang, setLang, useLang } from '../../web/src/lang/lang.ts'
 import { useCall, type Line, type Note } from '../../web/src/call.ts'
 import { NoticeText } from '../../web/src/notice.tsx'
+import { StandingCard, small } from '../../web/src/standing.tsx'
+import type { Standing } from '../../core/standing.ts'
 import { version, type About } from '../../core/notice.ts'
 
 /** What a student sees on the college's website. Everything is locked here, in this browser, before it leaves. */
@@ -227,6 +229,7 @@ function Thread({
 }) {
   const [mine, setMine] = useState(written),
     [theirs, setTheirs] = useState<{ text: string; at: number }[]>([]),
+    [standing, setStanding] = useState<Standing | null>(null),
     [text, setText] = useState(''),
     [problem, setProblem] = useState('')
   useEffect(() => {
@@ -242,7 +245,10 @@ function Thread({
           wait = 3000
           const fresh = letters.flatMap((l: any) => {
             try {
-              return [unseal<Said>(chat.secret, l.sealed)]
+              const x = unseal<Said & { standing?: Standing }>(chat.secret, l.sealed)
+              if (!x.standing) return [x]
+              setStanding(x.standing)
+              return []
             } catch {
               return []
             }
@@ -282,6 +288,15 @@ function Thread({
       <p className="lead">
         Keep this page open to see the answer here. A counsellor also uses the other ways you ticked.
       </p>
+      {standing && (
+        <StandingCard
+          s={standing}
+          send={async (kind, file) => {
+            await letter('web', { id: toB64(random(9)), chat: address, text: kind, photo: toB64(await small(file)) })
+            setMine(write(kind))
+          }}
+        />
+      )}
       <div className="thread" aria-live="polite">
         {all.map((m, i) => {
           const call = m.mine ? null : invited(m.text)

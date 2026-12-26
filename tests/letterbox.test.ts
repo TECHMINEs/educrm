@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { toB64 } from '../core/crypto.ts'
 import assert from 'node:assert/strict'
 import { letterbox, MemoryBox } from '../letterbox/app.ts'
 import { letterKeys } from '../server/keys.ts'
@@ -130,7 +131,10 @@ test('every provider comes through the letterbox to one student; the letterbox k
     let letters: any[] = []
     for (let i = 0; i < 100 && !letters.length; i++) {
       await new Promise((r) => setTimeout(r, 20))
-      letters = ((await (await w.ask('/chat/abc')).json()) as any).letters
+      // Where she stands comes on the same way. Here it is about the answer.
+      letters = ((await (await w.ask('/chat/abc')).json()) as any).letters.filter(
+        (l: any) => unseal<any>(chat.secret, l.sealed).text,
+      )
     }
     assert.equal(unseal(chat.secret, letters[0].sealed).text, 'Hello Riya')
     assert.throws(() => unseal(newPair().secret, letters[0].sealed))
@@ -226,7 +230,7 @@ test('the letterbox keeps no junk, answers broken input clearly, and counts a wh
     assert.equal((await w.ask('/in/unknown/x', { method: 'POST', body: '{}' })).status, 404)
     for (const body of ['', 'null', '[]', '7', '{"key":1}', 'not json', '{"key":{},"nonce":"a","data":"b"}'])
       assert.equal(await web(body), 400, body)
-    assert.equal(await web('x'.repeat(70_000)), 413)
+    assert.equal(await web('x'.repeat(1_500_000)), 413)
     const letter = JSON.stringify({ key: 'x', nonce: 'y', data: 'z' }),
       answers: number[] = []
     for (let i = 0; i < 32; i++) answers.push(await web(letter, `2001:db8:1:2:${i.toString(16)}::1`))
@@ -336,4 +340,72 @@ test('in India only registered SMS texts go out, filled in, with the number the 
   // WhatsApp stays free.
   assert.equal(o.set(manager, { smsTexts: null }), undefined)
   o.send(asha, id, 'sms', 'Any words')
+})
+
+test('the student’s page: how far they are and what is missing, locked for their browser; a photo comes back the same way', async () => {
+  const w = world()
+  try {
+    const chat = newPair(),
+      post = (raw: object) =>
+        w.ask('/web', {
+          method: 'POST',
+          body: JSON.stringify(
+            seal(w.keys.openPublic, {
+              provider: 'web',
+              headers: {},
+              raw: JSON.stringify({ chat: `me.${chat.publicKey}`, ...raw }),
+            }),
+          ),
+        }),
+      newest = async () => {
+        for (let i = 0; i < 100; i++) {
+          const { letters } = (await (await w.ask('/chat/me')).json()) as any,
+            all = letters.map((l: any) => unseal<any>(chat.secret, l.sealed).standing).filter(Boolean)
+          if (all.length) return all.at(-1)
+          await new Promise((r) => setTimeout(r, 20))
+        }
+      }
+    await post({
+      form: true,
+      id: 'f1',
+      name: 'Tara Menon',
+      phone: '98100 55555',
+      allowed: ['webchat'],
+      text: 'Hello',
+      under18: false,
+    })
+    await w.post.collect()
+    assert.equal((await newest()).step, 0)
+    const v = { person: w.office.person(1)!, deviceId: 1, address: 'x', sessionPrint: '' },
+      id = w.db.get('SELECT id FROM students')!.id
+    w.office.move(v, id, 'Documents')
+    w.office.paper(v, id, 'ID card', null, true)
+    w.office.note(v, id, 'Father is difficult')
+    w.office.next(v, id, 'Ask her father once more', w.office.now() + 864e5)
+    await new Promise((r) => setTimeout(r, 200))
+    const now = await newest()
+    assert.equal(now.step, 2)
+    assert.deepEqual(
+      now.papers.filter((p: any) => p.done).map((p: any) => p.kind),
+      ['ID card'],
+    )
+    // What the office notes for itself stays in the office, also a plan in a counsellor's own words.
+    assert.equal(now.appointment, null)
+    assert.ok(!JSON.stringify(now).includes('ather'))
+    // Nothing of it can be read in the letterbox.
+    assert.doesNotMatch(
+      JSON.stringify([...w.box.kept].filter(([k]) => k.startsWith('chat/'))),
+      /ID card|Passport photo/,
+    )
+    // A photo of 300 KB, locked in the browser.
+    const jpeg = new Uint8Array(300_000).fill(7)
+    jpeg.set([0xff, 0xd8, 0xff])
+    assert.equal((await post({ id: 'p1', text: 'Passport photo', photo: toB64(jpeg) })).status, 200)
+    assert.equal(await w.post.collect(), 1)
+    const file = w.db.get('SELECT * FROM files')!
+    assert.deepEqual([file.type, file.size, file.student_id], ['image/jpeg', 300_000, id])
+    assert.equal((await post({ id: 'p2', text: 'x', photo: 'A'.repeat(1_500_000) })).status, 413)
+  } finally {
+    w.end()
+  }
 })

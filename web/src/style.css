@@ -3300,3 +3300,91 @@ button.lit {
   font-size: 16px;
   line-height: 1.55;
 }
+
+/* where a student stands, on their own page */
+.standing {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 14.5px;
+}
+.standing ol {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--soft);
+}
+.standing ol li {
+  border-top: 4px solid var(--line);
+  padding-top: 6px;
+  overflow-wrap: anywhere;
+}
+.standing ol .done {
+  border-color: var(--passed);
+}
+.standing ol .now {
+  border-color: var(--green);
+  color: var(--ink);
+  font-weight: 640;
+}
+.standing ul {
+  display: grid;
+}
+.standing ul li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 0;
+  border-top: 1px solid var(--hair);
+}
+.standing em {
+  font-style: normal;
+  color: var(--link);
+  font-size: 13.5px;
+}
+.standing label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--edge);
+  border-radius: var(--r);
+  padding: 5px 11px;
+  font-weight: 560;
+  cursor: pointer;
+}
+.standing label:focus-within {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.standing input[type='file'] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.standing small {
+  color: var(--soft);
+}
+.appointment {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.phone .standing {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  padding: 10px 12px;
+  font-size: 13px;
+  max-height: 250px;
+  overflow: auto;
+}
+.phone .standing ol {
+  font-size: 11px;
+}

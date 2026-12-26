@@ -1,4 +1,4 @@
-import { hmacHex, same } from '../crypto.ts'
+import { fromB64, hmacHex, same } from '../crypto.ts'
 import { Refused } from '../office.ts'
 import type { Envelope, Outgoing, Status } from '../types.ts'
 
@@ -196,6 +196,8 @@ export const readers: Record<string, (m: Incoming, c: Config) => Read> = {
           from: { chat, phone: f.form ? s(f.phone, 20) : undefined, email: f.form ? s(f.email, 120) : undefined },
           providerId: s(f.id, 60),
           text: s(f.text, 2000) ?? '',
+          photos:
+            typeof f.photo === 'string' && f.photo.length < 2_000_000 ? [{ type: '', data: fromB64(f.photo) }] : [],
           about: f.form
             ? {
                 name: s(f.name, 80),

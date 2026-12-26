@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS students (
   language TEXT NOT NULL DEFAULT 'English', source TEXT NOT NULL, stage TEXT NOT NULL DEFAULT 'New', closed_reason TEXT, closed_at INTEGER,
   owner_id INTEGER REFERENCES people(id), team_id INTEGER REFERENCES teams(id), given_why TEXT NOT NULL DEFAULT '',
   created_at INTEGER NOT NULL, first_reply_at INTEGER, waiting_since INTEGER, last_at INTEGER NOT NULL, last_channel TEXT,
-  next_step_enc TEXT NOT NULL DEFAULT '', next_at INTEGER, age_known INTEGER NOT NULL DEFAULT 0, under18 INTEGER NOT NULL DEFAULT 0, parent_said_at INTEGER, parent_ok_at INTEGER, parent_checked TEXT, topic TEXT, erased_at INTEGER);
+  next_step_enc TEXT NOT NULL DEFAULT '', next_at INTEGER, next_kind TEXT, age_known INTEGER NOT NULL DEFAULT 0, under18 INTEGER NOT NULL DEFAULT 0, parent_said_at INTEGER, parent_ok_at INTEGER, parent_checked TEXT, topic TEXT, erased_at INTEGER);
 CREATE INDEX IF NOT EXISTS students_owner ON students (owner_id, waiting_since);
 CREATE INDEX IF NOT EXISTS students_team ON students (team_id, last_at);
 CREATE INDEX IF NOT EXISTS students_last ON students (last_at);
@@ -79,6 +79,7 @@ function bringUpToDate(db: Db) {
     students = has('students')
   if (!students.size) return
   for (const [name, type] of [
+    ['next_kind', 'TEXT'],
     ['closed_at', 'INTEGER'],
     ['parent_said_at', 'INTEGER'],
     ['parent_checked', 'TEXT'],

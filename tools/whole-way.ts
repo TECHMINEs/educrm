@@ -1,4 +1,5 @@
 /** The whole way in, with two real browsers: a student outside, the letterbox, the office server and a counsellor at a registered computer. */
+import { specimen } from '../core/specimen.ts'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -112,6 +113,19 @@ try {
   await office.getByRole('button', { name: 'Send', exact: true }).click()
   await student.getByText('there are rooms left').waitFor({ timeout: 15000 })
   check('the answer appears on the student’s page', true)
+  // How far she is comes up on her own page, and a photo goes back from there, locked.
+  await office.getByRole('button', { name: 'Documents', exact: true }).click()
+  await student.getByText('0 of 4 documents are in order').waitFor({ timeout: 20000 })
+  const before = sent.length
+  await student
+    .getByLabel('Class 12 marksheet')
+    .setInputFiles({ name: 'marks.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(specimen, 'base64') })
+  await student.getByText('Sent. We check it').waitFor({ timeout: 15000 })
+  await office.locator('.timeline .photo').last().waitFor({ timeout: 15000 })
+  check(
+    'a marksheet goes from the student’s page into the timeline, locked on the way',
+    sent.length > before && !/marksheet/i.test(sent.slice(before).join('')),
+  )
   await office.getByRole('button', { name: 'Video', exact: true }).click()
   // The student joins from the message itself, as they would.
   await student.getByRole('button', { name: 'Join the video call' }).click()
