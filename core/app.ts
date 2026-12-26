@@ -261,6 +261,7 @@ export function makeApp(o: Office) {
   act('plan', (v, id, b) => o.settlePlan(v, id, num(b.event), Boolean(b.take)))
   act('contact', (v, id, b) => o.saveFound(v, id, num(b.found), b.whose === 'parent' ? 'parent' : 'student'))
   act('check', (v, id, b) => o.checkContact(v, id, num(b.contact), Boolean(b.theirs)))
+  act('age', (v, id) => o.askAge(v, id))
   act('parent', (v, id, b) => (b.number ? o.askForParent(v, id) : o.askParent(v, id)))
   act('join', (v, id, b) => o.merge(v, id, num(b.other)))
   act('compare', (v, id, b) => o.compareContact(v, id, num(b.contact), String(b.value ?? '')))

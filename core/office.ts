@@ -2,6 +2,7 @@ import { prepare, together, type Db } from './db.ts'
 import { Keys, hash, hidePassword, passwordFits, random, signatureFits, toB64, toSign } from './crypto.ts'
 import { Log, type Who } from './log.ts'
 import { acrossMessages, cleanEmail, cleanPhone, findContacts, hideContacts, mask } from './hide.ts'
+import { askAgeText, under18In } from './age.ts'
 import { choose, loads, toPerson } from './allocate.ts'
 import { copyOf } from './copy.ts'
 import { shorten } from './short.ts'
@@ -1403,9 +1404,10 @@ export class Office {
           at,
           e.about.notice ? `Ticked on the form, after notice ${e.about.notice}` : 'Ticked on the form',
         )
-    const said: Wishes = ['message', 'form'].includes(e.kind)
-      ? wishes(text, e.channel)
-      : { no: [], yes: [], unsure: false }
+    // "No" to our question about the age is no STOP.
+    const aged = !fromParent && sure && e.kind === 'message' && this.readAge(id, text, at, eventId)
+    const said: Wishes =
+      ['message', 'form'].includes(e.kind) && !aged ? wishes(text, e.channel) : { no: [], yes: [], unsure: false }
     const data = e.about?.asks ?? said.data
     // A chat that nobody has checked yet speaks only for itself.
     if (!sure) {
@@ -1465,6 +1467,70 @@ export class Office {
       })
       this.log.write(at, { address: 'gateway' }, 'parent agreed', channelNames[e.channel], id)
     }
+  }
+  /** The student answered our question about the age. Only a short, clear answer counts, and only after we asked. */
+  private readAge(id: number, text: string, at: number, eventId: number) {
+    const s = this.db.get('SELECT age_known, under18 FROM students WHERE id = ?', id)!
+    if (s.age_known || !this.ageAsked(id)) return false
+    const young = under18In(text)
+    if (young === null) return false
+    this.db.run('UPDATE students SET under18 = ?, age_known = 1 WHERE id = ?', young ? 1 : 0, id)
+    this.db.run("UPDATE events SET extra = json_set(extra, '$.age', 1) WHERE id = ?", eventId)
+    this.addEvent({
+      studentId: id,
+      at: at + 1,
+      channel: 'office',
+      direction: 'office',
+      kind: 'edit',
+      body: young ? 'Said to be under 18' : 'Said to be 18 or older',
+    })
+    this.log.write(at, { address: 'gateway' }, 'age noted', young ? 'under 18' : '18 or older', id)
+    return true
+  }
+  /** When the office last asked for the age, in the last two weeks. */
+  private ageAsked(id: number): number | null {
+    return (
+      (this.db.get(
+        "SELECT max(at) AS at FROM events WHERE student_id = ? AND kind = 'askage' AND status <> 'stopped' AND at > ?",
+        id,
+        this.now() - 14 * day,
+      )?.at as number | null) ?? null
+    )
+  }
+  /** Asks the student for the age, in fixed words, on the channel where they write. At most once a day. */
+  askAge(v: Visitor, id: number) {
+    const s = this.student(v, id),
+      now = this.now()
+    if (s.age_known) throw new Refused(400, 'age', 'The age is known already.')
+    if ((this.ageAsked(id) ?? 0) > now - day) throw new Refused(429, 'once', 'This was asked today already.')
+    const said = new Map(
+      this.db
+        .all("SELECT channel, allowed, at FROM consents WHERE student_id = ? AND whose = 'student'", id)
+        .map((c) => [c.channel, this.stands({ allowed: c.allowed, at: c.at }) ? 1 : 0]),
+    )
+    // Where only registered SMS texts arrive, this question can't go by SMS.
+    const channel = [s.last_channel as Channel, ...writable].find(
+      (c) =>
+        writable.includes(c) &&
+        said.get(c) === 1 &&
+        !(c === 'sms' && this.settings.smsTexts) &&
+        this.contactValue(id, contactFor[c]),
+    )
+    if (!channel) throw new Refused(403, 'consent', 'There is no channel for asking. The student has to write first.')
+    const first = this.name(s).split(' ')[0]!,
+      text = askAgeText(first === 'New' ? '' : first, this.settings.college, s.language === 'Hindi'),
+      eventId = this.addEvent({
+        studentId: id,
+        at: now,
+        channel,
+        direction: 'out',
+        kind: 'askage',
+        personId: v.person.id,
+        body: text,
+      })
+    this.log.write(now, who(v), 'asked for the age', channelNames[channel], id)
+    this.queue(eventId, channel, id, text)
+    return { channel }
   }
   /** A no holds for every file that has the same phone, address or chat. */
   private saysNo(id: number, channel: Channel, whose: string, at: number, how: string) {
@@ -1756,6 +1822,7 @@ export class Office {
       givenWhy: s.given_why,
       closedReason: s.closed_reason,
       ageKnown: Boolean(s.age_known),
+      ageAsked: s.age_known ? null : this.ageAsked(id),
       under18: Boolean(s.under18),
       parentWays: this.parentWays(s),
       parentOkAt: s.parent_ok_at,
@@ -1979,13 +2046,19 @@ export class Office {
           topic: 'again',
           name: 'Pick up the thread',
           text: threadAgain(first === 'New' ? '' : first, s.topic, s.language === 'Hindi'),
+          other: threadAgain(first === 'New' ? '' : first, s.topic, s.language !== 'Hindi'),
+          hindi: s.language === 'Hindi',
           sure: 100,
         },
       ]
     }
     const written = events.filter(
         (e) =>
-          ['message', 'form', 'askparent'].includes(e.kind) && e.direction !== 'office' && e.extra.auto === undefined,
+          ['message', 'form', 'askparent'].includes(e.kind) &&
+          e.direction !== 'office' &&
+          e.extra.auto === undefined &&
+          // An answer to our question about the age asks nothing.
+          !e.extra.age,
       ),
       last = written.at(-1),
       // What the reply by itself has answered already isn't suggested once more.
@@ -2023,12 +2096,11 @@ export class Office {
       ),
       first = this.name(s).split(' ')[0]!,
       used = this.approved(s, last ? this.readable(last.body_enc, `event:${id}`, '') : '').find(
-        (a) => a.text === text,
+        (a) => a.text === text || a.other === text,
       )?.topic
     if (used) return { used }
-    return isQuiet(s, this.now()) && text === threadAgain(first === 'New' ? '' : first, s.topic, s.language === 'Hindi')
-      ? { used: 'again' }
-      : {}
+    const again = [true, false].map((h) => threadAgain(first === 'New' ? '' : first, s.topic, h))
+    return isQuiet(s, this.now()) && again.includes(text) ? { used: 'again' } : {}
   }
   /** One registered text for one of many students. Remembers it, so that it is filled in only once. */
   private smsOne(s: any, raw: string, kept: Map<number, string>) {
@@ -2079,7 +2151,7 @@ export class Office {
       course = named.length === 1 ? named[0] : this.settings.courses.find((c) => c.name === s.course),
       hindi = s.language === 'Hindi' || /\p{Script=Devanagari}/u.test(lastText),
       first = this.name(s).split(' ')[0]!
-    const fill = (x: string) =>
+    const fill = (x: string, hindi: boolean) =>
       x
         .replaceAll('{name}', first.startsWith('New') ? '' : first)
         .replaceAll('{course}', course?.name || s.course || (hindi ? 'कोर्स' : 'the course'))
@@ -2092,13 +2164,12 @@ export class Office {
     const known = { '{fee}': /\d/.test(course?.fee ?? ''), '{needs}': course?.needs, '{date}': this.settings.lastDate }
     return topics
       .filter((t) => course || !['fees', 'eligibility', 'deadline'].includes(t.key))
-      .map((t) => ({
-        topic: t.key,
-        name: t.name,
-        text: this.settings.answers[t.key]?.[hindi ? 'hindi' : 'english'] ?? (hindi ? t.hindi : t.answer),
-      }))
+      .map((t) => {
+        const say = (h: boolean) => this.settings.answers[t.key]?.[h ? 'hindi' : 'english'] ?? (h ? t.hindi : t.answer)
+        return { topic: t.key, name: t.name, text: say(hindi), other: say(!hindi), hindi }
+      })
       .filter((a) => Object.entries(known).every(([gap, value]) => value || !a.text.includes(gap)))
-      .map((a) => ({ ...a, text: fill(a.text) }))
+      .map((a) => ({ ...a, text: fill(a.text, hindi), other: fill(a.other, !hindi) }))
   }
   private contactValue(studentId: number, kind: string, whose = 'student', toCheck = false) {
     const c = this.db.get(
@@ -2235,7 +2306,9 @@ export class Office {
     const e = this.db.get('SELECT id, student_id, kind, at FROM events WHERE id = ?', eventId),
       o = this.db.get('SELECT tries FROM outbox WHERE event_id = ?', eventId)
     if (!e || !o) return
-    const pause = ['message', 'askparent', 'notice', 'copy'].includes(e.kind) ? [1, 5, 15, 60, 240][o.tries] : undefined
+    const pause = ['message', 'askparent', 'askage', 'notice', 'copy'].includes(e.kind)
+      ? [1, 5, 15, 60, 240][o.tries]
+      : undefined
     this.db.run(
       'UPDATE outbox SET tries = tries + 1, problem = ?, next_try = ? WHERE event_id = ?',
       problem.slice(0, 200),
@@ -2297,7 +2370,7 @@ export class Office {
   }
   retry() {
     for (const r of this.db.all(
-      "SELECT o.id, o.event_id, o.channel, o.whose, o.tries, o.next_try, e.kind, e.status, e.at, e.student_id, e.body_enc, e.extra FROM outbox o JOIN events e ON e.id = o.event_id WHERE o.sent_at IS NULL AND o.next_try > 0 AND o.next_try <= ? AND e.kind IN ('message','askparent','notice','copy') ORDER BY o.next_try LIMIT 60",
+      "SELECT o.id, o.event_id, o.channel, o.whose, o.tries, o.next_try, e.kind, e.status, e.at, e.student_id, e.body_enc, e.extra FROM outbox o JOIN events e ON e.id = o.event_id WHERE o.sent_at IS NULL AND o.next_try > 0 AND o.next_try <= ? AND e.kind IN ('message','askparent','askage','notice','copy') ORDER BY o.next_try LIMIT 60",
       this.now(),
     )) {
       r.later = r.status === 'held' && r.next_try - r.at > minute
