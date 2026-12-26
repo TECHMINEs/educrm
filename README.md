@@ -39,14 +39,14 @@ Open http://localhost:4600 and type the code from the terminal to register your 
 
 | Command | What it does |
 |---|---|
-| `npm test` | 71 tests: the gates, the gateway, hiding, the letterbox, the reader |
+| `npm test` | 74 tests: the gates, the gateway, hiding, the letterbox, the reader |
 | `npm run load -- 200 40` | 200 counsellors at work for 40 seconds |
 | `npm run whole-way` | Student's form, letterbox, office, answer and video, in two real browsers (needs Chrome) |
 
 ## Use it in a real office
 
 1. On the computer that stays on: `npm start`. Open the address it shows, https://localhost:4443, and fill in the page. It asks for your college, your name, a password and the office network.
-2. Copy the office key that the window names to a safe place. Without it, no backup can be opened.
+2. Copy the office key that the window names to a safe place. Without it, no backup can be opened. EduCRM never starts on existing data without it, and says what is missing.
 3. Follow *First steps* on the first page: staff, courses and answers, the computers at the counters.
 4. Put up the letterbox on Cloudflare's free plan and connect your providers: [docs/SETTINGS.md](docs/SETTINGS.md).
 
