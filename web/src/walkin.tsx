@@ -44,16 +44,12 @@ export function WalkIn({ me, close }: { me: Me; close: () => void }) {
     return (
       <Dialog title={`${f.name} is in`} close={close}>
         <p>
-          {done.created ? 'New file' : 'Already known: added to the file'} {done.ref}.{' '}
-          {done.owner ? (
-            <>
-              Please send them to <b>{done.owner}</b>.
-            </>
-          ) : (
-            'Nobody has room right now. The team lead sees it.'
-          )}
+          <i>{`${done.created ? 'New file' : 'Already known: added to the file'} ${done.ref}.`}</i>{' '}
+          <i>
+            {done.owner ? `Please send them to ${done.owner}.` : 'Nobody has room right now. The team lead sees it.'}
+          </i>
         </p>
-        {done.why && <p className="hint">Why: {done.why}.</p>}
+        {done.why && <p className="hint">{`Why: ${done.why}.`}</p>}
         {done.mine && (
           <button
             className="main"
@@ -88,7 +84,9 @@ export function WalkIn({ me, close }: { me: Me; close: () => void }) {
           Course
           <select value={f.course} onChange={(e) => put({ course: e.target.value })}>
             {me.courses.map((c) => (
-              <option key={c}>{c}</option>
+              <option key={c} value={c}>
+                {c}
+              </option>
             ))}
           </select>
         </label>
@@ -100,7 +98,9 @@ export function WalkIn({ me, close }: { me: Me; close: () => void }) {
           Likes to speak
           <select value={f.language} onChange={(e) => put({ language: e.target.value })}>
             {languages.map((l) => (
-              <option key={l}>{l}</option>
+              <option key={l} value={l}>
+                {l}
+              </option>
             ))}
           </select>
         </label>

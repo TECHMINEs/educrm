@@ -12,7 +12,14 @@ export interface Box {
   list(prefix: string, limit: number, after?: string): Promise<{ id: string; value: string }[]>
   remove(ids: string[]): Promise<void>
 }
-export type Bindings = { box: Box; officeKey: string; officeSign: string; verifyToken: string }
+export type Bindings = {
+  box: Box
+  officeKey: string
+  officeSign: string
+  verifyToken: string
+  college?: string
+  courses?: string[]
+}
 type Letter = { sealed: Sealed }
 const maximum = 64 * 1024
 /** Letters that arrive in the same millisecond keep their order. */
@@ -23,7 +30,9 @@ const stamp = () =>
 export const letterbox = new Hono<{ Bindings: Bindings }>()
 letterbox.use('*', cors({ origin: '*', allowMethods: ['GET', 'POST'] }))
 letterbox.get('/', (c) => c.text('EduCRM letterbox. Nothing can be read here.'))
-letterbox.get('/key', (c) => c.json({ key: c.env.officeKey }))
+letterbox.get('/key', (c) =>
+  c.json({ key: c.env.officeKey, college: c.env.college ?? '', courses: c.env.courses ?? [] }),
+)
 
 /** Meta asks once whether this address is ours. */
 letterbox.get('/in/whatsapp', (c) =>

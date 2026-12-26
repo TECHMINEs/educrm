@@ -48,3 +48,10 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+.student-page > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  margin-bottom: 10px;
+}

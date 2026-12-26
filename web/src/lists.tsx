@@ -168,7 +168,9 @@ export function Students({ me, id }: { me: Me; id: string }) {
         >
           <option value="">Every stage</option>
           {me.stages.map((s) => (
-            <option key={s}>{s}</option>
+            <option key={s} value={s}>
+              {s}
+            </option>
           ))}
         </select>
       </div>

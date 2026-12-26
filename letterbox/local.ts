@@ -29,7 +29,14 @@ serve(
         return new Response(readFileSync(file), {
           headers: { 'content-type': types[extname(file)] ?? 'application/octet-stream' },
         })
-      return letterbox.fetch(request, { box, officeKey: OFFICE_KEY, officeSign: OFFICE_SIGN, verifyToken: 'practice' })
+      return letterbox.fetch(request, {
+        box,
+        officeKey: OFFICE_KEY,
+        officeSign: OFFICE_SIGN,
+        verifyToken: 'practice',
+        college: process.env.COLLEGE ?? 'Aravalli Institute, Gurgaon',
+        courses: ['BBA', 'BCA', 'B.Com', 'B.Tech CSE', 'MBA', 'BA Design'],
+      })
     },
   },
   () => console.log(`Letterbox and the student's page: http://localhost:${PORT}`),

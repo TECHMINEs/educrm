@@ -347,7 +347,9 @@ function Form({
           Course
           <select value={f.course} onChange={(e) => put({ course: e.target.value })}>
             {me.courses.map((c) => (
-              <option key={c}>{c}</option>
+              <option key={c} value={c}>
+                {c}
+              </option>
             ))}
           </select>
         </label>
@@ -355,7 +357,9 @@ function Form({
           I speak
           <select value={f.language} onChange={(e) => put({ language: e.target.value })}>
             {languages.map((l) => (
-              <option key={l}>{l}</option>
+              <option key={l} value={l}>
+                {l}
+              </option>
             ))}
           </select>
         </label>

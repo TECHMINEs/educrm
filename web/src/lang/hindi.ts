@@ -325,6 +325,33 @@ export const words: Record<string, string> = {
   Decide: 'फ़ैसला करें',
   'Write to them': 'उन्हें लिखें',
   'Worth doing now': 'अभी करने लायक़',
+  // the student's own page
+  'I don’t know yet': 'अभी पता नहीं',
+  'Ask us about admission': 'दाख़िले के बारे में पूछें',
+  'A counsellor who speaks your language answers, here or on WhatsApp.':
+    'आपकी भाषा बोलने वाले काउंसलर जवाब देंगे, यहाँ या व्हाट्सऐप पर।',
+  'Your name': 'आपका नाम',
+  'I like to speak': 'मेरी भाषा',
+  'Your question': 'आपका सवाल',
+  'You may answer me by': 'मुझे इनसे जवाब दे सकते हैं',
+  'Chat on this page': 'इसी पन्ने पर चैट',
+  'I am under 18': 'मैं 18 से कम का/की हूँ',
+  'A parent’s phone. We ask them first.': 'अभिभावक का फ़ोन। हम पहले उनसे पूछेंगे।',
+  'Send my question': 'सवाल भेजें',
+  'We use this only to answer you about admission. Your message is locked in this browser and can be opened only in our office. Write STOP any time, or ask us to delete everything.':
+    'हम इसका उपयोग सिर्फ़ दाख़िले के जवाब के लिए करते हैं। आपका संदेश इसी ब्राउज़र में लॉक होता है और सिर्फ़ हमारे ऑफ़िस में खुलता है। कभी भी STOP लिखें, या सब कुछ हटाने को कहें।',
+  'Your question has arrived': 'आपका सवाल पहुँच गया',
+  'Keep this page open to see the answer here. A counsellor also uses the other ways you ticked.':
+    'जवाब यहाँ देखने के लिए यह पन्ना खुला रखें। काउंसलर आपके चुने दूसरे तरीक़ों से भी जवाब देंगे।',
+  'Write more': 'और लिखें',
+  'Your counsellor is waiting': 'आपके काउंसलर इंतज़ार कर रहे हैं',
+  'The picture and sound go straight between you two. Nothing is recorded.':
+    'तस्वीर और आवाज़ सीधे आप दोनों के बीच जाती हैं। कुछ रिकॉर्ड नहीं होता।',
+  'Join the video call': 'वीडियो कॉल में आएँ',
+  'Please allow the camera and the microphone.': 'कृपया कैमरा और माइक्रोफ़ोन की अनुमति दें।',
+  'The call is over. Thank you.': 'कॉल ख़त्म हुई। धन्यवाद।',
+  'Connecting…': 'जुड़ रहा है…',
+  'This could not be sent. Please try again.': 'यह भेजा नहीं जा सका। फिर कोशिश करें।',
   Hindi: 'हिंदी',
   English: 'अंग्रेज़ी',
   Punjabi: 'पंजाबी',
@@ -339,6 +366,11 @@ export const words: Record<string, string> = {
 }
 /** For words with something changing in them. $1 is translated too, where hindi.ts knows it. */
 export const patterns: [RegExp, string][] = [
+  [/^New file (S-\d+)\.$/, 'नई फ़ाइल $1।'],
+  [/^Already known: added to the file (S-\d+)\.$/, 'पहले से हैं: फ़ाइल $1 में जोड़ा।'],
+  [/^Please send them to (.+)\.$/, 'कृपया इन्हें $1 के पास भेजें।'],
+  [/^Why: (.+)\.$/, 'क्यों: $1।'],
+  [/^(.+) is in$/, '$1 दर्ज हैं'],
   [/^(.+) is away, and one student waits on that desk\.$/, '$1 आज नहीं हैं, और उनकी मेज़ पर एक छात्र इंतज़ार में है।'],
   [/^(.+) is away, and (\d+) students wait on that desk\.$/, '$1 आज नहीं हैं, और उनकी मेज़ पर $2 छात्र इंतज़ार में हैं।'],
   [/^One counsellor asks to see a full number\.$/, 'एक काउंसलर को पूरा नंबर देखना है।'],

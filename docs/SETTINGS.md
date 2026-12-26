@@ -26,7 +26,7 @@ The manager sets the college, courses, answers, network and the office's own num
 ## The letterbox
 
 1. `npm run build`, then `npm start -- --letterbox-keys` shows two public keys.
-2. Put them into `letterbox/wrangler.jsonc`, with a word of your own for `WHATSAPP_VERIFY`.
+2. Put them into `letterbox/wrangler.jsonc`, with a word of your own for `WHATSAPP_VERIFY`, your college's name and its courses.
 3. `cd letterbox && npx wrangler deploy` with a free Cloudflare account.
 4. Give the providers these addresses, with your own secrets from the settings:
 

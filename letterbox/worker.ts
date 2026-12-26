@@ -7,6 +7,8 @@ type Env = {
   OFFICE_KEY: string
   OFFICE_SIGN: string
   WHATSAPP_VERIFY: string
+  COLLEGE?: string
+  COURSES?: string
 }
 const threeDays = 3 * 24 * 3600 * 1000
 
@@ -55,6 +57,10 @@ export default {
       officeKey: env.OFFICE_KEY,
       officeSign: env.OFFICE_SIGN,
       verifyToken: env.WHATSAPP_VERIFY,
+      college: env.COLLEGE,
+      courses: env.COURSES?.split(',')
+        .map((c) => c.trim())
+        .filter(Boolean),
     })
   },
 }

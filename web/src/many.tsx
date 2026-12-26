@@ -78,7 +78,9 @@ export function Many({ me, close }: { me: Me; close: () => void }) {
           <select value={f.course} onChange={(e) => put({ course: e.target.value })}>
             <option value="">All courses</option>
             {me.courses.map((c) => (
-              <option key={c}>{c}</option>
+              <option key={c} value={c}>
+                {c}
+              </option>
             ))}
           </select>
         </label>

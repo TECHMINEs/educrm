@@ -1135,7 +1135,8 @@ time {
 }
 .line i,
 .self i,
-.title i {
+.title i,
+.dialog i {
   font-style: normal;
 }
 .line span {

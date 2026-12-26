@@ -6,13 +6,16 @@ import '../../web/src/style.css'
 import './page.css'
 import { fromB64, random, toB64 } from '../../core/crypto.ts'
 import { newPair, publicOf, seal, unseal } from '../../core/seal.ts'
+import { keptLang, setLang, useLang } from '../../web/src/lang/lang.ts'
 import { useCall, type Line, type Note } from '../../web/src/call.ts'
 
 /** What a student sees on the college's website. Everything is locked here, in this browser, before it leaves. */
 const base = location.origin
 let officeKey = ''
+type College = { key: string; college: string; courses: string[] }
+const askCollege = async (): Promise<College> => (await fetch(`${base}/key`)).json()
 async function letter(provider: string, raw: object) {
-  officeKey ||= (await (await fetch(`${base}/key`)).json()).key
+  officeKey ||= (await askCollege()).key
   const res = await fetch(`${base}/web`, {
     method: 'POST',
     body: JSON.stringify(seal(officeKey, { provider, headers: {}, raw: JSON.stringify(raw) })),
@@ -31,29 +34,28 @@ function pair() {
   sessionStorage.setItem('chat', JSON.stringify({ id, secret: toB64(secret) }))
   return { id, secret }
 }
-const courses = ['BBA', 'BCA', 'B.Com', 'B.Tech CSE', 'MBA', 'BA Design'],
-  languages = [
-    'Hindi',
-    'English',
-    'Punjabi',
-    'Bengali',
-    'Tamil',
-    'Telugu',
-    'Kannada',
-    'Malayalam',
-    'Marathi',
-    'Gujarati',
-    'Urdu',
-  ]
+const languages = [
+  'Hindi',
+  'English',
+  'Punjabi',
+  'Bengali',
+  'Tamil',
+  'Telugu',
+  'Kannada',
+  'Malayalam',
+  'Marathi',
+  'Gujarati',
+  'Urdu',
+]
 
-function Enquiry() {
+function Enquiry({ courses }: { courses: string[] }) {
   const chat = useRef(pair()).current,
     address = `${chat.id}.${publicOf(chat.secret)}`
   const [f, set] = useState({
       name: '',
       phone: '',
       email: '',
-      course: 'BBA',
+      course: '',
       city: '',
       language: 'Hindi',
       text: '',
@@ -105,8 +107,11 @@ function Enquiry() {
       <label>
         Course
         <select value={f.course} onChange={(e) => put({ course: e.target.value })}>
+          <option value="">I don’t know yet</option>
           {courses.map((c) => (
-            <option key={c}>{c}</option>
+            <option key={c} value={c}>
+              {c}
+            </option>
           ))}
         </select>
       </label>
@@ -114,7 +119,9 @@ function Enquiry() {
         I like to speak
         <select value={f.language} onChange={(e) => put({ language: e.target.value })}>
           {languages.map((c) => (
-            <option key={c}>{c}</option>
+            <option key={c} value={c}>
+              {c}
+            </option>
           ))}
         </select>
       </label>
@@ -223,7 +230,7 @@ function Chat({ chat, address }: { chat: { id: string; secret: Uint8Array }; add
       </p>
       <div className="thread">
         {all.map((m, i) => (
-          <p key={i} className={m.mine ? 'mine' : ''}>
+          <p key={i} translate="no" className={m.mine ? 'mine' : ''}>
             {m.text}
           </p>
         ))}
@@ -303,12 +310,32 @@ function Video({ room }: { room: string }) {
   )
 }
 const room = /^#video=([\w-]+)$/.exec(location.hash)?.[1]
-createRoot(document.getElementById('root')!).render(
-  <main className="student-page">
-    <p className="mark">
-      <img src="./icon.svg" alt="" width="30" height="30" />
-      Aravalli Institute, Gurgaon
-    </p>
-    {room ? <Video room={room} /> : <Enquiry />}
-  </main>,
-)
+function Page() {
+  const lang = useLang()
+  const [college, setCollege] = useState<College | null>(null)
+  useEffect(() => {
+    void askCollege().then(
+      (c) => {
+        setCollege(c)
+        if (c.college) document.title = c.college
+      },
+      () => {},
+    )
+  }, [])
+  return (
+    <main className="student-page">
+      <header>
+        <p className="mark">
+          <img src="./icon.svg" alt="" width="30" height="30" />
+          <span translate="no">{college?.college}</span>
+        </p>
+        <button className="small" translate="no" onClick={() => setLang(lang === 'hi' ? 'en' : 'hi')}>
+          {lang === 'hi' ? 'English' : 'हिंदी'}
+        </button>
+      </header>
+      {room ? <Video room={room} /> : <Enquiry courses={college?.courses ?? []} />}
+    </main>
+  )
+}
+setLang(keptLang(), false)
+createRoot(document.getElementById('root')!).render(<Page />)

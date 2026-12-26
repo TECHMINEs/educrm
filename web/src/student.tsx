@@ -437,7 +437,9 @@ function Edit({ me, s, close, save }: { me: Me; s: File; close: () => void; save
           <select value={f.course} onChange={(e) => put({ course: e.target.value })}>
             {!me.courses.includes(f.course) && <option value={f.course}>{f.course || 'Not known yet'}</option>}
             {me.courses.map((c) => (
-              <option key={c}>{c}</option>
+              <option key={c} value={c}>
+                {c}
+              </option>
             ))}
           </select>
         </label>
@@ -449,7 +451,9 @@ function Edit({ me, s, close, save }: { me: Me; s: File; close: () => void; save
           Likes to speak
           <select value={f.language} onChange={(e) => put({ language: e.target.value })}>
             {languages.map((l) => (
-              <option key={l}>{l}</option>
+              <option key={l} value={l}>
+                {l}
+              </option>
             ))}
           </select>
         </label>
