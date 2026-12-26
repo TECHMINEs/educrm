@@ -226,7 +226,7 @@ export function Story({ demo, end }: { demo: DemoTools; end: (then?: 'student' |
     {
       title: 'The first screen lets go',
       text: () =>
-        `${short(run.ownerName)}’s screen was still open. Within two seconds the file was gone from it. ${short(run.nextName)} has the whole history, the documents and the call planned for tomorrow at 11.`,
+        `${short(run.ownerName)}’s screen was still open. Within two seconds the file was gone from it. ${short(run.nextName)} has the whole history, and on top the case in short: what is open, what was promised. It is put together in the office, from the file alone.`,
       look: 'left',
       wait: 8500,
       go: async () => {
@@ -234,8 +234,6 @@ export function Story({ demo, end }: { demo: DemoTools; end: (then?: 'student' |
         setWho((x) => ({ ...x, right: `${run.nextName}, counsellor` }))
         await open(right, run.next, `today/${run.id}`)
         await until(() => frame(right).document.querySelector('.timeline li'))
-        await pause(2200)
-        await press(frame(right), '.acts .onlymedium', '', 600)
       },
     },
     {

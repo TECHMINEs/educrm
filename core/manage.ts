@@ -12,6 +12,7 @@ import {
 import { loads, toPerson } from './allocate.ts'
 import { together } from './db.ts'
 import { oldFiles } from './law.ts'
+import { unusual, unusualLately } from './unusual.ts'
 import { topics } from './words.ts'
 import { stages, type Role } from './types.ts'
 
@@ -372,6 +373,7 @@ export function security(o: Office) {
       since,
     )!.n as number,
     log: o.log.quickCheck(now),
+    unusual: unusual(o),
   }
 }
 export function blockDevice(o: Office, v: Visitor, id: number, blocked: boolean) {
@@ -659,6 +661,9 @@ export function advise(o: Office, v: Visitor): Advice[] {
       go: `students/${late.id}`,
     })
   if (v.person.role === 'manager') {
+    const odd = unusualLately(o)[0]
+    if (odd && odd.weight >= 60)
+      out.unshift({ text: `${odd.name}: ${odd.text}`, button: 'Look into it', go: 'security' })
     const b = o.lastBackup()
     if (b && (b.problem || !b.at || b.at < now - 2 * day))
       out.unshift({

@@ -1,4 +1,5 @@
 import type { Office } from './office.ts'
+import { mask } from './hide.ts'
 import { bytes } from './crypto.ts'
 import { channelNames, type Channel } from './types.ts'
 
@@ -29,12 +30,11 @@ export function copyOf(o: Office, id: number): Uint8Array {
     ...line('Stage', s.stage),
     ...line('Came from', `${s.source}, ${when(s.created_at)}`),
     ...title('How we can reach you'),
-    ...o.db
-      .all("SELECT * FROM contacts WHERE student_id = ? AND kind <> 'chat' ORDER BY id", id)
-      .map(
-        (c) =>
-          `${c.kind === 'phone' ? 'Phone' : 'Email'}${c.whose === 'parent' ? ' of a parent' : ''}: ${open(c.value_enc, `contact:${id}`)}${c.wrong_at ? ' (turned out wrong, not used)' : ''}`,
-      ),
+    ...o.db.all("SELECT * FROM contacts WHERE student_id = ? AND kind <> 'chat' ORDER BY id", id).map(
+      (c) =>
+        // Shortened here too. They know their own number, and if this letter ever goes astray, nobody learns it.
+        `${c.kind === 'phone' ? 'Phone' : 'Email'}${c.whose === 'parent' ? ' of a parent' : ''}: ${mask(c.kind, open(c.value_enc, `contact:${id}`))}${c.wrong_at ? ' (turned out wrong, not used)' : ''}`,
+    ),
     ...title('What you allowed'),
     ...o.db
       .all('SELECT * FROM consents WHERE student_id = ? ORDER BY whose DESC, channel', id)

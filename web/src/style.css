@@ -3162,3 +3162,76 @@ button.lit {
 [data-seat] .ringing.plan {
   display: none;
 }
+
+/* the case in short */
+.inshort {
+  margin: 12px 20px 0;
+  padding: 12px 16px 14px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.inshort header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.inshort h2 {
+  font-size: 15px;
+}
+.inshort .ways {
+  display: flex;
+  gap: 6px;
+  color: var(--soft);
+  margin-left: auto;
+}
+.inshort dl {
+  display: grid;
+  gap: 5px;
+  margin-top: 6px;
+  font-size: 14.5px;
+}
+.inshort dl > div {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 12px;
+}
+.inshort dt {
+  color: var(--soft);
+}
+.inshort dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.inshort i {
+  font-style: normal;
+}
+.inshort .open dd {
+  font-weight: 620;
+}
+.inshortlink {
+  justify-self: start;
+  align-self: flex-start;
+  margin: 8px 20px 0;
+}
+.unusual .plainlist > li {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 4px 16px;
+}
+.unusual li ul {
+  display: grid;
+  gap: 5px;
+}
+.unusual time {
+  color: var(--soft);
+  font-size: 13.5px;
+  white-space: nowrap;
+  margin-left: 6px;
+}
+@media (max-width: 760px) {
+  .unusual .plainlist > li {
+    grid-template-columns: 1fr;
+  }
+}

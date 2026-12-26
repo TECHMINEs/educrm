@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Channel } from '../../core/types.ts'
+import type { Short } from '../../core/short.ts'
 import type { Me } from './app.tsx'
 import { get, post, type Stopped } from './door.ts'
 import {
@@ -70,6 +71,8 @@ export type File = Brief & {
   papers: { kind: string; done: boolean; photo: number | null; by: string | null }[]
   family: { id: number; mine: boolean; name: string; with: string }[]
   twins: Brief[]
+  newHere: boolean
+  short: Short | null
 }
 
 export function Student({
@@ -287,6 +290,7 @@ export function Student({
               <button onClick={() => setAsk('join')}>Join the files</button>
             </div>
           )}
+          {s.short && s.short.messages > 3 && <InShort key={id} s={s} short={s.short} />}
           <Timeline
             s={s}
             see={setPhoto}
@@ -1269,6 +1273,100 @@ function NextStep({ s, save }: { s: File; save: (step: string, at: number | null
           </button>
         </div>
       </form>
+    </section>
+  )
+}
+
+/** The case in a few lines. It stands open for whoever has never written to this student, and one press away for everybody else. */
+function InShort({ s, short }: { s: File; short: Short }) {
+  const [open, setOpen] = useState(s.newHere),
+    still = short.asked.filter((a) => a.open),
+    done = short.asked.filter((a) => !a.open)
+  if (!open)
+    return (
+      <button className="link inshortlink" onClick={() => setOpen(true)}>
+        In short
+      </button>
+    )
+  return (
+    <section className="inshort" aria-label="In short">
+      <header>
+        <h2>In short</h2>
+        <small>{`${short.messages} messages and calls since ${dayIn(short.since)}`}</small>
+        <span className="ways">
+          {short.channels.map((c) => (
+            <Icon key={c} name={c} size={16} />
+          ))}
+        </span>
+        <button className="plain square" aria-label="Close" onClick={() => setOpen(false)}>
+          <Icon name="x" size={16} />
+        </button>
+      </header>
+      <dl>
+        {still.length > 0 && (
+          <div className="open">
+            <dt>Still open</dt>
+            <dd>
+              {still.map((a, i) => (
+                <span key={a.name}>
+                  {i > 0 && ', '}
+                  <i>{a.name}</i>
+                </span>
+              ))}
+            </dd>
+          </div>
+        )}
+        {done.length > 0 && (
+          <div>
+            <dt>Answered</dt>
+            <dd>
+              {done.map((a, i) => (
+                <span key={a.name}>
+                  {i > 0 && ', '}
+                  <i>{a.name}</i>
+                </span>
+              ))}
+            </dd>
+          </div>
+        )}
+        {short.note && (
+          <div>
+            <dt>Last note</dt>
+            <dd translate="no">
+              {short.note.text}
+              {short.note.person && <small>{` ${short.note.person}, ${dayOf(short.note.at)}`}</small>}
+            </dd>
+          </div>
+        )}
+        {short.wish && (
+          <div>
+            <dt>Their wish</dt>
+            <dd translate="no">“{short.wish.text}”</dd>
+          </div>
+        )}
+        {short.missing.length > 0 && (
+          <div>
+            <dt>Missing</dt>
+            <dd>
+              {short.missing.map((m, i) => (
+                <span key={m}>
+                  {i > 0 && ', '}
+                  <i>{m}</i>
+                </span>
+              ))}
+            </dd>
+          </div>
+        )}
+        {s.nextStep && (
+          <div>
+            <dt>Next step</dt>
+            <dd translate="no">
+              {s.nextStep}
+              {s.nextAt && <small>{` ${dayOf(s.nextAt)}, ${clockTime(s.nextAt)}`}</small>}
+            </dd>
+          </div>
+        )}
+      </dl>
     </section>
   )
 }

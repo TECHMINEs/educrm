@@ -4,6 +4,8 @@ import { Computer, makeOffice } from './helpers.ts'
 import { prepare } from '../core/db.ts'
 import { Refused, day, hour, minute, sameName, type Visitor } from '../core/office.ts'
 import * as law from '../core/law.ts'
+import * as manage from '../core/manage.ts'
+import { unusual } from '../core/unusual.ts'
 import { practicePassword, seed } from '../core/seed.ts'
 import { wishes } from '../core/wishes.ts'
 import type { Channel, Envelope, Outgoing } from '../core/types.ts'
@@ -374,7 +376,9 @@ test('law: a student’s copy goes to the student alone, and everybody affected 
   o.retry()
   const text = new TextDecoder().decode(out[0]!.file!.data)
   assert.equal(out[0]!.to, '+919810012345')
-  assert.match(text, /Phone: \+919810012345/)
+  // In full nobody needs it, and a letter can go astray.
+  assert.match(text, /Phone: \+91 ••••• ••345/)
+  assert.ok(!text.includes('9810012345'))
   assert.match(text, /Question of Riya Sharma/)
   assert.match(text, /Meta: WhatsApp messages/)
   assert.match(text, /Data Protection Board/)
@@ -437,4 +441,87 @@ test('an office that began with the first version goes on with this one, and los
   assert.equal(o.open(asha, id).contacts.length, 2)
   o.send(asha, id, 'whatsapp', 'Still here')
   assert.notEqual(fills('Aman', '9810012345', 'c2'), id)
+})
+
+test('from inside: a copy can’t be steered to a counsellor, and no field answers more than ten guesses an hour', () => {
+  const { o, asha, manager, out, says, give, clock } = office(),
+    id = says('my plans').studentId
+  give(id, asha)
+  // Asha writes her own address into the file, says it was checked, and asks for "the student's copy".
+  o.newContact(asha, id, { kind: 'email', value: 'asha@private.example', whose: 'student' })
+  o.checkContact(asha, id, o.open(asha, id).contacts.find((c) => c.kind === 'email')!.id, true)
+  clock.at += 2 * day
+  law.askPrivacy(o, asha, id, 'copy')
+  assert.throws(() => law.finishPrivacy(o, manager, law.privacy(o, manager).list[0]!.id), refused('way'))
+  says('hello again')
+  law.finishPrivacy(o, manager, law.privacy(o, manager).list[0]!.id)
+  o.retry()
+  assert.equal(out.at(-1)!.to, '+919810012345')
+  // Adding, replacing and comparing all count. The eleventh number in an hour gets no answer, right or wrong.
+  clock.at += 2 * hour
+  const phone = o.open(asha, id).contacts.find((c) => c.kind === 'phone')!.id
+  for (let i = 0; i < 5; i++) {
+    o.newContact(asha, id, { kind: 'phone', value: `98200${10000 + i}`, whose: 'student' })
+    o.compareContact(asha, id, phone, `98300${10000 + i}`)
+  }
+  assert.throws(
+    () => o.newContact(asha, id, { kind: 'phone', value: '9810012345', whose: 'student' }),
+    refused('limit'),
+  )
+  assert.throws(() => o.compareContact(asha, id, phone, '9810012345'), refused('limit'))
+  assert.throws(() => o.edit(asha, id, { parentPhone: '9810012345' }), refused('limit'))
+})
+
+test('the manager hears what somebody did that they don’t usually do, and nothing about an ordinary day', () => {
+  const { o, asha, bala, manager, clock, says } = office()
+  // Monday, 11 AM in India. Asha has opened four students on each of ten days.
+  clock.at = Date.UTC(2026, 11, 28, 5, 30)
+  const ids = Array.from({ length: 40 }, (_, i) => says('hi', `98100${10000 + i}`).studentId)
+  for (const id of ids) o.assign(id, asha.person.id, 't', clock.at, null)
+  for (let d = 0; d < 10; d++) {
+    for (const id of ids.slice(0, 4)) o.open(asha, id)
+    clock.at += day
+  }
+  assert.deepEqual(unusual(o), [])
+  // Then twenty-five on one day, a private number, and six files at night.
+  for (const id of ids.slice(0, 25)) o.open(asha, id)
+  assert.throws(() => o.send(asha, ids[0]!, 'whatsapp', 'call me on 98222 33445'), refused('private'))
+  clock.at += 10 * hour
+  for (const id of ids.slice(0, 6)) o.open(asha, id)
+  const said = unusual(o)
+  assert.deepEqual(
+    said.map((u) => u.text),
+    [
+      'Tried once to send a private number or address to a student. It was stopped.',
+      'Opened 25 students in a day. 4 is usual.',
+      'Opened 6 students while the office was closed.',
+    ],
+  )
+  assert.ok(said.every((u) => u.name === 'Asha'))
+  assert.match(manage.advise(o, manager)[0]!.text, /^Asha: Tried once/)
+  assert.ok(!said.some((u) => u.person === bala.person.id))
+})
+
+test('the case in short: what is open, what was said, what they wish, and only words from the file', () => {
+  const { o, asha, bala, says, give } = office(),
+    id = says('What is the total fee for BBA?').studentId
+  give(id, asha)
+  assert.deepEqual(o.open(asha, id).short!.asked, [{ name: 'Fees', open: true }])
+  o.send(asha, id, 'whatsapp', 'It is ₹1,85,000 a year.')
+  o.endCall(asha, id, o.call(asha, id).eventId, 'Talked', 'Father is worried about the hostel.', 200)
+  says('Is there a hostel for girls?')
+  says('do not call me before 6 pm')
+  give(id, bala)
+  const s = o.open(bala, id)
+  assert.equal(s.newHere, true)
+  assert.deepEqual(s.short!.asked, [
+    { name: 'Fees', open: false },
+    { name: 'Hostel', open: true },
+  ])
+  assert.deepEqual([s.short!.note!.text, s.short!.note!.person], ['Father is worried about the hostel.', 'Asha'])
+  assert.equal(s.short!.wish!.text, 'do not call me before 6 pm')
+  o.send(bala, id, 'whatsapp', 'Yes, there is.')
+  const after = o.open(bala, id)
+  assert.equal(after.newHere, false)
+  assert.ok(after.short!.asked.every((a) => !a.open))
 })

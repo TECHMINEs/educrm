@@ -415,6 +415,12 @@ export const words: Record<string, string> = {
   'Chat on this page': 'इसी पन्ने पर चैट',
   'I am under 18': 'मैं 18 से कम का/की हूँ',
   'A parent’s phone. We ask them first.': 'अभिभावक का फ़ोन। हम पहले उनसे पूछेंगे।',
+  'In short': 'संक्षेप में',
+  'Still open': 'अभी बाकी',
+  Answered: 'जवाब दिया',
+  'Last note': 'पिछला नोट',
+  'Their wish': 'उनकी इच्छा',
+  Missing: 'नहीं मिला',
   'Choose at least one way for the answer.': 'जवाब के लिए कम से कम एक तरीका चुनें।',
   'I agree, send my question': 'मैं सहमत हूँ, सवाल भेजें',
   'Your message is locked in this browser and can be opened only in our office.':
@@ -504,6 +510,7 @@ export const words: Record<string, string> = {
 }
 /** For words with something changing in them. $1 is translated too, where hindi.ts knows it. */
 export const patterns: [RegExp, string][] = [
+  [/^(\d+) messages and calls since (.+)$/, '$2 से $1 संदेश और कॉल'],
   [/^Given to (.+?): (.+)$/, '$1 को दिया गया: $2'],
   [/^STOP on (.+), and then a new message\.$/, '$1 पर STOP, और फिर नया संदेश।'],
   [/^(.+) promised a message\.$/, '$1 ने एक संदेश का वादा किया।'],

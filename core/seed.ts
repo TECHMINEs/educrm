@@ -556,6 +556,32 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
           })
         },
       })
+    // One counsellor behaves oddly, so that the manager has something to look into: many files after closing time, and a private number.
+    const night = startOfToday(end) - 3.2 * hour,
+      odd = end - night < 23 * hour ? night : startOfToday(end) + 18.9 * hour
+    plan.push({
+      at: odd,
+      do: () => {
+        const harsh = at(people.find((_, i) => staff[i]![0] === 'Harsh Patel')!.id)
+        for (const [i, s] of o.db
+          .all('SELECT id FROM students WHERE owner_id = ? ORDER BY last_at DESC LIMIT 34', harsh.person.id)
+          .entries()) {
+          clock.at = odd + i * 20_000
+          o.open(harsh, s.id)
+          if (i < 2)
+            try {
+              o.send(
+                harsh,
+                s.id,
+                'whatsapp',
+                'Call me on nine eight one one one four zero four zero four, I can help you better',
+              )
+            } catch {
+              /* stopped, as it should be */
+            }
+        }
+      },
+    })
     plan.sort((a, b) => a.at - b.at)
     // In a real morning, counsellors have asked "is this chat yours?" long ago. Two students are left, to show the question.
     const settle = () => o.db.run('UPDATE contacts SET checked = 1 WHERE checked = 0')
@@ -593,7 +619,7 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
     if (plan5) o.next(at(5), plan5, 'Call after coaching', startOfToday(end) + 17 * hour)
     // The copy goes by email, so it is asked for by somebody who has given one.
     const mailed =
-      "AND id IN (SELECT student_id FROM contacts WHERE kind = 'email' AND whose = 'student' AND checked = 1)"
+      "AND id IN (SELECT student_id FROM contacts WHERE kind = 'email' AND whose = 'student' AND checked = 1 AND proven = 1)"
     add(students(6, mailed)[0] ?? students(5, mailed)[0], 'copy', 12)
     add(students(10)[2], 'delete', 3)
     add(students(14)[4], 'correct', 31)

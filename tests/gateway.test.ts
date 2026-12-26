@@ -154,6 +154,7 @@ test('nobody sees a full number: it can be compared ten times an hour, and repla
   assert.throws(() => o.compareContact(asha, id, c, '9810012345'), refused('limit'))
   assert.equal(o.db.get("SELECT count(*) AS n FROM log WHERE action = 'alarm'")!.n, 1)
   // The student says a new number on the phone. It is typed once, never shown, and checked by a call before anything goes there.
+  clock.at += 61 * minute
   o.newContact(asha, id, { kind: 'phone', value: '98100 77777', whose: 'student', instead: c })
   assert.throws(() => o.send(asha, id, 'whatsapp', 'x'), refused('consent'))
   o.call(asha, id)

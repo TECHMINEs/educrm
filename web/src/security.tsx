@@ -25,6 +25,7 @@ type Data = {
   alarms: number
   opened: number
   kept: number
+  unusual: { person: number; name: string; text: string; at: number; weight: number }[]
   log: { ok: boolean; entries: number; brokenAt?: number; seal: string; full: number }
 }
 type Entry = {
@@ -44,6 +45,7 @@ export function Security() {
   const [adding, setAdding] = useState(false),
     [name, setName] = useState(''),
     [code, setCode] = useState('')
+  const [who, setWho] = useState<{ id: number; name: string } | null>(null)
   const [photo, setPhoto] = useState(''),
     [found, setFound] = useState<{
       person: string
@@ -80,6 +82,42 @@ export function Security() {
           Try to break in
         </button>
       </header>
+      {d.unusual.length > 0 && (
+        <section className="unusual">
+          <h2>Worth a look</h2>
+          <p className="hint">
+            What somebody did in the last day and doesn’t usually do. It accuses nobody. Often there is a good reason,
+            so ask first.
+          </p>
+          <ul className="plainlist">
+            {[...new Set(d.unusual.map((u) => u.person))].map((id) => {
+              const his = d.unusual.filter((u) => u.person === id),
+                name = his[0]!.name
+              return (
+                <li key={id}>
+                  <b>{name}</b>
+                  <ul>
+                    {his.map((u) => (
+                      <li key={u.text}>
+                        {u.text} <time>{`${dayOf(u.at)}, ${clockTime(u.at)}`}</time>
+                      </li>
+                    ))}
+                  </ul>
+                  <button
+                    className="small"
+                    onClick={() => {
+                      setWho({ id, name })
+                      document.getElementById('log')?.scrollIntoView({ block: 'start' })
+                    }}
+                  >
+                    See it in the log
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
       <dl className="figures">
         <div className={d.alarms ? 'bad' : ''}>
           <dt>Alarms</dt>
@@ -213,7 +251,7 @@ export function Security() {
           )}
         </section>
       </div>
-      <Log />
+      <Log who={who} everybody={() => setWho(null)} />
       {adding && (
         <Dialog title="Add an office computer" close={() => setAdding(false)}>
           {code ? (
@@ -240,20 +278,21 @@ export function Security() {
     </div>
   )
 }
-function Log() {
+function Log({ who, everybody }: { who: { id: number; name: string } | null; everybody: () => void }) {
   const [action, setAction] = useState(''),
     [student, setStudent] = useState(''),
     [before, setBefore] = useState(0)
   const q = new URLSearchParams(
     Object.entries({
       action,
+      person: who ? String(who.id) : '',
       student: /^S-\d+$/i.test(student) ? student : '',
       before: before ? String(before) : '',
     }).filter(([, v]) => v),
   )
   const { data } = useOffice<{ entries: Entry[] }>(`/api/log${q.size ? `?${q}` : ''}`)
   return (
-    <section>
+    <section id="log">
       <h2>The log</h2>
       <div className="filters">
         <select
@@ -280,6 +319,12 @@ function Log() {
           placeholder="Student, like S-1024"
           aria-label="Student"
         />
+        {who && (
+          <button className="small" onClick={everybody}>
+            {`Only ${who.name}`}
+            <Icon name="x" size={16} />
+          </button>
+        )}
       </div>
       {!data ? (
         <Loading />

@@ -4,6 +4,7 @@ import { Log, type Who } from './log.ts'
 import { acrossMessages, cleanEmail, cleanPhone, findContacts, hideContacts, mask } from './hide.ts'
 import { choose, loads, toPerson } from './allocate.ts'
 import { copyOf } from './copy.ts'
+import { shorten } from './short.ts'
 import { Reader } from './reader.ts'
 import { closedText, standsAlone, topics } from './words.ts'
 import { fillSms, gaps, readSms, type SmsText } from './sms.ts'
@@ -956,6 +957,7 @@ export class Office {
       this.now() - 45_000,
       v.person.id,
     )
+    if (e) this.sawName(v, e.id, 'Caller')
     return e
       ? {
           id: e.id as number,
@@ -1744,6 +1746,17 @@ export class Office {
       events,
       found,
       ways: this.ways(s, contacts, consents),
+      short: shorten(
+        { created_at: s.created_at, stage: s.stage },
+        events,
+        this.db.all('SELECT kind FROM papers WHERE student_id = ?', id).map((p) => p.kind),
+      ),
+      // Whoever has never written to this student is new to the case.
+      newHere: !this.db.get(
+        "SELECT 1 FROM events WHERE student_id = ? AND person_id = ? AND direction = 'out'",
+        id,
+        v.person.id,
+      ),
       suggestions: this.suggest(s, events),
       answers: this.approved(s, events.filter((e) => e.direction === 'in').at(-1)?.text),
       smsTexts: this.smsFor(s),
@@ -2020,13 +2033,14 @@ export class Office {
     )
   }
   /** Is there a checked contact for this channel? */
-  canReach(id: number, channel: Channel, whose = 'student') {
+  canReach(id: number, channel: Channel, whose = 'student', wroteFromThere = false) {
     return Boolean(
       this.db.get(
-        'SELECT 1 FROM contacts WHERE student_id = ? AND kind = ? AND whose = ? AND checked = 1 AND wrong_at IS NULL',
+        'SELECT 1 FROM contacts WHERE student_id = ? AND kind = ? AND whose = ? AND checked = 1 AND wrong_at IS NULL AND proven >= ?',
         id,
         contactFor[channel],
         whose,
+        wroteFromThere ? 1 : 0,
       ),
     )
   }
@@ -2124,7 +2138,8 @@ export class Office {
       if (said && !this.stands(said as { allowed: number; at: number }))
         return `Said no to ${channelNames[r.channel as Channel]}`
     } else if (r.kind === 'notice' || r.kind === 'copy') {
-      if (!this.canReach(s.id, r.channel, r.whose)) return 'There is no checked contact for it any more'
+      if (!this.canReach(s.id, r.channel, r.whose, r.kind === 'copy'))
+        return 'There is no checked contact for it any more'
     } else {
       const ways = r.whose === 'parent' ? this.parentWays(s) : this.waysNow(s),
         way = ways.find((w) => w.channel === r.channel)
@@ -2658,8 +2673,11 @@ export class Office {
     if (b.parentPhone) {
       const p = cleanPhone(b.parentPhone)
       if (!p) throw new Refused(400, 'phone', 'This phone number is not complete.')
-      if (!this.addContact(id, 'phone', p, 'parent', this.now()))
+      this.countGuess(v, id)
+      if (!this.addContact(id, 'phone', p, 'parent', this.now())) {
+        this.log.write(this.now(), who(v), 'typed a known contact', 'phone', id)
         throw new Refused(409, 'phone', 'This number is in this file already.')
+      }
       changed.push('a parent’s number')
     }
     if (!changed.length) return
@@ -2684,6 +2702,19 @@ export class Office {
     )
     this.log.write(this.now(), who(v), 'set next step', '', id)
   }
+  /** A name that comes up by itself is a view too. Once for each is enough. */
+  private sawName(v: Visitor, id: number, why: 'Caller' | 'Reminder') {
+    if (
+      !this.db.get(
+        "SELECT 1 FROM log WHERE person_id = ? AND student_id = ? AND action = 'saw name' AND detail = ? AND at > ?",
+        v.person.id,
+        id,
+        why,
+        this.now() - 20 * minute,
+      )
+    )
+      this.log.write(this.now(), who(v), 'saw name', why, id)
+  }
   /** What this person planned for just now. After twenty minutes it is only in the list. */
   dueNow(v: Visitor) {
     const now = this.now(),
@@ -2694,6 +2725,7 @@ export class Office {
         now,
       ),
       s = all[0]
+    if (s) this.sawName(v, s.id, 'Reminder')
     return s
       ? {
           id: s.id as number,
@@ -2930,6 +2962,20 @@ export class Office {
    * Nobody sees a full number, whatever their role. What people used to need it for works without:
    * calls go through the office number, and whoever hears a number on the phone types it here and learns whether it is the one we have.
    */
+  private countGuess(v: Visitor, id: number) {
+    // Three digits are on the screen. Ten tries an hour find nobody the other seven.
+    const now = this.now()
+    if (
+      this.db.get(
+        "SELECT count(*) AS n FROM log WHERE person_id = ? AND action IN ('compared contact','added contact','replaced contact','typed a known contact') AND at > ?",
+        v.person.id,
+        now - hour,
+      )!.n < 10
+    )
+      return
+    this.log.write(now, who(v), 'alarm', 'Compared more than ten numbers in an hour', id)
+    throw new Refused(429, 'limit', 'You have typed ten numbers in the last hour. Please try again later.')
+  }
   compareContact(v: Visitor, id: number, contactId: number, value: string) {
     this.student(v, id)
     const now = this.now(),
@@ -2942,17 +2988,7 @@ export class Office {
         'contact',
         `This ${c.kind === 'phone' ? 'phone number' : 'email address'} is not complete.`,
       )
-    // Three digits are on the screen. Ten tries an hour find nobody the other seven.
-    if (
-      this.db.get(
-        "SELECT count(*) AS n FROM log WHERE person_id = ? AND action = 'compared contact' AND at > ?",
-        v.person.id,
-        now - hour,
-      )!.n >= 10
-    ) {
-      this.log.write(now, who(v), 'alarm', 'Compared more than ten numbers in an hour', id)
-      throw new Refused(429, 'limit', 'You have compared ten numbers in the last hour. Please try again later.')
-    }
+    this.countGuess(v, id)
     const same = this.keys.fingerprint(c.kind, typed) === c.print
     this.log.write(now, who(v), 'compared contact', same ? 'The same' : 'A different one', id)
     return { same }
@@ -2972,6 +3008,7 @@ export class Office {
         `This ${b.kind === 'phone' ? 'phone number' : 'email address'} is not complete.`,
       )
     if (this.settings.ownNumbers.includes(value)) throw new Refused(400, 'contact', 'This is the office’s own.')
+    this.countGuess(v, id)
     const old =
       b.instead &&
       this.db.get(
@@ -2982,9 +3019,19 @@ export class Office {
         b.whose,
       )
     if (b.instead && !old) throw new Refused(404, 'contact', 'This contact was not found.')
+    if (
+      this.db.get(
+        'SELECT 1 FROM contacts WHERE student_id = ? AND print = ? AND wrong_at IS NULL',
+        id,
+        this.keys.fingerprint(b.kind, value),
+      )
+    ) {
+      // To know that a number is right is worth as much as to see it, so this counts as a guess too.
+      this.log.write(this.now(), who(v), 'typed a known contact', b.kind, id)
+      throw new Refused(409, 'contact', 'This is in the file already.')
+    }
     together(this.db, () => {
-      if (!this.addContact(id, b.kind, value, b.whose, this.now(), b.whose === 'parent'))
-        throw new Refused(409, 'contact', 'This is in the file already.')
+      this.addContact(id, b.kind, value, b.whose, this.now(), b.whose === 'parent')
       if (old) this.db.run('DELETE FROM contacts WHERE id = ?', old.id)
       this.keepRefusals(id)
       const what = `${b.whose === 'parent' ? 'a parent’s ' : ''}${b.kind === 'phone' ? 'phone number' : 'email address'}`

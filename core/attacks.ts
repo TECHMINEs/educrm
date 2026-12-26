@@ -293,6 +293,7 @@ export async function runAttack(
                 },
               )
               tries.push(last)
+              if (last.status === 200) shots.at(-1)!.answer = JSON.parse(last.answer).same ? 'Yes, it is' : 'No'
             }
             shots.splice(5, shots.length - 6)
             held =

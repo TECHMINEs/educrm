@@ -62,16 +62,17 @@ export function finishPrivacy(o: Office, v: Visitor, id: number) {
 }
 /** The copy goes to the student and to nobody else. There is still no export: whoever presses the button never sees it. */
 function sendCopy(o: Office, v: Visitor, id: number) {
-  const channel: Channel | null = o.canReach(id, 'email')
+  // Only to where they have written from themselves. An address that somebody in the office typed proves nothing.
+  const channel: Channel | null = o.canReach(id, 'email', 'student', true)
     ? 'email'
-    : o.canReach(id, 'whatsapp') && !o.isLate(id, 'student')
+    : o.canReach(id, 'whatsapp', 'student', true) && !o.isLate(id, 'student')
       ? 'whatsapp'
       : null
   if (!channel)
     throw new Refused(
       409,
       'way',
-      'There is no checked email address, and WhatsApp takes a file only within a day of their last message. Ask them for an email address first.',
+      'A copy goes only to an email address that they have written from, or by WhatsApp within a day of their last message. Ask them to write to you first.',
     )
   o.tell(v, id, 'copy', channel, 'student', `Here is everything ${o.settings.college} keeps about you.`, { copy: 1 })
 }
