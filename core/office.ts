@@ -231,6 +231,9 @@ export class Office {
       this.db.run('UPDATE sessions SET seen_at = ? WHERE print = ?', now, print)
     return { ...nobody, person: this.person(session.person_id)!, sessionPrint: print }
   }
+  /** Large uploads are read only from computers that are registered. Whether the request is really theirs is checked afterwards. */
+  knowsDevice = (id: string | null) =>
+    Boolean(id && this.db.get('SELECT 1 FROM devices WHERE id = ? AND blocked_at IS NULL', Number(id)))
   /** For the server, which turns strangers away before reading what they send. */
   stranger(address: string) {
     const e = this.refuse(address, 'network', 'EduCRM opens only on the office network.', 'Not on the office network')

@@ -54,6 +54,7 @@ CREATE TABLE IF NOT EXISTS events (
   extra TEXT NOT NULL DEFAULT '{}', status TEXT NOT NULL DEFAULT '', provider_id TEXT, UNIQUE (channel, provider_id));
 CREATE INDEX IF NOT EXISTS events_student ON events (student_id, at);
 CREATE INDEX IF NOT EXISTS events_news ON events (student_id, id);
+CREATE INDEX IF NOT EXISTS events_person ON events (person_id, at);
 CREATE INDEX IF NOT EXISTS events_at ON events (at);
 CREATE TABLE IF NOT EXISTS found_contacts (id INTEGER PRIMARY KEY, event_id INTEGER NOT NULL, student_id INTEGER NOT NULL, kind TEXT NOT NULL, value_enc TEXT NOT NULL, saved_at INTEGER);
 CREATE TABLE IF NOT EXISTS files (id INTEGER PRIMARY KEY, student_id INTEGER NOT NULL REFERENCES students(id), event_id INTEGER, type TEXT NOT NULL, size INTEGER NOT NULL, data_enc TEXT NOT NULL, at INTEGER NOT NULL);

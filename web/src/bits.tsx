@@ -350,3 +350,14 @@ export const Loading = ({ problem }: { problem?: string }) =>
       <i />
     </div>
   )
+
+/** Somebody in a call doesn't touch the mouse. The screen stays open for them, here and on the server. */
+export function useBusy() {
+  useEffect(() => {
+    const t = setInterval(() => {
+      dispatchEvent(new Event('educrm-busy'))
+      void get('/api/me').catch(() => {})
+    }, 60_000)
+    return () => clearInterval(t)
+  }, [])
+}

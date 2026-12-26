@@ -16,6 +16,7 @@ import {
   topicName,
   useOffice,
   type Brief,
+  useBusy,
 } from './bits.tsx'
 import { languages } from './walkin.tsx'
 import { did } from './try.tsx'
@@ -87,6 +88,13 @@ export function Student({
     [side, setSide] = useState(false),
     [photo, setPhoto] = useState(0),
     [draft, setDraft] = useState<{ text: string; n: number } | null>(null)
+  // A call that was left open, by looking at another student or by a reload, comes back where it was.
+  const left = s?.events.find(
+    (e) => e.extra.open && e.direction === 'out' && e.person === me.person.name && Date.now() - e.at < 3 * 36e5,
+  )
+  useEffect(() => {
+    if (left && !talk) setTalk({ event: left.id, video: left.kind === 'video', from: left.at })
+  }, [left?.id])
   if (!s)
     return (
       <section className="student">
@@ -922,6 +930,7 @@ function Composer({
 }
 
 function Talking({ s, from, done }: { s: File; from: number; done: (outcome: string, note: string) => void }) {
+  useBusy()
   const [note, setNote] = useState(''),
     [, tick] = useState(0)
   useEffect(() => {

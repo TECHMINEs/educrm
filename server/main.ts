@@ -180,7 +180,10 @@ async function answer(request: Request, bindings: any): Promise<Response> {
     const body =
       request.method === 'GET' || request.method === 'HEAD'
         ? undefined
-        : await readUpTo(request, url.pathname === '/api/files' ? 7_000_000 : 100_000)
+        : await readUpTo(
+            request,
+            url.pathname === '/api/files' && office.knowsDevice(request.headers.get('x-device')) ? 7_000_000 : 100_000,
+          )
     if (body === null) return new Response('Too long', { status: 413, headers })
     const session = request.headers
       .get('cookie')

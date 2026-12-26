@@ -652,6 +652,7 @@ function Shell({ me, signOut }: { me: Me; signOut: () => void }) {
     const line = (e: any) => setAway(!e.detail)
     addEventListener('educrm-online', line)
     void beat()
+    addEventListener('educrm-busy', stir)
     addEventListener('pointerdown', stir)
     addEventListener('keydown', stir)
     return () => {
@@ -661,6 +662,7 @@ function Shell({ me, signOut }: { me: Me; signOut: () => void }) {
       removeEventListener('keydown', quick)
       removeEventListener('keyup', shot)
       removeEventListener('beforeprint', print)
+      removeEventListener('educrm-busy', stir)
       removeEventListener('pointerdown', stir)
       removeEventListener('keydown', stir)
     }
