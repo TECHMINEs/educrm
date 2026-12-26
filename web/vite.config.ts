@@ -23,6 +23,6 @@ export default defineConfig(({ mode }) => {
       chunkSizeWarningLimit: 1200,
       rollupOptions: { input: `${import.meta.dirname}/index.html` },
     },
-    server: { port: 4610, proxy: { '/api': 'http://127.0.0.1:4600' } },
+    server: { port: 4610, proxy: { '/api': { target: 'http://127.0.0.1:4600', changeOrigin: false } } },
   }
 })
