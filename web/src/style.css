@@ -2057,6 +2057,14 @@ tbody tr[onclick],
   min-width: 640px;
 }
 
+@media (max-width: 760px) {
+  .figures {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px 18px;
+  }
+}
+
 /* documents */
 .papers ul {
   width: 100%;
