@@ -16,13 +16,50 @@ const lists: string[][] = [
   'nine nau nou no noy ombathu tommidi ombattu नौ नो नऊ'.split(' '),
 ]
 const words: Record<string, string> = { oh: '0', o: '0' }
-lists.forEach((list, digit) => { for (const w of list) words[w] = String(digit) })
-const teens: Record<string, string> = { ten: '10', eleven: '11', twelve: '12', thirteen: '13', fourteen: '14', fifteen: '15', sixteen: '16', seventeen: '17', eighteen: '18', nineteen: '19', das: '10', dus: '10' }
-const tens: Record<string, string> = { twenty: '2', thirty: '3', forty: '4', fourty: '4', fifty: '5', sixty: '6', seventy: '7', eighty: '8', ninety: '9' }
+lists.forEach((list, digit) => {
+  for (const w of list) words[w] = String(digit)
+})
+const teens: Record<string, string> = {
+  ten: '10',
+  eleven: '11',
+  twelve: '12',
+  thirteen: '13',
+  fourteen: '14',
+  fifteen: '15',
+  sixteen: '16',
+  seventeen: '17',
+  eighteen: '18',
+  nineteen: '19',
+  das: '10',
+  dus: '10',
+}
+const tens: Record<string, string> = {
+  twenty: '2',
+  thirty: '3',
+  forty: '4',
+  fourty: '4',
+  fifty: '5',
+  sixty: '6',
+  seventy: '7',
+  eighty: '8',
+  ninety: '9',
+}
 /** These also mean something else, so they count only between other digits. */
 const doubtful = new Set('do no che sat char tin ath aat oh o don edu elu entu saha noy das tu wan ten'.split(' '))
-const repeats: Record<string, number> = { double: 2, dabal: 2, 'डबल': 2, triple: 3, tripal: 3, 'ट्रिपल': 3 }
-const looksLikeDigit: Record<string, string> = { o: '0', O: '0', l: '1', I: '1', i: '1', '|': '1', S: '5', s: '5', B: '8', Z: '2', z: '2' }
+const repeats: Record<string, number> = { double: 2, dabal: 2, डबल: 2, triple: 3, tripal: 3, ट्रिपल: 3 }
+const looksLikeDigit: Record<string, string> = {
+  o: '0',
+  O: '0',
+  l: '1',
+  I: '1',
+  i: '1',
+  '|': '1',
+  S: '5',
+  s: '5',
+  B: '8',
+  Z: '2',
+  z: '2',
+}
 /** Small words that may stand between two halves of a number. */
 const joiners = new Set('and aur or phir then n plus dash hyphen space और फिर तब'.split(' '))
 const english = 'zero one two three four five six seven eight nine'.split(' ')
@@ -30,7 +67,10 @@ const english = 'zero one two three four five six seven eight nine'.split(' ')
 type Piece = { from: number; to: number; digits: string; doubtful?: boolean; joiner?: boolean }
 export type Found = { kind: 'phone' | 'email' | 'handle' | 'idnumber'; value: string; from: number; to: number }
 
-const digitBlocks = [0x0660, 0x06f0, 0x07c0, 0x0966, 0x09e6, 0x0a66, 0x0ae6, 0x0b66, 0x0be6, 0x0c66, 0x0ce6, 0x0d66, 0x0de6, 0x0e50, 0x0ed0, 0x0f20, 0x1040]
+const digitBlocks = [
+  0x0660, 0x06f0, 0x07c0, 0x0966, 0x09e6, 0x0a66, 0x0ae6, 0x0b66, 0x0be6, 0x0c66, 0x0ce6, 0x0d66, 0x0de6, 0x0e50,
+  0x0ed0, 0x0f20, 0x1040,
+]
 function digitOf(c: string): string | null {
   if (c >= '0' && c <= '9') return c
   const code = c.codePointAt(0)!
@@ -40,10 +80,16 @@ function digitOf(c: string): string | null {
 }
 /** One plain form for all the ways to write a character: ９, ⑨, 9️⃣ and ९ are nines, and invisible characters are gone. Each place knows where it came from. */
 function plain(text: string): { text: string; at: number[] } {
-  let out = '', i = 0
+  let out = '',
+    i = 0
   const at: number[] = []
   for (const c of text) {
-    if (!/[\u00ad\u034f\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufe00-\ufe0f\ufeff\u20e3]/u.test(c)) for (const d of c.normalize('NFKC')) { const x = digitOf(d) ?? d; out += x; for (let k = 0; k < x.length; k++) at.push(i) }
+    if (!/[\u00ad\u034f\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufe00-\ufe0f\ufeff\u20e3]/u.test(c))
+      for (const d of c.normalize('NFKC')) {
+        const x = digitOf(d) ?? d
+        out += x
+        for (let k = 0; k < x.length; k++) at.push(i)
+      }
     i += c.length
   }
   at.push(i)
@@ -51,33 +97,80 @@ function plain(text: string): { text: string; at: number[] } {
 }
 /** "nineeightone": number words written without a space. */
 function glued(word: string): string | null {
-  let digits = '', rest = word
-  while (rest) { const k = english.findIndex((w) => rest.startsWith(w)); if (k < 0) return null; digits += k; rest = rest.slice(english[k]!.length) }
+  let digits = '',
+    rest = word
+  while (rest) {
+    const k = english.findIndex((w) => rest.startsWith(w))
+    if (k < 0) return null
+    digits += k
+    rest = rest.slice(english[k]!.length)
+  }
   return digits.length >= 3 ? digits : null
 }
 function pieces(text: string): Piece[] {
   const out: Piece[] = []
-  let repeat: { times: number; from: number } | null = null, ten: { digit: string; from: number; to: number } | null = null
-  const flushTen = () => { if (ten) out.push({ from: ten.from, to: ten.to, digits: `${ten.digit}0` }); ten = null }
+  let repeat: { times: number; from: number } | null = null,
+    ten: { digit: string; from: number; to: number } | null = null
+  const flushTen = () => {
+    if (ten) out.push({ from: ten.from, to: ten.to, digits: `${ten.digit}0` })
+    ten = null
+  }
   for (const m of text.matchAll(/[\p{L}\p{M}\p{N}|]+/gu)) {
-    const word = m[0], from = m.index, to = from + word.length, lower = word.toLowerCase()
-    if (repeats[lower]) { flushTen(); repeat = { times: repeats[lower]!, from }; continue }
-    if (tens[lower]) { flushTen(); ten = { digit: tens[lower]!, from, to }; continue }
-    let digits: string | null = null, unsure = false
+    const word = m[0],
+      from = m.index,
+      to = from + word.length,
+      lower = word.toLowerCase()
+    if (repeats[lower]) {
+      flushTen()
+      repeat = { times: repeats[lower]!, from }
+      continue
+    }
+    if (tens[lower]) {
+      flushTen()
+      ten = { digit: tens[lower]!, from, to }
+      continue
+    }
+    let digits: string | null = null,
+      unsure = false
     if (/^\d+$/.test(word)) digits = word
-    else if (words[lower] !== undefined) { digits = words[lower]!; unsure = doubtful.has(lower) }
-    else if (teens[lower]) { digits = teens[lower]!; unsure = doubtful.has(lower) }
-    else if (word.length >= 9 && glued(lower)) digits = glued(lower)
+    else if (words[lower] !== undefined) {
+      digits = words[lower]!
+      unsure = doubtful.has(lower)
+    } else if (teens[lower]) {
+      digits = teens[lower]!
+      unsure = doubtful.has(lower)
+    } else if (word.length >= 9 && glued(lower)) digits = glued(lower)
     else {
       const count = word.replace(/\D/g, '').length
-      if (count > 0 && count * 2 >= word.length && [...word].every((c) => /\d/.test(c) || looksLikeDigit[c])) { digits = [...word].map((c) => (/\d/.test(c) ? c : looksLikeDigit[c])).join(''); unsure = word.length < 3 }
-      else if (count > 0) { const inner = /\d{10,13}/.exec(word); if (inner) { flushTen(); out.push({ from: from + inner.index, to: from + inner.index + inner[0].length, digits: inner[0] }); repeat = null; continue } }
-      else if (word.length === 1 && 'OlI|'.includes(word)) { digits = looksLikeDigit[word]!; unsure = true }
+      if (count > 0 && count * 2 >= word.length && [...word].every((c) => /\d/.test(c) || looksLikeDigit[c])) {
+        digits = [...word].map((c) => (/\d/.test(c) ? c : looksLikeDigit[c])).join('')
+        unsure = word.length < 3
+      } else if (count > 0) {
+        const inner = /\d{10,13}/.exec(word)
+        if (inner) {
+          flushTen()
+          out.push({ from: from + inner.index, to: from + inner.index + inner[0].length, digits: inner[0] })
+          repeat = null
+          continue
+        }
+      } else if (word.length === 1 && 'OlI|'.includes(word)) {
+        digits = looksLikeDigit[word]!
+        unsure = true
+      }
     }
     // "ninety eight" is 98, "ninety" alone is 90.
-    if (ten && digits?.length === 1) { out.push({ from: ten.from, to, digits: ten.digit + digits }); ten = null; continue }
+    if (ten && digits?.length === 1) {
+      out.push({ from: ten.from, to, digits: ten.digit + digits })
+      ten = null
+      continue
+    }
     flushTen()
-    if (digits !== null) out.push(repeat && digits.length === 1 ? { from: repeat.from, to, digits: digits.repeat(repeat.times) } : { from, to, digits, doubtful: unsure })
+    if (digits !== null)
+      out.push(
+        repeat && digits.length === 1
+          ? { from: repeat.from, to, digits: digits.repeat(repeat.times) }
+          : { from, to, digits, doubtful: unsure },
+      )
     else out.push({ from, to, digits: '', joiner: joiners.has(lower) })
     repeat = null
   }
@@ -87,20 +180,37 @@ function pieces(text: string): Piece[] {
 
 const between = /^[^\p{L}\p{N}₹$%?!]*$/u
 const phoneShape = /^(?:0|91|0?091)?([6-9]\d{9})$/
-const aboutPhone = /\b(?:call|phone|ph|mob(?:ile)?|whats\s?app|contact|dial|reach|ring|msg|message|text|sms|baat|number|num|no|nambar|nmbr)\b|फ़ोन|फोन|नंबर|नम्बर|कॉल|मोबाइल/iu
-const aboutFigures = /\b(?:rank|roll|marks?|score[ds]?|percent(?:age|ile)?|[sc]?gpa|fees?|lakhs?|applications?|app|registration|reg|transaction|txn|utr|ref(?:erence)?|order|receipt|cuet|jee|neet|cat|board|form|challan)\b|%|₹|\brs\.?|अंक|फीस|रैंक|रोल/iu
+const aboutPhone =
+  /\b(?:call|phone|ph|mob(?:ile)?|whats\s?app|contact|dial|reach|ring|msg|message|text|sms|baat|number|num|no|nambar|nmbr)\b|फ़ोन|फोन|नंबर|नम्बर|कॉल|मोबाइल/iu
+const aboutFigures =
+  /\b(?:rank|roll|marks?|score[ds]?|percent(?:age|ile)?|[sc]?gpa|fees?|lakhs?|applications?|app|registration|reg|transaction|txn|utr|ref(?:erence)?|order|receipt|cuet|jee|neet|cat|board|form|challan)\b|%|₹|\brs\.?|अंक|फीस|रैंक|रोल/iu
 
 /** `strict` is for what the office sends: there, "application number 98…" is no excuse. */
 function numbers(text: string, strict = false): Found[] {
   const found: Found[] = []
   let run: Piece[] = []
   const figures = (from: number, to: number) => {
-    const raw = text.slice(from, to).trim(), groups = raw.split(/[^\d.,]+/).filter(Boolean), before = text.slice(Math.max(0, from - 45), from)
+    const raw = text.slice(from, to).trim(),
+      groups = raw.split(/[^\d.,]+/).filter(Boolean),
+      before = text.slice(Math.max(0, from - 45), from)
     // 85,000 / 96,000 are amounts. 8.5 9.1 7.8 are grades.
-    if (groups.length > 1 && groups.every((g) => /^\d{1,3}(?:,\d{2,3})*,\d{3}$/.test(g) && Number(g.replaceAll(',', '')) % 50 === 0)) return true
+    if (
+      groups.length > 1 &&
+      groups.every((g) => /^\d{1,3}(?:,\d{2,3})*,\d{3}$/.test(g) && Number(g.replaceAll(',', '')) % 50 === 0)
+    )
+      return true
     if (groups.length > 2 && groups.every((g) => /^\d{1,2}\.\d{1,2}$/.test(g.replace(/,$/, '')))) return true
     if (/(?:₹|\brs\.?|\binr)\s*$/iu.test(before)) return true
-    if (strict || aboutPhone.test(before.replace(/\b(?:application|app|roll|registration|reg|form|receipt|order|ref|transaction|txn|rank)\.?\s*(?:number|num|no|nambar)\b/giu, (m) => m.split(/\s/)[0]!))) return false
+    if (
+      strict ||
+      aboutPhone.test(
+        before.replace(
+          /\b(?:application|app|roll|registration|reg|form|receipt|order|ref|transaction|txn|rank)\.?\s*(?:number|num|no|nambar)\b/giu,
+          (m) => m.split(/\s/)[0]!,
+        ),
+      )
+    )
+      return false
     return aboutFigures.test(before)
   }
   const finish = () => {
@@ -113,48 +223,118 @@ function numbers(text: string, strict = false): Found[] {
       let digits = ''
       for (let j = i; j < all.length && digits.length < 14; j++) {
         digits += all[j]!.digits
-        const next = all.slice(j + 1).find((p) => p.digits), used = all.slice(i, j + 1).filter((p) => p.digits)
-        const phone = phoneShape.exec(digits), longer = next && /^(?:0|91|0?091)[6-9]\d{9}$/.test(digits + next.digits)
-        const from = all[i]!.from, to = all[j]!.to
-        const abroad = /\+\s?\(?$/.test(text.slice(0, from)) && /^[1-9]\d{8,13}$/.test(digits) && !(next && (digits + next.digits).length <= 13), landline = /^0[1-5]\d{9}$/.test(digits) && !(next && digits.length < 11)
-        if ((phone || abroad || landline) && !longer) { if (!figures(from, to)) found.push({ kind: 'phone', value: phone ? `+91${phone[1]}` : landline ? `+91${digits.slice(1)}` : `+${digits}`, from, to }); i = j; break }
-        if (used.length === 3 && used.every((p) => p.digits.length === 4) && /^[2-9]\d{11}$/.test(digits)) { found.push({ kind: 'idnumber', value: digits, from, to }); i = j; break }
+        const next = all.slice(j + 1).find((p) => p.digits),
+          used = all.slice(i, j + 1).filter((p) => p.digits)
+        const phone = phoneShape.exec(digits),
+          longer = next && /^(?:0|91|0?091)[6-9]\d{9}$/.test(digits + next.digits)
+        const from = all[i]!.from,
+          to = all[j]!.to
+        const abroad =
+            /\+\s?\(?$/.test(text.slice(0, from)) &&
+            /^[1-9]\d{8,13}$/.test(digits) &&
+            !(next && (digits + next.digits).length <= 13),
+          landline = /^0[1-5]\d{9}$/.test(digits) && !(next && digits.length < 11)
+        if ((phone || abroad || landline) && !longer) {
+          if (!figures(from, to))
+            found.push({
+              kind: 'phone',
+              value: phone ? `+91${phone[1]}` : landline ? `+91${digits.slice(1)}` : `+${digits}`,
+              from,
+              to,
+            })
+          i = j
+          break
+        }
+        if (used.length === 3 && used.every((p) => p.digits.length === 4) && /^[2-9]\d{11}$/.test(digits)) {
+          found.push({ kind: 'idnumber', value: digits, from, to })
+          i = j
+          break
+        }
       }
     }
   }
   for (const piece of pieces(text)) {
     const last = run.at(-1)
-    if (!piece.digits && !piece.joiner) { finish(); continue }
+    if (!piece.digits && !piece.joiner) {
+      finish()
+      continue
+    }
     if (last && !between.test(text.slice(last.to, piece.from))) finish()
     if (piece.digits || run.length) run.push(piece)
   }
   finish()
-  return found.map((f) => { const plus = /\(?\+\s?\(?$|\($/.exec(text.slice(Math.max(0, f.from - 3), f.from)); return plus ? { ...f, from: f.from - plus[0].length } : f })
+  return found.map((f) => {
+    const plus = /\(?\+\s?\(?$|\($/.exec(text.slice(Math.max(0, f.from - 3), f.from))
+    return plus ? { ...f, from: f.from - plus[0].length } : f
+  })
 }
 
 const hosts = 'gmail|yahoo|ymail|outlook|hotmail|rediff(?:mail)?|icloud|proton(?:mail)?|live'
 /** Words that follow "Instagram" or "Telegram" without being somebody's name there. */
-const notNames = new Set('page pages par pe reel reels story post posts account link group channel ads dekha dekhi dekhkar and the for from with your you aapka aapki college admission kaise kahan message messages about ka ki ke ko se me mein hai hain tha thi nahi wala wali also only both live video videos photos update updates team official available please kya handle username user id is'.split(' '))
+const notNames = new Set(
+  'page pages par pe reel reels story post posts account link group channel ads dekha dekhi dekhkar and the for from with your you aapka aapki college admission kaise kahan message messages about ka ki ke ko se me mein hai hain tha thi nahi wala wali also only both live video videos photos update updates team official available please kya handle username user id is'.split(
+    ' ',
+  ),
+)
 function addresses(text: string): Found[] {
   const found: Found[] = []
-  const add = (kind: Found['kind'], pattern: RegExp, tidy: (s: string) => string | null = (s) => s) => { for (const m of text.matchAll(pattern)) { const value = tidy(m[0]); if (value !== null) found.push({ kind, value, from: m.index, to: m.index + m[0].length }) } }
+  const add = (kind: Found['kind'], pattern: RegExp, tidy: (s: string) => string | null = (s) => s) => {
+    for (const m of text.matchAll(pattern)) {
+      const value = tidy(m[0])
+      if (value !== null) found.push({ kind, value, from: m.index, to: m.index + m[0].length })
+    }
+  }
   // Every repeat has an upper limit, so that no message, however odd, takes long to read.
-  add('email', /(?<![\p{L}\d._%+-])[\p{L}\d._%+-]{1,64} ?@ ?[\p{L}\d-]{1,40}(?: ?\. ?[a-z]{2,10}){1,3}/giu, (s) => s.replace(/\s/g, '').toLowerCase())
-  const spoken = (s: string) => s.toLowerCase().replace(/[([{)\]}<>]/g, ' ').replace(/\s+(?:at the rate(?: of)?|at|@)\s+|\s*@\s*/, '@').replace(/\s*\b(?:dot|डॉट)\b\s*/g, '.').replace(/\s/g, '')
-  const at = String.raw`\s{0,3}[([{<]?\s{0,2}(?:at the rate(?: of)?|at|@)\s{0,2}[)\]}>]?\s{0,3}`, dot = String.raw`\s{0,3}[([{<]?\s{0,2}(?:dot|डॉट|\.)\s{0,2}[)\]}>]?\s{0,3}`, name = String.raw`(?<![\p{L}\d._%+-])[a-z\d._%+-]{1,64}(?:\s{1,3}(?:dot|\.)\s{1,3}[a-z\d_-]{1,40}){0,3}`
+  add('email', /(?<![\p{L}\d._%+-])[\p{L}\d._%+-]{1,64} ?@ ?[\p{L}\d-]{1,40}(?: ?\. ?[a-z]{2,10}){1,3}/giu, (s) =>
+    s.replace(/\s/g, '').toLowerCase(),
+  )
+  const spoken = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/[([{)\]}<>]/g, ' ')
+      .replace(/\s+(?:at the rate(?: of)?|at|@)\s+|\s*@\s*/, '@')
+      .replace(/\s*\b(?:dot|डॉट)\b\s*/g, '.')
+      .replace(/\s/g, '')
+  const at = String.raw`\s{0,3}[([{<]?\s{0,2}(?:at the rate(?: of)?|at|@)\s{0,2}[)\]}>]?\s{0,3}`,
+    dot = String.raw`\s{0,3}[([{<]?\s{0,2}(?:dot|डॉट|\.)\s{0,2}[)\]}>]?\s{0,3}`,
+    name = String.raw`(?<![\p{L}\d._%+-])[a-z\d._%+-]{1,64}(?:\s{1,3}(?:dot|\.)\s{1,3}[a-z\d_-]{1,40}){0,3}`
   add('email', new RegExp(`${name}${at}(?:${hosts})(?:${dot}(?:com|in|co|me|net|org))?(?![\\p{L}\\d])`, 'giu'), spoken)
-  add('email', new RegExp(`${name}${at}[a-z\\d-]{2,40}\\s{1,3}(?:dot|डॉट)\\s{1,3}(?:com|in|co|edu|ac|org|net|me|info)(?:\\s{1,3}(?:dot|डॉट)\\s{1,3}(?:in|com))?(?![\\p{L}\\d])`, 'giu'), spoken)
+  add(
+    'email',
+    new RegExp(
+      `${name}${at}[a-z\\d-]{2,40}\\s{1,3}(?:dot|डॉट)\\s{1,3}(?:com|in|co|edu|ac|org|net|me|info)(?:\\s{1,3}(?:dot|डॉट)\\s{1,3}(?:in|com))?(?![\\p{L}\\d])`,
+      'giu',
+    ),
+    spoken,
+  )
   add('handle', /(?<![\p{L}\d._-])[a-z\d._-]{2,64}@[a-z\d]{2,30}(?![\w@]|\.[a-z])/giu)
-  add('handle', /(?:https?:\/\/)?(?:www\.|m\.)?(?:wa\.me|t\.me|api\.whatsapp\.com|instagram\.com|facebook\.com|fb\.com|fb\.me|m\.me|linkedin\.com|discord\.gg|signal\.me|snapchat\.com|x\.com|twitter\.com|chat\.whatsapp\.com)\/\S{1,200}/giu)
-  for (const m of text.matchAll(/\b(?:insta(?:gram)?|telegram|snap(?:chat)?|ig|tg|fb|facebook|discord)\b((?:[\s:=\-–]{1,3}(?:id|handle|username|user|name|account|is|hai|par|pe|mera|meri|my)\b){0,4})[\s:=\-–]{1,3}@?([a-z\d_.]{4,40})/giu)) {
-    const name = m[2]!, from = m.index + m[0].length - name.length
-    if (!notNames.has(name.toLowerCase())) found.push({ kind: 'handle', value: name, from: text[from - 1] === '@' ? from - 1 : from, to: from + name.length })
+  add(
+    'handle',
+    /(?:https?:\/\/)?(?:www\.|m\.)?(?:wa\.me|t\.me|api\.whatsapp\.com|instagram\.com|facebook\.com|fb\.com|fb\.me|m\.me|linkedin\.com|discord\.gg|signal\.me|snapchat\.com|x\.com|twitter\.com|chat\.whatsapp\.com)\/\S{1,200}/giu,
+  )
+  for (const m of text.matchAll(
+    /\b(?:insta(?:gram)?|telegram|snap(?:chat)?|ig|tg|fb|facebook|discord)\b((?:[\s:=\-–]{1,3}(?:id|handle|username|user|name|account|is|hai|par|pe|mera|meri|my)\b){0,4})[\s:=\-–]{1,3}@?([a-z\d_.]{4,40})/giu,
+  )) {
+    const name = m[2]!,
+      from = m.index + m[0].length - name.length
+    if (!notNames.has(name.toLowerCase()))
+      found.push({
+        kind: 'handle',
+        value: name,
+        from: text[from - 1] === '@' ? from - 1 : from,
+        to: from + name.length,
+      })
   }
   add('handle', /(?<![\w.@])@[a-z\d_.]{3,40}/giu)
   return found
 }
 
-export const shown = { phone: '[number hidden]', email: '[email hidden]', handle: '[account hidden]', idnumber: '[ID number hidden]' }
+export const shown = {
+  phone: '[number hidden]',
+  email: '[email hidden]',
+  handle: '[account hidden]',
+  idnumber: '[ID number hidden]',
+}
 
 export function findContacts(text: string, strict = false): Found[] {
   const p = plain(text.slice(0, 5000))
@@ -164,12 +344,23 @@ export function findContacts(text: string, strict = false): Found[] {
   return kept.map((f) => ({ ...f, from: p.at[f.from]!, to: endOf(text, p.at[f.to - 1]!) }))
 }
 /** The end of a character, together with the marks that belong to it. */
-function endOf(text: string, start: number): number { return start + (/^(?:[\ud800-\udbff][\udc00-\udfff]|[^])[\u0300-\u036f\u200b-\u200f\ufe00-\ufe0f\u20e3]*/.exec(text.slice(start, start + 12))?.[0].length ?? 1) }
+function endOf(text: string, start: number): number {
+  return (
+    start +
+    (/^(?:[\ud800-\udbff][\udc00-\udfff]|[^])[\u0300-\u036f\u200b-\u200f\ufe00-\ufe0f\u20e3]*/.exec(
+      text.slice(start, start + 12),
+    )?.[0].length ?? 1)
+  )
+}
 
 export function hideContacts(text: string): { text: string; found: Found[] } {
   const found = findContacts(text)
-  let out = '', at = 0
-  for (const f of found) { out += text.slice(at, f.from) + shown[f.kind]; at = f.to }
+  let out = '',
+    at = 0
+  for (const f of found) {
+    out += text.slice(at, f.from) + shown[f.kind]
+    at = f.to
+  }
   return { text: out + text.slice(at), found }
 }
 /**
@@ -177,18 +368,33 @@ export function hideContacts(text: string): { text: string; found: Found[] } {
  * The last text is the new one.
  */
 export function acrossMessages(texts: string[], strict = false): { value: string; texts: string[] } | null {
-  const all = texts.join('\n'), p = plain(all), starts: number[] = []
+  const all = texts.join('\n'),
+    p = plain(all),
+    starts: number[] = []
   let n = 0
-  for (const t of texts) { starts.push(n); n += t.length + 1 }
+  for (const t of texts) {
+    starts.push(n)
+    n += t.length + 1
+  }
   const last = starts.at(-1)!
-  const f = numbers(p.text, strict).map((x) => ({ ...x, from: p.at[x.from]!, to: endOf(all, p.at[x.to - 1]!) })).find((x) => x.kind === 'phone' && x.from < last && x.to > last)
+  const f = numbers(p.text, strict)
+    .map((x) => ({ ...x, from: p.at[x.from]!, to: endOf(all, p.at[x.to - 1]!) }))
+    .find((x) => x.kind === 'phone' && x.from < last && x.to > last)
   if (!f) return null
-  return { value: f.value, texts: texts.map((t, i) => { const a = Math.max(0, f.from - starts[i]!), b = Math.min(t.length, f.to - starts[i]!); return a < b ? `${t.slice(0, a)}${shown.phone}${t.slice(b)}` : t }) }
+  return {
+    value: f.value,
+    texts: texts.map((t, i) => {
+      const a = Math.max(0, f.from - starts[i]!),
+        b = Math.min(t.length, f.to - starts[i]!)
+      return a < b ? `${t.slice(0, a)}${shown.phone}${t.slice(b)}` : t
+    }),
+  }
 }
 
 /** A number as the phone network knows it. Indian numbers may come in any usual form, others need their country code. */
 export function cleanPhone(value: string): string | null {
-  const text = plain(String(value)).text, digits = text.replace(/\D/g, '')
+  const text = plain(String(value)).text,
+    digits = text.replace(/\D/g, '')
   const indian = phoneShape.exec(digits)
   if (indian) return `+91${indian[1]}`
   if (/^0[1-5]\d{9}$/.test(digits)) return `+91${digits.slice(1)}`
@@ -201,6 +407,9 @@ export function cleanEmail(value: string): string | null {
 /** What the office is allowed to see. The full value never leaves the server. */
 export function mask(kind: string, value: string): string {
   if (kind === 'phone') return `${value.startsWith('+91') ? '+91' : '+••'} ••••• ••${value.slice(-3)}`
-  if (kind === 'email') { const [name = '', host = ''] = value.split('@'); return `${name.slice(0, 1)}•••••@${host}` }
+  if (kind === 'email') {
+    const [name = '', host = ''] = value.split('@')
+    return `${name.slice(0, 1)}•••••@${host}`
+  }
   return 'Website visitor'
 }

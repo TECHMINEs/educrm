@@ -1,15 +1,39 @@
 export type Role = 'counsellor' | 'lead' | 'manager'
 export const channels = ['whatsapp', 'call', 'sms', 'email', 'webchat', 'video', 'walkin'] as const
 export type Channel = (typeof channels)[number]
-export const channelNames: Record<Channel, string> = { whatsapp: 'WhatsApp', call: 'Call', sms: 'SMS', email: 'Email', webchat: 'Web chat', video: 'Video', walkin: 'Walk-in' }
+export const channelNames: Record<Channel, string> = {
+  whatsapp: 'WhatsApp',
+  call: 'Call',
+  sms: 'SMS',
+  email: 'Email',
+  webchat: 'Web chat',
+  video: 'Video',
+  walkin: 'Walk-in',
+}
 export const stages = ['New', 'Contacted', 'Counselled', 'Applied', 'Documents', 'Offer', 'Enrolled', 'Closed'] as const
 export type Stage = (typeof stages)[number]
-export const closedReasons = ['Joined another college', 'Fees too high', 'Not eligible', "Can't be reached", 'Not interested', 'Sent by mistake'] as const
+export const closedReasons = [
+  'Joined another college',
+  'Fees too high',
+  'Not eligible',
+  "Can't be reached",
+  'Not interested',
+  'Sent by mistake',
+] as const
 
 /** What the college needs before an offer. */
 export const papers = ['Class 10 marksheet', 'Class 12 marksheet', 'Passport photo', 'ID card'] as const
 
-export type Person = { id: number; name: string; role: Role; team_id: number | null; languages: string[]; courses: string[]; capacity: number; present: number }
+export type Person = {
+  id: number
+  name: string
+  role: Role
+  team_id: number | null
+  languages: string[]
+  courses: string[]
+  capacity: number
+  present: number
+}
 
 /** The one shape that every channel is turned into before EduCRM looks at it. */
 export type Envelope = {
@@ -25,12 +49,36 @@ export type Envelope = {
   /** Photos that the provider keeps until the office fetches them. */
   media?: string[]
   about?: {
-    name?: string; course?: string; city?: string; language?: string; under18?: boolean; parentPhone?: string
+    name?: string
+    course?: string
+    city?: string
+    language?: string
+    under18?: boolean
+    parentPhone?: string
     /** Whether the provider made sure that the sender is who they say. Only email leaves this open. */
     verified?: boolean
-    allowed?: Channel[]; seconds?: number; missed?: boolean; source?: string; chatKey?: string
+    allowed?: Channel[]
+    seconds?: number
+    missed?: boolean
+    source?: string
+    chatKey?: string
   }
 }
 /** What goes out. The contact is filled in on the server, at the last moment. */
-export type Outgoing = { channel: Channel; to: string; text: string; ref: string; link?: string; desk?: string; subject?: string; late?: boolean; video?: boolean }
-export type Status = { channel: Channel; providerId: string; status: 'sent' | 'delivered' | 'read' | 'failed'; seconds?: number }
+export type Outgoing = {
+  channel: Channel
+  to: string
+  text: string
+  ref: string
+  link?: string
+  desk?: string
+  subject?: string
+  late?: boolean
+  video?: boolean
+}
+export type Status = {
+  channel: Channel
+  providerId: string
+  status: 'sent' | 'delivered' | 'read' | 'failed'
+  seconds?: number
+}

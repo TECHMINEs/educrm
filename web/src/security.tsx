@@ -3,31 +3,303 @@ import { go } from './app.tsx'
 import { post } from './door.ts'
 import { Dialog, Empty, Icon, Loading, act, clockTime, count, dayOf, howLong, some, tell, useOffice } from './bits.tsx'
 
-type Data = { devices: { id: number; name: string; addedAt: number; seenAt: number | null; blockedAt: number | null }[]; network: string[]; refused: number; alarms: number; opened: number; numbers: number; log: { ok: boolean; entries: number; brokenAt?: number; seal: string; full: number } }
-type Entry = { id: number; at: number; action: string; detail: string; address: string; seal: string; person: string | null; device: string | null; student: string | null }
+type Data = {
+  devices: { id: number; name: string; addedAt: number; seenAt: number | null; blockedAt: number | null }[]
+  network: string[]
+  refused: number
+  alarms: number
+  opened: number
+  numbers: number
+  log: { ok: boolean; entries: number; brokenAt?: number; seal: string; full: number }
+}
+type Entry = {
+  id: number
+  at: number
+  action: string
+  detail: string
+  address: string
+  seal: string
+  person: string | null
+  device: string | null
+  student: string | null
+}
 
 export function Security() {
   const { data: d, problem } = useOffice<Data>('/api/security')
-  const [adding, setAdding] = useState(false), [name, setName] = useState(''), [code, setCode] = useState('')
-  const [photo, setPhoto] = useState(''), [found, setFound] = useState<{ person: string; device: string; from: number; to: number; students: string[] } | null>(null)
+  const [adding, setAdding] = useState(false),
+    [name, setName] = useState(''),
+    [code, setCode] = useState('')
+  const [photo, setPhoto] = useState(''),
+    [found, setFound] = useState<{
+      person: string
+      device: string
+      from: number
+      to: number
+      students: string[]
+    } | null>(null)
   if (!d) return <Loading problem={problem} />
-  const make = async (e: FormEvent) => { e.preventDefault(); try { setCode((await post('/api/devices/code', { name })).code) } catch (x) { tell((x as Error).message, 'bad') } }
-  const trace = async (e: FormEvent) => { e.preventDefault(); setFound(null); try { setFound(await post('/api/trace', { code: photo })) } catch (x) { tell((x as Error).message, 'bad') } }
-  return <div className="page"><header className="title"><h1>Security</h1><p>The last 24 hours, and who may open the office’s data.</p><button onClick={() => go('breakin')}><Icon name="breakin" />Try to break in</button></header>
-    <dl className="figures"><div className={d.alarms ? 'bad' : ''}><dt>Alarms</dt><dd>{count(d.alarms)}</dd></div><div><dt>Refused</dt><dd>{count(d.refused)}</dd></div><div><dt>Students opened</dt><dd>{count(d.opened)}</dd></div><div><dt>Full numbers seen</dt><dd>{count(d.numbers)}</dd></div></dl>
-    <div className={`chain ${d.log.ok ? '' : 'broken'}`}><Icon name={d.log.ok ? 'check' : 'x'} /><p><b>{d.log.ok ? `The log is whole: ${count(d.log.entries)} entries, all checked at ${clockTime(d.log.full)}` : `The log was changed at entry ${d.log.brokenAt}`}</b><span>Today’s seal is <code>{d.log.seal.slice(0, 12)}</code>. Write it down outside this computer once a day. Then even someone who takes over the server can’t rewrite the past unseen.</span></p></div>
-    <div className="pair"><section><h2>Registered computers <button className="small" onClick={() => { setAdding(true); setCode(''); setName('') }}><Icon name="plus" size={16} />Add one</button></h2><p className="hint">They work only on {d.network.join(' and ')}.</p><ul className="plainlist devices">{[...d.devices].sort((a, b) => Number(Boolean(a.blockedAt)) - Number(Boolean(b.blockedAt)) || (b.seenAt ?? 0) - (a.seenAt ?? 0)).map((x) => <li key={x.id} className={x.blockedAt ? 'off' : ''}><b>{x.name}</b><span>{x.blockedAt ? `Blocked ${dayOf(x.blockedAt).toLowerCase()}` : x.seenAt ? (Date.now() - x.seenAt < 12e4 ? 'In use now' : `Used ${howLong(Date.now() - x.seenAt)} ago`) : 'Never used'}</span><button className="small" onClick={() => void act(() => post(`/api/devices/${x.id}/block`, { blocked: !x.blockedAt }), x.blockedAt ? 'Unblocked' : 'Blocked, and signed out')}>{x.blockedAt ? 'Unblock' : 'Block'}</button></li>)}</ul></section>
-      <section><h2>Someone photographed a screen</h2><p className="hint">Every screen carries a faint code. Find it in the photo and type it here.</p><form className="inline" onSubmit={trace}><input className="code" value={photo} onChange={(e) => setPhoto(e.target.value.toUpperCase())} placeholder="Six characters" aria-label="Code from the photo" maxLength={6} /><button className="main" disabled={photo.length !== 6}>Find the screen</button></form>
-        {found && <div className="traced"><p><b>{found.person}</b> at <b>{found.device}</b></p><p>{dayOf(found.from)}, {clockTime(found.from)} to {clockTime(found.to)}</p><p>{found.students.length ? `Open at that time: ${found.students.join(', ')}` : 'No student file was opened in these minutes.'}</p></div>}</section></div>
-    <Log />
-    {adding && <Dialog title="Add an office computer" close={() => setAdding(false)}>{code ? <><p>Open EduCRM on that computer and type this code. It works once, for ten minutes, and only on the office network.</p><p className="bigcode">{code}</p></> : <form onSubmit={make}><label>What is it called?<input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Counter 13" /></label><button className="main" disabled={!name.trim()}>Make a code</button></form>}</Dialog>}
-  </div>
+  const make = async (e: FormEvent) => {
+    e.preventDefault()
+    try {
+      setCode((await post('/api/devices/code', { name })).code)
+    } catch (x) {
+      tell((x as Error).message, 'bad')
+    }
+  }
+  const trace = async (e: FormEvent) => {
+    e.preventDefault()
+    setFound(null)
+    try {
+      setFound(await post('/api/trace', { code: photo }))
+    } catch (x) {
+      tell((x as Error).message, 'bad')
+    }
+  }
+  return (
+    <div className="page">
+      <header className="title">
+        <h1>Security</h1>
+        <p>The last 24 hours, and who may open the office’s data.</p>
+        <button onClick={() => go('breakin')}>
+          <Icon name="breakin" />
+          Try to break in
+        </button>
+      </header>
+      <dl className="figures">
+        <div className={d.alarms ? 'bad' : ''}>
+          <dt>Alarms</dt>
+          <dd>{count(d.alarms)}</dd>
+        </div>
+        <div>
+          <dt>Refused</dt>
+          <dd>{count(d.refused)}</dd>
+        </div>
+        <div>
+          <dt>Students opened</dt>
+          <dd>{count(d.opened)}</dd>
+        </div>
+        <div>
+          <dt>Full numbers seen</dt>
+          <dd>{count(d.numbers)}</dd>
+        </div>
+      </dl>
+      <div className={`chain ${d.log.ok ? '' : 'broken'}`}>
+        <Icon name={d.log.ok ? 'check' : 'x'} />
+        <p>
+          <b>
+            {d.log.ok
+              ? `The log is whole: ${count(d.log.entries)} entries, all checked at ${clockTime(d.log.full)}`
+              : `The log was changed at entry ${d.log.brokenAt}`}
+          </b>
+          <span>
+            Today’s seal is <code>{d.log.seal.slice(0, 12)}</code>. Write it down outside this computer once a day. Then
+            even someone who takes over the server can’t rewrite the past unseen.
+          </span>
+        </p>
+      </div>
+      <div className="pair">
+        <section>
+          <h2>
+            Registered computers{' '}
+            <button
+              className="small"
+              onClick={() => {
+                setAdding(true)
+                setCode('')
+                setName('')
+              }}
+            >
+              <Icon name="plus" size={16} />
+              Add one
+            </button>
+          </h2>
+          <p className="hint">They work only on {d.network.join(' and ')}.</p>
+          <ul className="plainlist devices">
+            {[...d.devices]
+              .sort(
+                (a, b) =>
+                  Number(Boolean(a.blockedAt)) - Number(Boolean(b.blockedAt)) || (b.seenAt ?? 0) - (a.seenAt ?? 0),
+              )
+              .map((x) => (
+                <li key={x.id} className={x.blockedAt ? 'off' : ''}>
+                  <b>{x.name}</b>
+                  <span>
+                    {x.blockedAt
+                      ? `Blocked ${dayOf(x.blockedAt).toLowerCase()}`
+                      : x.seenAt
+                        ? Date.now() - x.seenAt < 12e4
+                          ? 'In use now'
+                          : `Used ${howLong(Date.now() - x.seenAt)} ago`
+                        : 'Never used'}
+                  </span>
+                  <button
+                    className="small"
+                    onClick={() =>
+                      void act(
+                        () => post(`/api/devices/${x.id}/block`, { blocked: !x.blockedAt }),
+                        x.blockedAt ? 'Unblocked' : 'Blocked, and signed out',
+                      )
+                    }
+                  >
+                    {x.blockedAt ? 'Unblock' : 'Block'}
+                  </button>
+                </li>
+              ))}
+          </ul>
+        </section>
+        <section>
+          <h2>Someone photographed a screen</h2>
+          <p className="hint">Every screen carries a faint code. Find it in the photo and type it here.</p>
+          <form className="inline" onSubmit={trace}>
+            <input
+              className="code"
+              value={photo}
+              onChange={(e) => setPhoto(e.target.value.toUpperCase())}
+              placeholder="Six characters"
+              aria-label="Code from the photo"
+              maxLength={6}
+            />
+            <button className="main" disabled={photo.length !== 6}>
+              Find the screen
+            </button>
+          </form>
+          {found && (
+            <div className="traced">
+              <p>
+                <b>{found.person}</b> at <b>{found.device}</b>
+              </p>
+              <p>
+                {dayOf(found.from)}, {clockTime(found.from)} to {clockTime(found.to)}
+              </p>
+              <p>
+                {found.students.length
+                  ? `Open at that time: ${found.students.join(', ')}`
+                  : 'No student file was opened in these minutes.'}
+              </p>
+            </div>
+          )}
+        </section>
+      </div>
+      <Log />
+      {adding && (
+        <Dialog title="Add an office computer" close={() => setAdding(false)}>
+          {code ? (
+            <>
+              <p>
+                Open EduCRM on that computer and type this code. It works once, for ten minutes, and only on the office
+                network.
+              </p>
+              <p className="bigcode">{code}</p>
+            </>
+          ) : (
+            <form onSubmit={make}>
+              <label>
+                What is it called?
+                <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Counter 13" />
+              </label>
+              <button className="main" disabled={!name.trim()}>
+                Make a code
+              </button>
+            </form>
+          )}
+        </Dialog>
+      )}
+    </div>
+  )
 }
 function Log() {
-  const [action, setAction] = useState(''), [student, setStudent] = useState(''), [before, setBefore] = useState(0)
-  const q = new URLSearchParams(Object.entries({ action, student: /^S-\d+$/i.test(student) ? student : '', before: before ? String(before) : '' }).filter(([, v]) => v))
+  const [action, setAction] = useState(''),
+    [student, setStudent] = useState(''),
+    [before, setBefore] = useState(0)
+  const q = new URLSearchParams(
+    Object.entries({
+      action,
+      student: /^S-\d+$/i.test(student) ? student : '',
+      before: before ? String(before) : '',
+    }).filter(([, v]) => v),
+  )
   const { data } = useOffice<{ entries: Entry[] }>(`/api/log${q.size ? `?${q}` : ''}`)
-  return <section><h2>The log</h2><div className="filters"><select value={action} aria-label="What happened" onChange={(e) => { setAction(e.target.value); setBefore(0) }}><option value="">Everything</option><option value="stopped">Refused, tried and alarms</option><option value="opened student">Students opened</option><option value="saw full number">Full numbers seen</option><option value="sent message">Messages sent</option><option value="saw list">Lists seen</option></select><input value={student} onChange={(e) => { setStudent(e.target.value); setBefore(0) }} placeholder="Student, like S-1024" aria-label="Student" /></div>
-    {!data ? <Loading /> : !data.entries.length ? <Empty>Nothing fits.</Empty> : <div className="tablebox log" tabIndex={0}><table><thead><tr><th>Time</th><th>What</th><th>Who</th><th>Computer</th><th>Student</th><th>Seal</th></tr></thead><tbody>{data.entries.map((e) => <tr key={e.id} className={['refused', 'alarm', 'tried'].includes(e.action) ? 'stop' : ''}><td>{dayOf(e.at)}, {clockTime(e.at)}</td><td><b>{e.action}</b><small>{e.detail}</small></td><td>{e.person ?? 'EduCRM'}</td><td>{e.device ?? ''}<small>{e.address}</small></td><td>{e.student ?? ''}</td><td><code>{e.seal}</code></td></tr>)}</tbody></table></div>}
-    {data && data.entries.length === 60 && <button className="small" onClick={() => setBefore(data.entries.at(-1)!.id)}>Earlier entries</button>}{before > 0 && <button className="small" onClick={() => setBefore(0)}>Newest</button>}</section>
+  return (
+    <section>
+      <h2>The log</h2>
+      <div className="filters">
+        <select
+          value={action}
+          aria-label="What happened"
+          onChange={(e) => {
+            setAction(e.target.value)
+            setBefore(0)
+          }}
+        >
+          <option value="">Everything</option>
+          <option value="stopped">Refused, tried and alarms</option>
+          <option value="opened student">Students opened</option>
+          <option value="saw full number">Full numbers seen</option>
+          <option value="sent message">Messages sent</option>
+          <option value="saw list">Lists seen</option>
+        </select>
+        <input
+          value={student}
+          onChange={(e) => {
+            setStudent(e.target.value)
+            setBefore(0)
+          }}
+          placeholder="Student, like S-1024"
+          aria-label="Student"
+        />
+      </div>
+      {!data ? (
+        <Loading />
+      ) : !data.entries.length ? (
+        <Empty>Nothing fits.</Empty>
+      ) : (
+        <div className="tablebox log" tabIndex={0}>
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>What</th>
+                <th>Who</th>
+                <th>Computer</th>
+                <th>Student</th>
+                <th>Seal</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.entries.map((e) => (
+                <tr key={e.id} className={['refused', 'alarm', 'tried'].includes(e.action) ? 'stop' : ''}>
+                  <td>
+                    {dayOf(e.at)}, {clockTime(e.at)}
+                  </td>
+                  <td>
+                    <b>{e.action}</b>
+                    <small>{e.detail}</small>
+                  </td>
+                  <td>{e.person ?? 'EduCRM'}</td>
+                  <td>
+                    {e.device ?? ''}
+                    <small>{e.address}</small>
+                  </td>
+                  <td>{e.student ?? ''}</td>
+                  <td>
+                    <code>{e.seal}</code>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {data && data.entries.length === 60 && (
+        <button className="small" onClick={() => setBefore(data.entries.at(-1)!.id)}>
+          Earlier entries
+        </button>
+      )}
+      {before > 0 && (
+        <button className="small" onClick={() => setBefore(0)}>
+          Newest
+        </button>
+      )}
+    </section>
+  )
 }

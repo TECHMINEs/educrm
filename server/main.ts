@@ -19,7 +19,10 @@ import { openDb } from './sqlite.ts'
  *   npm run practice          made-up students, on this computer only
  */
 const has = (flag: string) => process.argv.includes(flag)
-const after = (flag: string) => { const i = process.argv.indexOf(flag); return i < 0 ? undefined : process.argv[i + 1] }
+const after = (flag: string) => {
+  const i = process.argv.indexOf(flag)
+  return i < 0 ? undefined : process.argv[i + 1]
+}
 const practice = has('--practice')
 const folder = resolve(process.env.EDUCRM_DATA ?? (practice ? 'data/practice' : 'data/office'))
 const keyPath = resolve(process.env.EDUCRM_KEY ?? join(folder, '..', `${practice ? 'practice' : 'office'}.key`))
@@ -33,49 +36,124 @@ if (existsSync(settingsPath)) chmodSync(settingsPath, 0o600)
 const { key, made } = officeKey(keyPath)
 const letters = letterKeys(key)
 
-if (after('--restore')) { restore(after('--restore')!, (new (await import('../core/crypto.ts')).Keys(key)).backup, join(folder, 'educrm.db')); console.log(`Restored to ${folder}`); process.exit() }
-if (has('--letterbox-keys')) { console.log(`OFFICE_KEY=${letters.openPublic}\nOFFICE_SIGN=${letters.signPublic}`); process.exit() }
+if (after('--restore')) {
+  restore(after('--restore')!, new (await import('../core/crypto.ts')).Keys(key).backup, join(folder, 'educrm.db'))
+  console.log(`Restored to ${folder}`)
+  process.exit()
+}
+if (has('--letterbox-keys')) {
+  console.log(`OFFICE_KEY=${letters.openPublic}\nOFFICE_SIGN=${letters.signPublic}`)
+  process.exit()
+}
 
 const db = openDb(join(folder, 'educrm.db'))
 const clock = { at: 0 }
-const office = new Office({ db, key, now: () => clock.at || Date.now(), settings: { practice, outside: Boolean(file.letterbox), ...file.settings, ...(practice && !file.settings?.network ? { network: ['127.0.0.1/32', '::1/128'] } : {}) } })
+const office = new Office({
+  db,
+  key,
+  now: () => clock.at || Date.now(),
+  settings: {
+    practice,
+    outside: Boolean(file.letterbox),
+    ...file.settings,
+    ...(practice && !file.settings?.network ? { network: ['127.0.0.1/32', '::1/128'] } : {}),
+  },
+})
 const empty = !db.get('SELECT 1 FROM people LIMIT 1')
-if (empty && practice) { clock.at = Date.now(); seed(office, clock, Number(after('--students') ?? 420)); clock.at = 0 }
-if (has('--seed-only')) { console.log(`Made-up students: ${db.get('SELECT count(*) AS n FROM students')!.n}, in ${folder}`); process.exit() }
+if (empty && practice) {
+  clock.at = Date.now()
+  seed(office, clock, Number(after('--students') ?? 420))
+  clock.at = 0
+}
+if (has('--seed-only')) {
+  console.log(`Made-up students: ${db.get('SELECT count(*) AS n FROM students')!.n}, in ${folder}`)
+  process.exit()
+}
 
 const post = new Post(office, file.channels ?? {}, file.letterbox ?? '', letters, practice)
 if (file.letterbox) {
-  const collect = async () => { let wait = 2000; try { if ((await post.collect()) === 50) wait = 0 } catch (error) { wait = 15_000; console.error((error as Error).message) } setTimeout(collect, wait) }
+  const collect = async () => {
+    let wait = 2000
+    try {
+      if ((await post.collect()) === 50) wait = 0
+    } catch (error) {
+      wait = 15_000
+      console.error((error as Error).message)
+    }
+    setTimeout(collect, wait)
+  }
   void collect()
 }
 void office.log.checkSlowly(office.now)
 setInterval(() => void office.log.checkSlowly(office.now), 60 * minute)
-setInterval(() => { try { office.retry(); office.giveWaiting() } catch (error) { console.error('Retry:', (error as Error).message) } }, 10_000)
+setInterval(() => {
+  try {
+    office.retry()
+    office.giveWaiting()
+  } catch (error) {
+    console.error('Retry:', (error as Error).message)
+  }
+}, 10_000)
 if (!practice) {
-  const daily = () => { try { backUp(db, office.keys.backup, join(folder, 'backups'), new Date().toISOString().slice(0, 10)) } catch (error) { console.error('Backup:', (error as Error).message) } }
-  setTimeout(daily, 10_000); setInterval(daily, 6 * 60 * minute)
+  const daily = () => {
+    try {
+      backUp(db, office.keys.backup, join(folder, 'backups'), new Date().toISOString().slice(0, 10))
+    } catch (error) {
+      console.error('Backup:', (error as Error).message)
+    }
+  }
+  setTimeout(daily, 10_000)
+  setInterval(daily, 6 * 60 * minute)
 }
 
-const app = makeApp(office), web = resolve('dist')
-const types: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' }
+const app = makeApp(office),
+  web = resolve('dist')
+const types: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.woff2': 'font/woff2',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.webmanifest': 'application/manifest+json',
+}
 /** The page may load and talk to nothing but this server, so a script that slips in has nowhere to send anything. */
 const safe: Record<string, string> = {
-  'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; manifest-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
-  'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY', 'cross-origin-opener-policy': 'same-origin', 'cross-origin-resource-policy': 'same-origin', 'permissions-policy': 'camera=(self), microphone=(self), geolocation=(), clipboard-read=()',
+  'content-security-policy':
+    "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; manifest-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'no-referrer',
+  'x-frame-options': 'DENY',
+  'cross-origin-opener-policy': 'same-origin',
+  'cross-origin-resource-policy': 'same-origin',
+  'permissions-policy': 'camera=(self), microphone=(self), geolocation=(), clipboard-read=()',
 }
 /** The networks that this computer is in, to choose from at the first start. */
-const ranges = Object.values(networkInterfaces()).flat().filter((a) => a && !a.internal && a.family === 'IPv4' && a.cidr).map((a) => { const [ip, size] = a!.cidr!.split('/') as [string, string], keep = Number(size); const n = ip.split('.').reduce((x, y) => x * 256 + Number(y), 0), base = Math.floor(n / 2 ** (32 - keep)) * 2 ** (32 - keep); return `${[24, 16, 8, 0].map((s) => Math.floor(base / 2 ** s) % 256).join('.')}/${size}` })
+const ranges = Object.values(networkInterfaces())
+  .flat()
+  .filter((a) => a && !a.internal && a.family === 'IPv4' && a.cidr)
+  .map((a) => {
+    const [ip, size] = a!.cidr!.split('/') as [string, string],
+      keep = Number(size)
+    const n = ip.split('.').reduce((x, y) => x * 256 + Number(y), 0),
+      base = Math.floor(n / 2 ** (32 - keep)) * 2 ** (32 - keep)
+    return `${[24, 16, 8, 0].map((s) => Math.floor(base / 2 ** s) % 256).join('.')}/${size}`
+  })
 const secure = !practice
 const cookieName = secure ? '__Host-educrm' : 'educrm'
 /** Counts while reading, because the length that a sender announces can be left out or wrong. */
 async function readUpTo(request: Request, limit: number): Promise<string | null> {
-  const reader = request.body?.getReader(), parts: Uint8Array[] = []
+  const reader = request.body?.getReader(),
+    parts: Uint8Array[] = []
   let size = 0
   while (reader) {
     const { done, value } = await reader.read()
     if (done) break
     size += value.length
-    if (size > limit) { void reader.cancel(); return null }
+    if (size > limit) {
+      void reader.cancel()
+      return null
+    }
     parts.push(value)
   }
   return Buffer.concat(parts).toString('utf8')
@@ -88,44 +166,109 @@ async function answer(request: Request, bindings: any): Promise<Response> {
   if (secure) headers.set('strict-transport-security', 'max-age=31536000')
   if (url.pathname.startsWith('/api/')) {
     const origin = request.headers.get('origin')
-    if (origin && new URL(origin).host !== request.headers.get('host')) return new Response('No', { status: 403, headers })
+    if (origin && new URL(origin).host !== request.headers.get('host'))
+      return new Response('No', { status: 403, headers })
     // A stranger's request is refused before a single byte of it is read.
-    if (!office.onOfficeNetwork(address)) { headers.set('content-type', 'application/json'); return new Response(JSON.stringify(url.pathname === '/api/hello' ? { inside: false } : office.stranger(address)), { status: url.pathname === '/api/hello' ? 200 : 403, headers }) }
+    if (!office.onOfficeNetwork(address)) {
+      headers.set('content-type', 'application/json')
+      return new Response(
+        JSON.stringify(url.pathname === '/api/hello' ? { inside: false } : office.stranger(address)),
+        { status: url.pathname === '/api/hello' ? 200 : 403, headers },
+      )
+    }
     const body = request.method === 'GET' || request.method === 'HEAD' ? undefined : await readUpTo(request, 100_000)
     if (body === null) return new Response('Too long', { status: 413, headers })
-    const session = request.headers.get('cookie')?.split(/;\s*/).find((c) => c.startsWith(`${cookieName}=`))?.slice(cookieName.length + 1)
+    const session = request.headers
+      .get('cookie')
+      ?.split(/;\s*/)
+      .find((c) => c.startsWith(`${cookieName}=`))
+      ?.slice(cookieName.length + 1)
     let cookie: string | undefined
-    const res = await app.fetch(new Request(url, { method: request.method, headers: request.headers, ...(body ? { body } : {}) }), { address, session, ranges, setSession: (t) => { cookie = `${cookieName}=${t ?? ''}; Path=/; HttpOnly; SameSite=Strict${secure ? '; Secure' : ''}; Max-Age=${t ? 43200 : 0}` } })
+    const res = await app.fetch(
+      new Request(url, { method: request.method, headers: request.headers, ...(body ? { body } : {}) }),
+      {
+        address,
+        session,
+        ranges,
+        setSession: (t) => {
+          cookie = `${cookieName}=${t ?? ''}; Path=/; HttpOnly; SameSite=Strict${secure ? '; Secure' : ''}; Max-Age=${t ? 43200 : 0}`
+        },
+      },
+    )
     for (const [k, v] of res.headers) headers.set(k, v)
     if (cookie) headers.append('set-cookie', cookie)
     return new Response(res.body, { status: res.status, headers })
   }
-  if (!office.onOfficeNetwork(address)) return new Response('EduCRM opens only on the office network.', { status: 403, headers })
-  const wanted = normalize(decodeURIComponent(url.pathname)), path = join(web, wanted === '/' ? 'index.html' : wanted)
-  if (!path.startsWith(web) || !existsSync(path) || !extname(path)) return new Response('Nothing is here.', { status: 404, headers })
+  if (!office.onOfficeNetwork(address))
+    return new Response('EduCRM opens only on the office network.', { status: 403, headers })
+  const wanted = normalize(decodeURIComponent(url.pathname)),
+    path = join(web, wanted === '/' ? 'index.html' : wanted)
+  if (!path.startsWith(web) || !existsSync(path) || !extname(path))
+    return new Response('Nothing is here.', { status: 404, headers })
   headers.set('content-type', types[extname(path)] ?? 'application/octet-stream')
   headers.set('cache-control', wanted.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache')
   return new Response(readFileSync(path), { headers })
 }
 
 const port = Number(process.env.PORT ?? file.port ?? (practice ? 4600 : 4443))
-if (practice) serve({ fetch: answer, port, hostname: '127.0.0.1' }, () => {
-  console.log(`\n  EduCRM, practice office: http://localhost:${port}\n  Everyone's password: ${practicePassword}`)
-  if (!db.get("SELECT 1 FROM devices WHERE public_key NOT LIKE 'made-up%' AND hidden = 0 AND blocked_at IS NULL")) console.log(`  First, register this browser with: ${office.makeDeviceCode('This computer', null)}\n`)
-})
-else {
-  const certPath = join(folder, 'office-certificate.pem'), certKey = join(folder, 'office-certificate.key')
-  const addresses = Object.values(networkInterfaces()).flat().filter((a) => a && !a.internal && a.family === 'IPv4').map((a) => a!.address)
-  if (!existsSync(certPath)) {
-    const until = new Date(); until.setFullYear(until.getFullYear() + 2)
-    const pem = await generate([{ name: 'commonName', value: 'EduCRM office' }], { keySize: 2048, algorithm: 'sha256', notAfterDate: until, extensions: [{ name: 'basicConstraints', cA: false }, { name: 'subjectAltName', altNames: [{ type: 2, value: 'localhost' }, { type: 2, value: 'educrm.local' }, ...['127.0.0.1', ...addresses].map((ip) => ({ type: 7 as const, ip }))] }] } as any)
-    writeFileSync(certPath, pem.cert); writeFileSync(certKey, pem.private, { mode: 0o600 })
-  }
-  serve({ fetch: answer, port, hostname: '0.0.0.0', createServer, serverOptions: { cert: readFileSync(certPath), key: readFileSync(certKey) } }, () => {
-    console.log(`\n  EduCRM is open for ${office.settings.network.join(', ')}`)
-    for (const a of ['localhost', ...addresses]) console.log(`    https://${a}:${port}`)
-    if (made) console.log(`  The office key is new: ${keyPath}\n  Copy it to a safe place now. Without it, no backup can be opened.`)
-    if (!db.get('SELECT 1 FROM people LIMIT 1')) console.log(`\n  Set the office up now, on this computer: https://localhost:${port}\n  The browser warns once, because this office makes its own certificate.\n  Code: ${office.makeDeviceCode('Server', null)} (ten minutes; start again for a new one)`)
-    else if (!db.get('SELECT 1 FROM devices WHERE hidden = 0 AND blocked_at IS NULL')) console.log(`  Register the first computer with: ${office.makeDeviceCode("Manager's computer", null)} (ten minutes)`)
+if (practice)
+  serve({ fetch: answer, port, hostname: '127.0.0.1' }, () => {
+    console.log(`\n  EduCRM, practice office: http://localhost:${port}\n  Everyone's password: ${practicePassword}`)
+    if (!db.get("SELECT 1 FROM devices WHERE public_key NOT LIKE 'made-up%' AND hidden = 0 AND blocked_at IS NULL"))
+      console.log(`  First, register this browser with: ${office.makeDeviceCode('This computer', null)}\n`)
   })
+else {
+  const certPath = join(folder, 'office-certificate.pem'),
+    certKey = join(folder, 'office-certificate.key')
+  const addresses = Object.values(networkInterfaces())
+    .flat()
+    .filter((a) => a && !a.internal && a.family === 'IPv4')
+    .map((a) => a!.address)
+  if (!existsSync(certPath)) {
+    const until = new Date()
+    until.setFullYear(until.getFullYear() + 2)
+    const pem = await generate([{ name: 'commonName', value: 'EduCRM office' }], {
+      keySize: 2048,
+      algorithm: 'sha256',
+      notAfterDate: until,
+      extensions: [
+        { name: 'basicConstraints', cA: false },
+        {
+          name: 'subjectAltName',
+          altNames: [
+            { type: 2, value: 'localhost' },
+            { type: 2, value: 'educrm.local' },
+            ...['127.0.0.1', ...addresses].map((ip) => ({ type: 7 as const, ip })),
+          ],
+        },
+      ],
+    } as any)
+    writeFileSync(certPath, pem.cert)
+    writeFileSync(certKey, pem.private, { mode: 0o600 })
+  }
+  serve(
+    {
+      fetch: answer,
+      port,
+      hostname: '0.0.0.0',
+      createServer,
+      serverOptions: { cert: readFileSync(certPath), key: readFileSync(certKey) },
+    },
+    () => {
+      console.log(`\n  EduCRM is open for ${office.settings.network.join(', ')}`)
+      for (const a of ['localhost', ...addresses]) console.log(`    https://${a}:${port}`)
+      if (made)
+        console.log(
+          `  The office key is new: ${keyPath}\n  Copy it to a safe place now. Without it, no backup can be opened.`,
+        )
+      if (!db.get('SELECT 1 FROM people LIMIT 1'))
+        console.log(
+          `\n  Set the office up now, on this computer: https://localhost:${port}\n  The browser warns once, because this office makes its own certificate.\n  Code: ${office.makeDeviceCode('Server', null)} (ten minutes; start again for a new one)`,
+        )
+      else if (!db.get('SELECT 1 FROM devices WHERE hidden = 0 AND blocked_at IS NULL'))
+        console.log(
+          `  Register the first computer with: ${office.makeDeviceCode("Manager's computer", null)} (ten minutes)`,
+        )
+    },
+  )
 }

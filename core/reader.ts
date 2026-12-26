@@ -5,7 +5,10 @@ import { topics } from './words.ts'
  * so that spelling mistakes and Hindi in English letters still count. No message leaves the office for this.
  */
 function features(text: string): string[] {
-  const clean = text.toLowerCase().replace(/\[[^\]]*hidden\]/g, ' ').replace(/[^\p{L}\p{M}\p{N}% ]/gu, ' ')
+  const clean = text
+    .toLowerCase()
+    .replace(/\[[^\]]*hidden\]/g, ' ')
+    .replace(/[^\p{L}\p{M}\p{N}% ]/gu, ' ')
   const out: string[] = []
   for (const word of clean.split(/\s+/)) {
     if (!word) continue
@@ -35,15 +38,21 @@ export class Reader {
   read(text: string): { topic: string; sure: number }[] {
     const found = features(text).filter((f) => this.known.has(f))
     if (!found.length) return []
-    const scores = [...this.counts].map(([topic, counts]) => {
-      let score = 0
-      for (const f of found) score += Math.log(((counts.get(f) ?? 0) + 0.3) / (this.totals.get(topic)! + 0.3 * this.known.size))
-      return { topic, score }
-    }).sort((a, b) => b.score - a.score)
+    const scores = [...this.counts]
+      .map(([topic, counts]) => {
+        let score = 0
+        for (const f of found)
+          score += Math.log(((counts.get(f) ?? 0) + 0.3) / (this.totals.get(topic)! + 0.3 * this.known.size))
+        return { topic, score }
+      })
+      .sort((a, b) => b.score - a.score)
     const best = scores[0]!.score
     const softness = Math.max(1, Math.sqrt(found.length) / 1.5)
     const weights = scores.map((s) => Math.exp((s.score - best) / softness))
     const sum = weights.reduce((a, b) => a + b, 0)
-    return scores.map((s, i) => ({ topic: s.topic, sure: weights[i]! / sum })).filter((s) => s.sure > 0.15).slice(0, 3)
+    return scores
+      .map((s, i) => ({ topic: s.topic, sure: weights[i]! / sum }))
+      .filter((s) => s.sure > 0.15)
+      .slice(0, 3)
   }
 }

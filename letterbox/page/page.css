@@ -1,5 +1,50 @@
-body { background: var(--paper) }
-.student-page { width: min(620px, 100%); margin: 0 auto; padding: 26px 20px 48px }
-.student-page h1 { font-size: 26px; grid-column: 1 / -1 } .lead { color: var(--soft); grid-column: 1 / -1 } .student-page form.grid { display: grid; gap: 15px 14px } .student-page .all { grid-column: 1 / -1 } .student-page button.main { justify-self: start; min-height: 42px; padding-inline: 20px }
-.chat { display: grid; gap: 14px } .chat .thread { min-height: 200px; border: 1px solid var(--line); background: var(--card); border-radius: 8px } .chat .phonewrite { padding: 0; border: 0 } .screens.big { height: 62vh }
-@media (max-width: 560px) { .student-page form.grid { grid-template-columns: 1fr } }
+body {
+  background: var(--paper);
+}
+.student-page {
+  width: min(620px, 100%);
+  margin: 0 auto;
+  padding: 26px 20px 48px;
+}
+.student-page h1 {
+  font-size: 26px;
+  grid-column: 1 / -1;
+}
+.lead {
+  color: var(--soft);
+  grid-column: 1 / -1;
+}
+.student-page form.grid {
+  display: grid;
+  gap: 15px 14px;
+}
+.student-page .all {
+  grid-column: 1 / -1;
+}
+.student-page button.main {
+  justify-self: start;
+  min-height: 42px;
+  padding-inline: 20px;
+}
+.chat {
+  display: grid;
+  gap: 14px;
+}
+.chat .thread {
+  min-height: 200px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: 8px;
+}
+.chat .phonewrite {
+  padding: 0;
+  border: 0;
+}
+.screens.big {
+  height: 62vh;
+}
+@media (max-width: 560px) {
+  .student-page form.grid {
+    grid-template-columns: 1fr;
+  }
+}

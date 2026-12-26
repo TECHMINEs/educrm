@@ -23,7 +23,8 @@ export const hash = (value: string | Uint8Array) => toB64(sha256(typeof value ==
 
 /** Compares without giving away, through timing, how much of a guess was right. */
 export function same(a: string, b: string): boolean {
-  const x = sha256(bytes(a)), y = sha256(bytes(b))
+  const x = sha256(bytes(a)),
+    y = sha256(bytes(b))
   let difference = 0
   for (let i = 0; i < x.length; i++) difference |= x[i]! ^ y[i]!
   return difference === 0
@@ -44,7 +45,9 @@ export class Keys {
     this.backup = key('backup')
   }
   /** `place` ties the locked text to its row, so that it can't be moved to another student's record. */
-  lock(value: string, place: string): string { return this.lockBytes(bytes(value), place) }
+  lock(value: string, place: string): string {
+    return this.lockBytes(bytes(value), place)
+  }
   lockBytes(value: Uint8Array, place: string): string {
     const nonce = random(12)
     const sealed = gcm(this.field, nonce, bytes(place)).encrypt(value)
@@ -53,7 +56,9 @@ export class Keys {
     all.set(sealed, 12)
     return `1.${toB64(all)}`
   }
-  unlock(value: string, place: string): string { return value ? text.decode(this.unlockBytes(value, place)) : '' }
+  unlock(value: string, place: string): string {
+    return value ? text.decode(this.unlockBytes(value, place)) : ''
+  }
   unlockBytes(value: string, place: string): Uint8Array {
     const all = fromB64(value.slice(2))
     return gcm(this.field, all.subarray(0, 12), bytes(place)).decrypt(all.subarray(12))
@@ -78,7 +83,11 @@ export function passwordFits(password: string, stored: string): boolean {
 
 export function signatureFits(message: string, signature: string, publicKey: string): boolean {
   try {
-    return p256.verify(fromB64(signature), bytes(message), fromB64(publicKey), { prehash: true, lowS: false, format: 'compact' })
+    return p256.verify(fromB64(signature), bytes(message), fromB64(publicKey), {
+      prehash: true,
+      lowS: false,
+      format: 'compact',
+    })
   } catch {
     return false
   }

@@ -14,12 +14,24 @@ export class Post {
   private done: string[] = []
   private practice: boolean
   constructor(office: Office, config: Config, url: string, keys: ReturnType<typeof letterKeys>, practice: boolean) {
-    this.office = office; this.config = config; this.url = url.replace(/\/$/, ''); this.keys = keys; this.practice = practice
-    office.deliver = (out, eventId) => { void this.send(out, eventId) }
+    this.office = office
+    this.config = config
+    this.url = url.replace(/\/$/, '')
+    this.keys = keys
+    this.practice = practice
+    office.deliver = (out, eventId) => {
+      void this.send(out, eventId)
+    }
   }
   private async ask(path: string, body: object) {
-    const text = JSON.stringify(body), time = String(Date.now())
-    const res = await fetch(this.url + path, { method: 'POST', body: text, headers: { 'x-time': time, 'x-signature': signFor(this.keys.sign, `${path}\n${time}\n${text}`) }, signal: AbortSignal.timeout(15_000) })
+    const text = JSON.stringify(body),
+      time = String(Date.now())
+    const res = await fetch(this.url + path, {
+      method: 'POST',
+      body: text,
+      headers: { 'x-time': time, 'x-signature': signFor(this.keys.sign, `${path}\n${time}\n${text}`) },
+      signal: AbortSignal.timeout(15_000),
+    })
     if (!res.ok) throw new Error(`Letterbox: ${res.status} ${await res.text()}`)
     return res.json() as Promise<any>
   }
@@ -27,9 +39,16 @@ export class Post {
     const { letters } = await this.ask('/collect', { done: this.done })
     this.done = []
     for (const letter of letters as { id: string; sealed: Sealed }[]) {
-      try { this.take(unseal(this.keys.open, letter.sealed)) } catch (error) {
+      try {
+        this.take(unseal(this.keys.open, letter.sealed))
+      } catch (error) {
         // A forged or broken letter is logged and thrown away, so that it can't block the ones behind it.
-        this.office.log.write(this.office.now(), { address: 'letterbox' }, 'refused', error instanceof Refused ? error.message : 'A letter could not be read')
+        this.office.log.write(
+          this.office.now(),
+          { address: 'letterbox' },
+          'refused',
+          error instanceof Refused ? error.message : 'A letter could not be read',
+        )
       }
       this.done.push(letter.id)
     }
@@ -37,10 +56,13 @@ export class Post {
   }
   take(m: Incoming & { chat?: string }) {
     if (m.provider === 'greet') {
-      const { room, key, note } = JSON.parse(m.raw), r = this.office.rooms.get(room)
+      const { room, key, note } = JSON.parse(m.raw),
+        r = this.office.rooms.get(room)
       if (!r || typeof key !== 'string' || r.notes.length > 200) return
       r.notes.push(note)
-      r.say = (answer) => { void this.ask('/answer', { chat: room, sealed: seal(key, answer) }).catch(() => {}) }
+      r.say = (answer) => {
+        void this.ask('/answer', { chat: room, sealed: seal(key, answer) }).catch(() => {})
+      }
       return
     }
     const read = readers[m.provider]
@@ -51,16 +73,29 @@ export class Post {
       try {
         const r = this.office.receive({ ...e, at: Math.min(e.at ?? this.office.now(), this.office.now()) })
         if (!r.repeated) for (const id of e.media ?? []) void this.photo(id, r.eventId, 0)
-      } catch (error) { this.office.log.write(this.office.now(), { address: 'letterbox' }, 'refused', `${m.provider}: ${error instanceof Refused ? error.message : 'a message could not be read'}`) }
+      } catch (error) {
+        this.office.log.write(
+          this.office.now(),
+          { address: 'letterbox' },
+          'refused',
+          `${m.provider}: ${error instanceof Refused ? error.message : 'a message could not be read'}`,
+        )
+      }
     }
     for (const s of statuses) this.office.status(s)
   }
   /** A photo is fetched again a few times. It goes to whoever the message belongs to by then. */
   private async photo(id: string, eventId: number, tries: number) {
     try {
-      const data = await fetchPhoto(id, this.config), e = this.office.db.get('SELECT student_id FROM events WHERE id = ?', eventId)
-      if (data && e) { this.office.addPhoto(e.student_id, eventId, data); return }
-    } catch (error) { console.error('Photo:', (error as Error).message) }
+      const data = await fetchPhoto(id, this.config),
+        e = this.office.db.get('SELECT student_id FROM events WHERE id = ?', eventId)
+      if (data && e) {
+        this.office.addPhoto(e.student_id, eventId, data)
+        return
+      }
+    } catch (error) {
+      console.error('Photo:', (error as Error).message)
+    }
     if (tries < 4) setTimeout(() => void this.photo(id, eventId, tries + 1), 30_000 * 4 ** tries).unref()
   }
   async send(out: Outgoing, eventId: number) {
@@ -69,22 +104,39 @@ export class Post {
       if (out.channel === 'webchat' && this.url) {
         // The chat's contact is its own address and key: "<id>.<public key>". Only that browser can open the answer.
         const [chat, key] = out.to.split('.')
-        if (chat && key) { await this.ask('/answer', { chat, sealed: seal(key, { text: out.text, at: this.office.now() }) }); return this.office.sent(eventId) }
+        if (chat && key) {
+          await this.ask('/answer', { chat, sealed: seal(key, { text: out.text, at: this.office.now() }) })
+          return this.office.sent(eventId)
+        }
       }
       if (out.channel === 'email' && this.config.email) {
         const c = this.config.email
-        const info = await createTransport({ host: c.host, port: c.port, secure: c.port === 465, requireTLS: c.port !== 465, auth: { user: c.user, pass: c.password } }).sendMail({ from: c.from, to: out.to, subject: `${this.office.settings.college}: your question (${out.ref})`, text: out.text })
+        const info = await createTransport({
+          host: c.host,
+          port: c.port,
+          secure: c.port === 465,
+          requireTLS: c.port !== 465,
+          auth: { user: c.user, pass: c.password },
+        }).sendMail({
+          from: c.from,
+          to: out.to,
+          subject: `${this.office.settings.college}: your question (${out.ref})`,
+          text: out.text,
+        })
         return this.office.sent(eventId, info.messageId)
       }
       const request = writers[out.channel]?.(out, this.config)
       if (request) {
         const { url, ...rest } = request
-        const res = await fetch(url, { ...rest, signal: AbortSignal.timeout(20_000) }), answer = await res.json().catch(() => ({}))
+        const res = await fetch(url, { ...rest, signal: AbortSignal.timeout(20_000) }),
+          answer = await res.json().catch(() => ({}))
         if (!res.ok) throw new Error(`${out.channel}: ${res.status}`)
         return this.office.sent(eventId, idFrom(out.channel, answer))
       }
       if (this.practice) return this.office.sent(eventId, `practice-${eventId}`)
       throw new Error(`${out.channel} is not connected yet`)
-    } catch (error) { this.office.notSent(eventId, (error as Error).message) }
+    } catch (error) {
+      this.office.notSent(eventId, (error as Error).message)
+    }
   }
 }

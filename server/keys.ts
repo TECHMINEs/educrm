@@ -17,6 +17,7 @@ export function officeKey(path: string): { key: Uint8Array; made: boolean } {
 /** Two pairs for the letterbox: one opens letters, one proves that the office is asking. */
 export function letterKeys(key: Uint8Array) {
   const make = (purpose: string) => hkdf(sha256, key, undefined, bytes(`educrm/1/${purpose}`), 32)
-  const open = make('letters open'), sign = make('letters sign')
+  const open = make('letters open'),
+    sign = make('letters sign')
   return { open, sign, openPublic: publicOf(open), signPublic: publicOf(sign) }
 }

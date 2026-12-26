@@ -11,25 +11,220 @@ import { Student } from './student.tsx'
 export function Board({ me, id }: { me: Me; id: string }) {
   const { data, problem } = useOffice<{ stage: string; count: number; students: Brief[] }[]>('/api/board')
   const [over, setOver] = useState('')
-  if (id) return <div className="single"><button className="plain" onClick={() => go('stages')}><Icon name="back" />All stages</button><Student me={me} id={Number(id)} /></div>
+  if (id)
+    return (
+      <div className="single">
+        <button className="plain" onClick={() => go('stages')}>
+          <Icon name="back" />
+          All stages
+        </button>
+        <Student me={me} id={Number(id)} />
+      </div>
+    )
   if (!data) return <Loading problem={problem} />
-  return <div className="page"><header className="title"><h1>Stages</h1><p>Drag a student to the next stage, or open the file.</p></header>
-    <div className="board">{data.map((c) => <section key={c.stage} className={over === c.stage ? 'over' : ''} onDragOver={(e) => { e.preventDefault(); setOver(c.stage) }} onDragLeave={() => setOver('')} onDrop={(e) => { e.preventDefault(); setOver(''); const s = Number(e.dataTransfer.getData('text')); if (s && !c.students.some((x) => x.id === s)) void act(() => post(`/api/students/${s}/stage`, { stage: c.stage }), `Moved to ${c.stage}`) }}>
-      <h2>{c.stage} <b>{count(c.count)}</b></h2><ul>{c.students.map((s) => <li key={s.id} draggable onDragStart={(e) => e.dataTransfer.setData('text', String(s.id))}><button onClick={() => go(`stages/${s.id}`)}><b>{s.name}</b><small>{about(s)}</small>{s.needsParent ? <small className="topic">Waiting for a parent</small> : s.waitingSince ? <Waiting since={s.waitingSince} /> : s.nextAt ? <small className="topic">{s.nextStep}, {dayOf(s.nextAt).toLowerCase()}</small> : null}</button></li>)}</ul>
-      {c.count > c.students.length && <button className="link" onClick={() => go(`students?${c.stage}`)}>{some(c.count - c.students.length, 'more', 'more')}</button>}
-    </section>)}</div></div>
+  return (
+    <div className="page">
+      <header className="title">
+        <h1>Stages</h1>
+        <p>Drag a student to the next stage, or open the file.</p>
+      </header>
+      <div className="board">
+        {data.map((c) => (
+          <section
+            key={c.stage}
+            className={over === c.stage ? 'over' : ''}
+            onDragOver={(e) => {
+              e.preventDefault()
+              setOver(c.stage)
+            }}
+            onDragLeave={() => setOver('')}
+            onDrop={(e) => {
+              e.preventDefault()
+              setOver('')
+              const s = Number(e.dataTransfer.getData('text'))
+              if (s && !c.students.some((x) => x.id === s))
+                void act(() => post(`/api/students/${s}/stage`, { stage: c.stage }), `Moved to ${c.stage}`)
+            }}
+          >
+            <h2>
+              {c.stage} <b>{count(c.count)}</b>
+            </h2>
+            <ul>
+              {c.students.map((s) => (
+                <li key={s.id} draggable onDragStart={(e) => e.dataTransfer.setData('text', String(s.id))}>
+                  <button onClick={() => go(`stages/${s.id}`)}>
+                    <b>{s.name}</b>
+                    <small>{about(s)}</small>
+                    {s.needsParent ? (
+                      <small className="topic">Waiting for a parent</small>
+                    ) : s.waitingSince ? (
+                      <Waiting since={s.waitingSince} />
+                    ) : s.nextAt ? (
+                      <small className="topic">
+                        {s.nextStep}, {dayOf(s.nextAt).toLowerCase()}
+                      </small>
+                    ) : null}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {c.count > c.students.length && (
+              <button className="link" onClick={() => go(`students?${c.stage}`)}>
+                {some(c.count - c.students.length, 'more', 'more')}
+              </button>
+            )}
+          </section>
+        ))}
+      </div>
+    </div>
+  )
 }
 
 export function Students({ me, id }: { me: Me; id: string }) {
   const start = decodeURIComponent(location.hash.split('?')[1] ?? '')
-  const [text, setText] = useState(''), [asked, setAsked] = useState(''), [stage, setStage] = useState(start), [page, setPage] = useState(0), [bring, setBring] = useState(false), [many, setMany] = useState(false)
-  useEffect(() => { const t = setTimeout(() => { setAsked(text); setPage(0) }, 250); return () => clearTimeout(t) }, [text])
-  const q = new URLSearchParams(Object.entries({ text: asked, stage, page: page ? String(page) : '' }).filter(([, v]) => v))
-  const { data, problem } = useOffice<{ total: number; page: number; pageSize: number; students: Brief[] }>(`/api/students${q.size ? `?${q}` : ''}`)
-  if (id) return <div className="single"><button className="plain" onClick={() => go('students')}><Icon name="back" />All students</button><Student me={me} id={Number(id)} /></div>
-  return <div className="page"><header className="title"><h1>Students</h1><p><i>{me.person.role === 'counsellor' ? 'Only your own.' : me.person.role === 'lead' ? 'Only your team’s.' : 'The whole office.'}</i> <i>There is no download, for anyone.</i></p>{me.person.role !== 'counsellor' && <button onClick={() => setMany(true)}><Icon name="sms" />Write to many</button>}{me.person.role === 'manager' && <button onClick={() => setBring(true)}><Icon name="plus" />Bring in a list</button>}</header>{many && <Many me={me} close={() => setMany(false)} />}{bring && <BringIn close={() => setBring(false)} />}
-    <div className="filters"><label className="find"><Icon name="search" /><input value={text} onChange={(e) => setText(e.target.value)} placeholder="Name, city, course or S-1024" aria-label="Find a student" /></label><select value={stage} aria-label="Stage" onChange={(e) => { setStage(e.target.value); setPage(0) }}><option value="">Every stage</option>{me.stages.map((s) => <option key={s}>{s}</option>)}</select></div>
-    {!data ? <Loading problem={problem} /> : !data.students.length ? <Empty>No student fits.</Empty> : <><div className="tablebox"><table><thead><tr><th>Name</th><th>Course</th><th>City</th><th>Stage</th><th>Asked about</th><th>Last contact</th></tr></thead><tbody>{data.students.map((s) => <tr key={s.id} onClick={() => go(`students/${s.id}`)}><td><a href={`#/students/${s.id}`}>{s.name}</a><small>{s.ref}</small></td><td>{s.course}</td><td>{s.city}</td><td>{s.stage}</td><td>{s.topic ? topicName[s.topic] : ''}</td><td>{s.needsParent ? 'Waiting for a parent' : s.waitingSince ? <Waiting since={s.waitingSince} /> : dayOf(s.lastAt)}</td></tr>)}</tbody></table></div>
-      <p className="pager"><button className="small" disabled={!page} onClick={() => setPage(page - 1)}>Earlier page</button><span>{count(page * data.pageSize + 1)} to {count(page * data.pageSize + data.students.length)} of {count(data.total)}</span><button className="small" disabled={(page + 1) * data.pageSize >= data.total} onClick={() => setPage(page + 1)}>Next page</button></p></>}
-  </div>
+  const [text, setText] = useState(''),
+    [asked, setAsked] = useState(''),
+    [stage, setStage] = useState(start),
+    [page, setPage] = useState(0),
+    [bring, setBring] = useState(false),
+    [many, setMany] = useState(false)
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setAsked(text)
+      setPage(0)
+    }, 250)
+    return () => clearTimeout(t)
+  }, [text])
+  const q = new URLSearchParams(
+    Object.entries({ text: asked, stage, page: page ? String(page) : '' }).filter(([, v]) => v),
+  )
+  const { data, problem } = useOffice<{ total: number; page: number; pageSize: number; students: Brief[] }>(
+    `/api/students${q.size ? `?${q}` : ''}`,
+  )
+  if (id)
+    return (
+      <div className="single">
+        <button className="plain" onClick={() => go('students')}>
+          <Icon name="back" />
+          All students
+        </button>
+        <Student me={me} id={Number(id)} />
+      </div>
+    )
+  return (
+    <div className="page">
+      <header className="title">
+        <h1>Students</h1>
+        <p>
+          <i>
+            {me.person.role === 'counsellor'
+              ? 'Only your own.'
+              : me.person.role === 'lead'
+                ? 'Only your team’s.'
+                : 'The whole office.'}
+          </i>{' '}
+          <i>There is no download, for anyone.</i>
+        </p>
+        {me.person.role !== 'counsellor' && (
+          <button onClick={() => setMany(true)}>
+            <Icon name="sms" />
+            Write to many
+          </button>
+        )}
+        {me.person.role === 'manager' && (
+          <button onClick={() => setBring(true)}>
+            <Icon name="plus" />
+            Bring in a list
+          </button>
+        )}
+      </header>
+      {many && <Many me={me} close={() => setMany(false)} />}
+      {bring && <BringIn close={() => setBring(false)} />}
+      <div className="filters">
+        <label className="find">
+          <Icon name="search" />
+          <input
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="Name, city, course or S-1024"
+            aria-label="Find a student"
+          />
+        </label>
+        <select
+          value={stage}
+          aria-label="Stage"
+          onChange={(e) => {
+            setStage(e.target.value)
+            setPage(0)
+          }}
+        >
+          <option value="">Every stage</option>
+          {me.stages.map((s) => (
+            <option key={s}>{s}</option>
+          ))}
+        </select>
+      </div>
+      {!data ? (
+        <Loading problem={problem} />
+      ) : !data.students.length ? (
+        <Empty>No student fits.</Empty>
+      ) : (
+        <>
+          <div className="tablebox">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Course</th>
+                  <th>City</th>
+                  <th>Stage</th>
+                  <th>Asked about</th>
+                  <th>Last contact</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.students.map((s) => (
+                  <tr key={s.id} onClick={() => go(`students/${s.id}`)}>
+                    <td>
+                      <a href={`#/students/${s.id}`}>{s.name}</a>
+                      <small>{s.ref}</small>
+                    </td>
+                    <td>{s.course}</td>
+                    <td>{s.city}</td>
+                    <td>{s.stage}</td>
+                    <td>{s.topic ? topicName[s.topic] : ''}</td>
+                    <td>
+                      {s.needsParent ? (
+                        'Waiting for a parent'
+                      ) : s.waitingSince ? (
+                        <Waiting since={s.waitingSince} />
+                      ) : (
+                        dayOf(s.lastAt)
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="pager">
+            <button className="small" disabled={!page} onClick={() => setPage(page - 1)}>
+              Earlier page
+            </button>
+            <span>
+              {count(page * data.pageSize + 1)} to {count(page * data.pageSize + data.students.length)} of{' '}
+              {count(data.total)}
+            </span>
+            <button
+              className="small"
+              disabled={(page + 1) * data.pageSize >= data.total}
+              onClick={() => setPage(page + 1)}
+            >
+              Next page
+            </button>
+          </p>
+        </>
+      )}
+    </div>
+  )
 }

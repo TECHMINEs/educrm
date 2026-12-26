@@ -7,13 +7,18 @@ import { seal, type Sealed } from '../core/seal.ts'
  * The letterbox. It is the only part of EduCRM on the internet, and it can't read what it keeps.
  * Whatever arrives is locked with the office's public key at once. The office calls out to collect; nothing ever calls in to the office.
  */
-export interface Box { put(id: string, value: string): Promise<void>; list(prefix: string, limit: number, after?: string): Promise<{ id: string; value: string }[]>; remove(ids: string[]): Promise<void> }
+export interface Box {
+  put(id: string, value: string): Promise<void>
+  list(prefix: string, limit: number, after?: string): Promise<{ id: string; value: string }[]>
+  remove(ids: string[]): Promise<void>
+}
 export type Bindings = { box: Box; officeKey: string; officeSign: string; verifyToken: string }
 type Letter = { sealed: Sealed }
 const maximum = 64 * 1024
 /** Letters that arrive in the same millisecond keep their order. */
 let turn = 0
-const stamp = () => `${Date.now().toString().padStart(14, '0')}-${String((turn = (turn + 1) % 1e6)).padStart(6, '0')}-${toB64(random(6))}`
+const stamp = () =>
+  `${Date.now().toString().padStart(14, '0')}-${String((turn = (turn + 1) % 1e6)).padStart(6, '0')}-${toB64(random(6))}`
 
 export const letterbox = new Hono<{ Bindings: Bindings }>()
 letterbox.use('*', cors({ origin: '*', allowMethods: ['GET', 'POST'] }))
@@ -21,7 +26,11 @@ letterbox.get('/', (c) => c.text('EduCRM letterbox. Nothing can be read here.'))
 letterbox.get('/key', (c) => c.json({ key: c.env.officeKey }))
 
 /** Meta asks once whether this address is ours. */
-letterbox.get('/in/whatsapp', (c) => (c.req.query('hub.verify_token') === c.env.verifyToken && c.env.verifyToken ? c.text(c.req.query('hub.challenge') ?? '') : c.text('No', 403)))
+letterbox.get('/in/whatsapp', (c) =>
+  c.req.query('hub.verify_token') === c.env.verifyToken && c.env.verifyToken
+    ? c.text(c.req.query('hub.challenge') ?? '')
+    : c.text('No', 403),
+)
 letterbox.on(['GET', 'POST'], '/in/:provider/:secret?', async (c) => {
   const provider = c.req.param('provider')
   if (!['whatsapp', 'exotel', 'sms', 'email', 'leads'].includes(provider)) return c.text('Unknown', 404)
@@ -29,19 +38,27 @@ letterbox.on(['GET', 'POST'], '/in/:provider/:secret?', async (c) => {
   if (raw.length > maximum) return c.text('Too long', 413)
   // The office checks who sent it. The letterbox has no provider secrets that could be stolen here.
   const headers: Record<string, string> = {}
-  const signature = c.req.header('x-hub-signature-256'), secret = c.req.param('secret')
+  const signature = c.req.header('x-hub-signature-256'),
+    secret = c.req.param('secret')
   if (signature) headers['x-hub-signature-256'] = signature
   if (secret) headers['x-path-secret'] = secret
-  await c.env.box.put(`in/${stamp()}`, JSON.stringify({ sealed: seal(c.env.officeKey, { provider, headers, raw }) } satisfies Letter))
+  await c.env.box.put(
+    `in/${stamp()}`,
+    JSON.stringify({ sealed: seal(c.env.officeKey, { provider, headers, raw }) } satisfies Letter),
+  )
   return c.text('ok')
 })
 /** Thirty letters in ten minutes are plenty for one student. The address is only counted, in memory, and never kept. */
 const lately = new Map<string, { n: number; until: number }>()
 function tooMany(address: string | undefined) {
   if (!address) return false
-  const now = Date.now(), seen = lately.get(address)
+  const now = Date.now(),
+    seen = lately.get(address)
   if (lately.size > 5000) for (const [a, x] of lately) if (x.until < now) lately.delete(a)
-  if (!seen || seen.until < now) { lately.set(address, { n: 1, until: now + 600_000 }); return false }
+  if (!seen || seen.until < now) {
+    lately.set(address, { n: 1, until: now + 600_000 })
+    return false
+  }
   return ++seen.n > 30
 }
 /** From the form and the chat: already locked in the student's browser. */
@@ -51,15 +68,31 @@ letterbox.post('/web', async (c) => {
   if (text.length > maximum) return c.text('Too long', 413)
   const s = JSON.parse(text) as Sealed
   if (![s.key, s.nonce, s.data].every((x) => typeof x === 'string')) return c.text('Not locked', 400)
-  await c.env.box.put(`in/${stamp()}`, JSON.stringify({ sealed: { key: s.key, nonce: s.nonce, data: s.data } } satisfies Letter))
+  await c.env.box.put(
+    `in/${stamp()}`,
+    JSON.stringify({ sealed: { key: s.key, nonce: s.nonce, data: s.data } } satisfies Letter),
+  )
   return c.text('ok')
 })
 /** Answers for one web chat, locked for that student's browser. */
-letterbox.get('/chat/:id', async (c) => c.json({ letters: (await c.env.box.list(`chat/${c.req.param('id').replace(/[^\w-]/g, '')}/`, 50, c.req.query('after'))).map((l) => ({ id: l.id, ...JSON.parse(l.value) })) }))
+letterbox.get('/chat/:id', async (c) =>
+  c.json({
+    letters: (await c.env.box.list(`chat/${c.req.param('id').replace(/[^\w-]/g, '')}/`, 50, c.req.query('after'))).map(
+      (l) => ({ id: l.id, ...JSON.parse(l.value) }),
+    ),
+  }),
+)
 
 const office = async (c: any, next: () => Promise<void>) => {
-  const body = await c.req.text(), time = c.req.header('x-time') ?? ''
-  const fits = Math.abs(Date.now() - Number(time)) < 60_000 && signatureFits(`${new URL(c.req.url).pathname}\n${time}\n${body}`, c.req.header('x-signature') ?? '', c.env.officeSign)
+  const body = await c.req.text(),
+    time = c.req.header('x-time') ?? ''
+  const fits =
+    Math.abs(Date.now() - Number(time)) < 60_000 &&
+    signatureFits(
+      `${new URL(c.req.url).pathname}\n${time}\n${body}`,
+      c.req.header('x-signature') ?? '',
+      c.env.officeSign,
+    )
   if (!fits) return c.text('Only the office may ask this', 403)
   c.set('body', body ? JSON.parse(body) : {})
   await next()
@@ -67,7 +100,12 @@ const office = async (c: any, next: () => Promise<void>) => {
 letterbox.post('/collect', office, async (c: any) => {
   const { done = [] } = c.get('body') as { done?: string[] }
   if (done.length) await c.env.box.remove(done.filter((id) => id.startsWith('in/')))
-  return c.json({ letters: (await c.env.box.list('in/', 50)).map((l: { id: string; value: string }) => ({ id: l.id, ...JSON.parse(l.value) })) })
+  return c.json({
+    letters: (await c.env.box.list('in/', 50)).map((l: { id: string; value: string }) => ({
+      id: l.id,
+      ...JSON.parse(l.value),
+    })),
+  })
 })
 letterbox.post('/answer', office, async (c: any) => {
   const { chat, sealed } = c.get('body')
@@ -78,7 +116,17 @@ letterbox.post('/answer', office, async (c: any) => {
 /** For trying it out on one computer. */
 export class MemoryBox implements Box {
   readonly kept = new Map<string, string>()
-  async put(id: string, value: string) { this.kept.set(id, value) }
-  async list(prefix: string, limit: number, after = '') { return [...this.kept].filter(([id]) => id.startsWith(prefix) && id > after).sort(([a], [b]) => (a < b ? -1 : 1)).slice(0, limit).map(([id, value]) => ({ id, value })) }
-  async remove(ids: string[]) { for (const id of ids) this.kept.delete(id) }
+  async put(id: string, value: string) {
+    this.kept.set(id, value)
+  }
+  async list(prefix: string, limit: number, after = '') {
+    return [...this.kept]
+      .filter(([id]) => id.startsWith(prefix) && id > after)
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .slice(0, limit)
+      .map(([id, value]) => ({ id, value }))
+  }
+  async remove(ids: string[]) {
+    for (const id of ids) this.kept.delete(id)
+  }
 }

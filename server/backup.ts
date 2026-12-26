@@ -12,9 +12,19 @@ export function backUp(db: ReturnType<typeof openDb>, key: Uint8Array, folder: s
   try {
     db.raw.exec(`VACUUM INTO '${plain.replaceAll("'", "''")}'`)
     const nonce = random(12)
-    writeFileSync(join(folder, `educrm-${day}.locked`), Buffer.concat([nonce, gcm(key, nonce).encrypt(readFileSync(plain))]), { mode: 0o600 })
-  } finally { rmSync(plain, { force: true }) }
-  for (const old of readdirSync(folder).filter((f) => /^educrm-\d{4}-\d\d-\d\d\.locked$/.test(f)).sort().slice(0, -14)) rmSync(join(folder, old))
+    writeFileSync(
+      join(folder, `educrm-${day}.locked`),
+      Buffer.concat([nonce, gcm(key, nonce).encrypt(readFileSync(plain))]),
+      { mode: 0o600 },
+    )
+  } finally {
+    rmSync(plain, { force: true })
+  }
+  for (const old of readdirSync(folder)
+    .filter((f) => /^educrm-\d{4}-\d\d-\d\d\.locked$/.test(f))
+    .sort()
+    .slice(0, -14))
+    rmSync(join(folder, old))
 }
 export function restore(file: string, key: Uint8Array, to: string) {
   const all = new Uint8Array(readFileSync(file))
