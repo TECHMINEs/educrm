@@ -319,6 +319,12 @@ export const words: Record<string, string> = {
   'the phone number': 'फ़ोन नंबर',
   'the email address': 'ईमेल पता',
   'in the web chat': 'वेब चैट',
+  minutes: 'मिनट',
+  hours: 'घंटे',
+  days: 'दिन',
+  Decide: 'फ़ैसला करें',
+  'Write to them': 'उन्हें लिखें',
+  'Worth doing now': 'अभी करने लायक़',
   Hindi: 'हिंदी',
   English: 'अंग्रेज़ी',
   Punjabi: 'पंजाबी',
@@ -333,6 +339,12 @@ export const words: Record<string, string> = {
 }
 /** For words with something changing in them. $1 is translated too, where hindi.ts knows it. */
 export const patterns: [RegExp, string][] = [
+  [/^(.+) is away, and one student waits on that desk\.$/, '$1 आज नहीं हैं, और उनकी मेज़ पर एक छात्र इंतज़ार में है।'],
+  [/^(.+) is away, and (\d+) students wait on that desk\.$/, '$1 आज नहीं हैं, और उनकी मेज़ पर $2 छात्र इंतज़ार में हैं।'],
+  [/^One counsellor asks to see a full number\.$/, 'एक काउंसलर को पूरा नंबर देखना है।'],
+  [/^(\d+) counsellors ask to see a full number\.$/, '$1 काउंसलर पूरा नंबर देखना चाहते हैं।'],
+  [/^A student of (.+) has waited for (\d+) (minutes|hours|days)\.$/, '$1 के एक छात्र $2 $3 से इंतज़ार में हैं।'],
+  [/^(\d+) students still owe documents\.$/, '$1 छात्रों के दस्तावेज़ बाक़ी हैं।'],
   [/^Is this really (.+)\?$/, 'क्या यह सच में $1 हैं?'],
   [/^Anyone could have typed (.+)\. Call and ask once\.$/, 'यह कोई भी लिख सकता था: $1। एक बार फ़ोन करके पूछ लें।'],
   [/^(the phone number|the email address|in the web chat) and (.+)$/, '$1 और $2'],

@@ -20,6 +20,7 @@ type Data = {
   channels: Record<string, number>
   refused: number
   lastRefused: { id: number; at: number; detail: string } | null
+  advice: { text: string; button: string; go: string }[]
   entries: number
   computers: number
   setup: { staff: boolean; answers: boolean; computers: boolean; letterbox: boolean } | null
@@ -121,6 +122,18 @@ export function Floor({ me }: { me: Me }) {
             ))}
           </ol>
         </section>
+      )}
+      {d.advice.length > 0 && (
+        <ul className="advice" aria-label="Worth doing now">
+          {d.advice.map((a) => (
+            <li key={a.go + a.button}>
+              <p>{a.text}</p>
+              <button className="small" onClick={() => go(a.go)}>
+                {a.button}
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
       <div className="scene">
         <Building

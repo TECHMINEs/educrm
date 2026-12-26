@@ -2036,7 +2036,7 @@ dialog.wide {
   display: block;
   width: 100%;
   min-width: 880px;
-  max-height: calc(100vh - 250px);
+  max-height: calc(100vh - 330px);
   font-family: inherit;
 }
 .building text {
@@ -2111,6 +2111,23 @@ dialog.wide {
     transform: translateY(-14px);
     opacity: 0;
   }
+}
+.advice {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  gap: 12px;
+}
+.advice li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--marigold);
+  border-radius: var(--r);
+  padding: 8px 12px;
+  font-size: 14px;
 }
 .under {
   display: flex;

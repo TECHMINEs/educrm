@@ -11,6 +11,7 @@ import {
 } from './office.ts'
 import { loads, toPerson } from './allocate.ts'
 import { together } from './db.ts'
+import { topics } from './words.ts'
 import { stages, type Role } from './types.ts'
 
 /** Lists, results and the manager's tools. Nothing here gives out a contact. */
@@ -587,6 +588,7 @@ export function floor(o: Office, v: Visitor, since: number) {
   )!
   const lastRefused = refused.id ? o.db.get('SELECT at, detail FROM log WHERE id = ?', refused.id) : undefined
   return {
+    advice: advise(o, v),
     teams,
     last,
     news,
@@ -710,4 +712,84 @@ export function removePerson(o: Office, v: Visitor, id: number) {
     o.log.write(o.now(), who(v), 'removed person', `${p.name}. ${moved} students went to colleagues`)
     return { moved }
   })
+}
+
+// ─── Worth doing now ────────────────────────────────────────────────────────────────────────────
+
+export type Advice = { text: string; button: string; go: string }
+const several = (n: number, one: string, many: string) => (n === 1 ? `One ${one}` : `${n} ${many}`)
+const lasting = (ms: number) => {
+  const m = Math.round(ms / minute)
+  return m < 60 ? `${m} minutes` : m < 48 * 60 ? `${Math.round(m / 60)} hours` : `${Math.round(m / 1440)} days`
+}
+/** At most three sentences, the most pressing first. Simple questions to the office's own data, so everybody can check them. */
+export function advise(o: Office, v: Visitor): Advice[] {
+  const now = o.now(),
+    scope = o.scope(v.person),
+    out: Advice[] = [],
+    people = loads(o.db, v.person.role === 'lead' ? v.person.team_id : null)
+  const away = people.filter((p) => !p.present && p.waiting > 0).sort((a, b) => b.waiting - a.waiting)[0]
+  if (away)
+    out.push({
+      text: `${away.name.split(' ')[0]} is away, and ${several(away.waiting, 'student waits', 'students wait').replace('One', 'one')} on that desk.`,
+      button: 'Share them out',
+      go: 'team',
+    })
+  const asks = askCount(o, v)
+  if (asks)
+    out.push({
+      text: `${several(asks, 'counsellor asks', 'counsellors ask')} to see a full number.`,
+      button: 'Decide',
+      go: 'team',
+    })
+  const late = o.db.get(
+    `SELECT s.id, s.waiting_since AS since, p.name FROM students s JOIN people p ON p.id = s.owner_id WHERE ${scope.where} AND p.present = 1 AND s.waiting_since < ? AND ${canAnswer} ORDER BY s.waiting_since LIMIT 1`,
+    ...scope.values,
+    now - 2 * hour,
+  )
+  if (late)
+    out.push({
+      text: `A student of ${late.name.split(' ')[0]} has waited for ${lasting(now - late.since)}.`,
+      button: 'Open the file',
+      go: `students/${late.id}`,
+    })
+  if (v.person.role === 'manager') {
+    const wish = o.db.get(
+      "SELECT count(*) AS n FROM privacy_requests WHERE done_at IS NULL AND (kind = 'delete' OR due_at < ?)",
+      now + 30 * day,
+    )!.n as number
+    if (wish)
+      out.push({
+        text: `${several(wish, 'request about personal data is', 'requests about personal data are')} open.`,
+        button: 'Answer',
+        go: 'privacy',
+      })
+    const week = (from: number, to: number) =>
+      new Map(
+        o.db
+          .all(
+            "SELECT json_extract(extra, '$.topic') AS topic, count(*) AS n FROM events WHERE direction = 'in' AND at BETWEEN ? AND ? GROUP BY topic",
+            from,
+            to,
+          )
+          .map((r) => [r.topic as string | null, r.n as number]),
+      )
+    const before = week(now - 14 * day, now - 7 * day)
+    const rise = [...week(now - 7 * day, now)]
+      .filter(([topic, n]) => topic && n >= 8 && n >= 1.5 * (before.get(topic) ?? 0))
+      .sort((a, b) => b[1] - (before.get(b[0]) ?? 0) - (a[1] - (before.get(a[0]) ?? 0)))[0]
+    if (rise)
+      out.push({
+        text: `Questions about “${topics.find((t) => t.key === rise[0])?.name}” rose from ${before.get(rise[0]) ?? 0} to ${rise[1]} this week. Is the answer still right?`,
+        button: 'Look at it',
+        go: 'settings',
+      })
+  }
+  const papersMissing = o.db.get(
+    `SELECT count(*) AS n FROM students s WHERE ${scope.where} AND s.stage = 'Documents' AND s.waiting_since IS NULL AND (SELECT count(*) FROM papers p WHERE p.student_id = s.id) < 4`,
+    ...scope.values,
+  )!.n as number
+  if (papersMissing > 2)
+    out.push({ text: `${papersMissing} students still owe documents.`, button: 'Write to them', go: 'students/many' })
+  return out.slice(0, 3)
 }

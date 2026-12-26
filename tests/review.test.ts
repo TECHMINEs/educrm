@@ -463,3 +463,23 @@ test('a number that has to be checked can be called, because the call is the che
   o.call(asha, id)
   assert.equal(out.at(-1)!.to, '+919810012345')
 })
+
+test('the office says what is worth doing: at most three things, each true, each for the right person', () => {
+  const { o, lead, manager, asha, bala, student, db, clock } = office()
+  assert.deepEqual(manage.advise(o, manager), [])
+  const id = student()
+  db.run('UPDATE people SET present = 0 WHERE id = ?', asha.person.id)
+  o.askNumber(asha, id, o.open(asha, id).contacts[0]!.id, 'courier needs it')
+  o.receive({ channel: 'sms', kind: 'message', from: { phone: '9810012377' }, text: 'hi' })
+  clock.at += 3 * hour
+  manage.askPrivacy(o, manager, id, 'delete')
+  const all = manage.advise(o, manager)
+  assert.deepEqual(
+    all.map((a) => a.go.split('/')[0]),
+    ['team', 'team', 'students'],
+  )
+  assert.match(all[0]!.text, /^Asha is away, and one student waits/)
+  assert.match(all[2]!.text, /^A student of Bala has waited for 3 hours/)
+  assert.equal(manage.advise(o, { ...lead, person: { ...lead.person, team_id: 2 } }).length, 0)
+  assert.ok(bala)
+})

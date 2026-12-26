@@ -87,7 +87,7 @@ export function Students({ me, id }: { me: Me; id: string }) {
     [stage, setStage] = useState(start),
     [page, setPage] = useState(0),
     [bring, setBring] = useState(false),
-    [many, setMany] = useState(false)
+    [many, setMany] = useState(id === 'many')
   useEffect(() => {
     const t = setTimeout(() => {
       setAsked(text)
@@ -101,7 +101,7 @@ export function Students({ me, id }: { me: Me; id: string }) {
   const { data, problem } = useOffice<{ total: number; page: number; pageSize: number; students: Brief[] }>(
     `/api/students${q.size ? `?${q}` : ''}`,
   )
-  if (id)
+  if (id && id !== 'many')
     return (
       <div className="single">
         <button className="plain" onClick={() => go('students')}>
@@ -138,7 +138,15 @@ export function Students({ me, id }: { me: Me; id: string }) {
           </button>
         )}
       </header>
-      {many && <Many me={me} close={() => setMany(false)} />}
+      {many && (
+        <Many
+          me={me}
+          close={() => {
+            setMany(false)
+            if (id === 'many') go('students')
+          }}
+        />
+      )}
       {bring && <BringIn close={() => setBring(false)} />}
       <div className="filters">
         <label className="find">
