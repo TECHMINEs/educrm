@@ -586,6 +586,10 @@ test('a message that waits does not go out after a STOP, a closed file or a remo
   o.addSheet(manager, 'Fee sheet', new TextEncoder().encode('%PDF-1.4 fees'))
   const [stops, closes, goes, moves, tries, sheet] = ['1', '2', '3', '4', '5', '6'].map((n) => student(`981003000${n}`))
   for (const id of [stops!, closes!, goes!, moves!]) later(id)
+  assert.match(
+    String(o.db.get("SELECT detail FROM log WHERE action = 'sent message' ORDER BY id DESC LIMIT 1")!.detail),
+    /kept for later/,
+  )
   later(sheet!, { sheet: o.sheets()[0]!.id })
   o.removeSheet(manager, o.sheets()[0]!.id)
   // One that failed and is tried again stops too.

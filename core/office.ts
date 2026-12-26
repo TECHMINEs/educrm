@@ -1765,7 +1765,13 @@ export class Office {
         status: more.hold ? 'held' : '',
       })
       this.answered(id, at, at + (more.hold ?? 0))
-      const about = [channelNames[channel], whose === 'parent' && 'parent', sheet && `file ${sheet.name}`]
+      const later = (more.hold ?? 0) > minute,
+        about = [
+          channelNames[channel],
+          whose === 'parent' && 'parent',
+          sheet && `file ${sheet.name}`,
+          later && 'kept for later',
+        ]
       this.log.write(at, who(v), 'sent message', about.filter(Boolean).join(', '), id)
       if (more.hold) {
         this.db.run(

@@ -993,7 +993,7 @@ function Talking({
   from: number
   done: (outcome: string, note: string) => void
 }) {
-  useBusy()
+  useBusy(from)
   const [note, setNote] = useCallNote(event),
     [, tick] = useState(0)
   useEffect(() => {

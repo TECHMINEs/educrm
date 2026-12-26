@@ -40,10 +40,10 @@ export function VideoCall({
 }: {
   me: Me
   s: File
-  talk: { event: number }
+  talk: { event: number; from: number }
   done: (outcome: string, note: string) => void
 }) {
-  useBusy()
+  useBusy(talk.from)
   const { mine, theirs, state } = useCall('office', () =>
       me.outside ? farLine(s.id, talk.event) : nearLine(String(talk.event)),
     ),

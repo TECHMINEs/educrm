@@ -472,7 +472,7 @@ export function makeApp(o: Office) {
       c.json({
         messages: o.db
           .all(
-            "SELECT * FROM events WHERE student_id = ? AND direction IN ('in','out') AND status <> 'held' ORDER BY at, id",
+            "SELECT * FROM events WHERE student_id = ? AND direction IN ('in','out') AND status NOT IN ('held','stopped') ORDER BY at, id",
             num(c.req.param('id')),
           )
           .slice(-30)
