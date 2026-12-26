@@ -624,6 +624,12 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
           end + (90 - ago) * day,
         )
     }
+    // A parent who agreed in the last minutes brings back an older question. Riya still comes first.
+    o.db.run(
+      'UPDATE students SET waiting_since = ? WHERE owner_id = 5 AND waiting_since < ? AND (under18 = 0 OR parent_ok_at IS NOT NULL)',
+      end - 40 * minute,
+      end - 44 * minute,
+    )
     // Asha always has something planned for today, also in a small office where everybody else of hers waits.
     let planned: number | undefined = students(5, 'AND waiting_since IS NULL')[0]
     if (!planned) {
