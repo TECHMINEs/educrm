@@ -84,7 +84,9 @@ export function Students({ me, id }: { me: Me; id: string }) {
   const start = decodeURIComponent(location.hash.split('?')[1] ?? '')
   const [text, setText] = useState(''),
     [asked, setAsked] = useState(''),
-    [stage, setStage] = useState(start),
+    [stage, setStage] = useState(start.startsWith('owner=') ? '' : start),
+    [course, setCourse] = useState(''),
+    [owner, setOwner] = useState(/^owner=(\d+)$/.exec(start)?.[1] ?? ''),
     [page, setPage] = useState(0),
     [bring, setBring] = useState(false),
     [many, setMany] = useState(id === 'many')
@@ -96,7 +98,7 @@ export function Students({ me, id }: { me: Me; id: string }) {
     return () => clearTimeout(t)
   }, [text])
   const q = new URLSearchParams(
-    Object.entries({ text: asked, stage, page: page ? String(page) : '' }).filter(([, v]) => v),
+    Object.entries({ text: asked, stage, course, owner, page: page ? String(page) : '' }).filter(([, v]) => v),
   )
   const { data, problem } = useOffice<{ total: number; page: number; pageSize: number; students: Brief[] }>(
     `/api/students${q.size ? `?${q}` : ''}`,
@@ -173,6 +175,30 @@ export function Students({ me, id }: { me: Me; id: string }) {
             </option>
           ))}
         </select>
+        <select
+          value={course}
+          aria-label="Course"
+          onChange={(e) => {
+            setCourse(e.target.value)
+            setPage(0)
+          }}
+        >
+          <option value="">Every course</option>
+          {me.courses.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+        {me.person.role !== 'counsellor' && (
+          <Owner
+            value={owner}
+            set={(o) => {
+              setOwner(o)
+              setPage(0)
+            }}
+          />
+        )}
       </div>
       {!data ? (
         <Loading problem={problem} />
@@ -236,5 +262,20 @@ export function Students({ me, id }: { me: Me; id: string }) {
         </>
       )}
     </div>
+  )
+}
+
+function Owner({ value, set }: { value: string; set: (id: string) => void }) {
+  const { data } = useOffice<{ people: { id: number; name: string }[] }>('/api/team')
+  return (
+    <select value={value} aria-label="Counsellor" onChange={(e) => set(e.target.value)}>
+      <option value="">Every counsellor</option>
+      <option value="none">Nobody yet</option>
+      {data?.people.map((p) => (
+        <option key={p.id} value={p.id}>
+          {p.name}
+        </option>
+      ))}
+    </select>
   )
 }

@@ -26,6 +26,7 @@ type Line = {
   mine: boolean
   parent: boolean
   photo: string
+  sheet: string
   text: string
 }
 const tryThese: Partial<Record<Channel, string[]>> = {
@@ -166,6 +167,11 @@ export function Phone({ me, close }: { me: Me; close: () => void }) {
             shown.map((l) => (
               <p key={l.id} className={l.mine ? 'mine' : ''}>
                 {l.parent && <small>{l.mine ? 'The parent' : 'To the parent'}</small>}
+                {l.sheet && (
+                  <span className="sentphoto">
+                    <Icon name="note" size={20} /> {l.sheet}
+                  </span>
+                )}
                 {l.photo && (
                   <span className="sentphoto">
                     <Icon name={l.photo === 'audio' ? 'voice' : 'photo'} size={26} />

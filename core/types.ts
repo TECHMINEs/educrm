@@ -75,6 +75,8 @@ export type Outgoing = {
   subject?: string
   late?: boolean
   video?: boolean
+  /** One of the office's own files, such as the fee sheet. */
+  file?: { name: string; type: string; data: Uint8Array }
 }
 export type Status = {
   channel: Channel

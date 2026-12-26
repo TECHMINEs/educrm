@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { toB64 } from '../../core/crypto.ts'
 import { post } from './door.ts'
 import { Icon, Loading, act, useOffice } from './bits.tsx'
 
@@ -136,6 +137,11 @@ export function SettingsPage() {
         </ul>
       </section>
       <section>
+        <h2>Files for students</h2>
+        <p className="hint">Fee sheets, hostel rules, reports. Counsellors can send these, and no other files.</p>
+        <Files />
+      </section>
+      <section>
         <h2>Office network</h2>
         <p className="hint">
           Only computers with these addresses get in, and only if they are registered. You are at {f.address}.
@@ -166,5 +172,50 @@ export function SettingsPage() {
         </div>
       )}
     </div>
+  )
+}
+
+function Files() {
+  const { data } = useOffice<{ id: number; name: string; size: number }[]>('/api/files'),
+    [busy, setBusy] = useState(false)
+  const add = async (file?: File) => {
+    if (!file) return
+    setBusy(true)
+    await act(
+      async () =>
+        post('/api/files', {
+          name: file.name.replace(/\.[^.]+$/, ''),
+          data: toB64(new Uint8Array(await file.arrayBuffer())),
+        }),
+      'File added',
+    )
+    setBusy(false)
+  }
+  return (
+    <>
+      <ul className="plainlist">
+        {data?.map((f) => (
+          <li key={f.id}>
+            <b>{f.name}</b>
+            <span>{Math.max(1, Math.round(f.size / 1024)).toLocaleString('en-IN')} KB</span>
+            <button className="small" onClick={() => void act(() => post(`/api/files/${f.id}/remove`), 'File removed')}>
+              Remove
+            </button>
+          </li>
+        ))}
+      </ul>
+      <label>
+        {busy ? 'Adding…' : 'Add a PDF or picture, 5 MB at most'}
+        <input
+          type="file"
+          disabled={busy}
+          accept="application/pdf,image/jpeg,image/png"
+          onChange={(e) => {
+            void add(e.target.files?.[0])
+            e.target.value = ''
+          }}
+        />
+      </label>
+    </>
   )
 }

@@ -1,5 +1,14 @@
 import { createTransport } from 'nodemailer'
-import { fetchPhoto, idFrom, readers, writers, type Config, type Incoming } from '../core/channels/index.ts'
+import {
+  fetchPhoto,
+  fileName,
+  idFrom,
+  readers,
+  sendFile,
+  writers,
+  type Config,
+  type Incoming,
+} from '../core/channels/index.ts'
 import { Refused, type Office } from '../core/office.ts'
 import { seal, signFor, unseal, type Sealed } from '../core/seal.ts'
 import type { Outgoing } from '../core/types.ts'
@@ -122,8 +131,19 @@ export class Post {
           to: out.to,
           subject: `${this.office.settings.college}: your question (${out.ref})`,
           text: out.text,
+          ...(out.file
+            ? {
+                attachments: [
+                  { filename: fileName(out.file), content: Buffer.from(out.file.data), contentType: out.file.type },
+                ],
+              }
+            : {}),
         })
         return this.office.sent(eventId, info.messageId)
+      }
+      if (out.file && out.channel === 'whatsapp' && this.config.whatsapp) {
+        const answer = await sendFile(out, out.file, this.config.whatsapp)
+        return this.office.sent(eventId, idFrom('whatsapp', answer))
       }
       const request = writers[out.channel]?.(out, this.config)
       if (request) {

@@ -483,3 +483,41 @@ test('the office says what is worth doing: at most three things, each true, each
   assert.equal(manage.advise(o, { ...lead, person: { ...lead.person, team_id: 2 } }).length, 0)
   assert.ok(bala)
 })
+
+test('a message can be taken back for a moment, by the person who wrote it, and then everything is as before', () => {
+  const { o, asha, lead, out, clock, student } = office(),
+    id = student()
+  const { eventId } = o.send(asha, id, 'whatsapp', 'wrong student', 'student', { hold: 7000 })
+  assert.equal(out.length, 0)
+  assert.throws(() => o.takeBack(lead, id, eventId), refused('gone'))
+  assert.equal(o.takeBack(asha, id, eventId).text, 'wrong student')
+  const s = o.open(asha, id)
+  assert.deepEqual(
+    [s.stage, Boolean(s.waitingSince), s.events.some((e) => e.direction === 'out')],
+    ['New', true, false],
+  )
+  const again = o.send(asha, id, 'whatsapp', 'right', 'student', { hold: 7000 }).eventId
+  clock.at += 7000
+  o.retry()
+  assert.equal(out.at(-1)!.text, 'right')
+  assert.throws(() => o.takeBack(asha, id, again), refused('gone'))
+  assert.ok(o.log.check().ok)
+})
+test('only the office’s own files go out, by channels that carry them', () => {
+  const { o, asha, manager, out, clock, student } = office(),
+    id = student(),
+    pdf = new TextEncoder().encode('%PDF-1.4 fees')
+  assert.throws(() => o.addSheet(manager, 'List', new TextEncoder().encode('name,phone')), refused('type'))
+  o.addSheet(manager, 'Fee sheet', pdf)
+  const sheet = o.open(asha, id).sheets[0]!.id
+  assert.throws(() => o.send(asha, id, 'sms', '', 'student', { sheet }), refused('channel'))
+  o.send(asha, id, 'whatsapp', '', 'student', { sheet, hold: 7000 })
+  clock.at += 7000
+  o.retry()
+  assert.deepEqual([out.at(-1)!.file!.name, out.at(-1)!.file!.data.length], ['Fee sheet', pdf.length])
+  assert.ok(!String(o.db.get('SELECT data_enc FROM sheets')!.data_enc).includes('PDF'))
+  clock.at += 2 * day
+  assert.throws(() => o.send(asha, id, 'whatsapp', '', 'student', { sheet }), refused('late'))
+  o.removeSheet(manager, sheet)
+  assert.throws(() => o.send(asha, id, 'whatsapp', '', 'student', { sheet }), refused('file'))
+})

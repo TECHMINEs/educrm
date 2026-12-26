@@ -52,7 +52,7 @@ const first: Record<Me['person']['role'], Page> = { counsellor: 'today', lead: '
 
 export function useRoute() {
   const read = () => {
-    const [page = '', id = ''] = location.hash.replace(/^#\/?/, '').split('/')
+    const [page = '', id = ''] = location.hash.replace(/^#\/?/, '').replace(/\?.*$/, '').split('/')
     return { page, id }
   }
   const [route, set] = useState(read)
@@ -113,6 +113,7 @@ export function App({ demo }: { demo?: DemoTools }) {
     go(first[m.person.role])
   }
   const signOut = async () => {
+    document.title = 'EduCRM'
     dispatchEvent(new Event('educrm-locked'))
     try {
       await post('/api/logout')
@@ -613,6 +614,7 @@ function Shell({ me, signOut }: { me: Me; signOut: () => void }) {
         const p = await get('/api/pulse')
         if (on) {
           setPulse(p)
+          document.title = p.waiting ? `(${p.waiting}) EduCRM` : 'EduCRM'
           setMark(p.mark)
         }
       } catch {

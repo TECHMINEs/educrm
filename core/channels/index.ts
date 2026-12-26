@@ -225,6 +225,34 @@ export async function fetchPhoto(id: string, c: Config): Promise<Uint8Array | nu
     ? new Uint8Array(await res.arrayBuffer())
     : null
 }
+type File = NonNullable<Outgoing['file']>
+export const fileName = (f: File) =>
+  `${f.name}.${f.type === 'application/pdf' ? 'pdf' : f.type === 'image/png' ? 'png' : 'jpg'}`
+/** WhatsApp takes a file in two steps: first the file, then a message that names it. */
+export async function sendFile(o: Outgoing, file: File, c: NonNullable<Config['whatsapp']>): Promise<unknown> {
+  const base = `https://graph.facebook.com/v23.0/${c.phoneId}`,
+    headers = { authorization: `Bearer ${c.token}` },
+    form = new FormData()
+  form.append('messaging_product', 'whatsapp')
+  form.append('type', file.type)
+  form.append('file', new Blob([file.data as BlobPart], { type: file.type }), fileName(file))
+  const up = await fetch(`${base}/media`, { method: 'POST', headers, body: form, signal: AbortSignal.timeout(60_000) }),
+    { id } = (await up.json()) as { id?: string }
+  if (!up.ok || !id) throw new Error(`whatsapp file: ${up.status}`)
+  const res = await fetch(`${base}/messages`, {
+    method: 'POST',
+    headers: { ...headers, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      messaging_product: 'whatsapp',
+      to: o.to.replace('+', ''),
+      type: 'document',
+      document: { id, filename: fileName(file), ...(o.text ? { caption: o.text } : {}) },
+    }),
+    signal: AbortSignal.timeout(20_000),
+  })
+  if (!res.ok) throw new Error(`whatsapp: ${res.status}`)
+  return res.json()
+}
 export const writers: Partial<Record<Outgoing['channel'], (o: Outgoing, c: Config) => WebRequest | null>> = {
   whatsapp(o, c) {
     if (!c.whatsapp) return null

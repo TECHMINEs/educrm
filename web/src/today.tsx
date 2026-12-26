@@ -23,6 +23,7 @@ type Queue = {
   parentsCount: number
   due: Brief[]
   dueCount: number
+  answeredToday: number
   open: number
   enrolled: number
 }
@@ -91,6 +92,7 @@ export function Today({ me, id, openWalkIn }: { me: Me; id: string; openWalkIn: 
             <Icon name="plus" />
             Walk-in
           </button>
+          {data.answeredToday > 0 && <small>{`${some(data.answeredToday, 'student')} answered today`}</small>}
         </header>
         {data.waiting.length ? (
           <ul>{data.waiting.map((s) => row(s))}</ul>

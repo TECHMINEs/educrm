@@ -327,6 +327,20 @@ export const words: Record<string, string> = {
   'Worth doing now': 'अभी करने लायक़',
   'Voice message': 'आवाज़ का संदेश',
   Listen: 'सुनें',
+  'Open these students': 'ये छात्र खोलें',
+  Answers: 'जवाब',
+  Files: 'फ़ाइलें',
+  'Approved answers': 'स्वीकृत जवाब',
+  'Send a file of the office': 'ऑफ़िस की फ़ाइल भेजें',
+  Remove: 'हटाएँ',
+  'Goes out in a few seconds.': 'कुछ सेकंड में जाएगा।',
+  'Take it back': 'वापस लें',
+  'Taken back. Nothing was sent': 'वापस ले लिया। कुछ भेजा नहीं गया',
+  'Day and time': 'दिन और समय',
+  'Every course': 'हर कोर्स',
+  'Every counsellor': 'हर काउंसलर',
+  Delivered: 'पहुँच गया',
+  Read: 'पढ़ लिया',
   // the student's own page
   'I don’t know yet': 'अभी पता नहीं',
   'Ask us about admission': 'दाख़िले के बारे में पूछें',
@@ -368,6 +382,7 @@ export const words: Record<string, string> = {
 }
 /** For words with something changing in them. $1 is translated too, where hindi.ts knows it. */
 export const patterns: [RegExp, string][] = [
+  [/^(\d+) students? answered today$/, 'आज $1 छात्रों को जवाब दिया'],
   [/^New file (S-\d+)\.$/, 'नई फ़ाइल $1।'],
   [/^Already known: added to the file (S-\d+)\.$/, 'पहले से हैं: फ़ाइल $1 में जोड़ा।'],
   [/^Please send them to (.+)\.$/, 'कृपया इन्हें $1 के पास भेजें।'],

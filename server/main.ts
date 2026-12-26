@@ -84,6 +84,7 @@ if (file.letterbox) {
   }
   void collect()
 }
+office.wake = (ms) => void setTimeout(() => office.retry(), ms + 50)
 void office.log.checkSlowly(office.now)
 setInterval(() => void office.log.checkSlowly(office.now), 60 * minute)
 setInterval(() => {
@@ -176,7 +177,10 @@ async function answer(request: Request, bindings: any): Promise<Response> {
         { status: url.pathname === '/api/hello' ? 200 : 403, headers },
       )
     }
-    const body = request.method === 'GET' || request.method === 'HEAD' ? undefined : await readUpTo(request, 100_000)
+    const body =
+      request.method === 'GET' || request.method === 'HEAD'
+        ? undefined
+        : await readUpTo(request, url.pathname === '/api/files' ? 7_000_000 : 100_000)
     if (body === null) return new Response('Too long', { status: 413, headers })
     const session = request.headers
       .get('cookie')

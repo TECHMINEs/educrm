@@ -814,7 +814,7 @@ export class Office {
     if (s.seconds !== undefined)
       this.db.run("UPDATE events SET extra = json_set(extra, '$.seconds', ?) WHERE id = ?", s.seconds, e.id)
     // News can overtake each other: "delivered" after "read" is old news.
-    const order = ['', 'queued', 'retry', 'sent', 'delivered', 'read']
+    const order = ['', 'held', 'queued', 'retry', 'sent', 'delivered', 'read']
     if (
       s.status === 'failed'
         ? ['delivered', 'read'].includes(e.status)
@@ -822,6 +822,7 @@ export class Office {
     )
       return
     this.db.run('UPDATE events SET status = ? WHERE id = ?', s.status, e.id)
+    this.changed(e.id)
     if (s.status === 'failed') this.waitsAgain(e.student_id, e.at)
   }
   private waitsAgain(studentId: number, at: number) {
@@ -866,6 +867,7 @@ export class Office {
       this.keys.lockBytes(data, `file:${studentId}`),
       at,
     )
+    this.changed(eventId)
     return this.db.get('SELECT max(id) AS id FROM files')!.id as number
   }
   private contactsOf(from: Envelope['from']) {
@@ -1186,6 +1188,8 @@ export class Office {
       found,
       ways: this.ways(s, contacts, consents),
       suggestions: this.suggest(s, events),
+      answers: this.approved(s, events.filter((e) => e.direction === 'in').at(-1)?.text),
+      sheets: this.sheets().map((f) => ({ id: f.id, name: f.name })),
       photos: this.db
         .all('SELECT id, event_id, at, type FROM files WHERE student_id = ? ORDER BY id', id)
         .map((f) => ({ id: f.id, eventId: f.event_id, at: f.at, voice: f.type.startsWith('audio/') })),
@@ -1286,31 +1290,36 @@ export class Office {
       !this.settings.answersChecked
     )
       return []
-    const course = this.settings.courses.find((c) => c.name === s.course)
-    const hindi = s.language === 'Hindi' || /\p{Script=Devanagari}/u.test(last.text)
-    const first = this.name(s).split(' ')[0]!
+    const all = this.approved(s, last.text)
     return this.reader
       .read(last.text)
-      .map(({ topic, sure }) => {
-        const t = topics.find((x) => x.key === topic)!
-        if (last.extra.parent && topic === 'no') return null
-        if ((topic === 'fees' || topic === 'eligibility' || topic === 'deadline') && !course) return null
-        const fill = (x: string) =>
-          x
-            .replaceAll('{name}', first.startsWith('New') ? '' : first)
-            .replaceAll('{course}', s.course || (hindi ? 'कोर्स' : 'the course'))
-            .replaceAll('{fee}', course?.fee ?? '')
-            .replaceAll('{date}', this.settings.lastDate)
-            .replace('Hi ,', 'Hi,')
-            .replace('नमस्ते ,', 'नमस्ते,')
-        return {
-          topic,
-          name: t.name,
-          sure: Math.round(sure * 100),
-          text: fill(this.settings.answers[topic]?.[hindi ? 'hindi' : 'english'] ?? (hindi ? t.hindi : t.answer)),
-        }
+      .filter(({ topic }) => !(last.extra.parent && topic === 'no'))
+      .flatMap(({ topic, sure }) => {
+        const answer = all.find((a) => a.topic === topic)
+        return answer ? [{ ...answer, sure: Math.round(sure * 100) }] : []
       })
-      .filter((x) => x !== null)
+  }
+  /** Every approved answer, filled in for this student. Those that need a course are left out until there is one. */
+  private approved(s: any, lastText = '') {
+    if (!this.settings.answersChecked) return []
+    const course = this.settings.courses.find((c) => c.name === s.course),
+      hindi = s.language === 'Hindi' || /\p{Script=Devanagari}/u.test(lastText),
+      first = this.name(s).split(' ')[0]!
+    const fill = (x: string) =>
+      x
+        .replaceAll('{name}', first.startsWith('New') ? '' : first)
+        .replaceAll('{course}', s.course || (hindi ? 'कोर्स' : 'the course'))
+        .replaceAll('{fee}', course?.fee ?? '')
+        .replaceAll('{date}', this.settings.lastDate)
+        .replace('Hi ,', 'Hi,')
+        .replace('नमस्ते ,', 'नमस्ते,')
+    return topics
+      .filter((t) => course || !['fees', 'eligibility', 'deadline'].includes(t.key))
+      .map((t) => ({
+        topic: t.key,
+        name: t.name,
+        text: fill(this.settings.answers[t.key]?.[hindi ? 'hindi' : 'english'] ?? (hindi ? t.hindi : t.answer)),
+      }))
   }
   private contactValue(studentId: number, kind: string, whose = 'student', toCheck = false) {
     const c = this.db.get(
@@ -1343,6 +1352,14 @@ export class Office {
     )
     this.pass(eventId, channel, studentId, text, more, whose)
   }
+  private isLate(studentId: number, whose: string) {
+    return !this.db.get(
+      "SELECT 1 FROM events WHERE student_id = ? AND channel = 'whatsapp' AND direction = 'in' AND at > ? AND coalesce(json_extract(extra, '$.parent'), 0) = ?",
+      studentId,
+      this.now() - day,
+      whose === 'parent' ? 1 : 0,
+    )
+  }
   private pass(
     eventId: number,
     channel: Channel,
@@ -1354,23 +1371,27 @@ export class Office {
     const to = this.contactValue(studentId, contactFor[channel], whose, channel === 'call')
     if (!to) return this.notSent(eventId, 'No contact')
     // WhatsApp lets an office write freely only for a day after the last message from there. Later it has to be an approved template.
-    const late =
-      channel === 'whatsapp' &&
-      !this.db.get(
-        "SELECT 1 FROM events WHERE student_id = ? AND channel = 'whatsapp' AND direction = 'in' AND at > ? AND coalesce(json_extract(extra, '$.parent'), 0) = ?",
-        studentId,
-        this.now() - day,
-        whose === 'parent' ? 1 : 0,
-      )
+    const late = channel === 'whatsapp' && this.isLate(studentId, whose)
     this.deliver(
       { channel, to, text, late, ref: this.db.get('SELECT ref FROM students WHERE id = ?', studentId)!.ref, ...more },
       eventId,
     )
   }
+  /** Counts what changed for each person without a new message: something was delivered, read, or failed. */
+  private changes = new Map<number, number>()
+  private changed(eventId: number) {
+    const e = this.db.get(
+      'SELECT e.person_id, s.owner_id FROM events e JOIN students s ON s.id = e.student_id WHERE e.id = ?',
+      eventId,
+    )
+    for (const id of new Set([e?.person_id, e?.owner_id])) if (id) this.changes.set(id, (this.changes.get(id) ?? 0) + 1)
+  }
+  changesFor = (personId: number) => this.changes.get(personId) ?? 0
   sent(eventId: number, providerId?: string) {
+    this.changed(eventId)
     this.db.run('UPDATE outbox SET sent_at = ?, problem = NULL WHERE event_id = ?', this.now(), eventId)
     this.db.run(
-      "UPDATE events SET status = CASE WHEN status IN ('','queued','retry','failed') THEN 'sent' ELSE status END, provider_id = coalesce(?, provider_id) WHERE id = ?",
+      "UPDATE events SET status = CASE WHEN status IN ('','held','queued','retry','failed') THEN 'sent' ELSE status END, provider_id = coalesce(?, provider_id) WHERE id = ?",
       providerId ?? null,
       eventId,
     )
@@ -1388,6 +1409,7 @@ export class Office {
       eventId,
     )
     this.db.run('UPDATE events SET status = ? WHERE id = ?', pause ? 'retry' : 'failed', eventId)
+    this.changed(eventId)
     if (!pause) {
       this.waitsAgain(e.student_id, e.at)
       this.log.write(this.now(), { address: 'gateway' }, 'not delivered', problem.slice(0, 80), e.student_id)
@@ -1395,11 +1417,13 @@ export class Office {
   }
   retry() {
     for (const r of this.db.all(
-      "SELECT o.id, o.event_id, o.channel, o.whose, e.student_id, e.body_enc FROM outbox o JOIN events e ON e.id = o.event_id WHERE o.sent_at IS NULL AND o.next_try > 0 AND o.next_try <= ? AND e.kind IN ('message','askparent') ORDER BY o.next_try LIMIT 60",
+      "SELECT o.id, o.event_id, o.channel, o.whose, e.student_id, e.body_enc, e.extra FROM outbox o JOIN events e ON e.id = o.event_id WHERE o.sent_at IS NULL AND o.next_try > 0 AND o.next_try <= ? AND e.kind IN ('message','askparent') ORDER BY o.next_try LIMIT 60",
       this.now(),
     )) {
       this.db.run('UPDATE outbox SET next_try = ? WHERE id = ?', this.now() + 2 * minute, r.id)
-      this.pass(r.event_id, r.channel, r.student_id, this.keys.unlock(r.body_enc, `event:${r.student_id}`), {}, r.whose)
+      this.db.run("UPDATE events SET status = 'queued' WHERE id = ? AND status = 'held'", r.event_id)
+      const text = this.keys.unlock(r.body_enc, `event:${r.student_id}`)
+      this.pass(r.event_id, r.channel, r.student_id, text, this.sheetFor(r.extra), r.whose)
     }
   }
 
@@ -1430,10 +1454,74 @@ export class Office {
     }
     return s
   }
-  send(v: Visitor, id: number, channel: Channel, text: string, whose: 'student' | 'parent' = 'student') {
+  // ─── The office's own files ──────────────────────────────────────────────────────────────────
+
+  /** Files that a manager put here. Counsellors choose from them and can't send any other, so no private picture or list goes out. */
+  sheets() {
+    return this.db
+      .all('SELECT id, name, type, size, at FROM sheets WHERE gone_at IS NULL ORDER BY name')
+      .map((f) => ({ id: f.id as number, name: f.name as string, size: f.size as number, at: f.at as number }))
+  }
+  addSheet(v: Visitor | null, name: string, data: Uint8Array) {
+    name = name.trim().slice(0, 80)
+    const starts = (...b: number[]) => b.every((x, i) => data[i] === x)
+    const type = starts(0x25, 0x50, 0x44, 0x46)
+      ? 'application/pdf'
+      : starts(0xff, 0xd8, 0xff)
+        ? 'image/jpeg'
+        : starts(0x89, 0x50, 0x4e, 0x47)
+          ? 'image/png'
+          : null
+    if (!name) throw new Refused(400, 'name', 'Give the file a name.')
+    if (!type) throw new Refused(400, 'type', 'Only PDF, JPEG and PNG files can be sent.')
+    if (data.length > 5_000_000) throw new Refused(400, 'size', 'This file is larger than 5 MB.')
+    this.db.run(
+      'INSERT INTO sheets (name, type, size, data_enc, added_by, at) VALUES (?,?,?,?,?,?)',
+      name,
+      type,
+      data.length,
+      this.keys.lockBytes(data, 'sheet'),
+      v?.person.id ?? null,
+      this.now(),
+    )
+    if (v) this.log.write(this.now(), who(v), 'added file', name)
+  }
+  removeSheet(v: Visitor, id: number) {
+    const f = this.db.get('SELECT name FROM sheets WHERE id = ? AND gone_at IS NULL', id)
+    if (!f) throw new Refused(404, 'file', 'This file was not found.')
+    this.db.run("UPDATE sheets SET gone_at = ?, data_enc = '' WHERE id = ?", this.now(), id)
+    this.log.write(this.now(), who(v), 'removed file', f.name)
+  }
+  private sheetFor(eventExtra: string): Partial<Outgoing> {
+    const id = JSON.parse(eventExtra).sheet?.id,
+      f = id && this.db.get('SELECT * FROM sheets WHERE id = ? AND gone_at IS NULL', id)
+    return f ? { file: { name: f.name, type: f.type, data: this.keys.unlockBytes(f.data_enc, 'sheet') } } : {}
+  }
+
+  /** `more.hold`: the message waits so many milliseconds before it goes out, and can be taken back until then. */
+  send(
+    v: Visitor,
+    id: number,
+    channel: Channel,
+    text: string,
+    whose: 'student' | 'parent' = 'student',
+    more: { sheet?: number; hold?: number } = {},
+  ) {
     text = text.trim()
+    const sheet = more.sheet
+      ? this.db.get('SELECT id, name FROM sheets WHERE id = ? AND gone_at IS NULL', more.sheet)
+      : undefined
+    if (more.sheet && !sheet) throw new Refused(404, 'file', 'This file was not found.')
+    if (sheet && !['whatsapp', 'email'].includes(channel))
+      throw new Refused(400, 'channel', 'Files go by WhatsApp or email.')
+    if (sheet && channel === 'whatsapp' && this.isLate(id, whose))
+      throw new Refused(
+        400,
+        'late',
+        'WhatsApp takes files only within a day of the last message from there. Please send it by email.',
+      )
     if (!writable.includes(channel)) throw new Refused(400, 'channel', 'Choose WhatsApp, SMS, email or web chat.')
-    if (!text || text.length > 4000) throw new Refused(400, 'text', 'Write a message first.')
+    if ((!text && !sheet) || text.length > 4000) throw new Refused(400, 'text', 'Write a message first.')
     if (whose === 'student') this.way(v, id, channel)
     else {
       const way = this.parentWays(this.student(v, id)).find((w) => w.channel === channel)
@@ -1457,6 +1545,7 @@ export class Office {
         'This message has a private number, email or account in it. Students reach you here, so it was not sent.',
       )
     }
+    const s = this.db.get('SELECT waiting_since, first_reply_at, stage FROM students WHERE id = ?', id)!
     return together(this.db, () => {
       const at = this.now()
       const eventId = this.addEvent({
@@ -1467,14 +1556,57 @@ export class Office {
         kind: 'message',
         personId: v.person.id,
         body: text,
-        extra: whose === 'parent' ? { parent: true } : {},
+        extra: {
+          ...(whose === 'parent' ? { parent: true } : {}),
+          ...(sheet ? { sheet: { id: sheet.id, name: sheet.name } } : {}),
+          ...(more.hold ? { before: [s.waiting_since, s.first_reply_at, s.stage] } : {}),
+        },
+        status: more.hold ? 'held' : '',
       })
       this.answered(id, at)
-      this.log.write(at, who(v), 'sent message', `${channelNames[channel]}${whose === 'parent' ? ', parent' : ''}`, id)
-      this.queue(eventId, channel, id, text, {}, whose)
+      const about = [channelNames[channel], whose === 'parent' && 'parent', sheet && `file ${sheet.name}`]
+      this.log.write(at, who(v), 'sent message', about.filter(Boolean).join(', '), id)
+      if (more.hold) {
+        this.db.run(
+          'INSERT INTO outbox (event_id, channel, whose, next_try) VALUES (?,?,?,?)',
+          eventId,
+          channel,
+          whose,
+          at + more.hold,
+        )
+        this.wake(more.hold)
+      } else this.queue(eventId, channel, id, text, this.sheetFor(JSON.stringify({ sheet })), whose)
       return { eventId }
     })
   }
+  /** Whoever wrote a message can take it back while it still waits here. */
+  takeBack(v: Visitor, id: number, eventId: number) {
+    this.student(v, id)
+    const e = this.db.get(
+      "SELECT e.*, o.id AS box FROM events e JOIN outbox o ON o.event_id = e.id WHERE e.id = ? AND e.student_id = ? AND e.person_id = ? AND e.status = 'held' AND o.tries = 0 AND o.sent_at IS NULL",
+      eventId,
+      id,
+      v.person.id,
+    )
+    if (!e) throw new Refused(409, 'gone', 'It is too late: this message is on its way.')
+    const [waiting, first, stage] = JSON.parse(e.extra).before
+    const text = this.keys.unlock(e.body_enc, `event:${id}`)
+    together(this.db, () => {
+      this.db.run('DELETE FROM outbox WHERE id = ?', e.box)
+      this.db.run('DELETE FROM events WHERE id = ?', eventId)
+      this.db.run(
+        'UPDATE students SET waiting_since = coalesce(waiting_since, ?), first_reply_at = ?, stage = ? WHERE id = ?',
+        waiting,
+        first,
+        stage,
+        id,
+      )
+      this.log.write(this.now(), who(v), 'took back message', channelNames[e.channel as Channel], id)
+    })
+    return { text }
+  }
+  /** Asks for `retry` in so many milliseconds. The server and the demo have clocks, the office itself has none. */
+  wake: (ms: number) => void = () => {}
   /**
    * One message to many students. Nobody gets it who didn't agree, whose parent hasn't agreed, or who waits for a real answer.
    * With `trial`, nothing is sent: it only says who would get it, who is left out and why, and what it costs.

@@ -144,7 +144,12 @@ export function makeApp(o: Office) {
             ...scope.values,
           )!.id
     const asks = v.person.role === 'counsellor' ? 0 : manage.askCount(o, v)
-    return c.json({ waiting, mark: `${last}.${waiting}.${asks}`, asks, code: o.screenCode(v) })
+    return c.json({
+      waiting,
+      mark: `${last}.${waiting}.${asks}.${o.changesFor(v.person.id)}`,
+      asks,
+      code: o.screenCode(v),
+    })
   })
   app.get('/api/queue', (c) => c.json(manage.queue(o, c.get('visitor'))))
   app.get('/api/board', (c) => c.json(manage.board(o, c.get('visitor'))))
@@ -154,6 +159,7 @@ export function makeApp(o: Office) {
         text: c.req.query('text'),
         stage: c.req.query('stage'),
         owner: c.req.query('owner'),
+        course: c.req.query('course'),
         page: Number(c.req.query('page') ?? 0) || 0,
       }),
     ),
@@ -203,8 +209,12 @@ export function makeApp(o: Office) {
       c.json((work(c.get('visitor'), num(c.req.param('id')), c.get('body')) as object) ?? { ok: true }),
     )
   act('send', (v, id, b) =>
-    o.send(v, id, b.channel as Channel, String(b.text ?? ''), b.to === 'parent' ? 'parent' : 'student'),
+    o.send(v, id, b.channel as Channel, String(b.text ?? ''), b.to === 'parent' ? 'parent' : 'student', {
+      sheet: Number(b.sheet) || undefined,
+      hold: 7000,
+    }),
   )
+  act('takeback', (v, id, b) => o.takeBack(v, id, num(b.event)))
   act('call', (v, id, b) => o.call(v, id, Boolean(b.video)))
   act('endcall', (v, id, b) =>
     o.endCall(v, id, num(b.event), String(b.outcome), String(b.note ?? ''), Number(b.seconds) || 0),
@@ -299,6 +309,22 @@ export function makeApp(o: Office) {
         Array.isArray(b.rows) ? b.rows : [],
       ),
     )
+  })
+  app.get('/api/files', only('manager'), (c) => c.json(o.sheets()))
+  app.post('/api/files', only('manager'), (c) => {
+    const b = c.get('body')
+    let data: Uint8Array
+    try {
+      data = fromB64(String(b.data ?? ''))
+    } catch {
+      throw new Refused(400, 'file', 'This file could not be read.')
+    }
+    o.addSheet(c.get('visitor'), String(b.name ?? ''), data)
+    return c.json({ ok: true })
+  })
+  app.post('/api/files/:id/remove', only('manager'), (c) => {
+    o.removeSheet(c.get('visitor'), num(c.req.param('id')))
+    return c.json({ ok: true })
   })
   app.get('/api/settings', only('manager'), (c) =>
     c.json({
@@ -435,7 +461,7 @@ export function makeApp(o: Office) {
       c.json({
         messages: o.db
           .all(
-            "SELECT * FROM events WHERE student_id = ? AND direction IN ('in','out') ORDER BY at, id",
+            "SELECT * FROM events WHERE student_id = ? AND direction IN ('in','out') AND status <> 'held' ORDER BY at, id",
             num(c.req.param('id')),
           )
           .slice(-30)
@@ -446,6 +472,7 @@ export function makeApp(o: Office) {
             kind: e.kind,
             mine: e.direction === 'in',
             parent: Boolean(JSON.parse(e.extra).parent),
+            sheet: JSON.parse(e.extra).sheet?.name ?? '',
             photo:
               (o.db.get('SELECT type FROM files WHERE event_id = ?', e.id)?.type as string | undefined)?.split(
                 '/',

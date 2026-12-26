@@ -115,7 +115,9 @@ export function Team({ me }: { me: Me }) {
               {people.map((p) => (
                 <tr key={p.id} className={p.present ? '' : 'away'}>
                   <td>
-                    {p.name}
+                    <button className="link" onClick={() => go(`students?owner=${p.id}`)}>
+                      {p.name}
+                    </button>
                     <small>
                       {p.languages.join(', ')} · {p.courses.join(', ')}
                     </small>

@@ -159,8 +159,8 @@ export function Floor({ me }: { me: Me }) {
             {pick.present
               ? `has ${some(pick.waiting, 'student')} waiting and ${pick.open} of ${pick.capacity} in all. Speaks ${pick.languages.join(', ')}.`
               : `is away. ${some(pick.waiting, 'student')} ${pick.waiting === 1 ? 'waits' : 'wait'} on the desk.`}{' '}
-            <button className="small" onClick={() => go('team')}>
-              Open the team
+            <button className="small" onClick={() => go(`students?owner=${pick.id}`)}>
+              Open these students
             </button>
           </p>
         ) : (

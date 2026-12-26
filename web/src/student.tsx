@@ -42,6 +42,8 @@ type Contact = {
 }
 export type File = Brief & {
   ageKnown: boolean
+  answers: { topic: string; name: string; text: string }[]
+  sheets: { id: number; name: string }[]
   parentWays: { channel: Channel; name: string; ok: boolean; why: string; price: number }[]
   owner: string | null
   givenWhy: string
@@ -208,6 +210,12 @@ export function Student({
           <Timeline
             s={s}
             see={setPhoto}
+            takeBack={(event) =>
+              void act(async () => {
+                const r = await post(`/api/students/${id}/takeback`, { event })
+                setDraft({ text: r.text, n: Date.now() })
+              }, 'Taken back. Nothing was sent')
+            }
             save={(found, whose) => act1('contact', { found, whose }, 'Saved, without showing it')}
           />
           {talk ? (
@@ -253,9 +261,9 @@ export function Student({
               draft={draft}
               key={s.events.filter((e) => e.direction === 'in').at(-1)?.id ?? 0}
               s={s}
-              send={async (channel, text, to) => {
+              send={async (channel, text, to, sheet) => {
                 try {
-                  await post(`/api/students/${id}/send`, { channel, text, to })
+                  await post(`/api/students/${id}/send`, { channel, text, to, sheet })
                   did('answer')
                   refresh()
                   return true
@@ -560,9 +568,11 @@ function Timeline({
   s,
   save,
   see,
+  takeBack,
 }: {
   s: File
   see: (photo: number) => void
+  takeBack: (event: number) => void
   save: (found: number, whose: 'student' | 'parent') => void
 }) {
   const list = useRef<HTMLOListElement>(null),
@@ -667,8 +677,25 @@ function Timeline({
                     .
                   </p>
                 ))}
+                {e.extra.sheet && (
+                  <p className="attached">
+                    <Icon name="note" size={16} />
+                    <b translate="no">{e.extra.sheet.name}</b>
+                  </p>
+                )}
+                {e.status === 'held' && (
+                  <p className="pending">
+                    Goes out in a few seconds.{' '}
+                    <button className="link" onClick={() => takeBack(e.id)}>
+                      Take it back
+                    </button>
+                  </p>
+                )}
                 {e.status === 'queued' && <p className="pending">On its way.</p>}
                 {e.status === 'retry' && <p className="pending">Not delivered yet. It is tried again by itself.</p>}
+                {e.direction === 'out' && ['delivered', 'read'].includes(e.status) && (
+                  <p className="arrived">{e.status === 'read' ? 'Read' : 'Delivered'}</p>
+                )}
                 {e.status === 'failed' && (
                   <p className="problem">
                     Not delivered, after several tries.{' '}
@@ -713,7 +740,7 @@ function Composer({
 }: {
   draft: { text: string; n: number } | null
   s: File
-  send: (c: Channel, t: string, to: 'student' | 'parent') => Promise<boolean>
+  send: (c: Channel, t: string, to: 'student' | 'parent', sheet: number) => Promise<boolean>
   note: (t: string) => Promise<boolean>
   next?: Brief
   openNext?: () => void
@@ -727,7 +754,8 @@ function Composer({
   const [channel, setChannel] = useState<Channel | 'note'>(start?.channel ?? 'note'),
     [text, write] = useState(begun.get(s.id) ?? ''),
     [idea, setIdea] = useState(0),
-    [busy, setBusy] = useState(false)
+    [busy, setBusy] = useState(false),
+    [sheet, setSheet] = useState(0)
   const setText = (t: string) => {
     write(t)
     if (t) begun.set(s.id, t)
@@ -749,9 +777,12 @@ function Composer({
     suggestion = s.suggestions[idea]
   const answered = !s.waitingSince && s.events.filter((e) => e.direction !== 'office').at(-1)?.direction === 'out'
   const go = async () => {
-    if (!text.trim() || busy) return
+    if ((!text.trim() && !sheet) || busy) return
     setBusy(true)
-    if (await (channel === 'note' ? note(text) : send(channel, text, to))) setText('')
+    if (await (channel === 'note' ? note(text) : send(channel, text, to, sheet))) {
+      setText('')
+      setSheet(0)
+    }
     setBusy(false)
   }
   return (
@@ -807,6 +838,15 @@ function Composer({
           Note
         </button>
       </div>
+      {sheet > 0 && (
+        <p className="attached">
+          <Icon name="note" size={16} />
+          <b translate="no">{s.sheets.find((f) => f.id === sheet)?.name}</b>
+          <button className="link" onClick={() => setSheet(0)}>
+            Remove
+          </button>
+        </p>
+      )}
       <div className="write">
         <textarea
           ref={box}
@@ -823,17 +863,60 @@ function Composer({
               : `Write to ${to === 'parent' ? `${first}’s parent` : first} on ${channelName[channel]}`
           }
         />
-        <button className="main" disabled={!text.trim() || busy} onClick={() => void go()}>
+        <button
+          className="main"
+          disabled={(!text.trim() && !(sheet && channel !== 'note')) || busy}
+          onClick={() => void go()}
+        >
           {channel === 'note' ? 'Save note' : 'Send'}
         </button>
       </div>
-      <small>
-        {channel === 'note'
-          ? 'Numbers in notes are hidden too.'
-          : way?.price
-            ? `Costs about ${Math.round(way.price * 100)} paise to send. Ctrl and Enter sends.`
-            : 'Free to send. Ctrl and Enter sends.'}
-      </small>
+      <div className="below2">
+        <small>
+          {channel === 'note'
+            ? 'Numbers in notes are hidden too.'
+            : way?.price
+              ? `Costs about ${Math.round(way.price * 100)} paise to send. Ctrl and Enter sends.`
+              : 'Free to send. Ctrl and Enter sends.'}
+        </small>
+        {channel !== 'note' && s.answers.length > 0 && (
+          <select
+            className="pull"
+            aria-label="Approved answers"
+            value=""
+            onChange={(e) => {
+              setText(s.answers.find((a) => a.topic === e.target.value)?.text ?? '')
+              box.current?.focus()
+            }}
+          >
+            <option value="" disabled>
+              Answers
+            </option>
+            {s.answers.map((a) => (
+              <option key={a.topic} value={a.topic}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+        )}
+        {(channel === 'whatsapp' || channel === 'email') && s.sheets.length > 0 && (
+          <select
+            className="pull"
+            aria-label="Send a file of the office"
+            value=""
+            onChange={(e) => setSheet(Number(e.target.value))}
+          >
+            <option value="" disabled>
+              Files
+            </option>
+            {s.sheets.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.name}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
     </div>
   )
 }
@@ -878,8 +961,10 @@ function Talking({ s, from, done }: { s: File; from: number; done: (outcome: str
 function NextStep({ s, save }: { s: File; save: (step: string, at: number | null) => void }) {
   const [edit, setEdit] = useState(false),
     [step, setStep] = useState(s.nextStep),
-    [when, setWhen] = useState(1)
+    [when, setWhen] = useState(1),
+    [exact, setExact] = useState('')
   const at = () => {
+    if (when < 0) return new Date(`${exact}:00+05:30`).getTime() || null
     const india = 5.5 * 36e5,
       d = Math.floor((Date.now() + india) / 864e5) * 864e5 - india
     return d + when * 864e5 + 11 * 36e5
@@ -938,7 +1023,7 @@ function NextStep({ s, save }: { s: File; save: (step: string, at: number | null
           list="steps"
         />
         <datalist id="steps">
-          {['Send fee sheet', 'Call after coaching', 'Fix campus visit', 'Ask for marksheet', 'Talk to parents'].map(
+          {['Campus visit', 'Send fee sheet', 'Call after coaching', 'Ask for marksheet', 'Talk to parents'].map(
             (x) => (
               <option key={x} value={x} />
             ),
@@ -949,7 +1034,17 @@ function NextStep({ s, save }: { s: File; save: (step: string, at: number | null
           <option value={1}>Tomorrow</option>
           <option value={2}>In 2 days</option>
           <option value={7}>In a week</option>
+          <option value={-1}>Day and time</option>
         </select>
+        {when < 0 && (
+          <input
+            type="datetime-local"
+            required
+            aria-label="Day and time"
+            value={exact}
+            onChange={(e) => setExact(e.target.value)}
+          />
+        )}
         <div className="row">
           <button className="small main" disabled={!step.trim()}>
             Save

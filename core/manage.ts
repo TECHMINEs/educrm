@@ -75,6 +75,11 @@ export function queue(o: Office, v: Visitor) {
     dueCount: count(due, end),
     open: count("s.stage NOT IN ('Enrolled','Closed')"),
     enrolled: count("s.stage = 'Enrolled'"),
+    answeredToday: o.db.get(
+      "SELECT count(DISTINCT student_id) AS n FROM events WHERE person_id = ? AND direction = 'out' AND at > ?",
+      v.person.id,
+      startOfDay(now),
+    )!.n as number,
   }
   sawList(
     o,
@@ -86,13 +91,21 @@ export function queue(o: Office, v: Visitor) {
   return lists
 }
 
-export function search(o: Office, v: Visitor, q: { text?: string; stage?: string; owner?: string; page?: number }) {
+export function search(
+  o: Office,
+  v: Visitor,
+  q: { text?: string; stage?: string; owner?: string; course?: string; page?: number },
+) {
   const scope = o.scope(v.person),
     wheres = [scope.where, 's.erased_at IS NULL'],
     values = [...scope.values]
   if (q.stage) {
     wheres.push('s.stage = ?')
     values.push(q.stage)
+  }
+  if (q.course) {
+    wheres.push('s.course = ?')
+    values.push(q.course)
   }
   if (q.owner === 'none') wheres.push('s.owner_id IS NULL')
   else if (q.owner) {

@@ -140,6 +140,13 @@ export function seed(o: Office, clock: { at: number }, count = 420) {
     const deliver = o.deliver
     o.deliver = (out, eventId) => o.sent(eventId, `made-up-${eventId}`)
 
+    for (const [name, line] of [
+      ['Fee sheet 2027', 'BBA 1,85,000 a year. BCA 1,60,000 a year. Two parts, July and December.'],
+      ['Hostel and meals', 'Shared room with meals: 96,000 a year. Separate houses for girls and boys.'],
+      ['Placement report 2026', 'Made-up figures for practice.'],
+    ] as const)
+      o.addSheet(null, name, tinyPdf(`${name} (made up)`, line))
+
     // Each step waits in a list by time, so that the log is written in the order in which things happened.
     const plan: { at: number; do: () => void }[] = []
     const inHours = (t: number) => {
@@ -578,4 +585,26 @@ export function seed(o: Office, clock: { at: number }, count = 420) {
     clock.at = end
     o.deliver = deliver
   })
+}
+
+/** The smallest PDF that a reader opens: one page, two lines. */
+function tinyPdf(title: string, line: string): Uint8Array {
+  const safe = (t: string) => t.replace(/([\\()])/g, '\\$1')
+  const stream = `BT /F1 20 Tf 60 760 Td (${safe(title)}) Tj /F1 12 Tf 0 -34 Td (${safe(line)}) Tj ET`
+  const parts = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ]
+  let out = '%PDF-1.4\n'
+  const at: number[] = []
+  parts.forEach((p, i) => {
+    at.push(out.length)
+    out += `${i + 1} 0 obj\n${p}\nendobj\n`
+  })
+  const start = out.length
+  out += `xref\n0 6\n0000000000 65535 f \n${at.map((n) => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${start}\n%%EOF`
+  return new TextEncoder().encode(out)
 }

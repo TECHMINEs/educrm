@@ -55,9 +55,18 @@ export async function startDemo(): Promise<DemoTools> {
   })
   seed(office, clock)
   clock.at = 0
-  office.deliver = (_, eventId) => {
+  office.deliver = (out, eventId) => {
     setTimeout(() => office.sent(eventId, `practice-${eventId}`), 0)
+    // A made-up student has the phone in hand.
+    if (['whatsapp', 'sms', 'email'].includes(out.channel))
+      for (const [status, ms] of [
+        ['delivered', 1500],
+        ['read', 4000],
+      ] as const)
+        if (status !== 'read' || out.channel === 'whatsapp')
+          setTimeout(() => office.status({ channel: out.channel, providerId: `practice-${eventId}`, status }), ms)
   }
+  office.wake = (ms) => void setTimeout(() => office.retry(), ms + 50)
   setInterval(() => office.retry(), 3000)
   const app = makeApp(office)
   let session: string | undefined,
