@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import type { Me } from './app.tsx'
+import { go, type Me } from './app.tsx'
+import { Wins } from './wins.tsx'
 import { Empty, Loading, topicName, channelName, count, dateOf, howLong, some, useOffice } from './bits.tsx'
 
 type Sum = { arrived: number; enrolled: number; firstReply: number | null }
@@ -38,7 +39,31 @@ function Change({ now, before, days }: { now: number; before: number; days: numb
   )
 }
 
-export function Results({ me }: { me: Me }) {
+const Tabs = ({ now }: { now: '' | 'wins' }) => (
+  <div className="choices" role="group" aria-label="What to see">
+    <button aria-pressed={now === ''} onClick={() => go('results')}>
+      Numbers
+    </button>
+    <button aria-pressed={now === 'wins'} onClick={() => go('results/wins')}>
+      What wins students
+    </button>
+  </div>
+)
+export function Results({ me, id }: { me: Me; id: string }) {
+  if (id === 'wins')
+    return (
+      <div className="page winspage">
+        <header className="title">
+          <h1>What wins students</h1>
+          <p>What went together with an application, counted in your own office.</p>
+          <Tabs now="wins" />
+        </header>
+        <Wins />
+      </div>
+    )
+  return <Numbers me={me} />
+}
+function Numbers({ me }: { me: Me }) {
   const [days, setDays] = useState(30),
     [course, setCourse] = useState('')
   const { data: d, problem } = useOffice<Data>(
@@ -48,6 +73,7 @@ export function Results({ me }: { me: Me }) {
     <header className="title">
       <h1>Results</h1>
       <p>Students who arrived in this time. Counts only, no names.</p>
+      <Tabs now="" />
       <div className="choices" role="group" aria-label="Time">
         {spans.map(([n, text]) => (
           <button key={n} aria-pressed={days === n} onClick={() => setDays(n)}>

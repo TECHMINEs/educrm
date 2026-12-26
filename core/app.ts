@@ -4,6 +4,7 @@ import * as manage from './manage.ts'
 import * as law from './law.ts'
 import { gateway } from './gateway.ts'
 import { standingOf } from './standing.ts'
+import { wins } from './wins.ts'
 import { dayInWords } from './quiet.ts'
 import { practiceMoment } from './practice-day.ts'
 import { fromB64 } from './crypto.ts'
@@ -385,6 +386,7 @@ export function makeApp(o: Office) {
   app.get('/api/day', only('lead', 'manager'), (c) =>
     c.json(dayInWords(o, c.get('visitor'), Math.max(0, Math.min(30, Number(c.req.query('back')) || 0)))),
   )
+  app.get('/api/wins', only('lead', 'manager'), (c) => c.json(wins(o, c.get('visitor'))))
   app.get('/api/gateway', only('manager'), (c) => c.json(gateway(o)))
   app.get('/api/security', only('manager'), (c) => c.json(manage.security(o)))
   app.post('/api/devices/code', only('manager'), (c) => {

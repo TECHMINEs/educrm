@@ -13,6 +13,7 @@ import { loads, toPerson } from './allocate.ts'
 import { together } from './db.ts'
 import { oldFiles } from './law.ts'
 import { wentQuiet } from './quiet.ts'
+import { quickly, quickMatters } from './wins.ts'
 import { unusual, unusualLately } from './unusual.ts'
 import { topics } from './words.ts'
 import { stages, type Role } from './types.ts'
@@ -69,8 +70,22 @@ export function queue(o: Office, v: Visitor) {
   const end = startOfDay(now) + day
   const waits = `s.waiting_since IS NOT NULL AND ${canAnswer}`,
     parents = `s.waiting_since IS NOT NULL AND NOT ${canAnswer}`
+  // Nobody has answered these yet, and their first half hour isn't over.
+  const clock = quickMatters(o)
+      ? new Map(
+          o.db
+            .all(
+              `SELECT s.id, s.created_at AS at FROM students s WHERE ${scope.where} AND s.first_reply_at IS NULL AND s.waiting_since IS NOT NULL AND s.created_at > ?`,
+              ...scope.values,
+              now - quickly,
+            )
+            .map((s) => [s.id as number, (s.at as number) + quickly]),
+        )
+      : new Map<number, number>(),
+    withClock = (students: ReturnType<Office['brief']>[]) =>
+      students.map((s) => ({ ...s, quickUntil: clock.get(s.id) ?? null }))
   const lists = {
-    waiting: list(waits, 's.waiting_since'),
+    waiting: withClock(list(waits, 's.waiting_since')),
     waitingCount: count(waits),
     parents: list(parents, 's.waiting_since DESC'),
     parentsCount: count(parents),

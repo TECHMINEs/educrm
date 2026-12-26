@@ -17,7 +17,7 @@ import {
 import { Student } from './student.tsx'
 
 type Queue = {
-  waiting: Brief[]
+  waiting: (Brief & { quickUntil?: number | null })[]
   waitingCount: number
   parents: Brief[]
   parentsCount: number
@@ -56,7 +56,7 @@ export function Today({ me, id, openWalkIn }: { me: Me; id: string; openWalkIn: 
     setChosen(n)
     go(n ? `today/${n}` : 'today')
   }
-  const row = (s: Brief, due?: boolean, quiet?: boolean) => (
+  const row = (s: Brief & { quickUntil?: number | null }, due?: boolean, quiet?: boolean) => (
     <li key={s.id}>
       <button aria-current={s.id === chosen} onClick={() => open(s.id)}>
         <span className="chan">
@@ -78,6 +78,14 @@ export function Today({ me, id, openWalkIn }: { me: Me; id: string; openWalkIn: 
                       ? `${channelName[s.lastChannel ?? 'office']}: ${topicName[s.topic] ?? s.topic}`
                       : channelName[s.lastChannel ?? 'office']}
           </small>
+          {s.quickUntil && s.quickUntil > Date.now() && (
+            <small
+              className="quick"
+              title="In this office, a first answer within 30 minutes clearly goes together with applications."
+            >
+              {`New: ${Math.max(1, Math.ceil((s.quickUntil - Date.now()) / 6e4))} min for a quick first answer`}
+            </small>
+          )}
         </span>
         {quiet ? (
           <span className="due">{howLong(Date.now() - s.lastAt)}</span>

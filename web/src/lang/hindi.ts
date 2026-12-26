@@ -415,6 +415,10 @@ export const words: Record<string, string> = {
   'I am under 18': 'मैं 18 से कम का/की हूँ',
   'A parent’s phone. We ask them first.': 'अभिभावक का फ़ोन। हम पहले उनसे पूछेंगे।',
   'In short': 'संक्षेप में',
+  'What wins students': 'छात्र क्यों आते हैं',
+  'What went together with an application, counted in your own office.':
+    'आवेदन के साथ क्या जुड़ा रहा, आपके अपने कार्यालय की गिनती।',
+  Numbers: 'आँकड़े',
   Question: 'सवाल',
   'Where you stand': 'आप कहाँ तक पहुँचे',
   'Your question': 'आपका सवाल',
@@ -530,6 +534,7 @@ export const words: Record<string, string> = {
 }
 /** For words with something changing in them. $1 is translated too, where hindi.ts knows it. */
 export const patterns: [RegExp, string][] = [
+  [/^New: (\d+) min for a quick first answer$/, 'नया: पहले जवाब के लिए $1 मिनट'],
   [/^(\d) of (\d) documents are in order\.$/, '$2 में से $1 दस्तावेज़ ठीक हैं।'],
   [/^(.+) wants a call\.$/, '$1 फ़ोन चाहते हैं।'],
   [/^(.+) wants to come\.$/, '$1 आना चाहते हैं।'],

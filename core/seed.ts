@@ -198,7 +198,10 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
       let id = 0
       const age0 = end - born
       const goes = r() + Math.min(0.35, age0 / (60 * day))
-      const target: Stage =
+      // Made-up students behave a little like real ones: a quick answer and a talk go together with an application.
+      const wait = 3 + Math.pow(r(), 3) * 150,
+        talks = chance(0.55)
+      let target: Stage =
         age0 < 2 * hour
           ? 'New'
           : goes < 0.2
@@ -216,6 +219,13 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
                       : goes < 1.13
                         ? 'Enrolled'
                         : 'Closed'
+      if (age0 > 2 * day) {
+        const early = ['New', 'Contacted', 'Counselled'].includes(target),
+          quick = wait < 25
+        if (early && quick && chance(talks ? 0.6 : 0.3))
+          target = pick<Stage>(['Applied', 'Documents', 'Offer', 'Enrolled'])
+        else if (!early && target !== 'Closed' && !quick && chance(talks ? 0.45 : 0.7)) target = 'Contacted'
+      }
       plan.push({
         at: Math.floor(born),
         do: () => {
@@ -249,7 +259,7 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
         },
       })
       if (target === 'New' && age0 < 20 * hour && chance(0.8)) continue
-      let t = born + minute * (3 + Math.pow(r(), 3) * 150)
+      let t = born + minute * wait
       const step = (gap: number, work: () => void) => {
         t = inHours(t + gap)
         if (t < end - 2 * minute)
@@ -322,7 +332,7 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
             write(v, id, good(c), answer ?? 'Yes, of course. I will find out and write back today.')
           })
       }
-      if (chance(0.55))
+      if (talks)
         step(hour * r() * 26, () => {
           const v = owner()
           if (o.facts(id).needsParent) skip()

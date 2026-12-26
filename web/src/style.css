@@ -3387,3 +3387,66 @@ button.lit {
 .phone .standing ol {
   font-size: 11px;
 }
+
+/* what wins students */
+.winshead {
+  font-size: 22px;
+  line-height: 1.4;
+  max-width: 46ch;
+  letter-spacing: -0.01em;
+}
+.winshead b {
+  font-size: 30px;
+  font-variant-numeric: tabular-nums;
+}
+.factors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr));
+  gap: 16px;
+}
+.factors > li {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  padding: 16px 20px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.factors header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.factors h2 {
+  font-size: 16px;
+}
+.factors .second {
+  background: var(--passed);
+}
+.verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+  color: var(--soft);
+  white-space: nowrap;
+}
+.verdict.clear {
+  color: var(--link);
+  font-weight: 640;
+}
+.factors .todo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--hair);
+  padding-top: 10px;
+}
+
+.who2 .quick {
+  color: var(--marigoldink);
+  font-weight: 600;
+}

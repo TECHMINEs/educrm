@@ -2014,6 +2014,22 @@ export class Office {
         .sort((a, b) => Number(a.topic === 'callme') - Number(b.topic === 'callme'))
     )
   }
+  /** Was this one of the approved answers, sent as it is? Then it can be counted which of them bring a reply. */
+  private usedAnswer(id: number, text: string): { used?: string } {
+    const s = this.db.get('SELECT * FROM students WHERE id = ?', id)!,
+      last = this.db.get(
+        "SELECT body_enc FROM events WHERE student_id = ? AND direction = 'in' ORDER BY at DESC, id DESC LIMIT 1",
+        id,
+      ),
+      first = this.name(s).split(' ')[0]!,
+      used = this.approved(s, last ? this.readable(last.body_enc, `event:${id}`, '') : '').find(
+        (a) => a.text === text,
+      )?.topic
+    if (used) return { used }
+    return isQuiet(s, this.now()) && text === threadAgain(first === 'New' ? '' : first, s.topic, s.language === 'Hindi')
+      ? { used: 'again' }
+      : {}
+  }
   /** One registered text for one of many students. Remembers it, so that it is filled in only once. */
   private smsOne(s: any, raw: string, kept: Map<number, string>) {
     const at = this.settings.smsTexts!.filter((t) => t.text === raw)[0]
@@ -2456,6 +2472,7 @@ export class Office {
           ...(whose === 'parent' ? { parent: true } : {}),
           ...(sheet ? { sheet: { id: sheet.id, name: sheet.name } } : {}),
           ...(more.hold ? { before: [s.waiting_since, s.first_reply_at, s.stage] } : {}),
+          ...(whose === 'student' ? this.usedAnswer(id, text) : {}),
         },
         status: more.hold ? 'held' : '',
       })

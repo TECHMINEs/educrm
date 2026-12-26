@@ -9,6 +9,7 @@ import { gateway } from '../core/gateway.ts'
 import { planIn } from '../core/promises.ts'
 import { dayInWords } from '../core/quiet.ts'
 import { unusual } from '../core/unusual.ts'
+import { compare, wins } from '../core/wins.ts'
 import { practicePassword, seed } from '../core/seed.ts'
 import { wishes } from '../core/wishes.ts'
 import type { Channel, Envelope, Outgoing } from '../core/types.ts'
@@ -654,4 +655,55 @@ test('the day in words counts what really happened, for the own team only', () =
   assert.match(day0, /One student is waiting now\./)
   assert.ok(!/Riya|New student 1/.test(day0))
   assert.equal(dayInWords(o, { ...lead, person: { ...lead.person, team_id: 9 } }, 0).lines.length, 1)
+})
+
+test('what wins students: the two groups are counted right, chance is named, and few students say nothing', () => {
+  // By hand: 50 against 30 of 100 gives z = 2.89, 45 against 35 gives 1.44.
+  assert.equal(compare({ n: 100, won: 50 }, { n: 100, won: 30 }), 'clear')
+  assert.equal(compare({ n: 100, won: 45 }, { n: 100, won: 35 }), 'chance')
+  assert.equal(compare({ n: 19, won: 19 }, { n: 100, won: 0 }), 'few')
+  assert.equal(compare({ n: 50, won: 0 }, { n: 50, won: 0 }), 'chance')
+  const { o, asha, manager, lead, says, give, clock } = office()
+  // Monday, 11 AM. Thirty get an answer after ten minutes, thirty after three hours. Of the first 24 apply, of the others 6.
+  clock.at = Date.UTC(2026, 11, 28, 5, 30)
+  const from = clock.at,
+    ids = Array.from({ length: 60 }, (_, i) => says('What is the fee for BBA?', `98100${10000 + i}`).studentId)
+  for (const id of ids) give(id, asha)
+  const answer = o.open(asha, ids[0]!).suggestions.find((s) => s.topic === 'fees')!.text
+  clock.at = from + 10 * minute
+  for (const id of ids.slice(0, 30)) o.send(asha, id, 'whatsapp', answer)
+  // Ten of them write again.
+  clock.at += minute
+  for (let i = 0; i < 10; i++) says('ok thank you', `98100${10000 + i}`)
+  clock.at = from + 3 * hour
+  for (const id of ids.slice(30)) o.send(asha, id, 'whatsapp', 'Hello, in my own words')
+  for (const id of [...ids.slice(0, 24), ...ids.slice(30, 36)]) o.move(asha, id, 'Applied')
+  // One of them is closed later. It still applied once.
+  o.move(asha, ids[0]!, 'Closed', 'Joined another college')
+  assert.equal(wins(o, manager).students, 0)
+  clock.at = from + 20 * day
+  const w = wins(o, manager),
+    reply = w.factors.find((f) => f.key === 'reply')!
+  assert.deepEqual(
+    reply.groups.map((g) => [g.won, g.n]),
+    [
+      [24, 30],
+      [6, 30],
+    ],
+  )
+  assert.deepEqual([reply.verdict, w.best, w.students, w.won], ['clear', 'reply', 60, 30])
+  // Nobody visited, so that group is empty and says nothing.
+  assert.equal(w.factors.find((f) => f.key === 'visited')!.verdict, 'few')
+  const fees = w.answers.find((a) => a.topic === 'fees')!
+  assert.deepEqual([fees.n, fees.back, w.answers.length], [30, 10, 1])
+  // What was learned changes the work: a new student now carries a clock for half an hour.
+  const fresh = says('Is there a hostel?', '9820000001').studentId
+  give(fresh, asha)
+  const row = () => manage.queue(o, asha).waiting.find((s) => s.id === fresh)!
+  assert.equal(row().quickUntil, clock.at + 30 * minute)
+  clock.at += 31 * minute
+  assert.equal(row().quickUntil, null)
+  // Another team sees nothing of it, and no name is in it.
+  assert.equal(wins(o, { ...lead, person: { ...lead.person, team_id: 9 } }).students, 0)
+  assert.ok(!/Asha|New student/.test(JSON.stringify(w)))
 })
