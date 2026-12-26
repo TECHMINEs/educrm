@@ -122,3 +122,9 @@ test('a new office is set up once, on the server itself, with the code from its 
   const id = w.office.receive({ channel: 'sms', kind: 'message', from: { phone: '9810012345' }, text: 'what is the fee', about: { name: 'Riya S', course: 'BSc' } }).studentId
   assert.equal((await c.ask('GET', `/api/students/${id}`)).data.suggestions[0].text, 'Hello Riya, BSc is ₹90,000.')
 })
+test('joining a look-alike file, or a number in a stranger’s message, does not bring in a stranger’s contact', () => {
+  const { o, asha, student } = office(), id = student(), fake = o.receive({ channel: 'webchat', kind: 'form', from: { chat: 'fake.key', email: 'thief@evil.example' }, text: 'hi', about: { name: 'Riya S', allowed: ['email', 'webchat'] } }).studentId
+  o.assign(fake, asha.person.id, 't', 0, null); o.merge(asha, id, fake); for (const c of ['email', 'webchat'] as const) assert.throws(() => o.send(asha, id, c, 'private'), refused('consent'), c)
+  o.receive({ ...form('other.key', '9810012345'), text: 'my new number is 98999 12345' }); assert.equal(o.open(asha, id).found.length, 0)
+  const mail = o.open(asha, id).contacts.find((c) => c.kind === 'email')!; o.checkContact(asha, id, mail.id, true); o.send(asha, id, 'email', 'fine now')
+})

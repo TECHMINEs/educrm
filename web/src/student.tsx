@@ -36,7 +36,7 @@ export function Student({ me, id, next, openNext, back }: { me: Me; id: number; 
       <div className="middle">
         {!s.ageKnown && s.stage !== 'Closed' && <div className="notice quietly"><p><b>{`Is ${s.name.split(' ')[0]} 18 or older?`}</b> Ask once. Under 18, a parent has to agree first.</p><button onClick={() => void act1('edit', { under18: false }, 'Noted')}>Yes</button><button onClick={() => void act1('edit', { under18: true }, 'Noted. A parent has to agree now')}>No, under 18</button></div>}
         {s.needsParent && <div className="notice"><p><b>{`${s.name.split(' ')[0]} is under 18.`}</b> A parent has to agree before you write or call.</p>{s.contacts.some((c) => c.whose === 'parent') ? <button onClick={() => void act1('parent', {}, 'The parent was asked on WhatsApp')}>Ask the parent</button> : <><button onClick={() => void act1('parent', { number: true }, 'Asked for a parent’s number')}>Ask for a parent’s number</button><button onClick={() => setAsk('edit')}>I have it</button></>}</div>}
-        {s.contacts.filter((c) => !c.checked).map((c) => <div key={c.id} className="notice"><p><b>Is this really {s.name.split(' ')[0]}?</b> A new {c.kind === 'email' ? 'email address' : 'web chat'} gave a phone number that we know. Anyone could type it. Call {s.name.split(' ')[0]} and ask before you answer there.</p><button onClick={() => void act1('check', { contact: c.id, theirs: true }, 'Good, you can answer there now')}>Yes, it is</button><button onClick={() => void act1('check', { contact: c.id, theirs: false }, 'Removed')}>No</button></div>)}
+        {s.contacts.filter((c) => !c.checked).map((c) => <div key={c.id} className="notice"><p><b>Is this really {s.name.split(' ')[0]}?</b> A new {c.kind === 'email' ? 'email address' : c.kind === 'phone' ? 'phone number' : 'web chat'} came into this file. Anyone could have typed it. Call {s.name.split(' ')[0]} and ask before you answer there.</p><button onClick={() => void act1('check', { contact: c.id, theirs: true }, 'Good, you can answer there now')}>Yes, it is</button><button onClick={() => void act1('check', { contact: c.id, theirs: false }, 'Removed')}>No</button></div>)}
         {s.twins.length > 0 && <div className="notice"><p><b>Same person twice?</b> {s.twins[0]!.name} ({s.twins[0]!.ref}) has the same name, course and city.</p><button onClick={() => void act1('join', { other: s.twins[0]!.id }, 'The two files are one now')}>Join the files</button></div>}
         <Timeline s={s} see={setPhoto} save={(found, whose) => act1('contact', { found, whose }, 'Saved, without showing it')} />
         {talk ? (talk.video ? <VideoCall me={me} s={s} talk={talk} done={async (outcome, note) => { if (await act1('endcall', { event: talk.event, outcome, note, seconds: (Date.now() - talk.from) / 1000 }, 'Video call saved')) setTalk(null) }} />
@@ -107,13 +107,17 @@ function Timeline({ s, save, see }: { s: File; see: (photo: number) => void; sav
 }
 const Marked = ({ text }: { text: string }) => <>{text.split(/(\[[^\]]*hidden\])/).map((p, i) => (/hidden\]$/.test(p) ? <mark key={i}>{p.slice(1, -1)}</mark> : <bdi key={i} translate="no">{p}</bdi>))}</>
 
+/** What was begun for each student, while this page is open. It is never stored, and goes when somebody locks. */
+const begun = new Map<number, string>()
+addEventListener('educrm-locked', () => begun.clear())
 function Composer({ draft, s, send, note, next, openNext }: { draft: { text: string; n: number } | null; s: File; send: (c: Channel, t: string, to: 'student' | 'parent') => Promise<boolean>; note: (t: string) => Promise<boolean>; next?: Brief; openNext?: () => void }) {
   const lastIn = s.events.filter((e) => e.direction === 'in').at(-1)
   // Whoever wrote last gets the answer, unless the counsellor chooses otherwise.
   const [to, setTo] = useState<'student' | 'parent'>(lastIn?.extra.parent ? 'parent' : 'student')
   const usable = to === 'parent' ? s.parentWays : s.ways.filter((w) => !['call', 'video'].includes(w.channel)), first = s.name.split(' ')[0]
   const start = usable.find((w) => w.ok && w.channel === lastIn?.channel) ?? usable.find((w) => w.ok)
-  const [channel, setChannel] = useState<Channel | 'note'>(start?.channel ?? 'note'), [text, setText] = useState(''), [idea, setIdea] = useState(0), [busy, setBusy] = useState(false)
+  const [channel, setChannel] = useState<Channel | 'note'>(start?.channel ?? 'note'), [text, write] = useState(begun.get(s.id) ?? ''), [idea, setIdea] = useState(0), [busy, setBusy] = useState(false)
+  const setText = (t: string) => { write(t); if (t) begun.set(s.id, t); else begun.delete(s.id) }
   const box = useRef<HTMLTextAreaElement>(null)
   useEffect(() => { if (draft) { setText(draft.text); if (channel === 'note' && start) setChannel(start.channel); box.current?.focus() } }, [draft?.n])
   useEffect(() => { if (channel !== 'note' && !usable.find((w) => w.channel === channel)?.ok) setChannel(usable.find((w) => w.ok)?.channel ?? 'note') }, [to])

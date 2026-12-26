@@ -66,7 +66,7 @@ export function App({ demo }: { demo?: DemoTools }) {
     return () => removeEventListener('educrm-switched', switched)
   }, [])
   const signIn = async (person: number, password: string) => { await post('/api/login', { person, password }); setWhy(''); const m = await get<Me>('/api/me'); setMe(m); setGate('in'); go(first[m.person.role]) }
-  const signOut = async () => { try { await post('/api/logout') } catch { /* already out */ } setMe(null); setGate('signin') }
+  const signOut = async () => { dispatchEvent(new Event('educrm-locked')); try { await post('/api/logout') } catch { /* already out */ } setMe(null); setGate('signin') }
   // Managers' pages are in English. Counsellors and team leads choose.
   useLang()
   useEffect(() => { setLang(me && me.person.role !== 'manager' ? keptLang() : 'en', false) }, [me?.person.id])
@@ -149,7 +149,7 @@ function NewPassword({ close }: { close: () => void }) {
   return <Dialog title="Choose a new password" close={close}><form onSubmit={async (e) => { e.preventDefault(); if (await act(() => post('/api/password', { old, password: fresh }), 'Your password is changed')) close() }}><label>The old one<input type="password" autoComplete="current-password" value={old} onChange={(e) => setOld(e.target.value)} /></label><label>The new one, ten characters or more<input type="password" autoComplete="new-password" value={fresh} onChange={(e) => setFresh(e.target.value)} /></label><button className="main" disabled={!old || fresh.length < 10}>Change it</button></form></Dialog>
 }
 function Shell({ me, signOut }: { me: Me; signOut: () => void }) {
-  const route = useRoute(), [walkin, setWalkin] = useState(false), [key, setKey] = useState(false), [find, setFind] = useState(false), [pulse, setPulse] = useState<{ waiting: number; asks: number; code: string } | null>(null)
+  const route = useRoute(), [walkin, setWalkin] = useState(false), [key, setKey] = useState(false), [find, setFind] = useState(false), [away, setAway] = useState(false), [pulse, setPulse] = useState<{ waiting: number; asks: number; code: string } | null>(null)
   const active = useRef(Date.now())
   const mine = (Object.keys(pages) as Page[]).filter((p) => (pages[p].roles as readonly string[]).includes(me.person.role))
   const page = mine.includes(route.page as Page) ? (route.page as Page) : first[me.person.role]
@@ -163,19 +163,25 @@ function Shell({ me, signOut }: { me: Me; signOut: () => void }) {
     const stir = () => { active.current = Date.now() }
     const quick = (e: KeyboardEvent) => { const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement; if (((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') || (e.key === '/' && !typing)) { e.preventDefault(); setFind(true) } }
     addEventListener('keydown', quick)
+    // Windows tells the page about its screenshot key, only after the picture is taken. So the picture is taken off the clipboard again.
+    const shot = (e: KeyboardEvent) => { if (e.key === 'PrintScreen') { void navigator.clipboard?.writeText('EduCRM: screenshots are switched off.').catch(() => {}); tell('Screenshots are switched off here. This was written down.', 'bad'); void post('/api/tried', { what: 'screenshot' }).catch(() => {}) } }
+    const print = () => { void post('/api/tried', { what: 'print' }).catch(() => {}) }
+    addEventListener('keyup', shot); addEventListener('beforeprint', print)
+    const line = (e: any) => setAway(!e.detail)
+    addEventListener('educrm-online', line)
     void beat()
     addEventListener('pointerdown', stir); addEventListener('keydown', stir)
-    return () => { on = false; clearTimeout(timer); removeEventListener('keydown', quick); removeEventListener('pointerdown', stir); removeEventListener('keydown', stir) }
+    return () => { on = false; clearTimeout(timer); removeEventListener('educrm-online', line); removeEventListener('keydown', quick); removeEventListener('keyup', shot); removeEventListener('beforeprint', print); removeEventListener('pointerdown', stir); removeEventListener('keydown', stir) }
   }, [])
   const View = pages[page].view
-  return <div className="shell" onCopy={(e) => { if (!(e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement)) { e.preventDefault(); tell('Copying is switched off here.', 'bad') } }}>
+  return <div className="shell" onCopy={(e) => { if (!(e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement)) { e.preventDefault(); tell('Copying is switched off here.', 'bad'); void post('/api/tried', { what: 'copy' }).catch(() => {}) } }}>
     <nav aria-label="Pages">
       <p className="brand"><img src="./icon.svg" alt="" width="26" height="26" /><span>EduCRM</span></p>
       <button className="finder" onClick={() => setFind(true)}><Icon name="search" size={16} /><span>Find</span><kbd translate="no">/</kbd></button>
       {mine.map((p) => <a key={p} href={`#/${p}`} aria-current={p === page ? 'page' : undefined} title={pages[p].name}><Icon name={pages[p].icon} /><span>{pages[p].name}</span>{p === 'today' && Boolean(pulse?.waiting) && <b aria-label={`${pulse!.waiting} waiting`}>{count(pulse!.waiting)}</b>}{p === 'team' && Boolean(pulse?.asks) && <b aria-label={`${pulse!.asks} requests`}>{pulse!.asks}</b>}</a>)}
       <div className="self"><p className="where" title="This computer is registered and on the office network"><Icon name="office" size={16} /><span>{me.device}</span></p><p><b>{me.person.name}</b><span><i>{roleName[me.person.role]}</i>{me.team ? <>, <i>{me.team}</i></> : ''}</span></p><div className="row"><button className="quiet" onClick={signOut}><Icon name="lock" size={16} /><span>Lock</span></button>{me.person.role !== 'manager' && <Speak />}<Look />{!me.practice && <button className="quiet square" aria-label="New password" title="New password" onClick={() => setKey(true)}><Icon name="key" size={16} /></button>}</div></div>
     </nav>
-    <main id="page"><View me={me} id={route.page === page ? route.id : ''} openWalkIn={() => setWalkin(true)} /></main>
+    <main id="page">{away && <p className="offline" role="alert">The office server doesn’t answer. What you wrote stays here until it is back.</p>}<View me={me} id={route.page === page ? route.id : ''} openWalkIn={() => setWalkin(true)} /></main>
     {find && <Finder me={me} pages={mine.map((p) => ({ path: p, name: pages[p].name, icon: pages[p].icon }))} close={() => setFind(false)} walkIn={() => setWalkin(true)} lock={signOut} look={() => setLook(document.documentElement.dataset.look !== 'dark')} />}
     {key && <NewPassword close={() => setKey(false)} />}
     {walkin && <WalkIn me={me} close={() => setWalkin(false)} />}

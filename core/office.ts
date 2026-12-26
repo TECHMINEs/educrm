@@ -261,6 +261,7 @@ export class Office {
     this.db.run('UPDATE sessions SET ended_at = ? WHERE person_id = ? AND ended_at IS NULL AND print <> ?', this.now(), v.person.id, v.sessionPrint)
     this.log.write(this.now(), who(v), 'changed own password')
   }
+  tried(v: Visitor, what: string) { const now = this.now(); if (!this.db.get("SELECT 1 FROM log WHERE person_id = ? AND action = 'tried' AND detail LIKE ? AND at > ?", v.person.id, `To ${what}.%`, now - minute)) this.log.write(now, who(v), 'tried', `To ${what}. Screen ${this.screenCode(v)}`) }
   signOut(v: Visitor) { this.db.run('UPDATE sessions SET ended_at = ? WHERE print = ?', this.now(), v.sessionPrint); this.log.write(this.now(), who(v), 'signed out') }
   addPerson(p: { name: string; role: Role; team_id?: number | null; languages?: string[]; courses?: string[]; capacity?: number; password: string; hashed?: string; hidden?: boolean }) {
     this.db.run('INSERT INTO people (name, role, team_id, languages, courses, capacity, pass, hidden) VALUES (?,?,?,?,?,?,?,?)', p.name, p.role, p.team_id ?? null, JSON.stringify(p.languages ?? ['English', 'Hindi']), JSON.stringify(p.courses ?? []), p.capacity ?? 40, p.hashed ?? hidePassword(p.password), p.hidden ? 1 : 0)
@@ -314,7 +315,8 @@ export class Office {
       if (claims) extra.claims = true
       if (found.length) extra.hidden = found.length
       const eventId = this.addEvent({ studentId, at, channel: e.channel, direction: 'in', kind: e.kind, body, extra, providerId: e.providerId })
-      for (const f of found) if (f.kind === 'phone' || f.kind === 'email') this.db.run('INSERT INTO found_contacts (event_id, student_id, kind, value_enc) VALUES (?,?,?,?)', eventId, studentId, f.kind, this.keys.lock(f.value, `found:${studentId}`))
+      // A contact in a message that only claims to be from this student is hidden, but not offered for saving.
+      if (!claims) for (const f of found) if (f.kind === 'phone' || f.kind === 'email') this.db.run('INSERT INTO found_contacts (event_id, student_id, kind, value_enc) VALUES (?,?,?,?)', eventId, studentId, f.kind, this.keys.lock(f.value, `found:${studentId}`))
 
       for (const photo of (e.photos ?? []).slice(0, 5)) this.addPhoto(studentId, eventId, photo.data, at)
 
@@ -745,7 +747,8 @@ export class Office {
     together(this.db, () => {
       // Text is locked to its own student, so it has to be unlocked and locked again for the other file.
       for (const e of this.db.all('SELECT id, body_enc FROM events WHERE student_id = ?', drop)) this.db.run('UPDATE events SET student_id = ?, body_enc = ? WHERE id = ?', keep, e.body_enc ? this.keys.lock(this.keys.unlock(e.body_enc, `event:${drop}`), `event:${keep}`) : '', e.id)
-      for (const c of this.db.all('SELECT id, value_enc FROM contacts WHERE student_id = ?', drop)) this.db.run('UPDATE contacts SET student_id = ?, value_enc = ? WHERE id = ?', keep, this.keys.lock(this.keys.unlock(c.value_enc, `contact:${drop}`), `contact:${keep}`), c.id)
+      // Same name, course and city are easy to copy. So the contacts of the other file have to be checked before anyone answers there.
+      for (const c of this.db.all('SELECT id, value_enc FROM contacts WHERE student_id = ?', drop)) this.db.run("UPDATE contacts SET student_id = ?, value_enc = ?, checked = CASE WHEN whose = 'student' THEN 0 ELSE checked END WHERE id = ?", keep, this.keys.lock(this.keys.unlock(c.value_enc, `contact:${drop}`), `contact:${keep}`), c.id)
       for (const f of this.db.all('SELECT id, value_enc FROM found_contacts WHERE student_id = ?', drop)) this.db.run('UPDATE found_contacts SET student_id = ?, value_enc = ? WHERE id = ?', keep, this.keys.lock(this.keys.unlock(f.value_enc, `found:${drop}`), `found:${keep}`), f.id)
       for (const f of this.db.all('SELECT id, data_enc FROM files WHERE student_id = ?', drop)) this.db.run('UPDATE files SET student_id = ?, data_enc = ? WHERE id = ?', keep, this.keys.lockBytes(this.keys.unlockBytes(f.data_enc, `file:${drop}`), `file:${keep}`), f.id)
       this.db.run('UPDATE OR IGNORE papers SET student_id = ? WHERE student_id = ?', keep, drop)

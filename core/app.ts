@@ -48,6 +48,8 @@ export function makeApp(o: Office) {
     const v = c.get('visitor')
     return c.json({ person: v.person, team: v.person.team_id ? o.db.get('SELECT name FROM teams WHERE id = ?', v.person.team_id)?.name : null, device: o.db.get('SELECT name FROM devices WHERE id = ?', v.deviceId)?.name, college: o.settings.college, courses: o.settings.courses.map((x) => x.name), stages, closedReasons, channelNames, practice: o.settings.practice, outside: o.settings.outside, lock: o.settings.sessionIdle })
   })
+  /** Copying, printing and the screenshot key are switched off on the page. A try is worth knowing about, once a minute. */
+  app.post('/api/tried', (c) => { const what = ({ copy: 'copy text', print: 'print', screenshot: 'take a screenshot' } as Record<string, string>)[String(c.get('body').what)]; if (what) o.tried(c.get('visitor'), what); return c.json({ ok: true }) })
   app.post('/api/password', (c) => { o.changePassword(c.get('visitor'), String(c.get('body').old ?? ''), String(c.get('body').password ?? '')); return c.json({ ok: true }) })
   app.post('/api/logout', (c) => { o.signOut(c.get('visitor')); c.env.setSession(null); return c.json({ ok: true }) })
   /** Small and asked often: has anything changed, and which code belongs on this screen? */

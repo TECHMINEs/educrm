@@ -132,7 +132,7 @@ export function blockDevice(o: Office, v: Visitor, id: number, blocked: boolean)
 }
 export function readLog(o: Office, q: { action?: string; person?: number; student?: string; before?: number }) {
   const wheres = ['1=1'], values: unknown[] = []
-  if (q.action === 'stopped') wheres.push("l.action IN ('refused','alarm')")
+  if (q.action === 'stopped') wheres.push("l.action IN ('refused','alarm','tried')")
   else if (q.action) { wheres.push('l.action = ?'); values.push(q.action) }
   if (q.person) { wheres.push('l.person_id = ?'); values.push(q.person) }
   if (q.student) { wheres.push('s.ref = ?'); values.push(q.student.toUpperCase()) }

@@ -40,6 +40,10 @@ export async function registerDevice(code: string, setup?: object) {
   return device
 }
 
+/** Tells the screens whether the office server can be reached. */
+let there = true
+const online = (yes: boolean) => { if (yes !== there) { there = yes; dispatchEvent(new CustomEvent('educrm-online', { detail: yes })) } }
+
 let onStop: (e: Stopped) => void = () => {}
 export const whenStopped = (f: typeof onStop) => { onStop = f }
 
@@ -51,7 +55,9 @@ async function signed(method: string, path: string, body: string) {
 }
 export async function ask<T = any>(method: 'GET' | 'POST', path: string, data?: object): Promise<T> {
   const body = data ? JSON.stringify(data) : ''
-  const r = await send(method, path, await signed(method, path, body), body)
+  let r: Awaited<ReturnType<Send>>
+  try { r = await send(method, path, await signed(method, path, body), body) } catch { online(false); throw new Stopped(0, 'offline', 'The office server doesn’t answer. Nothing was sent.') }
+  online(true)
   let answer: any
   try { answer = JSON.parse(r.text) } catch { throw new Stopped(r.status, 'broken', 'The office server did not answer properly.') }
   if (r.status === 200) return answer

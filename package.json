@@ -9,7 +9,7 @@
     "seed": "node server/main.ts --practice --seed-only",
     "dev": "vite -c web/vite.config.ts",
     "build": "vite build -c web/vite.config.ts && vite build -c letterbox/vite.config.ts",
-    "build:demo": "DEMO=1 vite build -c web/vite.config.ts",
+    "build:demo": "vite build -c web/vite.config.ts --mode demo",
     "check": "tsc -p .",
     "test": "node --test tests/*.test.ts",
     "load": "node tools/load.ts",
