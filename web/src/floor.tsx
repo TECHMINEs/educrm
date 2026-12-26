@@ -23,7 +23,7 @@ type Data = {
   advice: { text: string; button: string; go: string }[]
   entries: number
   computers: number
-  setup: { staff: boolean; answers: boolean; computers: boolean; letterbox: boolean } | null
+  setup: { staff: boolean; answers: boolean; sms: boolean; computers: boolean; letterbox: boolean } | null
 }
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -107,6 +107,7 @@ export function Floor({ me }: { me: Me }) {
                 ['staff', 'Make a team and add your counsellors', 'staff'],
                 ['answers', 'Write your courses, fees and answers', 'settings'],
                 ['computers', 'Register the computers at the counters', 'security'],
+                ['sms', 'Enter the SMS texts that you registered with the phone companies (DLT)', 'settings'],
                 ['letterbox', 'Put up the letterbox, so that messages arrive. See docs/SETTINGS.md', ''],
               ] as const
             ).map(([k, text, to]) => (
