@@ -1845,6 +1845,13 @@ export class Office {
       )
     if (!writable.includes(channel)) throw new Refused(400, 'channel', 'Choose WhatsApp, SMS, email or web chat.')
     if ((!text && !sheet) || text.length > 4000) throw new Refused(400, 'text', 'Write a message first.')
+    // It travels inside a template then, and WhatsApp allows 1,024 characters for the whole.
+    if (channel === 'whatsapp' && text.length > 900 && this.isLate(id, whose))
+      throw new Refused(
+        400,
+        'late',
+        'The last message from there is older than a day. WhatsApp then takes 900 characters at most.',
+      )
     if (whose === 'student') this.way(v, id, channel)
     else {
       const way = this.parentWays(this.student(v, id)).find((w) => w.channel === channel)

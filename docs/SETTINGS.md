@@ -38,6 +38,8 @@ The manager sets the college, courses, answers, office hours, files for students
 | Email forwarder | `/in/email/<secret>`, as JSON with `from`, `subject`, `text`, `id`, and `verified`: true only if SPF or DKIM fits |
 | Portals, Google and Meta lead forms | `/in/leads/<secret>`, as JSON or form with `name`, `phone`, `email`, `course`, `city`, `source`, `consent` |
 
+**WhatsApp after a day.** WhatsApp takes free words only within 24 hours of the student's last message. Later, EduCRM puts the counsellor's words into a template. Create it in Meta's WhatsApp Manager under the name in `template`, with one gap and words around it, for example: `Hello from Aravalli Institute. {{1}} Reply here any time.` It has to be approved by Meta first.
+
 **SMS in India.** Phone companies deliver only texts that are registered with them (DLT). Register your texts with your provider, then enter each one with its number on the page *Settings*. In MSG91, name the gaps `var1`, `var2` in their order. Counsellors choose a text and EduCRM fills it in; the server refuses any other SMS. `sms.template` in the file is used only if this rule is switched off.
 
 The start page of the letterbox is the student's form and chat. Link it from the college's website.

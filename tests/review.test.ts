@@ -769,3 +769,13 @@ test('no field of a file keeps a private number that somebody types into it', ()
   assert.ok(!JSON.stringify(o.db.all('SELECT * FROM students')).includes(mine))
   assert.ok(!JSON.stringify(o.db.all('SELECT detail FROM log')).includes(mine))
 })
+
+test('a long WhatsApp message is refused at once if it could only travel inside a template', () => {
+  const { o, asha, clock, student } = office(),
+    id = student(),
+    long = 'word '.repeat(200)
+  o.send(asha, id, 'whatsapp', long)
+  clock.at += 2 * day
+  assert.throws(() => o.send(asha, id, 'whatsapp', long), refused('late'))
+  o.send(asha, id, 'whatsapp', 'short')
+})

@@ -24,7 +24,7 @@
 
 **Who is who.** Anyone can type a phone number into a form. A typed number that belongs to a known student joins the timeline and changes nothing else. A new chat or email gets no answers until a counsellor has checked it. The privacy desk prepares the facts for the 72-hour report.
 
-**Tested.** 80 automatic tests, among them one for each hole that a hostile review found on 26 December, twelve live attacks in the break-in room, and a run with two real browsers from the student's form to the counsellor's answer.
+**Tested.** 81 automatic tests, among them one for each hole that a hostile review found on 26 December, twelve live attacks in the break-in room, and a run with two real browsers from the student's form to the counsellor's answer.
 
 **Limits, plainly.**
 - A phone camera can photograph a screen. The photo shows masked contacts and a faint code that leads to the person, computer and time.
