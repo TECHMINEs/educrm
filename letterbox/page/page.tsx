@@ -11,6 +11,7 @@ import { keptLang, setLang, useLang } from '../../web/src/lang/lang.ts'
 import { useCall, type Line, type Note } from '../../web/src/call.ts'
 import { NoticeText } from '../../web/src/notice.tsx'
 import { StandingCard, small } from '../../web/src/standing.tsx'
+import { lightNow, Street } from '../../web/src/scenery.tsx'
 import type { Standing } from '../../core/standing.ts'
 import { version, type About } from '../../core/notice.ts'
 
@@ -94,102 +95,105 @@ function Enquiry({ courses, about }: { courses: string[]; about: About }) {
   }
   if (sent) return <Chat chat={chat} address={address} />
   return (
-    <form className="grid" onSubmit={submit}>
+    <>
       <h1>Ask us about admission</h1>
       <p className="lead">A counsellor who speaks your language answers, here or on WhatsApp.</p>
-      <label>
-        Your name
-        <input required autoComplete="name" value={f.name} onChange={(e) => put({ name: e.target.value })} />
-      </label>
-      <label>
-        Phone
-        <input
-          required
-          inputMode="tel"
-          autoComplete="tel"
-          pattern="[+0-9 \-]{10,16}"
-          value={f.phone}
-          onChange={(e) => put({ phone: e.target.value })}
-        />
-      </label>
-      <label>
-        Email
-        <input type="email" autoComplete="email" value={f.email} onChange={(e) => put({ email: e.target.value })} />
-      </label>
-      <label>
-        City
-        <input value={f.city} onChange={(e) => put({ city: e.target.value })} />
-      </label>
-      <label>
-        Course
-        <select value={f.course} onChange={(e) => put({ course: e.target.value })}>
-          <option value="">I don’t know yet</option>
-          {courses.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        I like to speak
-        <select value={speaks} onChange={(e) => put({ language: e.target.value })}>
-          {languages.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="all">
-        Your question
-        <textarea required rows={3} value={f.text} onChange={(e) => put({ text: e.target.value })} />
-      </label>
-      <fieldset>
-        <legend>You may answer me by</legend>
-        {(
-          [
-            ['webchat', 'Chat on this page'],
-            ['whatsapp', 'WhatsApp'],
-            ['call', 'Call'],
-            ['sms', 'SMS'],
-            ['email', 'Email'],
-            ['video', 'Video'],
-          ] as const
-        ).map(([k, t]) => (
-          <label key={k} className="tick">
-            <input
-              type="checkbox"
-              checked={f.allowed.includes(k)}
-              onChange={(e) =>
-                put({ allowed: e.target.checked ? [...f.allowed, k] : f.allowed.filter((x) => x !== k) })
-              }
-            />
-            {t}
-          </label>
-        ))}
-      </fieldset>
-      <label className="tick all">
-        <input type="checkbox" checked={f.under18} onChange={(e) => put({ under18: e.target.checked })} />I am under 18
-      </label>
-      {f.under18 && (
-        <label className="all">
-          A parent’s phone. We ask them first.
+      <form className="grid paper" onSubmit={submit}>
+        <label>
+          Your name
+          <input required autoComplete="name" value={f.name} onChange={(e) => put({ name: e.target.value })} />
+        </label>
+        <label>
+          Phone
           <input
             required
             inputMode="tel"
-            value={f.parentPhone}
-            onChange={(e) => put({ parentPhone: e.target.value })}
+            autoComplete="tel"
+            pattern="[+0-9 \-]{10,16}"
+            value={f.phone}
+            onChange={(e) => put({ phone: e.target.value })}
           />
         </label>
-      )}
-      {problem && <p className="problem">{problem}</p>}
-      <NoticeText about={about} lang={lang} />
-      <button className="main" disabled={busy}>
-        I agree, send my question
-      </button>
-      <p className="hint">Your message is locked in this browser and can be opened only in our office.</p>
-    </form>
+        <label>
+          Email
+          <input type="email" autoComplete="email" value={f.email} onChange={(e) => put({ email: e.target.value })} />
+        </label>
+        <label>
+          City
+          <input value={f.city} onChange={(e) => put({ city: e.target.value })} />
+        </label>
+        <label>
+          Course
+          <select value={f.course} onChange={(e) => put({ course: e.target.value })}>
+            <option value="">I don’t know yet</option>
+            {courses.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          I like to speak
+          <select value={speaks} onChange={(e) => put({ language: e.target.value })}>
+            {languages.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="all">
+          Your question
+          <textarea required rows={3} value={f.text} onChange={(e) => put({ text: e.target.value })} />
+        </label>
+        <fieldset>
+          <legend>You may answer me by</legend>
+          {(
+            [
+              ['webchat', 'Chat on this page'],
+              ['whatsapp', 'WhatsApp'],
+              ['call', 'Call'],
+              ['sms', 'SMS'],
+              ['email', 'Email'],
+              ['video', 'Video'],
+            ] as const
+          ).map(([k, t]) => (
+            <label key={k} className="tick">
+              <input
+                type="checkbox"
+                checked={f.allowed.includes(k)}
+                onChange={(e) =>
+                  put({ allowed: e.target.checked ? [...f.allowed, k] : f.allowed.filter((x) => x !== k) })
+                }
+              />
+              {t}
+            </label>
+          ))}
+        </fieldset>
+        <label className="tick all">
+          <input type="checkbox" checked={f.under18} onChange={(e) => put({ under18: e.target.checked })} />I am under
+          18
+        </label>
+        {f.under18 && (
+          <label className="all">
+            A parent’s phone. We ask them first.
+            <input
+              required
+              inputMode="tel"
+              value={f.parentPhone}
+              onChange={(e) => put({ parentPhone: e.target.value })}
+            />
+          </label>
+        )}
+        {problem && <p className="problem">{problem}</p>}
+        <NoticeText about={about} lang={lang} />
+        <button className="main" disabled={busy}>
+          I agree, send my question
+        </button>
+        <p className="hint">Your message is locked in this browser and can be opened only in our office.</p>
+      </form>
+    </>
   )
 }
 type Said = { text: string; at: number }
@@ -284,44 +288,46 @@ function Thread({
     (a, b) => a.at - b.at,
   )
   return (
-    <div className="chat">
+    <>
       <h1>Your question has arrived</h1>
       <p className="lead">
         Keep this page open to see the answer here. A counsellor also uses the other ways you ticked.
       </p>
-      {standing && (
-        <StandingCard
-          s={standing}
-          send={async (kind, file) => {
-            await letter('web', { id: toB64(random(9)), chat: address, text: kind, photo: toB64(await small(file)) })
-            setMine(write(kind))
-          }}
-        />
-      )}
-      <div className="thread" aria-live="polite">
-        {all.map((m, i) => {
-          const call = m.mine ? null : invited(m.text)
-          return (
-            <p key={i} translate="no" className={m.mine ? 'mine' : ''}>
-              {call ? call.words : m.text}
-              {call && (
-                <button className="main" translate="yes" onClick={() => join(call.room)}>
-                  Join the video call
-                </button>
-              )}
-            </p>
-          )
-        })}
+      <div className="chat paper">
+        {standing && (
+          <StandingCard
+            s={standing}
+            send={async (kind, file) => {
+              await letter('web', { id: toB64(random(9)), chat: address, text: kind, photo: toB64(await small(file)) })
+              setMine(write(kind))
+            }}
+          />
+        )}
+        <div className="thread" aria-live="polite">
+          {all.map((m, i) => {
+            const call = m.mine ? null : invited(m.text)
+            return (
+              <p key={i} translate="no" className={m.mine ? 'mine' : ''}>
+                {call ? call.words : m.text}
+                {call && (
+                  <button className="main" translate="yes" onClick={() => join(call.room)}>
+                    Join the video call
+                  </button>
+                )}
+              </p>
+            )
+          })}
+        </div>
+        {problem && <p className="problem">{problem}</p>}
+        <form className="phonewrite" onSubmit={(e) => void send(e)}>
+          <input value={text} onChange={(e) => setText(e.target.value)} aria-label="Message" placeholder="Write more" />
+          <button className="main" disabled={!text.trim()}>
+            Send
+          </button>
+        </form>
+        <MyData address={address} said={(text) => setMine(write(text))} />
       </div>
-      {problem && <p className="problem">{problem}</p>}
-      <form className="phonewrite" onSubmit={(e) => void send(e)}>
-        <input value={text} onChange={(e) => setText(e.target.value)} aria-label="Message" placeholder="Write more" />
-        <button className="main" disabled={!text.trim()}>
-          Send
-        </button>
-      </form>
-      <MyData address={address} said={(text) => setMine(write(text))} />
-    </div>
+    </>
   )
 }
 /** Stopping has to be as easy as beginning, and so has asking (Act, section 6(4); Rules, rule 14). */
@@ -404,13 +410,15 @@ function Video({ room, back }: { room: string; back?: () => void }) {
   const { mine, theirs, state } = useCall('student', joined ? line : null)
   if (!joined)
     return (
-      <div className="chat">
+      <>
         <h1>Your counsellor is waiting</h1>
         <p className="lead">The picture and sound go straight between you two. Nothing is recorded.</p>
-        <button className="main" onClick={() => setJoined(true)}>
-          Join the video call
-        </button>
-      </div>
+        <div className="paper">
+          <button className="main" onClick={() => setJoined(true)}>
+            Join the video call
+          </button>
+        </div>
+      </>
     )
   return (
     <div className="screens big">
@@ -433,6 +441,8 @@ function Video({ room, back }: { room: string; back?: () => void }) {
     </div>
   )
 }
+const light = lightNow(),
+  narrow = matchMedia('(max-width: 760px)').matches
 const room = /^#video=([\w-]+)$/.exec(location.hash)?.[1]
 function Page() {
   const lang = useLang()
@@ -447,7 +457,8 @@ function Page() {
     )
   }, [])
   return (
-    <main className="student-page">
+    <main className="student-page" data-light={light}>
+      <Street light={light} narrow={narrow} />
       <header>
         <p className="mark">
           <img src="./icon.svg" alt="" width="30" height="30" />

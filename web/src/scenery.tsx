@@ -115,10 +115,11 @@ function Tree({ x, y, s, tone }: { x: number; y: number; s: number; tone: Tone }
   )
 }
 
-export function Scenery({ light, top }: { light: Light; top: number }) {
+export function Scenery({ light, top, low }: { light: Light; top: number; low?: boolean }) {
   const t = tones[light],
     ground = 574,
-    dark = light === 'night'
+    dark = light === 'night',
+    f = low ? 0.58 : 1
   return (
     <g aria-hidden="true">
       <rect x={from} y={top} width={wide} height={ground - top} fill="url(#sky)" />
@@ -150,29 +151,32 @@ export function Scenery({ light, top }: { light: Light; top: number }) {
         </g>
       )}
       {far.map((b) => (
-        <rect key={b.x} x={b.x} y={ground - b.h} width={b.w} height={b.h} fill={t.far} />
+        <rect key={b.x} x={b.x} y={ground - b.h * f} width={b.w} height={b.h * f} fill={t.far} />
       ))}
-      {near.map(([x, w, h], i) => (
-        <g key={x}>
-          <path
-            d={`M${x} ${ground}v${-h}l${w / 2} ${i % 2 ? -18 : -6}l${w / 2} ${i % 2 ? 18 : 6}v${h}z`}
-            fill={t.near}
-          />
-          {Array.from({ length: Math.floor(h / 22) * 3 }, (_, k) =>
-            (k * 7 + i * 5) % (light === 'day' ? 2 : 3) ? null : (
-              <rect
-                key={k}
-                x={x + 8 + (k % 3) * ((w - 20) / 3 + 1)}
-                y={ground - h + 14 + Math.floor(k / 3) * 22}
-                width={(w - 22) / 4}
-                height="9"
-                fill={t.pane}
-                opacity={light === 'day' ? 0.55 : 0.8}
-              />
-            ),
-          )}
-        </g>
-      ))}
+      {near.map(([x, w, tall], i) => {
+        const h = tall * (low ? 0.72 : 1)
+        return (
+          <g key={x}>
+            <path
+              d={`M${x} ${ground}v${-h}l${w / 2} ${i % 2 ? -18 : -6}l${w / 2} ${i % 2 ? 18 : 6}v${h}z`}
+              fill={t.near}
+            />
+            {Array.from({ length: Math.floor(h / 22) * 3 }, (_, k) =>
+              (k * 7 + i * 5) % (light === 'day' ? 2 : 3) ? null : (
+                <rect
+                  key={k}
+                  x={x + 8 + (k % 3) * ((w - 20) / 3 + 1)}
+                  y={ground - h + 14 + Math.floor(k / 3) * 22}
+                  width={(w - 22) / 4}
+                  height="9"
+                  fill={t.pane}
+                  opacity={light === 'day' ? 0.55 : 0.8}
+                />
+              ),
+            )}
+          </g>
+        )
+      })}
       {[-330, -170, 28, 1196, 1330, 1540, 1700, 1960].map((x, i) => (
         <Tree key={x} x={x} y={ground} s={1.02 + ((i * 3) % 4) * 0.09} tone={t} />
       ))}
@@ -237,3 +241,67 @@ export const Outside = ({ light }: { light: Light }) => (
     <Scenery light={light} top={-900} />
   </svg>
 )
+
+/** The letterbox at the gate, red as every letterbox in India, and locked. */
+export const Postbox = () => (
+  <g>
+    <ellipse cx="178" cy="576" rx="40" ry="5" fill="#000" opacity=".18" />
+    <path d="M150 568h52v7h-52z" fill="#23201e" />
+    <path d="M153 476h46v92h-46z" fill="url(#post)" />
+    <path d="M147 476q2 -24 29 -26q27 2 29 26z" fill="url(#post)" />
+    <path d="M146 474h60v6h-60z" fill="#8f1f19" />
+    <rect x="160" y="487" width="32" height="6" rx="3" fill="#2a0b08" />
+    <path d="M158 485.5h36" stroke="#ffb3a6" strokeWidth="1.2" opacity=".6" />
+    <rect x="161" y="502" width="30" height="32" rx="4" fill="url(#brass)" />
+    <path
+      d="M170 517h12v9h-12zM172.500 517v-3.500a3.500 3.500 0 0 1 7 0v3.500"
+      fill="none"
+      stroke="#4a3306"
+      strokeWidth="1.700"
+      strokeLinejoin="round"
+    />
+  </g>
+)
+
+/** The college from the street, for the student's own page. */
+export function Street({ light, narrow }: { light: Light; narrow: boolean }) {
+  const lit = light !== 'day'
+  return (
+    <svg
+      className="street"
+      viewBox={narrow ? '590 60 620 556' : '-330 240 1500 376'}
+      preserveAspectRatio="xMidYMax slice"
+      aria-hidden="true"
+    >
+      <Paints light={light} />
+      <Scenery light={light} top={-900} low />
+      <g transform="translate(866 0)">
+        <path d="M-8 574h300l-8 5H0z" fill="#000" opacity=".2" />
+        <rect width="284" height="238" y="336" fill="url(#facade)" />
+        <rect x="-7" y="326" width="298" height="13" rx="2" fill={tones[light].slab} />
+        <path d="M0 455h284" stroke={tones[light].slab} strokeWidth="6" />
+        {[0, 1, 2, 3].flatMap((c) =>
+          [0, 1].map((r) =>
+            r && (c === 1 || c === 2) ? null : (
+              <g key={`${c}${r}`} transform={`translate(${22 + c * 64} ${364 + r * 116})`}>
+                <rect width="48" height="62" rx="2" fill={lit && (c + r) % 3 !== 2 ? 'url(#room)' : '#8fb0b5'} />
+                <path d="M0 0h48v62H0zM24 0v62M0 22h48" fill="none" stroke="#8a5f3b" strokeWidth="3" />
+                <path d="M-3 64h54" stroke={tones[light].slab} strokeWidth="5" />
+              </g>
+            ),
+          ),
+        )}
+        <rect x="100" y="482" width="84" height="92" fill="#6c4224" />
+        <path d="M105 488h36v86h-36zM143 488h36v86h-36z" fill="url(#teak)" />
+        <path d="M111 498h24v26h-24zM149 498h24v26h-24z" fill={lit ? '#ffdf9c' : '#bcd3d4'} />
+        <path d="M137 532v14M147 532v14" stroke="#f0cf7a" strokeWidth="3" strokeLinecap="round" />
+        <path d="M84 482l10 -20h96l10 20z" fill="url(#green)" />
+        <path d="M84 482q8 9 16 0q8 9 16 0q9 9 17 0q8 9 17 0q8 9 17 0q8 9 16 0q8 9 17 0z" fill="#f3e8d4" />
+        <path d="M92 574h100v5H92z" fill={tones[light].slab} />
+      </g>
+      <g transform="translate(620 0)">
+        <Postbox />
+      </g>
+    </svg>
+  )
+}

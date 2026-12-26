@@ -2,7 +2,7 @@ import type React from 'react'
 import { type RefObject, useEffect, useState } from 'react'
 import { Icon } from './bits.tsx'
 import { Bust } from './people.tsx'
-import { type Light, lightNow, Paints, Scenery } from './scenery.tsx'
+import { type Light, lightNow, Paints, Postbox, Scenery } from './scenery.tsx'
 
 export type Desk = {
   id: number
@@ -326,17 +326,7 @@ export function Building({
       ))}
       {/* the letterbox at the gate, red as every letterbox in India */}
       <g>
-        <ellipse cx="178" cy="576" rx="40" ry="5" fill="#000" opacity=".18" />
-        <path d="M150 568h52v7h-52z" fill="#23201e" />
-        <path d="M153 476h46v92h-46z" fill="url(#post)" />
-        <path d="M147 476q2 -24 29 -26q27 2 29 26z" fill="url(#post)" />
-        <path d="M146 474h60v6h-60z" fill="#8f1f19" />
-        <rect x="160" y="487" width="32" height="6" rx="3" fill="#2a0b08" />
-        <path d="M158 485.5h36" stroke="#ffb3a6" strokeWidth="1.2" opacity=".6" />
-        <rect x="161" y="502" width="30" height="32" rx="4" fill="url(#brass)" />
-        <g transform="translate(167 509)" color="#4a3306">
-          <Icon name="lock" size={18} />
-        </g>
+        <Postbox />
         <Board x={156} y={600}>
           Letterbox
         </Board>

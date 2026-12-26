@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { go, useRoute, type Me } from './app.tsx'
 import { get, post } from './door.ts'
 import { Icon, channelName, refresh, tell } from './bits.tsx'
+import { useLight } from './building.tsx'
+import { Outside } from './scenery.tsx'
 import type { Channel } from '../../core/types.ts'
 import { languages } from './walkin.tsx'
 import { did } from './try.tsx'
@@ -174,6 +176,7 @@ export function Phone({ me, close }: { me: Me; close: () => void }) {
   }
   return (
     <aside className="phonebox" aria-label="The student's phone">
+      <Outside light={useLight()} />
       <div className="phone">
         <header>
           <b>{who?.name ?? person.name}</b>
