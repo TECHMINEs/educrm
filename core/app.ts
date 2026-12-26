@@ -226,13 +226,25 @@ export function makeApp(o: Office) {
     o.send(v, id, b.channel as Channel, String(b.text ?? ''), b.to === 'parent' ? 'parent' : 'student', {
       sheet: Number(b.sheet) || undefined,
       // Seven seconds to change one's mind, or until a time within the next week.
+      covers: Array.isArray(b.covers) ? b.covers.map(Number).filter(Number.isSafeInteger) : undefined,
+      estimate: b.estimate
+        ? { course: String(b.estimate.course), room: b.estimate.room === true, total: Number(b.estimate.total) }
+        : undefined,
       hold: Math.max(7000, Math.min(7 * 24 * 36e5, (Number(b.at) || 0) - o.now())),
     }),
   )
   act('takeback', (v, id, b) => o.takeBack(v, id, num(b.event)))
   act('call', (v, id, b) => o.call(v, id, Boolean(b.video)))
   act('endcall', (v, id, b) =>
-    o.endCall(v, id, num(b.event), String(b.outcome), String(b.note ?? ''), Number(b.seconds) || 0),
+    o.endCall(
+      v,
+      id,
+      num(b.event),
+      String(b.outcome),
+      String(b.note ?? ''),
+      Number(b.seconds) || 0,
+      Array.isArray(b.covers) ? b.covers.map(Number).filter(Number.isSafeInteger) : undefined,
+    ),
   )
   act('greet', (v, id, b) => {
     const r = o.room(v, id, num(b.event))
@@ -246,7 +258,23 @@ export function makeApp(o: Office) {
   app.get('/api/students/:id/photos/:photo', (c) =>
     c.json(o.photo(c.get('visitor'), num(c.req.param('id')), num(c.req.param('photo')))),
   )
-  act('paper', (v, id, b) => o.paper(v, id, String(b.kind), Number(b.photo) || null, b.done !== false))
+  act('paper', (v, id, b) =>
+    o.paper(
+      v,
+      id,
+      String(b.kind),
+      Number(b.photo) || null,
+      b.done !== false,
+      b.seen === undefined ? undefined : Number(b.seen) || null,
+    ),
+  )
+  act('again', (v, id, b) => o.paperAgain(v, id, String(b.kind), String(b.reason), Number(b.photo) || null))
+  act('covers', (v, id, b) => {
+    o.student(v, id)
+    return { covers: o.covers(id, String(b.text ?? '').slice(0, 4000)) }
+  })
+  act('settled', (v, id, b) => o.settleQuestion(v, id, num(b.question)))
+  act('propose', (v, id, b) => o.propose(v, id, Number(b.event) || 0, num(b.at)))
   act('note', (v, id, b) => o.note(v, id, String(b.text ?? '')))
   act('edit', (v, id, b) =>
     o.edit(v, id, {
@@ -259,9 +287,11 @@ export function makeApp(o: Office) {
     }),
   )
   act('stage', (v, id, b) => o.move(v, id, String(b.stage), b.reason && String(b.reason)))
-  act('next', (v, id, b) => o.next(v, id, String(b.step ?? ''), Number(b.at) || null))
+  act('next', (v, id, b) =>
+    o.next(v, id, String(b.step ?? ''), Number(b.at) || null, b.kind === 'call' || b.kind === 'visit' ? b.kind : null),
+  )
   act('notyet', (v, id) => o.notYet(v, id))
-  act('plan', (v, id, b) => o.settlePlan(v, id, num(b.event), Boolean(b.take)))
+  act('plan', (v, id, b) => o.settlePlan(v, id, Number(b.event) || 0, Boolean(b.take), b.agreed === true))
   act('contact', (v, id, b) => o.saveFound(v, id, num(b.found), b.whose === 'parent' ? 'parent' : 'student'))
   act('check', (v, id, b) => o.checkContact(v, id, num(b.contact), Boolean(b.theirs)))
   act('age', (v, id) => o.askAge(v, id))
@@ -357,6 +387,10 @@ export function makeApp(o: Office) {
       network: o.settings.network,
       courses: o.settings.courses,
       lastDate: o.settings.lastDate,
+      room: o.settings.room,
+      feeYear: o.settings.feeYear,
+      feesUntil: o.settings.feesUntil,
+      callMinutes: o.settings.callMinutes,
       ownNumbers: o.settings.ownNumbers,
       answers: o.answers(),
       answersChecked: o.settings.answersChecked,

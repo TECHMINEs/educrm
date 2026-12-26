@@ -619,7 +619,10 @@ test('who went quiet comes back on the list with a word about their own question
       give(id, asha)
       o.edit(asha, id, { under18: false })
       says('What does it cost?', phone)
-      o.send(asha, id, 'whatsapp', 'It is ₹96,000 a year.')
+      // This one sentence answers both questions, and Asha says so.
+      o.send(asha, id, 'whatsapp', 'It is ₹96,000 a year.', 'student', {
+        covers: o.open(asha, id).questions.map((q) => q.id),
+      })
       if (stop) says('stop', phone)
       return id
     },

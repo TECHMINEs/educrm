@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { isReason, reasons, type Reason } from '../../core/again.ts'
 import { standingSteps, type Standing } from '../../core/standing.ts'
 
 /** This part also runs on the student's page on the internet, so it uses nothing of the office's own screens. */
@@ -24,6 +25,9 @@ export function StandingCard({
   const [busy, setBusy] = useState(''),
     [sent, setSent] = useState<string[]>([]),
     [problem, setProblem] = useState('')
+  // Once the office has seen it, its own state counts. If it asks again, the button comes back.
+  const states = s.papers.map((p) => p.state).join()
+  useEffect(() => setSent([]), [states])
   const missing = s.papers.filter((p) => !p.done),
     wanted = s.step >= 1 && s.step <= 2
   if (s.ended)
@@ -63,11 +67,18 @@ export function StandingCard({
               {missing.map((p) => (
                 <li key={p.kind}>
                   <span>{p.kind}</span>
-                  {sent.includes(p.kind) ? (
-                    <em>Sent. We check it</em>
+                  {p.reason && isReason(p.reason) && !sent.includes(p.kind) && <HowTo reason={p.reason} />}
+                  {p.state === 'review' || sent.includes(p.kind) ? (
+                    <em>{p.state === 'review' ? 'Received. We check it' : 'Sent. We check it'}</em>
                   ) : (
                     <label className="small">
-                      {busy === p.kind ? 'Sending…' : 'Send a photo'}
+                      {busy === p.kind
+                        ? 'Sending…'
+                        : p.reason === 'page2'
+                          ? 'Send page two'
+                          : p.reason
+                            ? 'Send a new photo'
+                            : 'Send a photo'}
                       <input
                         type="file"
                         accept="image/*"
@@ -100,6 +111,35 @@ export function StandingCard({
       {problem && <p className="problem">{problem}</p>}
       {at && <small translate="no">{moment(at)}</small>}
     </section>
+  )
+}
+
+/** What was wrong and how to do it better, in the office's fixed words, with a small drawing beside them. */
+function HowTo({ reason }: { reason: Reason }) {
+  return (
+    <div className="howto">
+      <svg viewBox="0 0 44 56" width="44" height="56" aria-hidden="true">
+        {reason === 'page2' && <rect x="9" y="3" width="32" height="42" rx="2" />}
+        <rect
+          x="3"
+          y={reason === 'page2' ? 9 : 5}
+          width="34"
+          height="44"
+          rx="2"
+          className={reason === 'blurry' ? 'soft' : ''}
+        />
+        <path d="M9 20h20M9 27h22M9 34h14" className={reason === 'blurry' ? 'soft' : ''} />
+        {reason === 'glare' && <circle cx="25" cy="27" r="10" className="light" />}
+        {reason === 'cut' && <path d="M1 41h42" className="edge" />}
+        {reason === 'other' && <path d="M13 40l16-16M13 24l16 16" className="edge" />}
+        {reason === 'page2' && (
+          <text x="20" y="49" textAnchor="middle">
+            2
+          </text>
+        )}
+      </svg>
+      <p>{reasons[reason].say}</p>
+    </div>
   )
 }
 

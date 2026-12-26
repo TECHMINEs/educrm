@@ -25,7 +25,14 @@ type Event = {
   extra: any
   status: string
 }
-export function shorten(s: { created_at: number; stage: string }, events: Event[], inOrder: string[]): Short | null {
+export function shorten(
+  s: { created_at: number; stage: string },
+  events: Event[],
+  inOrder: string[],
+  /** Kept one by one since questions are followed. For older files, a real answer still settles what was asked before it. */
+  open: { topic: string }[] = [],
+  followed: string[] = [],
+): Short | null {
   const real = events.filter((e) => e.direction !== 'office')
   if (!real.length) return null
   // A talk or a written answer settles what was asked before it. The reply by itself answers only what it names.
@@ -43,6 +50,11 @@ export function shorten(s: { created_at: number; stage: string }, events: Event[
     if (topic && !['no', 'parent'].includes(topic))
       asked.set(topic, i > answered && !real.slice(i).some((x) => x.extra.auto === topic))
   })
+  for (const topic of followed)
+    asked.set(
+      topic,
+      open.some((q) => q.topic === topic),
+    )
   const last = <T>(list: T[]) => list.at(-1),
     note = last(
       events.filter(
@@ -55,7 +67,10 @@ export function shorten(s: { created_at: number; stage: string }, events: Event[
     since: s.created_at,
     messages: real.length,
     channels: [...new Set(real.map((e) => e.channel as Channel))],
-    asked: [...asked].map(([key, open]) => ({ name: topics.find((t) => t.key === key)?.name ?? key, open })),
+    asked: [...asked].map(([key, open]) => ({
+      name: topics.find((t) => t.key === key)?.name ?? 'Another question',
+      open,
+    })),
     note: note ? { text: cut(note.text, 180), person: note.person ?? null, at: note.at } : null,
     wish: wish ? { text: cut(wish.text, 140), at: wish.at } : null,
     missing: ['Applied', 'Documents'].includes(s.stage) ? papers.filter((p) => !inOrder.includes(p)) : [],

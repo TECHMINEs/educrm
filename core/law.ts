@@ -140,7 +140,16 @@ export function putAway(o: Office, id: number, why: string) {
       eraseAt,
     )
   }
-  for (const table of ['contacts', 'found_contacts', 'consents', 'files', 'papers'])
+  for (const table of [
+    'contacts',
+    'found_contacts',
+    'consents',
+    'files',
+    'papers',
+    'questions',
+    'proposals',
+    'paper_state',
+  ])
     o.db.run(`DELETE FROM ${table} WHERE student_id = ?`, id)
   o.db.run("UPDATE events SET body_enc = '' WHERE student_id = ?", id)
   o.db.run(

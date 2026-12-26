@@ -102,6 +102,7 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
   const pick = <T>(list: readonly T[]): T => list[Math.floor(r() * list.length)]!
   const chance = (p: number) => r() < p
   o.db.run('SAVEPOINT seed')
+  o.tracks = false
   try {
     for (const [i, name] of ['Commerce', 'Technology', 'Design and MBA'].entries())
       o.db.run('INSERT INTO teams (id, name) VALUES (?,?)', i + 1, name)
@@ -505,6 +506,39 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
         ),
       )
     }
+    // One student with three questions on two channels. A reply about one of them leaves the others open.
+    {
+      const phone = '+919800299002',
+        email = 'ira.kapoor@example.com'
+      const asks = (ago: number, channel: Channel, text: string, first = false) =>
+        plan.push({
+          at: Math.floor(end - ago),
+          do: () => {
+            const id = o.receive({
+              channel,
+              kind: first ? 'form' : 'message',
+              from: first ? { phone, email } : channel === 'email' ? { email } : { phone },
+              text,
+              about: first
+                ? {
+                    name: 'Ira Kapoor',
+                    course: 'BBA',
+                    city: 'Gurgaon',
+                    language: 'English',
+                    source: 'Website form',
+                    under18: false,
+                    allowed: ['whatsapp', 'call', 'email'],
+                  }
+                : {},
+            }).studentId
+            if (first && o.db.get('SELECT owner_id FROM students WHERE id = ?', id)!.owner_id !== 5)
+              o.assign(id, 5, 'speaks English, handles BBA', clock.at, null)
+          },
+        })
+      asks(43 * minute, 'webchat', 'What is the BBA fee for a year?', true)
+      asks(42 * minute, 'email', 'What is the last date for applications?')
+      asks(36 * minute, 'whatsapp', 'Is there a hostel for girls?')
+    }
     // Before Riya writes, Asha has answered everybody. After that, new questions come in for the whole office.
     const waiting = (more: string, ...values: unknown[]) =>
       o.db.all(
@@ -535,7 +569,7 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
       ['whatsapp', 'fees kitni hai sir'],
       ['whatsapp', 'hostel available for girls?'],
       ['webchat', 'last date kya hai'],
-      ['sms', 'pls call me'],
+      ['sms', 'Please call me tomorrow at 11 AM'],
       ['whatsapp', 'placement kaisa hai BBA ka'],
       ['email', 'What documents do I need?'],
       ['whatsapp', 'can my parents visit on Sunday'],
@@ -646,8 +680,11 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
     add(students(14)[4], 'correct', 31)
     clock.at = end
     o.deliver = deliver
+    o.tracks = true
+    o.recallQuestions()
     o.db.run('RELEASE seed')
   } catch (error) {
+    o.tracks = true
     o.db.run('ROLLBACK TO seed')
     o.db.run('RELEASE seed')
     throw error

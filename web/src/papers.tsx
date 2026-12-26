@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { get } from './door.ts'
 import { Dialog, Icon, clockTime, dayOf, tell } from './bits.tsx'
 import type { File } from './student.tsx'
+import { reasons, type Reason } from '../../core/again.ts'
 
 /** Draws the picture together with the code of this screen. The picture itself is never a file on this computer. */
 function Picture({ student, photo }: { student: number; photo: number }) {
@@ -50,13 +51,18 @@ export function PhotoDialog({
   photo,
   close,
   accept,
+  again,
 }: {
   s: File
   photo: number
   close: () => void
   accept: (kind: string, photo: number) => Promise<boolean>
+  again: (kind: string, reason: Reason, photo: number) => Promise<boolean>
 }) {
-  const p = s.photos.find((x) => x.id === photo)
+  const p = s.photos.find((x) => x.id === photo),
+    [kind, setKind] = useState(
+      (s.papers.find((k) => k.newest === photo) ?? s.papers.find((k) => !k.done) ?? s.papers[0]!).kind,
+    )
   return (
     <Dialog title={`Photo from ${s.name.split(' ')[0]}`} close={close} wide>
       <p className="hint">
@@ -78,6 +84,24 @@ export function PhotoDialog({
           </button>
         ))}
       </div>
+      <div className="accept unusable">
+        <b>Not usable yet? Ask again for the</b>
+        <select aria-label="Which document" value={kind} onChange={(e) => setKind(e.target.value)}>
+          {s.papers.map((k) => (
+            <option key={k.kind}>{k.kind}</option>
+          ))}
+        </select>
+        {(Object.keys(reasons) as Reason[]).map((r) => (
+          <button
+            key={r}
+            onClick={async () => {
+              if (await again(kind, r, photo)) close()
+            }}
+          >
+            {reasons[r].name}
+          </button>
+        ))}
+      </div>
     </Dialog>
   )
 }
@@ -88,7 +112,7 @@ export function Papers({
   ask,
 }: {
   s: File
-  set: (kind: string, done: boolean) => void
+  set: (kind: string, done: boolean, seen: number | null) => void
   open: (photo: number) => void
   ask: (text: string) => void
 }) {
@@ -104,8 +128,12 @@ export function Papers({
         {s.papers.map((p) => (
           <li key={p.kind}>
             <label className="tick">
-              <input type="checkbox" checked={p.done} onChange={(e) => set(p.kind, e.target.checked)} />
-              {p.kind}
+              <input type="checkbox" checked={p.done} onChange={(e) => set(p.kind, e.target.checked, p.newest)} />
+              <span>
+                {p.kind}
+                {p.state === 'review' && <small className="look">Received, please check</small>}
+                {p.state === 'again' && <small>{`Asked again: ${reasons[p.reason as Reason].name}`}</small>}
+              </span>
             </label>
             {p.photo && (
               <button

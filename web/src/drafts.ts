@@ -5,7 +5,14 @@ import type { Channel } from '../../core/types.ts'
  * so they are kept apart and never turn into each other. A message is kept with whom it is for, by which way, when, and with which file.
  * Nothing is stored. Everything goes when somebody locks, signs out, is signed out, or another person takes the seat.
  */
-export type Begun = { text: string; to: 'student' | 'parent'; channel: Channel; sheet: number; later: number }
+export type Begun = {
+  text: string
+  to: 'student' | 'parent'
+  channel: Channel
+  sheet: number
+  later: number
+  priced?: { course: string; room: boolean; total: number } | null
+}
 const messages = new Map<number, Begun>(),
   notes = new Map<number, string>(),
   /** Which of the two was on the screen last. */

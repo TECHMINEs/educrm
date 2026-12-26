@@ -10,6 +10,10 @@ type Data = {
   network: string[]
   courses: { name: string; fee: string; needs?: string }[]
   lastDate: string
+  room: string
+  feeYear: string
+  feesUntil: string
+  callMinutes: number
   ownNumbers: string[]
   answers: Answer[]
   answersChecked: boolean
@@ -61,6 +65,10 @@ export function SettingsPage() {
             network: f.network,
             courses: f.courses,
             lastDate: f.lastDate,
+            room: f.room,
+            feeYear: f.feeYear,
+            feesUntil: f.feesUntil,
+            callMinutes: f.callMinutes,
             ownNumbers: f.ownNumbers,
             hours: f.hours,
             closed: f.closed,
@@ -134,6 +142,33 @@ export function SettingsPage() {
             Course
           </button>
         </div>
+        <div className="feeyear">
+          <label>
+            These fees are for
+            <input placeholder="2027-28" value={f.feeYear} onChange={(e) => put({ feeYear: e.target.value })} />
+          </label>
+          <label>
+            Valid until
+            <input type="date" value={f.feesUntil} onChange={(e) => put({ feesUntil: e.target.value })} />
+          </label>
+          <label>
+            Shared room with meals, a year
+            <input placeholder="₹96,000" value={f.room} onChange={(e) => put({ room: e.target.value })} />
+          </label>
+          <label>
+            Minutes for a call or visit
+            <input
+              type="number"
+              min={5}
+              max={120}
+              value={f.callMinutes}
+              onChange={(e) => put({ callMinutes: Number(e.target.value) })}
+            />
+          </label>
+        </div>
+        <p className="hint">
+          Counsellors work out the cost of a year from these figures. Without a year and a date, they can’t.
+        </p>
       </section>
       <section>
         <header>

@@ -1,3 +1,4 @@
+import { openIds } from './questions.ts'
 import {
   canAnswer,
   realAnswer,
@@ -93,7 +94,11 @@ export function queue(o: Office, v: Visitor) {
         )
       : new Map<number, number>(),
     withClock = (students: ReturnType<Office['brief']>[]) =>
-      students.map((s) => ({ ...s, quickUntil: clock.get(s.id) ?? null }))
+      students.map((s) => ({
+        ...s,
+        quickUntil: clock.get(s.id) ?? null,
+        open: [...new Set(openIds(o, s.id).map((q) => q.topic))],
+      }))
   const lists = {
     waiting: withClock(list(waits, 's.waiting_since')),
     waitingCount: count(waits),

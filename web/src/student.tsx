@@ -26,6 +26,9 @@ import { Face, Letters } from './people.tsx'
 import { languages } from './walkin.tsx'
 import { did } from './try.tsx'
 import { Papers, PhotoDialog, Voice } from './papers.tsx'
+import { CostOfAYear, type Priced } from './slip.tsx'
+import type { Prices } from '../../core/estimate.ts'
+import type { Question } from '../../core/questions.ts'
 import { VideoCall } from './video.tsx'
 
 type Event = {
@@ -72,7 +75,19 @@ export type File = Brief & {
   ways: { channel: Channel; name: string; ok: boolean; why: string; price: number }[]
   suggestions: { topic: string; name: string; sure: number; text: string; other: string; hindi: boolean }[]
   photos: { id: number; eventId: number; at: number; voice: boolean }[]
-  papers: { kind: string; done: boolean; photo: number | null; by: string | null }[]
+  papers: {
+    kind: string
+    done: boolean
+    state: 'done' | 'review' | 'again' | 'missing'
+    reason: string | null
+    photo: number | null
+    newest: number | null
+    by: string | null
+  }[]
+  questions: Question[]
+  fees: Prices
+  /** Two appointments of this counsellor at the same time, for example after a student changed hands. */
+  clash: { at: number; free: number[] } | null
   family: { id: number; mine: boolean; name: string; with: string }[]
   twins: Brief[]
   newHere: boolean
@@ -83,6 +98,10 @@ export type File = Brief & {
     said: string
     event: number
     ours: boolean
+    busy: boolean
+    closed: boolean
+    free: number[]
+    proposed: { at: number; agreed: boolean; lapsed: boolean } | null
   } | null
   quiet: boolean
   usual: { from: number; to: number } | null
@@ -180,6 +199,12 @@ export function Student({
   const way = (c: Channel) => s.ways.find((w) => w.channel === c)!
   const first = s.name.split(' ')[0]!
   // One question at a time: what blocks everything first, small things last.
+  /** Keeps the time free and writes the question for it. Sending stays with the counsellor. */
+  const suggestTime = (event: number, at: number) =>
+    act(async () => {
+      const r = await post(`/api/students/${id}/propose`, { event, at })
+      setDraft({ text: r.text, n: Date.now() })
+    }, 'Kept free for a day. Now send the question')
   const questions: ReactNode[] = [
     s.needsParent && (
       <div className="notice">
@@ -229,7 +254,63 @@ export function Student({
         </button>
       </div>
     ),
-    s.offer && !talk && (
+    s.clash && (
+      <div className="notice">
+        <p>
+          <b>{`Two appointments at ${clockTime(s.clash.at)}, ${dayOf(s.clash.at)}.`}</b>{' '}
+          <span>{`${first} still counts on this one. Ask for another time, or give one of them to a colleague.`}</span>
+        </p>
+        <Slots day={s.clash.at} times={s.clash.free} pick={(at) => void suggestTime(0, at)} />
+      </div>
+    ),
+    s.offer?.proposed && !talk && (
+      <div className={`notice ${s.offer.proposed.agreed ? '' : 'quietly'}`}>
+        <p>
+          <b>{`${dayOf(s.offer.proposed.at)}, ${clockTime(s.offer.proposed.at)}?`}</b>{' '}
+          <span>
+            {s.offer.busy
+              ? 'Somebody else has this time now. Please choose another.'
+              : s.offer.proposed.agreed
+                ? `${first} said yes.`
+                : s.offer.proposed.lapsed
+                  ? 'No answer for a day, so others can have this time again.'
+                  : `Kept free for ${first} for a day. Not agreed yet.`}
+          </span>
+        </p>
+        {!s.offer.busy && (
+          <button
+            className={s.offer.proposed.agreed ? 'main' : ''}
+            onClick={() => {
+              did('hour')
+              void act1(
+                'plan',
+                { event: s.offer!.event, take: true, agreed: true },
+                'It is in your plan. You will be reminded',
+              )
+            }}
+          >
+            {s.offer.proposed.agreed ? 'Plan it' : 'They said yes'}
+          </button>
+        )}
+        <Slots day={s.offer.proposed.at} times={s.offer.free} pick={(at) => void suggestTime(s.offer!.event, at)} />
+        <button onClick={() => void act1('plan', { event: s.offer!.event, take: false })}>Not needed</button>
+      </div>
+    ),
+    s.offer && !s.offer.proposed && (s.offer.busy || s.offer.closed) && !talk && (
+      <div className="notice quietly">
+        <p>
+          <b>{s.offer.what === 'visit' ? `${first} wants to come.` : `${first} wants a call.`}</b>{' '}
+          <q translate="no">{s.offer.said}</q>
+        </p>
+        <span className="slots">
+          <span className="day">{dayOf(s.offer.at)}</span>
+          <s>{`${clockTime(s.offer.at)}, ${s.offer.busy ? 'taken' : 'closed'}`}</s>
+          <Slots day={s.offer.at} times={s.offer.free} pick={(at) => void suggestTime(s.offer!.event, at)} />
+        </span>
+        <button onClick={() => void act1('plan', { event: s.offer!.event, take: false })}>Not needed</button>
+      </div>
+    ),
+    s.offer && !s.offer.proposed && !s.offer.busy && !s.offer.closed && !talk && (
       <div className="notice quietly promise">
         <p>
           <b>
@@ -297,7 +378,11 @@ export function Student({
           onClick={() =>
             void act(async () => {
               const r = await post(`/api/students/${id}/takeback`, { event: promised.id })
-              setDraft({ text: r.text, n: Date.now(), back: { channel: r.channel, to: r.to, sheet: r.sheet } })
+              setDraft({
+                text: r.text,
+                n: Date.now(),
+                back: { channel: r.channel, to: r.to, sheet: r.sheet, estimate: r.estimate },
+              })
             }, 'Taken back. Nothing was sent')
           }
         >
@@ -406,7 +491,11 @@ export function Student({
             takeBack={(event) =>
               void act(async () => {
                 const r = await post(`/api/students/${id}/takeback`, { event })
-                setDraft({ text: r.text, n: Date.now(), back: { channel: r.channel, to: r.to, sheet: r.sheet } })
+                setDraft({
+                  text: r.text,
+                  n: Date.now(),
+                  back: { channel: r.channel, to: r.to, sheet: r.sheet, estimate: r.estimate },
+                })
               }, 'Taken back. Nothing was sent')
             }
             moveTo={(event, to) => act1('movemessage', { event, to }, 'Moved to the other file')}
@@ -456,9 +545,9 @@ export function Student({
               draft={draft}
               key={s.events.filter((e) => e.direction === 'in').at(-1)?.id ?? 0}
               s={s}
-              send={async (channel, text, to, sheet, at) => {
+              send={async (channel, text, to, sheet, at, more) => {
                 try {
-                  await post(`/api/students/${id}/send`, { channel, text, to, sheet, at })
+                  await post(`/api/students/${id}/send`, { channel, text, to, sheet, at, ...more })
                   did('answer')
                   refresh()
                   return true
@@ -475,11 +564,11 @@ export function Student({
           )}
         </div>
         <aside className="file">
-          <NextStep s={s} save={(step, at) => act1('next', { step, at }, 'Next step saved')} />
+          <NextStep s={s} save={(step, at, kind) => act1('next', { step, at, kind }, 'Next step saved')} />
           <Papers
             s={s}
             open={setPhoto}
-            set={(kind, done) => void act1('paper', { kind, done })}
+            set={(kind, done, seen) => void act1('paper', { kind, done, seen })}
             ask={(text) => {
               setSide(false)
               setDraft({ text, n: Date.now() })
@@ -601,6 +690,13 @@ export function Student({
           photo={photo}
           close={() => setPhoto(0)}
           accept={(kind, p) => act1('paper', { kind, photo: p }, `${kind} is in order`)}
+          again={async (kind, reason, p) =>
+            act(async () => {
+              const r = await post(`/api/students/${id}/again`, { kind, reason, photo: p })
+              setDraft({ text: r.text, n: Date.now() })
+              did('paper')
+            }, 'Their page asks for it again. You can send this too')
+          }
         />
       )}
       {ask === 'parent' && (
@@ -946,12 +1042,14 @@ function Timeline({
                   .filter((p) => p.eventId === e.id)
                   .map((p) => {
                     if (p.voice) return <Voice key={p.id} student={s.id} file={p.id} />
-                    const as = s.papers.find((k) => k.photo === p.id)
+                    const as = s.papers.find((k) => k.photo === p.id && k.state !== 'missing')
                     return (
                       <button key={p.id} className="photo" onClick={() => see(p.id)}>
                         <Icon name="photo" />
                         {as ? as.kind : 'Photo'}
-                        <span>{as ? 'In order' : 'Open and check'}</span>
+                        <span>
+                          {as?.done ? 'In order' : as?.state === 'again' ? 'Asked for again' : 'Open and check'}
+                        </span>
                       </button>
                     )
                   })}
@@ -1079,7 +1177,18 @@ const tomorrowAtTen = () => {
   return Math.floor((Date.now() + india) / 864e5) * 864e5 - india + 864e5 + 10 * 36e5
 }
 /** Put into the box by something else on this page. A message that was taken back brings its receiver, its way and its file with it. */
-type Drafted = { text: string; n: number; back?: { channel: Channel; to: 'student' | 'parent'; sheet: number } }
+type Drafted = {
+  text: string
+  n: number
+  back?: { channel: Channel; to: 'student' | 'parent'; sheet: number; estimate?: Priced }
+}
+/** Brings one message into view and marks it for a moment. */
+function showMessage(event: number) {
+  const l = document.querySelector<HTMLElement>(`[data-event="${event}"]`)
+  l?.scrollIntoView({ block: 'center' })
+  l?.classList.remove('here')
+  requestAnimationFrame(() => l?.classList.add('here'))
+}
 /** Whoever answers with the keyboard finds the next student's box ready to write in. */
 let byKeys = false
 addEventListener('pointerdown', () => (byKeys = false))
@@ -1093,7 +1202,7 @@ function Composer({
 }: {
   draft: Drafted | null
   s: File
-  send: (c: Channel, t: string, to: 'student' | 'parent', sheet: number, at: number) => Promise<boolean>
+  send: (c: Channel, t: string, to: 'student' | 'parent', sheet: number, at: number, more: object) => Promise<boolean>
   note: (t: string) => Promise<boolean>
   next?: Brief
   openNext?: () => void
@@ -1116,7 +1225,19 @@ function Composer({
     [sheet, setSheet] = useState(kept?.sheet ?? 0),
     /** The moment it goes out, not the word "tomorrow": what was begun last night means the same this morning. */
     [later, setLater] = useState(kept?.later ?? 0),
-    [paused, setPaused] = useState(!fits)
+    [paused, setPaused] = useState(!fits),
+    [priced, setPriced] = useState<Priced | null>(kept?.priced ?? null),
+    [costs, setCosts] = useState(false),
+    /** What the office took this reply for, and what the counsellor says instead. */
+    [heard, setHeard] = useState<{ text: string; ids: number[] } | null>(null),
+    [mine, setMine] = useState<Record<string, boolean>>({})
+  // Several questions are followed one by one. A single one is answered by any reply, as quickly as ever.
+  const groups = [...new Set(s.questions.map((q) => q.topic))].map((topic) => ({
+      topic,
+      name: s.questions.find((q) => q.topic === topic)!.name,
+      list: s.questions.filter((q) => q.topic === topic),
+    })),
+    several = groups.length > 1
   const isNote = channel === 'note',
     text = isNote ? remark : message,
     setText = isNote ? setRemark : setMessage
@@ -1131,8 +1252,21 @@ function Composer({
   const wayOf = useRef<Channel | null>(kept?.channel ?? null)
   if (channel !== 'note') wayOf.current = channel
   useEffect(() => {
-    if (wayOf.current) drafts.keepMessage(s.id, { text: message, to, channel: wayOf.current, sheet, later })
-  }, [message, to, channel, sheet, later])
+    if (wayOf.current) drafts.keepMessage(s.id, { text: message, to, channel: wayOf.current, sheet, later, priced })
+  }, [message, to, channel, sheet, later, priced])
+  // While somebody writes, the office says which questions the words are about. It is only ever a proposal.
+  useEffect(() => {
+    if (!several || isNote || !message.trim()) return setHeard(null)
+    const t = setTimeout(() => {
+      void post<{ covers: number[] }>(`/api/students/${s.id}/covers`, { text: message }).then(
+        (r) => setHeard({ text: message, ids: r.covers }),
+        () => {},
+      )
+    }, 250)
+    return () => clearTimeout(t)
+  }, [message, isNote, s.questions.length])
+  const covered = (topic: string) =>
+    mine[topic] ?? groups.find((g) => g.topic === topic)!.list.some((q) => heard?.ids.includes(q.id))
   // The way can close while somebody writes: a STOP, a wrong number, a parent who has to agree first.
   useEffect(() => {
     if (!isNote && (message || sheet) && !usable.find((w) => w.channel === channel)?.ok) setPaused(true)
@@ -1145,6 +1279,7 @@ function Composer({
         setTo(draft.back.to)
         setChannel(draft.back.channel)
         setSheet(draft.back.sheet)
+        setPriced(draft.back.estimate ?? null)
         setLater(0)
       } else {
         // Free words can't go by SMS where only registered texts arrive.
@@ -1169,26 +1304,49 @@ function Composer({
   useEffect(() => {
     if (fixed && message && !paused && !fixed.some((t) => t.text === message)) setMessage('')
   }, [channel])
+  // With several questions open, each has its place in the row, also when there is no approved answer for it.
+  const ideas: { topic: string; name: string; text: string; other: string; hindi: boolean }[] = several
+      ? [
+          ...groups.map((g) => ({
+            text: '',
+            other: '',
+            hindi: false,
+            ...s.suggestions.find((x) => x.topic === g.topic),
+            topic: g.topic,
+            name: g.name,
+          })),
+          ...s.suggestions.filter((x) => !groups.some((g) => g.topic === x.topic)),
+        ]
+      : s.suggestions,
+    at = Math.min(idea, Math.max(0, ideas.length - 1)),
+    source = several ? groups.find((g) => g.topic === ideas[at]?.topic)?.list : undefined
   const way = usable.find((w) => w.channel === channel),
     suggestion = fixed
-      ? (fixed.find((t) => t.topic && t.topic === s.suggestions[idea]?.topic) ?? fixed[0])
-      : s.suggestions[idea]
+      ? (fixed.find((t) => t.topic && t.topic === ideas[at]?.topic) ??
+        (several ? { topic: '', name: '', text: '' } : fixed[0]))
+      : ideas[at]
   useEffect(() => {
     if (byKeys) box.current?.focus()
   }, [])
   // The office has every approved answer in both languages, so this is no machine translation.
-  const spoken = !fixed && s.suggestions[idea]?.other ? s.suggestions[idea]! : null,
+  const spoken = !fixed && ideas[at]?.other ? ideas[at]! : null,
     [turned, setTurned] = useState(false),
     shown = turned && spoken ? spoken.other : (suggestion?.text ?? '')
   const answered = !s.waitingSince && s.events.filter((e) => e.direction !== 'office').at(-1)?.direction === 'out'
   const offers = !text && !paused && channel !== 'note' && Boolean(suggestion) && Boolean(s.waitingSince || s.quiet),
     onward = !text && !sheet && answered && Boolean(next && openNext)
+  /** The next question that this reply doesn't answer yet, if there is an approved answer for it. */
+  const more =
+    several && !fixed
+      ? ideas.find((x) => x.text && groups.some((g) => g.topic === x.topic) && !covered(x.topic))
+      : undefined
+  const settled = (question: number) => act(() => post(`/api/students/${s.id}/settled`, { question }), 'Settled')
   const take = () => {
     setText(shown)
     box.current?.focus()
   }
   /** One pair of keys for the whole list: it takes the answer, sends it, and opens the next student. */
-  const step = () => (offers && !sheet ? take() : onward ? openNext!() : void go())
+  const step = () => (offers && !sheet && shown ? take() : onward ? openNext!() : void go())
   const go = async () => {
     if ((!text.trim() && (isNote || !sheet)) || busy || (paused && !isNote)) return
     // A time that has passed while the draft lay here is no time any more.
@@ -1200,7 +1358,21 @@ function Composer({
     setBusy(true)
     if (channel === 'note') {
       if (await note(remark)) setRemark('')
-    } else if (await send(channel, message, to, sheet, later)) {
+    } else if (
+      await send(channel, message, to, sheet, later, {
+        // Until the office has read the last words, it decides by itself when the message arrives there.
+        ...(several && (Object.keys(mine).length || heard?.text === message)
+          ? { covers: groups.filter((g) => covered(g.topic)).flatMap((g) => g.list.map((q) => q.id)) }
+          : {}),
+        // A cost that was rewritten is no longer the office's figure.
+        ...(priced && message.includes(priced.total.toLocaleString('en-IN')) ? { estimate: priced } : {}),
+      })
+    ) {
+      if (several) did('several')
+      setMine({})
+      setHeard(null)
+      setPriced(null)
+      setIdea(0)
       setMessage('')
       setSheet(0)
       setLater(0)
@@ -1234,14 +1406,36 @@ function Composer({
           {`Next: ${next.name}${next.waitingSince ? `, waiting ${howLong(Date.now() - next.waitingSince)}` : ''}`}
         </button>
       )}
-      {offers && suggestion && (
-        <div className="idea">
+      {costs && !isNote && !fixed && (
+        <CostOfAYear
+          fees={s.fees}
+          course={s.course}
+          room={s.questions.some((q) => q.topic === 'hostel') || s.topic === 'hostel'}
+          hindi={s.language === 'Hindi'}
+          first={first?.startsWith('New') ? '' : (first ?? '')}
+          close={() => setCosts(false)}
+          put={(t, p) => {
+            setMessage((old) => (old.trim() ? `${old.trim()}\n\n${t.replace(/^[^,\n]{0,40}, /, '')}` : t))
+            setPriced(p)
+            setCosts(false)
+            box.current?.focus()
+          }}
+        />
+      )}
+      {offers && !costs && suggestion && (
+        <div className={`idea ${several ? 'several' : ''}`}>
           <p>
-            <b>{s.quiet ? 'Gone quiet. Pick up the thread' : 'Suggested answer'}</b>
-            {s.suggestions.length > 1 &&
-              s.suggestions.map((x, i) =>
-                x.topic === 'again' ? null : fixed && !fixed.some((t) => t.topic === x.topic) ? null : (
-                  <button key={x.topic} className="chip" aria-pressed={i === idea} onClick={() => setIdea(i)}>
+            <b className={several ? 'howmany' : undefined}>
+              {several
+                ? `${groups.length} questions open`
+                : s.quiet
+                  ? 'Gone quiet. Pick up the thread'
+                  : 'Suggested answer'}
+            </b>
+            {ideas.length > 1 &&
+              ideas.map((x, i) =>
+                x.topic === 'again' ? null : fixed && !several && !fixed.some((t) => t.topic === x.topic) ? null : (
+                  <button key={x.topic} className="chip" aria-pressed={i === at} onClick={() => setIdea(i)}>
                     {x.name}
                   </button>
                 ),
@@ -1252,10 +1446,72 @@ function Composer({
               </button>
             )}
           </p>
-          <p translate="no">{shown}</p>
-          <button className="light" onClick={take}>
-            Insert reply
-          </button>
+          {source && (
+            <div className="sources">
+              {source.map((q) => (
+                <p key={q.id}>
+                  <button className="link" title="Show it in the conversation" onClick={() => showMessage(q.event)}>
+                    <q translate="no">{q.text}</q>
+                  </button>{' '}
+                  <small>
+                    <i>{channelName[q.channel]}</i>, {clockTime(q.at)}
+                  </small>{' '}
+                  <button className="link quietlink" onClick={() => void settled(q.id)}>
+                    Already answered
+                  </button>
+                </p>
+              ))}
+            </div>
+          )}
+          {shown ? (
+            <p className="says" translate="no">
+              {shown}
+            </p>
+          ) : (
+            <p className="says">There is no approved answer for this. Please write it yourself.</p>
+          )}
+          <span className="does">
+            {['fees', 'hostel', 'scholarship'].includes(suggestion.topic) && !fixed && !costs && (
+              <button className="light" onClick={() => setCosts(true)}>
+                Cost of a year
+              </button>
+            )}
+            {shown && (
+              <button className="light" onClick={take}>
+                Insert reply
+              </button>
+            )}
+          </span>
+        </div>
+      )}
+      {several && !isNote && Boolean(message.trim()) && !paused && (
+        <div className="covers" role="group" aria-label="This reply answers">
+          <b>This reply answers</b>
+          {groups.map((g) => (
+            <button
+              key={g.topic}
+              className="chip"
+              aria-pressed={covered(g.topic)}
+              onClick={() => setMine((m) => ({ ...m, [g.topic]: !covered(g.topic) }))}
+            >
+              {covered(g.topic) && <Icon name="check" size={14} />}
+              {g.name}
+            </button>
+          ))}
+          {more && (
+            <button
+              className="link"
+              onClick={() => {
+                setMessage(
+                  `${message.trim()}\n\n${more.text.replace(/^[^,]{0,40}, /, '').replace(/^./u, (x) => x.toUpperCase())}`,
+                )
+                setMine((m) => ({ ...m, [more.topic]: true }))
+                box.current?.focus()
+              }}
+            >
+              {`Add the answer to ${more.name}`}
+            </button>
+          )}
         </div>
       )}
       <div className={`write ${isNote ? 'isnote' : ''}`}>
@@ -1333,6 +1589,7 @@ function Composer({
               aria-label="Approved answers"
               value=""
               onChange={(e) => {
+                if (e.target.value === 'cost') return setCosts(true)
                 setText(choices[Number(e.target.value)]?.text ?? '')
                 box.current?.focus()
               }}
@@ -1340,6 +1597,7 @@ function Composer({
               <option value="" disabled>
                 {fixed ? 'SMS texts' : 'Answers'}
               </option>
+              {!fixed && <option value="cost">Cost of a year</option>}
               {choices.map((a, i) => (
                 <option key={a.text} value={i}>
                   {a.name}
@@ -1436,7 +1694,14 @@ function Talking({
   )
 }
 
-function NextStep({ s, save }: { s: File; save: (step: string, at: number | null) => void }) {
+function NextStep({
+  s,
+  save,
+}: {
+  s: File
+  save: (step: string, at: number | null, kind: 'call' | 'visit' | null) => Promise<boolean>
+}) {
+  const [tellThem, setTell] = useState(false)
   const [edit, setEdit] = useState(false),
     [step, setStep] = useState(s.nextStep),
     [when, setWhen] = useState(1),
@@ -1447,6 +1712,12 @@ function NextStep({ s, save }: { s: File; save: (step: string, at: number | null
       d = Math.floor((Date.now() + india) / 864e5) * 864e5 - india
     return d + when * 864e5 + 11 * 36e5
   }
+  // "Call after coaching" can be a reminder for oneself, or a time that both know. Only the second is shown to the student.
+  const appointment = /\b(?:call|phone)\b|फ़ोन|फोन|कॉल/i.test(step)
+    ? 'call'
+    : /\b(?:visit|campus)\b|कैंपस/i.test(step)
+      ? 'visit'
+      : null
   if (!edit)
     return (
       <section className="nextstep">
@@ -1474,7 +1745,7 @@ function NextStep({ s, save }: { s: File; save: (step: string, at: number | null
             {s.nextStep ? 'Change' : 'Plan something'}
           </button>
           {s.nextStep && (
-            <button className="small" onClick={() => save('', null)}>
+            <button className="small" onClick={() => void save('', null, null)}>
               <Icon name="check" size={16} />
               Done
             </button>
@@ -1488,8 +1759,7 @@ function NextStep({ s, save }: { s: File; save: (step: string, at: number | null
       <form
         onSubmit={(e) => {
           e.preventDefault()
-          save(step, at())
-          setEdit(false)
+          void save(step, at(), tellThem ? appointment : null).then((ok) => ok && setEdit(false))
         }}
       >
         <input
@@ -1523,6 +1793,12 @@ function NextStep({ s, save }: { s: File; save: (step: string, at: number | null
             onChange={(e) => setExact(e.target.value)}
           />
         )}
+        {appointment && (
+          <label className="tick">
+            <input type="checkbox" checked={tellThem} onChange={(e) => setTell(e.target.checked)} />
+            {`${s.name.split(' ')[0]} knows this time`}
+          </label>
+        )}
         <div className="row">
           <button className="small main" disabled={!step.trim()}>
             Save
@@ -1538,6 +1814,18 @@ function NextStep({ s, save }: { s: File; save: (step: string, at: number | null
 
 const hourOf = (h: number) => `${((h + 11) % 12) + 1} ${h % 24 < 12 ? 'AM' : 'PM'}`
 /** The case in a few lines. It stands open for whoever has never written to this student, and one press away for everybody else. */
+/** Times that really are free. Whose the others are, nobody learns here. */
+function Slots({ times, day, pick }: { times: number[]; day: number; pick: (at: number) => void }) {
+  return (
+    <>
+      {times.map((t) => (
+        <button key={t} className="slot" onClick={() => pick(t)}>
+          {dayOf(t) === dayOf(day) ? clockTime(t) : `${dayOf(t)}, ${clockTime(t)}`}
+        </button>
+      ))}
+    </>
+  )
+}
 function InShort({ s, short, close }: { s: File; short: Short; close: () => void }) {
   const still = short.asked.filter((a) => a.open),
     done = short.asked.filter((a) => !a.open)

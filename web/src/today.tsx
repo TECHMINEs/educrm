@@ -19,7 +19,7 @@ import { Letters } from './people.tsx'
 import { Student } from './student.tsx'
 
 type Queue = {
-  waiting: (Brief & { quickUntil?: number | null })[]
+  waiting: (Brief & { quickUntil?: number | null; open?: string[] })[]
   waitingCount: number
   parents: Brief[]
   parentsCount: number
@@ -58,7 +58,7 @@ export function Today({ me, id, openWalkIn }: { me: Me; id: string; openWalkIn: 
     setChosen(n)
     go(n ? `today/${n}` : 'today')
   }
-  const row = (s: Brief & { quickUntil?: number | null }, due?: boolean, quiet?: boolean) => (
+  const row = (s: Brief & { quickUntil?: number | null; open?: string[] }, due?: boolean, quiet?: boolean) => (
     <li key={s.id}>
       <button aria-current={s.id === chosen} onClick={() => open(s.id)}>
         <Letters name={s.name} id={s.id} size={32} />
@@ -90,9 +90,11 @@ export function Today({ me, id, openWalkIn }: { me: Me; id: string; openWalkIn: 
                     ? 'Under 18'
                     : s.lastChannel === 'call' && !quiet
                       ? 'Missed call'
-                      : s.topic
-                        ? (topicName[s.topic] ?? s.topic)
-                        : channelName[s.lastChannel ?? 'office']}
+                      : (s.open?.length ?? 0) > 1
+                        ? `${s.open!.length} open: ${s.open!.map((t) => topicName[t] ?? 'Another question').join(', ')}`
+                        : s.topic
+                          ? (topicName[s.topic] ?? s.topic)
+                          : channelName[s.lastChannel ?? 'office']}
               </i>
               {s.course && <i translate="no">{`, ${s.course}`}</i>}
             </span>

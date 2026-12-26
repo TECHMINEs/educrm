@@ -109,6 +109,16 @@ export class Reader {
       .sort((a, b) => b.sure - a.sure)
       .slice(0, 3)
   }
+  /** What somebody really asked, one clear topic for each sentence. A second guess about the same sentence is no second question. */
+  asks(text: string): string[] {
+    const found = new Set<string>()
+    for (const part of text.split(/(?<=[.!?।])\s+|\n+/).slice(0, 12)) {
+      const [first, second] = this.one(part.trim())
+      if (first) found.add(first.topic)
+      if (second && second.sure >= 0.35) found.add(second.topic)
+    }
+    return [...found]
+  }
   private one(text: string): { topic: string; sure: number }[] {
     if (noWords.test(text.trim())) return []
     const found = features(text).filter((f) => this.known.has(f))

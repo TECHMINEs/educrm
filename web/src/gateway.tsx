@@ -1,4 +1,5 @@
 import { Icon, Loading, clockTime, count, dayIn, dayOf, useOffice } from './bits.tsx'
+import { SeatCost } from './slip.tsx'
 import type { gateway } from '../../core/gateway.ts'
 
 const rupees = (n: number) => `₹${count(Math.round(n))}`
@@ -114,6 +115,7 @@ export function Gateway() {
           {`Counted from what really went out: WhatsApp ${d.prices.whatsapp} rupees, SMS ${d.prices.sms}, a call minute ${d.prices.call}, before tax. This goes to Meta and the phone companies, with any CRM. EduCRM itself takes nothing for each person.`}
         </p>
       </section>
+      <SeatCost />
     </div>
   )
 }

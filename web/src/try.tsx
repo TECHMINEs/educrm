@@ -6,14 +6,18 @@ const things = [
   ['story', 'Follow one student for a minute'],
   ['answer', 'Answer Riya as her counsellor'],
   ['promise', 'Plan the call that Riya asks for in Hindi'],
+  ['hour', 'Give Ananya another time: Riya has that hour'],
+  ['several', 'Answer one of Ira’s three questions'],
+  ['cost', 'Work out a first year, and switch it to Hindi'],
   ['student', 'Be a student and write your phone number'],
   ['poach', 'As a counsellor, send a student your own number'],
   ['home', 'Take the laptop home'],
   ['breakin', 'Break in as the manager'],
   ['share', 'Share out the work of someone who is away'],
   ['office', 'Watch the whole office at work'],
+  ['seat', 'Change what a seat costs'],
 ] as const
-type Thing = (typeof things)[number][0]
+type Thing = (typeof things)[number][0] | 'paper'
 export const did = (what: Thing) => dispatchEvent(new CustomEvent('educrm-did', { detail: what }))
 export type Show = {
   signIn: (id: number) => Promise<void>
@@ -42,7 +46,7 @@ export function TryThese({ ready, show }: { ready: boolean; show: Show }) {
   const take = async (k: Thing) => {
     setOpen(false)
     if (k === 'story') show.story!()
-    if (k === 'answer' || k === 'poach' || k === 'promise') {
+    if (['answer', 'poach', 'promise', 'hour', 'several', 'cost'].includes(k)) {
       await show.signIn(5)
       show.go('today')
     }
@@ -58,6 +62,10 @@ export function TryThese({ ready, show }: { ready: boolean; show: Show }) {
     if (k === 'share') {
       await show.signIn(2)
       show.go('team')
+    }
+    if (k === 'seat') {
+      await show.signIn(1)
+      show.go('channels')
     }
     if (k === 'office') {
       await show.signIn(1)

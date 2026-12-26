@@ -128,9 +128,9 @@ export const topics: Topic[] = [
     key: 'hostel',
     name: 'Hostel',
     answer:
-      'Hi {name}, yes, there are separate hostels for girls and boys on campus. A shared room with meals is ₹96,000 a year. Would you like to see photos?',
+      'Hi {name}, yes, there are separate hostels for girls and boys on campus. A shared room with meals is {room} a year. Would you like to see photos?',
     hindi:
-      'नमस्ते {name}, जी हाँ, कैंपस में लड़कियों और लड़कों के अलग हॉस्टल हैं। भोजन के साथ साझा कमरा ₹96,000 प्रति वर्ष है। क्या हम फ़ोटो भेजें?',
+      'नमस्ते {name}, जी हाँ, कैंपस में लड़कियों और लड़कों के अलग हॉस्टल हैं। भोजन के साथ साझा कमरा {room} प्रति वर्ष है। क्या हम फ़ोटो भेजें?',
     examples: [
       'hostel available',
       'hostel hai kya',
