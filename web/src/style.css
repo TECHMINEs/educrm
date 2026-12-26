@@ -2783,3 +2783,48 @@ legend {
     content: 'EduCRM does not print student data.';
   }
 }
+/* Short screens, such as a projector: the timeline keeps most of the height. */
+@media (max-height: 780px) and (min-width: 901px) {
+  .composer {
+    gap: 7px;
+    padding: 9px 20px 9px;
+  }
+  .idea {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 14px;
+    padding: 7px 12px;
+    align-items: center;
+  }
+  .idea > p {
+    grid-column: 1;
+  }
+  .idea > p:nth-child(2) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+  }
+  .idea > button {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .composer .tabs {
+    flex-wrap: nowrap;
+  }
+  .composer .tabs button {
+    padding-inline: 9px;
+    white-space: nowrap;
+  }
+  .write textarea:placeholder-shown:not(:focus) {
+    height: 42px;
+    min-height: 0;
+  }
+  .write textarea {
+    height: 74px;
+    min-height: 0;
+  }
+  .timeline {
+    padding-top: 8px;
+  }
+}
