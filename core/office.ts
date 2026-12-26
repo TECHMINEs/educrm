@@ -836,7 +836,8 @@ export class Office {
 
       for (const photo of (e.photos ?? []).slice(0, 5)) this.addPhoto(studentId, eventId, photo.data, at)
 
-      const topic = raw && (e.kind === 'message' || e.kind === 'form') ? this.reader.read(text)[0]?.topic : undefined
+      const topic =
+        raw && (e.kind === 'message' || e.kind === 'form') ? this.about(text, e.channel)[0]?.topic : undefined
       if (topic) this.db.run("UPDATE events SET extra = json_set(extra, '$.topic', ?) WHERE id = ?", topic, eventId)
       const finished = e.channel === 'walkin' || (e.kind === 'call' && !extra.missed) || e.kind === 'video'
       this.db.run(
@@ -900,7 +901,7 @@ export class Office {
       return
     const way = (parent ? this.parentWays(s) : this.waysNow(s)).find((w) => w.channel === channel)
     if (!way?.ok) return
-    const read = this.reader.read(hideContacts(text).text)
+    const read = this.about(hideContacts(text).text, channel)
     if (read[0]?.topic === 'no') return
     const hindi = s.language === 'Hindi' || /\p{Script=Devanagari}/u.test(text),
       language = hindi ? 'hindi' : 'english',
@@ -1860,7 +1861,7 @@ export class Office {
       .filter((o) => this.name(o).toLowerCase() === name)
       .map((o) => this.brief(o))
   }
-  private suggest(s: any, events: { direction: string; text: string; kind: string; extra: any }[]) {
+  private suggest(s: any, events: { direction: string; text: string; kind: string; extra: any; channel: string }[]) {
     if (s.stage === 'Closed') return []
     // The last thing they wrote, unless somebody has written back since. A call in between changes nothing.
     const written = events.filter(
@@ -1872,13 +1873,19 @@ export class Office {
       told = events.at(-1)?.extra.auto
     if (!last || last.direction !== 'in' || !last.text) return []
     const all = this.approved(s, last.text)
-    return this.reader
-      .read(last.text)
+    return this.about(last.text, last.channel as Channel)
       .filter(({ topic }) => !(last.extra.parent && topic === 'no') && topic !== told)
       .flatMap(({ topic, sure }) => {
         const answer = all.find((a) => a.topic === topic)
         return answer ? [{ ...answer, sure: Math.round(sure * 100) }] : []
       })
+  }
+  /** The reader's guesses, without any that goes against what they just said: "Don't call me before six" is no wish for a call. */
+  private about(text: string, channel: Channel) {
+    const said = wishes(text, channel)
+    return this.reader
+      .read(text)
+      .filter((t) => t.topic !== 'callme' || (!said.unsure && !said.no.some((c) => c === 'call' || c === 'video')))
   }
   /** One registered text for one of many students. Remembers it, so that it is filled in only once. */
   private smsOne(s: any, raw: string, kept: Map<number, string>) {

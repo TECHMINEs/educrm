@@ -345,7 +345,8 @@ function MyData({ address, said }: { address: string; said: (text: string) => vo
   )
 }
 function Video({ room, back }: { room: string; back?: () => void }) {
-  const [joined, setJoined] = useState(false),
+  // Whoever pressed the button in the chat has said yes already. A link from outside asks first, because the camera goes on.
+  const [joined, setJoined] = useState(Boolean(back)),
     keys = useRef(newPair()).current
   const line = (): Line => {
     let on = true,

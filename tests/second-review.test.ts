@@ -213,6 +213,8 @@ test('a refusal holds for the channel that it names, and a wish opens the one th
   says("don't message me before 6 pm")
   assert.equal(way(id, 'whatsapp').ok, true)
   assert.equal(o.open(asha, id).events.at(-1)!.extra.wish, 1)
+  says('do not call me before 6 pm')
+  assert.ok(!o.open(asha, id).suggestions.some((x) => x.topic === 'callme'))
   // A complaint after STOP opens nothing.
   says('stop')
   says('Why are you still messaging me? This is harassment')

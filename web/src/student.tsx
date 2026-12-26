@@ -1369,7 +1369,7 @@ function ContactRow({ c, s }: { c: Contact; s: File }) {
       )}
       {open && (
         <Dialog title={phone ? 'Is this their number?' : 'Is this their address?'} close={close}>
-          <p>{`Nobody can open the full ${phone ? 'number' : 'address'}, also not the manager. Ask ${c.whose === 'parent' ? 'the parent' : first} for it and type what you hear.`}</p>
+          <p>{`Nobody can open the full ${phone ? 'number' : 'address'}, not even the manager. Ask ${c.whose === 'parent' ? 'the parent' : first} for it and type what you hear.`}</p>
           <form
             onSubmit={(e) => {
               e.preventDefault()
