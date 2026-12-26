@@ -1091,6 +1091,7 @@ nav :focus-visible {
 
 /* student */
 .student {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -1128,6 +1129,15 @@ nav :focus-visible {
   display: flex;
   gap: 8px;
   align-items: start;
+}
+/* beside the phone, or in a narrow window, the buttons keep only their pictures */
+@container (max-width: 660px) {
+  .acts button:not(.onlymedium) {
+    font-size: 0;
+    gap: 0;
+    width: 36px;
+    padding: 0;
+  }
 }
 .onlymedium,
 .onlysmall {
@@ -1648,6 +1658,21 @@ mark {
 @container (max-width: 640px) {
   .below2 small {
     display: none;
+  }
+}
+@container (max-width: 560px) {
+  /* two people to write to, and five ways: the names are enough */
+  .tabs:has(.to) {
+    gap: 0;
+  }
+  .tabs:has(.to) .icon {
+    display: none;
+  }
+  .tabs:has(.to) button {
+    padding: 0 7px;
+  }
+  .tabs .to {
+    margin-right: 4px;
   }
 }
 @container (max-width: 420px) {
@@ -3048,16 +3073,20 @@ legend {
 }
 .tells {
   position: fixed;
-  bottom: 18px;
+  /* above, where nothing has to be pressed; the writing sheet and its button are below */
+  top: 8px;
+  pointer-events: none;
   left: 50%;
   transform: translateX(-50%);
   display: grid;
   gap: 8px;
   z-index: 50;
+  justify-items: center;
   width: max-content;
-  max-width: calc(100vw - 24px);
+  max-width: min(680px, calc(100vw - 24px));
 }
 .tell {
+  box-shadow: var(--float);
   background: var(--tag);
   color: var(--tagink);
   border-radius: var(--r);
@@ -3430,12 +3459,6 @@ legend {
     gap: 0;
     width: 36px;
     padding: 0;
-  }
-  .idea {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .idea > button {
-    grid-area: auto;
   }
   .idea p:nth-child(2) {
     display: -webkit-box;
@@ -4339,5 +4362,20 @@ dialog h1 {
 @keyframes rise {
   from {
     transform: translateY(8px);
+  }
+}
+
+/* The story on a low screen: the conversation gets the room. */
+[data-seat] .write textarea:placeholder-shown {
+  height: 44px;
+}
+@media (max-height: 780px) and (min-width: 1081px) {
+  .storydesk,
+  .storydesk.right {
+    margin-top: 12px;
+  }
+  .storytext {
+    min-height: 104px;
+    padding-block: 12px;
   }
 }

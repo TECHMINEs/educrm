@@ -13,6 +13,17 @@ export type DemoTools = {
   seat: (name: string) => { send: Send; code: string }
 }
 
+/** Lets the page draw. Not with a timer, because a browser slows timers in a tab that nobody looks at to one in a second. */
+const breathe = () =>
+  new Promise<void>((done) => {
+    const { port1, port2 } = new MessageChannel()
+    port1.onmessage = () => {
+      port1.close()
+      done()
+    }
+    port2.postMessage(0)
+  })
+
 export async function startDemo(
   progress: (part: number) => void,
   students: (count: number) => void,
@@ -92,7 +103,7 @@ export async function startDemo(
   for (const part of seeding(office, clock, count))
     if (performance.now() - shown > 60) {
       progress(part)
-      await new Promise((r) => setTimeout(r, 0))
+      await breathe()
       shown = performance.now()
     }
   progress(1)
