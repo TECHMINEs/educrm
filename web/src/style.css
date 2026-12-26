@@ -1170,6 +1170,7 @@ mark {
   border-top: 1px solid var(--line);
   padding: 12px 20px 11px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 9px;
 }
 .composer small {
@@ -2809,7 +2810,7 @@ legend {
     grid-column: 2;
     grid-row: 1 / span 2;
   }
-  .composer .tabs {
+  .composer .tabs:not(:has(select)) {
     flex-wrap: nowrap;
   }
   .composer .tabs button {
@@ -2853,4 +2854,7 @@ legend {
 #root > .door {
   flex: 1;
   padding-top: 76px;
+}
+.student > .empty:only-child {
+  padding: 28px 32px;
 }
