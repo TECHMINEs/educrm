@@ -82,16 +82,31 @@ if (host) {
         )
         .then(
           (demo) => {
+            sessionStorage.removeItem('tries')
             Object.assign(window, { educrm: demo })
             root.render(<App demo={demo} />)
           },
           (e) => {
+            // A file that did not arrive is the usual reason, on a weak connection. Twice it simply tries again.
+            const tries = Number(sessionStorage.getItem('tries') ?? 0)
+            if (tries < 2) {
+              sessionStorage.setItem('tries', String(tries + 1))
+              setTimeout(() => location.reload(), 600 * (tries + 1))
+              return
+            }
+            sessionStorage.removeItem('tries')
             console.error(e)
             root.render(
               <main className="door">
                 <div className="doorcard">
                   <h1>The practice office could not open</h1>
-                  <p>This browser may be too old. Please try a current Chrome, Edge, Firefox or Safari.</p>
+                  <p>
+                    A part of it did not arrive. Check the connection and open it again. If that doesn’t help, the
+                    browser may be too old: a current Chrome, Edge, Firefox or Safari works.
+                  </p>
+                  <button className="main" onClick={() => location.reload()}>
+                    Open it again
+                  </button>
                 </div>
               </main>,
             )
