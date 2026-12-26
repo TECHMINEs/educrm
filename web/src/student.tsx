@@ -778,6 +778,9 @@ const tomorrowAtTen = () => {
 /** What was begun for each student, while this page is open. It is never stored, and goes when somebody locks. */
 const begun = new Map<number, string>()
 addEventListener('educrm-locked', () => begun.clear())
+/** Whoever answers with the keyboard finds the next student's box ready to write in. */
+let byKeys = false
+addEventListener('pointerdown', () => (byKeys = false))
 function Composer({
   draft,
   s,
@@ -824,7 +827,18 @@ function Composer({
   }, [to])
   const way = usable.find((w) => w.channel === channel),
     suggestion = s.suggestions[idea]
+  useEffect(() => {
+    if (byKeys) box.current?.focus()
+  }, [])
   const answered = !s.waitingSince && s.events.filter((e) => e.direction !== 'office').at(-1)?.direction === 'out'
+  const offers = !text && channel !== 'note' && Boolean(suggestion) && Boolean(s.waitingSince),
+    onward = !text && !sheet && answered && Boolean(next && openNext)
+  const take = () => {
+    setText(suggestion!.text)
+    box.current?.focus()
+  }
+  /** One pair of keys for the whole list: it takes the answer, sends it, and opens the next student. */
+  const step = () => (offers && !sheet ? take() : onward ? openNext!() : void go())
   const go = async () => {
     if ((!text.trim() && !sheet) || busy) return
     setBusy(true)
@@ -837,7 +851,7 @@ function Composer({
   }
   return (
     <div className="composer">
-      {!text && channel !== 'note' && suggestion && s.waitingSince && (
+      {offers && suggestion && (
         <div className="idea">
           <p>
             <b>Suggested answer</b>
@@ -848,14 +862,7 @@ function Composer({
             ))}
           </p>
           <p translate="no">{suggestion.text}</p>
-          <button
-            onClick={() => {
-              setText(suggestion.text)
-              box.current?.focus()
-            }}
-          >
-            Use this answer
-          </button>
+          <button onClick={take}>Use this answer</button>
         </div>
       )}
       {!text && answered && next && openNext && (
@@ -904,7 +911,10 @@ function Composer({
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void go()
+            if (e.key !== 'Enter' || !(e.metaKey || e.ctrlKey) || e.repeat) return
+            e.preventDefault()
+            byKeys = true
+            step()
           }}
           aria-label="Your message"
           placeholder={
@@ -923,11 +933,15 @@ function Composer({
       </div>
       <div className="below2">
         <small>
-          {channel === 'note'
-            ? 'Numbers in notes are hidden too.'
-            : way?.price
-              ? `Costs about ${Math.round(way.price * 100)} paise to send. Ctrl and Enter sends.`
-              : 'Free to send. Ctrl and Enter sends.'}
+          {offers
+            ? 'Ctrl and Enter takes this answer.'
+            : onward
+              ? 'Ctrl and Enter opens the next student.'
+              : channel === 'note'
+                ? 'Numbers in notes are hidden too.'
+                : way?.price
+                  ? `Costs about ${Math.round(way.price * 100)} paise to send. Ctrl and Enter sends.`
+                  : 'Free to send. Ctrl and Enter sends.'}
         </small>
         {channel !== 'note' && s.answers.length > 0 && (
           <select

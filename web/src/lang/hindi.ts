@@ -107,6 +107,8 @@ export const words: Record<string, string> = {
   'Save note': 'नोट सहेजें',
   'To the parent': 'अभिभावक को',
   'Numbers in notes are hidden too.': 'नोट में भी नंबर छिपाए जाते हैं।',
+  'Ctrl and Enter takes this answer.': 'Ctrl और Enter से यह जवाब लें।',
+  'Ctrl and Enter opens the next student.': 'Ctrl और Enter से अगला छात्र खोलें।',
   'Free to send. Ctrl and Enter sends.': 'भेजना मुफ़्त है। Ctrl और Enter से भेजें।',
   'A note that only the office can read': 'नोट, जो सिर्फ़ ऑफ़िस पढ़ सकता है',
   'Your message': 'आपका संदेश',

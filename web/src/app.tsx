@@ -713,6 +713,8 @@ function Shell({ me, signOut }: { me: Me; signOut: () => void }) {
         e.preventDefault()
         setFind(true)
       }
+      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !typing && !document.querySelector('dialog[open]'))
+        document.querySelector<HTMLTextAreaElement>('.write textarea')?.focus()
     }
     addEventListener('keydown', quick)
     // Windows tells the page about its screenshot key, only after the picture is taken. So the picture is taken off the clipboard again.
