@@ -658,7 +658,13 @@ test('whoever writes while the office is closed gets one reply, and still waits 
   assert.match(out.at(-1)!.text, /^नमस्ते Riya, .*कल 9:30 बजे से/)
   // Written long ago, and collected only now, because the server was off.
   const before = out.length
-  o.receive({ channel: 'whatsapp', kind: 'message', from: { phone: '9810012377' }, text: 'fees?', at: clock.at - 2 * day })
+  o.receive({
+    channel: 'whatsapp',
+    kind: 'message',
+    from: { phone: '9810012377' },
+    text: 'fees?',
+    at: clock.at - 2 * day,
+  })
   assert.equal(out.length, before)
   assert.throws(() => o.set(manager, { hours: { days: [], from: 1, to: 2 } }), refused('hours'))
   assert.throws(() => o.set(manager, { closed: { on: true, english: 'Call 98100 99999' } }), refused('closed'))
@@ -727,4 +733,26 @@ test('a plan comes up at its time, only for the person who has the student, and 
   assert.equal(o.dueNow(asha)!.name, 'Riya S')
   o.next(asha, id, '', null)
   assert.equal(o.dueNow(asha), null)
+})
+
+test('one damaged message does not hold up the others', () => {
+  const { o, asha, out, clock, student } = office(),
+    first = student('9810050001'),
+    second = student('9810050002'),
+    broken = o.send(asha, first, 'whatsapp', 'one', 'student', { hold: 7000 }).eventId
+  o.send(asha, second, 'whatsapp', 'two', 'student', { hold: 7000 })
+  const good = o.db.get('SELECT body_enc FROM events WHERE id = ?', broken)!.body_enc
+  o.db.run('UPDATE events SET body_enc = ? WHERE id = ?', good.slice(0, -4) + 'AAAA', broken)
+  clock.at += 7000
+  o.retry()
+  assert.deepEqual(
+    out.map((x) => x.text),
+    ['two'],
+  )
+  assert.equal(o.db.get('SELECT status FROM events WHERE id = ?', broken)!.status, 'retry')
+  // The rest of the file and the list still open.
+  o.db.run('UPDATE students SET name_enc = ? WHERE id = ?', 'v1broken', first)
+  assert.match(o.open(asha, first).events.at(-1)!.text, /damaged/)
+  assert.equal(o.open(asha, first).name, 'Damaged entry')
+  assert.ok(manage.search(o, asha, {}))
 })

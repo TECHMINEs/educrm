@@ -126,6 +126,10 @@ export class Post {
           secure: c.port === 465,
           requireTLS: c.port !== 465,
           auth: { user: c.user, pass: c.password },
+          // It is tried again after two minutes, so by then this try has to be over.
+          connectionTimeout: 20_000,
+          greetingTimeout: 20_000,
+          socketTimeout: 30_000,
         }).sendMail({
           from: c.from,
           to: out.to,

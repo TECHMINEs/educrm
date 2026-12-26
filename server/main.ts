@@ -33,11 +33,23 @@ const settingsPath = join(folder, 'settings.json')
 const file: File = existsSync(settingsPath) ? JSON.parse(readFileSync(settingsPath, 'utf8')) : {}
 // It can hold the passwords of providers.
 if (existsSync(settingsPath)) chmodSync(settingsPath, 0o600)
+const dataPath = join(folder, 'educrm.db')
+const stop = (...lines: string[]): never => {
+  console.error(`\n  ${lines.join('\n  ')}\n`)
+  process.exit(1)
+}
+// Never make a new key for data that already has one: nobody could read the old data, and the new data would not fit it.
+if (!existsSync(keyPath) && (existsSync(dataPath) || after('--restore')))
+  stop(
+    `The office key is not at ${keyPath}.`,
+    'EduCRM does not start without it, and has changed nothing.',
+    'Is the drive with the key plugged in? Otherwise put your copy of the key there.',
+  )
 const { key, made } = officeKey(keyPath)
 const letters = letterKeys(key)
 
 if (after('--restore')) {
-  restore(after('--restore')!, new (await import('../core/crypto.ts')).Keys(key).backup, join(folder, 'educrm.db'))
+  restore(after('--restore')!, new (await import('../core/crypto.ts')).Keys(key).backup, dataPath)
   console.log(`Restored to ${folder}`)
   process.exit()
 }
@@ -46,7 +58,7 @@ if (has('--letterbox-keys')) {
   process.exit()
 }
 
-const db = openDb(join(folder, 'educrm.db'))
+const db = openDb(dataPath)
 const clock = { at: 0 }
 const office = new Office({
   db,
@@ -59,6 +71,12 @@ const office = new Office({
     ...(practice && !file.settings?.network ? { network: ['127.0.0.1/32', '::1/128'] } : {}),
   },
 })
+if (!office.keyFits())
+  stop(
+    `The key at ${keyPath} belongs to another office.`,
+    'EduCRM does not start with it, and has changed nothing.',
+    'Put your copy of the right key there.',
+  )
 const empty = !db.get('SELECT 1 FROM people LIMIT 1')
 if (empty && practice) {
   clock.at = Date.now()
@@ -84,17 +102,20 @@ if (file.letterbox) {
   }
   void collect()
 }
-office.wake = (ms) => void setTimeout(() => office.retry(), ms + 50)
-void office.log.checkSlowly(office.now)
-setInterval(() => void office.log.checkSlowly(office.now), 60 * minute)
-setInterval(() => {
+const retry = () => {
   try {
     office.retry()
     office.giveWaiting()
   } catch (error) {
     console.error('Retry:', (error as Error).message)
   }
-}, 10_000)
+}
+office.wake = (ms) => void setTimeout(retry, ms + 50)
+// Whatever goes wrong with one message, the other counsellors go on working.
+process.on('unhandledRejection', (error) => console.error('Not handled:', (error as Error)?.message ?? error))
+void office.log.checkSlowly(office.now)
+setInterval(() => void office.log.checkSlowly(office.now), 60 * minute)
+setInterval(retry, 10_000)
 if (!practice) {
   const daily = () => {
     try {

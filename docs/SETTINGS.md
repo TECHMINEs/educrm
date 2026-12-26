@@ -21,7 +21,7 @@ The manager sets the college, courses, answers, office hours, files for students
 ```
 
 - `desks`: which phone rings for which registered computer. The number after `desk-` is the computer's number under Security.
-- `EDUCRM_KEY`: where the office key lies. Put it on another drive than the data.
+- `EDUCRM_KEY`: where the office key lies. Put it on another drive than the data. If the drive isn't there, EduCRM doesn't start and says so. It never makes a second key for data that has one.
 
 ## The letterbox
 

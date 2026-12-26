@@ -332,6 +332,21 @@ export class Office {
       JSON.stringify({ college, network, courses, lastDate, ownNumbers, answers, answersChecked, hours, closed }),
     )
   }
+  /** Was this data written with this key? The first key that writes here leaves its mark. */
+  keyFits(): boolean {
+    const mark = this.keys.fingerprint('office key', 'mark'),
+      left = this.db.get("SELECT value FROM settings WHERE key = 'key mark'")
+    if (left) return left.value === mark
+    const s = this.db.get('SELECT id, name_enc FROM students LIMIT 1')
+    if (s)
+      try {
+        this.keys.unlock(s.name_enc, `name:${s.id}`)
+      } catch {
+        return false
+      }
+    this.db.run("INSERT INTO settings (key, value) VALUES ('key mark', ?)", mark)
+    return true
+  }
   keepSettings = () => this.keep({})
   answers() {
     return topics.map((t) => ({
@@ -842,7 +857,7 @@ export class Office {
       )
       .reverse()
     if (!before.length) return null
-    const texts = before.map((x) => this.keys.unlock(x.body_enc, `event:${studentId}`)),
+    const texts = before.map((x) => this.readable(x.body_enc, `event:${studentId}`, '')),
       split = acrossMessages([...texts, text], strict)
     if (split && direction === 'in')
       before.forEach((x, i) => {
@@ -1219,8 +1234,16 @@ export class Office {
 
   // ─── What a person does with a student ────────────────────────────────────────────────────────
 
+  /** One damaged entry must not keep a whole file or list from opening. */
+  private readable(locked: string, place: string, otherwise = 'This entry is damaged and can’t be read.') {
+    try {
+      return this.keys.unlock(locked, place)
+    } catch {
+      return otherwise
+    }
+  }
   name(row: any): string {
-    return this.keys.unlock(row.name_enc, `name:${row.id}`)
+    return this.readable(row.name_enc, `name:${row.id}`, 'Damaged entry')
   }
   brief(row: any) {
     return {
@@ -1238,7 +1261,7 @@ export class Office {
       lastAt: row.last_at,
       lastChannel: row.last_channel,
       createdAt: row.created_at,
-      nextStep: this.keys.unlock(row.next_step_enc, `next:${row.id}`),
+      nextStep: this.readable(row.next_step_enc, `next:${row.id}`),
       nextAt: row.next_at,
       topic: row.topic,
       needsParent: Boolean(row.under18 && !row.parent_ok_at),
@@ -1297,7 +1320,7 @@ export class Office {
         direction: e.direction,
         kind: e.kind,
         person: e.person_id ? names.get(e.person_id) : null,
-        text: this.keys.unlock(e.body_enc, `event:${id}`),
+        text: this.readable(e.body_enc, `event:${id}`),
         extra: JSON.parse(e.extra),
         goesAt:
           e.status === 'held'
@@ -1642,8 +1665,13 @@ export class Office {
       this.db.run("UPDATE events SET status = 'queued' WHERE id = ? AND status = 'held'", r.event_id)
       // In the timeline it stands where it went out, not where it was written.
       if (r.later) this.db.run('UPDATE events SET at = ? WHERE id = ?', this.now(), r.event_id)
-      const text = this.keys.unlock(r.body_enc, `event:${r.student_id}`)
-      this.pass(r.event_id, r.channel, r.student_id, text, this.sheetFor(r.extra), r.whose)
+      // One damaged record must not hold up the messages behind it.
+      try {
+        const text = this.keys.unlock(r.body_enc, `event:${r.student_id}`)
+        this.pass(r.event_id, r.channel, r.student_id, text, this.sheetFor(r.extra), r.whose)
+      } catch {
+        this.notSent(r.event_id, 'This message could not be read')
+      }
     }
   }
 
@@ -2119,7 +2147,7 @@ export class Office {
           id: s.id as number,
           at: s.next_at as number,
           name: this.name(s),
-          step: this.keys.unlock(s.next_step_enc, `next:${s.id}`),
+          step: this.readable(s.next_step_enc, `next:${s.id}`),
           more: all.length - 1,
         }
       : null
