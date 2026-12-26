@@ -10,6 +10,8 @@ export type Config = {
   whatsapp?: { token: string; phoneId: string; appSecret: string; template: string; language: string }
   exotel?: { sid: string; key: string; token: string; host: string; callerId: string; secret: string; desks: Record<string, string>; callback: string }
   sms?: { authKey: string; template: string; secret: string }
+  /** Portals and advertising forms that can call an address with a lead. */
+  leads?: { secret: string }
   email?: { host: string; port: number; user: string; password: string; from: string; secret: string }
 }
 export type Incoming = { provider: string; headers: Record<string, string>; raw: string }
@@ -53,6 +55,16 @@ export const readers: Record<string, (m: Incoming, c: Config) => Read> = {
     const f = JSON.parse(m.raw), address = /<([^>]+)>/.exec(f.from)?.[1] ?? f.from
     const text = String(f.text ?? '').split(/\n(?:On .+ wrote:|-{2,}\s*Original|>)/)[0]!.trim()
     return { statuses: [], envelopes: [{ channel: 'email', kind: 'message', from: { email: address }, providerId: f.id, text: [f.subject && !/^re:/i.test(f.subject) ? f.subject : '', text].filter(Boolean).join('\n'), about: { name: /^"?([^"<]+?)"?\s*</.exec(f.from)?.[1], verified: f.verified === true } }] }
+  },
+  /** A lead from a portal or an advertising form, in the usual spellings. Without a clear yes to being contacted, nobody writes. */
+  leads(m, c) {
+    secretFits(m.headers['x-path-secret'], c.leads?.secret)
+    const raw = m.raw.trim().startsWith('{') ? JSON.parse(m.raw) : Object.fromEntries(new URLSearchParams(m.raw))
+    // Google and Meta send a list of questions with their answers.
+    for (const q of raw.user_column_data ?? raw.field_data ?? []) raw[String(q.column_id ?? q.name).toLowerCase()] = q.string_value ?? q.values?.[0]
+    const f = (...names: string[]) => { for (const n of names) if (raw[n] !== undefined && raw[n] !== null && String(raw[n]).trim()) return String(raw[n]).trim().slice(0, 500) }
+    const agreed = raw.consent === true || /^(?:yes|true|1|agreed)$/i.test(f('consent', 'agreed') ?? '')
+    return { statuses: [], envelopes: [{ channel: 'webchat', kind: 'form', from: { phone: f('phone', 'mobile', 'phone_number', 'contact'), email: f('email', 'email_id') }, providerId: f('id', 'lead_id', 'leadgen_id'), text: f('message', 'query', 'comments') ?? '', about: { name: f('name', 'full_name', 'student_name'), course: f('course', 'program'), city: f('city'), language: f('language'), allowed: agreed ? ['whatsapp', 'call', 'sms', 'email'] : [], source: f('source', 'portal', 'campaign_name') ?? 'Portal' } }] }
   },
   /** Our own form and chat. The student's browser locked it for us, so there is nothing else to check, and nothing else to trust: limits are applied here. */
   web(m) {

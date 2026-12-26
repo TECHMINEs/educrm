@@ -106,6 +106,7 @@ export function makeApp(o: Office) {
     if (o.settings.practice && c.req.query('since')) practiceMoment(o)
     return c.json(manage.floor(o, c.get('visitor'), Number(c.req.query('since')) || 0))
   })
+  app.post('/api/list', only('manager'), (c) => { const b = c.get('body'); return c.json(o.bringIn(c.get('visitor'), String(b.list ?? ''), Array.isArray(b.allowed) ? b.allowed : [], Array.isArray(b.rows) ? b.rows : [])) })
   app.get('/api/staff', only('manager'), (c) => c.json(manage.staff(o)))
   app.post('/api/staff', only('manager'), (c) => c.json(manage.savePerson(o, c.get('visitor'), c.get('body'))))
   app.post('/api/staff/:id/remove', only('manager'), (c) => c.json(manage.removePerson(o, c.get('visitor'), num(c.req.param('id')))))

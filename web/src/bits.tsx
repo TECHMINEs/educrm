@@ -68,10 +68,10 @@ export function Tells() {
 export async function act(work: () => Promise<unknown>, done?: string) {
   try { await work(); if (done) tell(done); refresh(); return true } catch (e) { if (!(e instanceof Stopped && ['person', 'idle', 'network', 'device'].includes(e.code))) tell((e as Error).message, 'bad'); return false }
 }
-export function Dialog({ title, close, children, wide }: { title: string; close: () => void; children: ReactNode; wide?: boolean }) {
+export function Dialog({ title, close, children, wide }: { title: string; close: () => void; children: ReactNode; wide?: boolean | 'top' }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => { ref.current?.showModal() }, [])
-  return <dialog ref={ref} className={wide ? 'wide' : ''} onClose={close} onClick={(e) => { if (e.target === ref.current) ref.current.close() }}><div className="dialog"><header><h2>{title}</h2><button className="plain square" aria-label="Close" onClick={() => ref.current?.close()}><Icon name="x" /></button></header>{children}</div></dialog>
+  useEffect(() => { ref.current?.showModal(); ref.current?.querySelector<HTMLElement>('input:not([type=checkbox]):not([type=file]), textarea')?.focus() }, [])
+  return <dialog ref={ref} className={wide === 'top' ? 'top' : wide ? 'wide' : ''} onClose={close} onClick={(e) => { if (e.target === ref.current) ref.current.close() }}><div className="dialog"><header><h2>{title}</h2><button className="plain square" aria-label="Close" onClick={() => ref.current?.close()}><Icon name="x" /></button></header>{children}</div></dialog>
 }
 export const Waiting = ({ since }: { since: number }) => { const ms = Date.now() - since; return <span className={ms > 36e5 ? 'due late' : 'due'}>{howLong(ms) === 'now' ? 'just now' : howLong(ms)}</span> }
 export const Empty = ({ children }: { children: ReactNode }) => <p className="empty">{children}</p>

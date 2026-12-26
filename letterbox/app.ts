@@ -24,7 +24,7 @@ letterbox.get('/key', (c) => c.json({ key: c.env.officeKey }))
 letterbox.get('/in/whatsapp', (c) => (c.req.query('hub.verify_token') === c.env.verifyToken && c.env.verifyToken ? c.text(c.req.query('hub.challenge') ?? '') : c.text('No', 403)))
 letterbox.on(['GET', 'POST'], '/in/:provider/:secret?', async (c) => {
   const provider = c.req.param('provider')
-  if (!['whatsapp', 'exotel', 'sms', 'email'].includes(provider)) return c.text('Unknown', 404)
+  if (!['whatsapp', 'exotel', 'sms', 'email', 'leads'].includes(provider)) return c.text('Unknown', 404)
   const raw = c.req.method === 'GET' ? new URL(c.req.url).search.slice(1) : await c.req.text()
   if (raw.length > maximum) return c.text('Too long', 413)
   // The office checks who sent it. The letterbox has no provider secrets that could be stolen here.

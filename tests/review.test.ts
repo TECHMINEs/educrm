@@ -104,3 +104,8 @@ test('a file can be corrected; only a lead takes back "under 18"', () => {
   const s = o.open(asha, id); assert.deepEqual([s.name, s.city, s.under18, s.ageKnown], ['Riya Sharma', 'Pune [number hidden]', true, true]); assert.throws(() => o.edit(asha, id, { under18: false }), refused('role')); o.edit(lead, id, { under18: false }); assert.equal(o.open(asha, id).under18, false)
   assert.ok(!JSON.stringify(o.db.all('SELECT * FROM students')).includes('Sharma')); o.next(asha, id, 'Call mother of Riya Sharma', 1); assert.ok(!JSON.stringify(o.db.all('SELECT * FROM students')).includes('mother'))
 })
+test('a list comes in once, says where from, keeps to what the students agreed, and nobody known is changed', () => {
+  const { o, manager, student, asha } = office(), id = student(); const rows = [{ name: 'Tara M', phone: '98003 11111', course: 'BBA' }, { name: 'Riya again', phone: '9810012345' }, { name: 'No number' }, { name: 'Mail', email: 'm@example.com' }]
+  assert.deepEqual(o.bringIn(manager, 'School fair', ['whatsapp'], rows), { added: 2, known: 1, unusable: ['No number'] }); assert.equal(o.bringIn(manager, 'School fair', ['whatsapp'], rows).added, 0); assert.equal(o.open(asha, id).name, 'Riya S')
+  const t = o.open(manager, id + 1); assert.equal(t.source, 'School fair'); assert.equal(t.ways.find((w) => w.channel === 'whatsapp')!.ok, true); assert.equal(t.ways.find((w) => w.channel === 'sms')!.ok, false); assert.ok(t.waitingSince)
+})

@@ -19,6 +19,7 @@
     "whatsapp": { "token": "", "phoneId": "", "appSecret": "", "template": "follow_up", "language": "en" },
     "exotel": { "sid": "", "key": "", "token": "", "host": "api.in.exotel.com", "callerId": "", "secret": "", "callback": "", "desks": { "desk-1": "+91…" } },
     "sms": { "authKey": "", "template": "", "secret": "" },
+    "leads": { "secret": "" },
     "email": { "host": "", "port": 465, "user": "", "password": "", "from": "", "secret": "" }
   }
 }
@@ -42,6 +43,7 @@
 | Exotel | `/in/exotel/<secret>` |
 | MSG91 | `/in/sms/<secret>` |
 | Email forwarder | `/in/email/<secret>`, as JSON with `from`, `subject`, `text`, `id`, and `verified`: true only if SPF or DKIM fits |
+| Portals, Google and Meta lead forms | `/in/leads/<secret>`, as JSON or form with `name`, `phone`, `email`, `course`, `city`, `source`, `consent` |
 
 The start page of the letterbox is the student's form and chat. Link it from the college's website.
 

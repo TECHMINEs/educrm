@@ -296,6 +296,31 @@ export class Office {
     this.db.run('UPDATE contacts SET proven = 1, checked = 1 WHERE id = ?', contact.id)
     if (contact.whose === 'student') this.db.run("UPDATE contacts SET checked = 0 WHERE student_id = ? AND id <> ? AND whose = 'student' AND (proven = 0 OR kind = 'chat')", contact.student_id, contact.id)
   }
+  /** A list from a school fair or a portal. Somebody has to say that these students agreed, and to what. Students we know already are left as they are. */
+  bringIn(v: Visitor, list: string, allowed: Channel[], rows: { name?: string; phone?: string; email?: string; course?: string; city?: string; language?: string; under18?: boolean }[]) {
+    const at = this.now(), done = { added: 0, known: 0, unusable: [] as string[] }, label = hideContacts(list.trim().slice(0, 60)).text
+    if (!label) throw new Refused(400, 'list', 'Say where this list comes from.')
+    if (rows.length > 200) throw new Refused(400, 'list', 'Send 200 at a time.')
+    together(this.db, () => {
+      for (const r of rows) {
+        const phone = r.phone ? cleanPhone(String(r.phone)) : null, email = r.email ? cleanEmail(String(r.email)) : null, name = String(r.name ?? '').trim().slice(0, 80)
+        if (!phone && !email) { done.unusable.push(name.slice(0, 30) || 'no name'); continue }
+        if ([['phone', phone], ['email', email]].some(([k, x]) => x && this.db.get('SELECT 1 FROM contacts WHERE print = ?', this.keys.fingerprint(k!, x)))) { done.known++; continue }
+        const e: Envelope = { channel: 'webchat', kind: 'form', from: {}, about: { name, course: r.course && String(r.course), city: r.city && String(r.city), language: r.language && String(r.language), ...(typeof r.under18 === 'boolean' ? { under18: r.under18 } : {}), source: label } }
+        const id = this.addStudent(e, at)
+        if (phone) this.addContact(id, 'phone', phone, 'student', at)
+        if (email) this.addContact(id, 'email', email, 'student', at)
+        this.learn(id, e)
+        for (const c of channels) if (c !== 'walkin') this.setConsent(id, c, 'student', allowed.includes(c), at, `List: ${label}`)
+        this.addEvent({ studentId: id, at, channel: 'office', direction: 'office', kind: 'list', personId: v.person.id, body: `Came in with the list “${label}”` })
+        this.db.run('UPDATE students SET waiting_since = ? WHERE id = ?', at, id)
+        this.give(id, at)
+        done.added++
+      }
+      this.log.write(at, who(v), 'brought in list', `${label}: ${done.added} new, ${done.known} known`)
+    })
+    return done
+  }
   status(s: Status) {
     const e = this.db.get('SELECT id, student_id, status, at FROM events WHERE channel = ? AND provider_id = ?', s.channel, s.providerId)
     if (!e) return

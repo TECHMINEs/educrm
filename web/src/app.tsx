@@ -12,6 +12,7 @@ import { Staff } from './staff.tsx'
 import { Security } from './security.tsx'
 import { BreakIn } from './breakin.tsx'
 import { Privacy } from './privacy.tsx'
+import { Finder } from './finder.tsx'
 import { WalkIn } from './walkin.tsx'
 import { Phone } from './phone.tsx'
 import { keptLang, setLang, useLang } from './lang/lang.ts'
@@ -80,7 +81,7 @@ export function App({ demo }: { demo?: DemoTools }) {
 /** Only with made-up students: change who you are, where you sit, or play the student. */
 function Practice({ demo, me, place, move, signIn, phone, setPhone }: { demo?: DemoTools; me: Me | null; place: string; move: (p: string) => void | Promise<void>; signIn: (id: number, p: string) => Promise<void>; phone: boolean; setPhone: (b: boolean) => void }) {
   return <div className="practice">
-    <p><b>Practice office</b><span> {isDemo ? 'It runs inside this browser tab. All students are made up.' : 'All students are made up.'}</span></p>
+    <p><b>Practice office</b><span> {isDemo ? 'Runs in this browser tab. Made-up students.' : 'Made-up students.'}</span></p>
     <div className="choices" translate="no" role="group" aria-label="Who are you?">{([[5, 'Counsellor'], [2, 'Team lead'], [1, 'Manager']] as const).map(([id, name]) => <button key={id} translate="no" disabled={place !== 'office'} aria-pressed={me?.person.id === id} onClick={() => void act(() => signIn(id, 'practice'))}>{name}</button>)}</div>
     {demo && <label className="place">You are <select value={place} onChange={(e) => move(e.target.value)}><option value="office">at an office computer</option><option value="home">at home, same laptop</option><option value="phone">on your own phone, office Wi-Fi</option></select></label>}
     <TryThese ready={Boolean(me)} show={{ signIn: async (id) => { if (place !== 'office') await move('office'); if (me?.person.id !== id) await signIn(id, 'practice') }, go, phone: () => setPhone(true), home: demo ? () => move('home') : undefined }} />
@@ -137,7 +138,7 @@ function NewPassword({ close }: { close: () => void }) {
   return <Dialog title="Choose a new password" close={close}><form onSubmit={async (e) => { e.preventDefault(); if (await act(() => post('/api/password', { old, password: fresh }), 'Your password is changed')) close() }}><label>The old one<input type="password" autoComplete="current-password" value={old} onChange={(e) => setOld(e.target.value)} /></label><label>The new one, ten characters or more<input type="password" autoComplete="new-password" value={fresh} onChange={(e) => setFresh(e.target.value)} /></label><button className="main" disabled={!old || fresh.length < 10}>Change it</button></form></Dialog>
 }
 function Shell({ me, signOut }: { me: Me; signOut: () => void }) {
-  const route = useRoute(), [walkin, setWalkin] = useState(false), [key, setKey] = useState(false), [pulse, setPulse] = useState<{ waiting: number; asks: number; code: string } | null>(null)
+  const route = useRoute(), [walkin, setWalkin] = useState(false), [key, setKey] = useState(false), [find, setFind] = useState(false), [pulse, setPulse] = useState<{ waiting: number; asks: number; code: string } | null>(null)
   const active = useRef(Date.now())
   const mine = (Object.keys(pages) as Page[]).filter((p) => (pages[p].roles as readonly string[]).includes(me.person.role))
   const page = mine.includes(route.page as Page) ? (route.page as Page) : first[me.person.role]
@@ -149,18 +150,22 @@ function Shell({ me, signOut }: { me: Me; signOut: () => void }) {
       if (on) timer = window.setTimeout(beat, isDemo ? 1200 : 3000)
     }
     const stir = () => { active.current = Date.now() }
+    const quick = (e: KeyboardEvent) => { const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement; if (((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') || (e.key === '/' && !typing)) { e.preventDefault(); setFind(true) } }
+    addEventListener('keydown', quick)
     void beat()
     addEventListener('pointerdown', stir); addEventListener('keydown', stir)
-    return () => { on = false; clearTimeout(timer); removeEventListener('pointerdown', stir); removeEventListener('keydown', stir) }
+    return () => { on = false; clearTimeout(timer); removeEventListener('keydown', quick); removeEventListener('pointerdown', stir); removeEventListener('keydown', stir) }
   }, [])
   const View = pages[page].view
   return <div className="shell" onCopy={(e) => { if (!(e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement)) { e.preventDefault(); tell('Copying is switched off here.', 'bad') } }}>
     <nav aria-label="Pages">
       <p className="brand"><img src="./icon.svg" alt="" width="26" height="26" /><span>EduCRM</span></p>
+      <button className="finder" onClick={() => setFind(true)}><Icon name="search" size={16} /><span>Find</span><kbd translate="no">/</kbd></button>
       {mine.map((p) => <a key={p} href={`#/${p}`} aria-current={p === page ? 'page' : undefined} title={pages[p].name}><Icon name={pages[p].icon} /><span>{pages[p].name}</span>{p === 'today' && Boolean(pulse?.waiting) && <b aria-label={`${pulse!.waiting} waiting`}>{count(pulse!.waiting)}</b>}{p === 'team' && Boolean(pulse?.asks) && <b aria-label={`${pulse!.asks} requests`}>{pulse!.asks}</b>}</a>)}
       <div className="self"><p className="where" title="This computer is registered and on the office network"><Icon name="office" size={16} /><span>{me.device}</span></p><p><b>{me.person.name}</b><span><i>{roleName[me.person.role]}</i>{me.team ? <>, <i>{me.team}</i></> : ''}</span></p><div className="row"><button className="quiet" onClick={signOut}><Icon name="lock" size={16} /><span>Lock</span></button>{me.person.role !== 'manager' && <Speak />}<Look />{!me.practice && <button className="quiet square" aria-label="New password" title="New password" onClick={() => setKey(true)}><Icon name="key" size={16} /></button>}</div></div>
     </nav>
     <main id="page"><View me={me} id={route.page === page ? route.id : ''} openWalkIn={() => setWalkin(true)} /></main>
+    {find && <Finder me={me} pages={mine.map((p) => ({ path: p, name: pages[p].name, icon: pages[p].icon }))} close={() => setFind(false)} walkIn={() => setWalkin(true)} lock={signOut} look={() => setLook(document.documentElement.dataset.look !== 'dark')} />}
     {key && <NewPassword close={() => setKey(false)} />}
     {walkin && <WalkIn me={me} close={() => setWalkin(false)} />}
     {pulse && <div className="screencode" aria-hidden="true">{Array.from({ length: 60 }, (_, i) => <span key={i}>{pulse.code}</span>)}</div>}

@@ -11,7 +11,7 @@ import { makeOffice } from './helpers.ts'
 function world() {
   const w = makeOffice({ practice: true }), box = new MemoryBox(), keys = letterKeys(random(32)), bindings = { box, officeKey: keys.openPublic, officeSign: keys.signPublic, verifyToken: 'verify-me' }
   w.db.run("INSERT INTO teams (id, name) VALUES (1, 'One')"); w.office.addPerson({ name: 'Asha', role: 'counsellor', team_id: 1, password: 'x' })
-  const config: Config = { whatsapp: { token: 't', phoneId: '77', appSecret: 'meta-secret', template: 'follow_up', language: 'en' }, exotel: { sid: 's', key: 'k', token: 't', host: 'api.in.exotel.com', callerId: '08047100100', secret: 'exo', desks: { 'desk-1': '09811111111' }, callback: 'https://x' }, sms: { authKey: 'a', template: 't1', secret: 'sms-secret' }, email: { host: 'h', port: 465, user: 'u', password: 'p', from: 'f', secret: 'mail-secret' } }
+  const config: Config = { whatsapp: { token: 't', phoneId: '77', appSecret: 'meta-secret', template: 'follow_up', language: 'en' }, exotel: { sid: 's', key: 'k', token: 't', host: 'api.in.exotel.com', callerId: '08047100100', secret: 'exo', desks: { 'desk-1': '09811111111' }, callback: 'https://x' }, leads: { secret: 'lead-secret' }, sms: { authKey: 'a', template: 't1', secret: 'sms-secret' }, email: { host: 'h', port: 465, user: 'u', password: 'p', from: 'f', secret: 'mail-secret' } }
   const real = globalThis.fetch
   globalThis.fetch = ((url: string, init: RequestInit) => letterbox.fetch(new Request(url, init), bindings)) as typeof fetch
   return { ...w, box, keys, config, post: new Post(w.office, config, 'https://letters.example', keys, true), ask: (path: string, init?: RequestInit) => letterbox.fetch(new Request(`https://letters.example${path}`, init), bindings), end: () => { globalThis.fetch = real } }
@@ -61,4 +61,14 @@ test('what we send has the shape the providers ask for', () => {
   assert.deepEqual(JSON.parse(writers.whatsapp!(o, config)!.body), { messaging_product: 'whatsapp', to: '919810012345', type: 'text', text: { body: 'Hi\nthere' } })
   assert.equal(JSON.parse(writers.whatsapp!({ ...o, late: true }, config)!.body).template.components[0].parameters[0].text, 'Hi there')
   const call = new URLSearchParams(writers.call!({ ...o, channel: 'call', desk: 'desk-1' }, config)!.body); assert.equal(call.get('From'), '09811111111'); assert.equal(call.get('To'), '+919810012345'); assert.equal(call.get('CallerId'), '08047100100')
+})
+test('leads come from portals, Google and Meta; without a yes nobody may write', async () => {
+  const w = world()
+  try {
+    await w.ask('/in/leads/lead-secret', { method: 'POST', body: JSON.stringify({ name: 'Asif K', mobile: '9811122233', course: 'MBA', portal: 'Shiksha', consent: 'yes', id: 'L1' }) })
+    await w.ask('/in/leads/lead-secret', { method: 'POST', body: JSON.stringify({ lead_id: 'G1', user_column_data: [{ column_id: 'FULL_NAME', string_value: 'Gita P' }, { column_id: 'PHONE_NUMBER', string_value: '+919811122244' }], source: 'Google ad' }) })
+    await w.ask('/in/leads/guess', { method: 'POST', body: '{}' }); await w.post.collect()
+    const v = { person: w.office.person(1)!, deviceId: 1, address: 'x', sessionPrint: '' }, [a, g] = w.db.all('SELECT id FROM students ORDER BY id').map((s) => w.office.open(v, s.id))
+    assert.deepEqual([a!.name, a!.source, a!.ways[0]!.ok, g!.name, g!.ways[0]!.ok], ['Asif K', 'Shiksha', true, 'Gita P', false])
+  } finally { w.end() }
 })

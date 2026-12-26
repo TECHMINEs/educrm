@@ -1,0 +1,18 @@
+import { useEffect, useState } from 'react'
+import { go, type Me } from './app.tsx'
+import { get } from './door.ts'
+import { Dialog, Icon, type Brief } from './bits.tsx'
+import { about } from './today.tsx'
+
+type Hit = { key: string; icon: string; name: string; more?: string; take: () => void; person?: boolean }
+/** One box for everything: press / or Ctrl K, write two letters, press Enter. */
+export function Finder({ me, pages, close, walkIn, lock, look }: { me: Me; pages: { path: string; name: string; icon: string }[]; close: () => void; walkIn: () => void; lock: () => void; look: () => void }) {
+  const [text, setText] = useState(''), [students, setStudents] = useState<Brief[]>([]), [at, setAt] = useState(0), q = text.trim().toLowerCase()
+  useEffect(() => { setAt(0); if (q.length < 2) { setStudents([]); return } let on = true; const t = setTimeout(async () => { try { const r = await get(`/api/students?text=${encodeURIComponent(q)}`); if (on) setStudents(r.students.slice(0, 7)) } catch { if (on) setStudents([]) } }, 180); return () => { on = false; clearTimeout(t) } }, [q])
+  const longest = async () => { const r = await get('/api/queue'); if (r.waiting[0]) go(`today/${r.waiting[0].id}`) }
+  const doing: Hit[] = [{ key: 'walkin', icon: 'walkin', name: 'Enter someone who walked in', take: walkIn }, { key: 'longest', icon: 'clock', name: 'Go to the student who waits longest', take: () => void longest() }, ...pages.map((p) => ({ key: p.path, icon: p.icon, name: p.name, take: () => go(p.path) })), { key: 'look', icon: 'moon', name: 'Switch between light and dark', take: look }, { key: 'lock', icon: 'lock', name: 'Lock this computer', take: lock }]
+  const hits: Hit[] = [...students.map((s) => ({ key: `s${s.id}`, icon: s.lastChannel ?? 'office', name: s.name, more: `${about(s)} · ${s.stage}`, person: true, take: () => go(`${me.person.role === 'counsellor' ? 'today' : 'students'}/${s.id}`) })), ...doing.filter((d) => !q || d.name.toLowerCase().includes(q) || d.key.includes(q))]
+  const take = (h?: Hit) => { if (h) { close(); h.take() } }
+  return <Dialog title="Find anything" close={close} wide="top"><input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder="A name, a city, S-1024, or what you want to do" aria-label="Find" role="combobox" aria-expanded aria-controls="hits" onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setAt(Math.min(hits.length - 1, at + 1)) } if (e.key === 'ArrowUp') { e.preventDefault(); setAt(Math.max(0, at - 1)) } if (e.key === 'Enter') { e.preventDefault(); take(hits[at]) } }} />
+    <ul className="findlist" id="hits" role="listbox">{hits.map((h, i) => <li key={h.key} role="option" aria-selected={i === at} onMouseMove={() => setAt(i)}><button tabIndex={-1} onClick={() => take(h)}><Icon name={h.icon} />{h.person ? <b translate="no">{h.name}</b> : <span>{h.name}</span>}{h.more && <small>{h.more}</small>}</button></li>)}{!hits.length && <li className="hint">Nothing fits.</li>}</ul></Dialog>
+}
