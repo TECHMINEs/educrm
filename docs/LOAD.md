@@ -14,4 +14,6 @@ Measured on 26 December 2026 with `npm run load -- 200 40`: real signed requests
 
 One processor core does all the work. The data file for this office was 32 MB.
 
+**Longer.** 60 counsellors for 25 minutes on the same computer: 35,858 requests, none failed, 10% of one core. Memory rose to 252 MB in the first 18 minutes and stayed there.
+
 **What this does not show.** The test ran on an Apple M3 Pro, which is faster than a small office computer. If a small computer is four times slower, 100 counsellors would take about 60% of one core. 200 would need more than one core, and the office uses only one. For 200 seats, take a faster computer. Run the same command on the computer you mean to use.
