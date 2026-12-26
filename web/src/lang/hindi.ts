@@ -328,6 +328,7 @@ export const words: Record<string, string> = {
   'Voice message': 'आवाज़ का संदेश',
   Listen: 'सुनें',
   'Open these students': 'ये छात्र खोलें',
+  'Nobody works here yet.': 'यहाँ अभी कोई नहीं है।',
   Answers: 'जवाब',
   Files: 'फ़ाइलें',
   'Approved answers': 'स्वीकृत जवाब',

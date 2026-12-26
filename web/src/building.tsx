@@ -16,12 +16,23 @@ type Team = { id: number; name: string; mine: boolean; desks: Desk[] }
 const left = 336,
   right = 1160,
   floorHeight = 128,
-  top = 62,
+  ground = 446,
   first = 416,
   step = 186
-const floorY = (i: number) => top + i * floorHeight
-/** Teams from the top floor down. */
-const order = (teams: Team[]) => [...teams].sort((a, b) => b.id - a.id).slice(0, 3)
+/** Four desks fit on a floor. A larger team gets a second one, and the building grows upwards. */
+type Floor = Team & { key: string; again: boolean }
+const order = (teams: Team[]): Floor[] =>
+  [...teams]
+    .sort((a, b) => b.id - a.id)
+    .flatMap((t) =>
+      Array.from({ length: Math.max(1, Math.ceil(t.desks.length / 4)) }, (_, i) => ({
+        ...t,
+        key: `${t.id}.${i}`,
+        again: i > 0,
+        desks: t.desks.slice(i * 4, i * 4 + 4),
+      })),
+    )
+const floorY = (i: number, floors: number) => ground - (floors - i) * floorHeight
 const channels: [string, number, number][] = [
   ['whatsapp', 34, 92],
   ['call', 34, 146],
@@ -46,7 +57,7 @@ export function spot(teams: Team[], person: number) {
   const floors = order(teams)
   for (let i = 0; i < floors.length; i++) {
     const k = floors[i]!.desks.findIndex((d) => d.id === person)
-    if (k >= 0 && k < 4) return { x: first + k * step + 26, y: floorY(i) + 70 }
+    if (k >= 0) return { x: first + k * step + 26, y: floorY(i, floors.length) + 70 }
   }
   return null
 }
@@ -186,7 +197,8 @@ export function Building({
   quiet?: boolean
 }) {
   const floors = order(teams),
-    ground = floorY(3)
+    top = floorY(0, floors.length),
+    sky = Math.min(0, top - 62)
   const place = (path: string, label: string, children: React.ReactNode) =>
     manager && !quiet ? (
       <g
@@ -205,7 +217,13 @@ export function Building({
       <g>{children}</g>
     )
   return (
-    <svg className="building" viewBox="0 0 1180 616" role="group" aria-label="The office">
+    <svg
+      className="building"
+      viewBox={`0 ${sky} 1180 ${616 - sky}`}
+      style={floors.length > 4 ? { maxHeight: 'none' } : undefined}
+      role="group"
+      aria-label="The office"
+    >
       <rect x="0" y="574" width="1180" height="42" fill="var(--street)" />
       <path d="M0 574H1180" stroke="var(--pen)" strokeWidth="2" />
       {/* outside: seven ways in, one letterbox */}
@@ -264,10 +282,10 @@ export function Building({
         The office
       </text>
       {floors.map((t, i) => {
-        const y = floorY(i),
+        const y = floorY(i, floors.length),
           lit = t.desks.some((d) => d.present) || !t.mine || quiet
         return (
-          <g key={t.id}>
+          <g key={t.key}>
             <rect
               x={left + 60}
               y={y + 2}
@@ -277,9 +295,14 @@ export function Building({
             />
             <path d={`M${left} ${y + floorHeight}H${right}`} stroke="var(--pen)" strokeWidth="3" />
             <text x={right - 14} y={y + 20} textAnchor="end" className="cap small">
-              {t.name}
+              {t.again ? '' : t.name}
             </text>
-            {t.desks.slice(0, 4).map((d, k) => (
+            {t.mine && !quiet && !t.desks.length && (
+              <text x={first} y={y + 70} className="sub">
+                Nobody works here yet.
+              </text>
+            )}
+            {t.desks.map((d, k) => (
               <DeskView
                 key={d.id}
                 d={d}
@@ -301,7 +324,7 @@ export function Building({
       {/* stairs */}
       <rect x={left + 1.5} y={top + 1} width="58" height={ground - top + floorHeight - 3} fill="var(--stairs)" />
       <path d={`M${left + 60} ${top}V${ground + floorHeight}`} stroke="var(--pen)" strokeWidth="2" />
-      {Array.from({ length: 21 }, (_, i) => (
+      {Array.from({ length: Math.floor((ground - top + floorHeight - 24) / 23) }, (_, i) => (
         <path key={i} d={`M${left + 14} ${top + 18 + i * 23}h32`} stroke="var(--stair)" strokeWidth="2" />
       ))}
       {/* ground floor */}
