@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { post, recordOne } from './door.ts'
 import { Icon, Loading, some, tell, useOffice } from './bits.tsx'
+import { did } from './try.tsx'
 import type { Attack, Result } from '../../core/attacks.ts'
 
 /** Real attacks on the running office. The page shows what was sent, what came back, and what the log kept. */
@@ -10,7 +11,7 @@ export function BreakIn() {
   if (!data) return <Loading problem={problem} />
   const run = async (id: string) => {
     setBusy(id)
-    try { const captured = await recordOne(); const r = await post<Result>(`/api/attacks/${id}`, { captured }); setResults((x) => ({ ...x, [id]: r })); setOpen(id) } catch (e) { tell((e as Error).message, 'bad') }
+    try { const captured = await recordOne(); const r = await post<Result>(`/api/attacks/${id}`, { captured }); did('breakin'); setResults((x) => ({ ...x, [id]: r })); setOpen(id) } catch (e) { tell((e as Error).message, 'bad') }
     setBusy('')
   }
   const all = async () => { for (const a of data.attacks) await run(a.id); setOpen('') }

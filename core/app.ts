@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { Refused, canAnswer, type Office, type Visitor } from './office.ts'
 import * as manage from './manage.ts'
+import { practiceMoment } from './practice-day.ts'
 import { attacks, runAttack } from './attacks.ts'
 import { closedReasons, stages, channelNames, type Channel, type Envelope } from './types.ts'
 
@@ -95,6 +96,10 @@ export function makeApp(o: Office) {
   app.get('/api/team', only('lead', 'manager'), (c) => c.json(manage.team(o, c.get('visitor'))))
   app.post('/api/team/:id/present', only('lead', 'manager'), (c) => { manage.setPresent(o, c.get('visitor'), num(c.req.param('id')), Boolean(c.get('body').present)); return c.json({ ok: true }) })
   app.post('/api/team/:id/share', only('lead', 'manager'), (c) => c.json(manage.shareOut(o, c.get('visitor'), num(c.req.param('id')))))
+  app.get('/api/floor', only('lead', 'manager'), (c) => {
+    if (o.settings.practice && c.req.query('since')) practiceMoment(o)
+    return c.json(manage.floor(o, c.get('visitor'), Number(c.req.query('since')) || 0))
+  })
   app.get('/api/results', only('manager'), (c) => c.json(manage.results(o)))
   app.get('/api/security', only('manager'), (c) => c.json(manage.security(o)))
   app.post('/api/devices/code', only('manager'), (c) => { const v = c.get('visitor'), name = String(c.get('body').name ?? '').trim().slice(0, 40); if (!name) throw new Refused(400, 'name', 'Give this computer a name.'); return c.json({ code: o.makeDeviceCode(name, { personId: v.person.id, deviceId: v.deviceId, address: v.address }) }) })

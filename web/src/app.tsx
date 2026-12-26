@@ -4,6 +4,9 @@ import { Icon, Tells, act, count, setMark, tell, useOffice } from './bits.tsx'
 import { Today } from './today.tsx'
 import { Board, Students } from './lists.tsx'
 import { Team } from './team.tsx'
+import { QuietOffice } from './building.tsx'
+import { TryThese, did } from './try.tsx'
+import { Floor } from './floor.tsx'
 import { Results } from './results.tsx'
 import { Security } from './security.tsx'
 import { BreakIn } from './breakin.tsx'
@@ -17,6 +20,7 @@ type Gate = 'loading' | 'outside' | 'register' | 'signin' | 'in' | 'gone'
 export const roleName = { counsellor: 'Counsellor', lead: 'Team lead', manager: 'Manager' }
 
 const pages = {
+  office: { name: 'The office', icon: 'office', roles: ['lead', 'manager'], view: Floor },
   today: { name: 'Today', icon: 'today', roles: ['counsellor', 'lead', 'manager'], view: Today },
   team: { name: 'Team', icon: 'team', roles: ['lead', 'manager'], view: Team },
   stages: { name: 'Stages', icon: 'board', roles: ['counsellor', 'lead', 'manager'], view: Board },
@@ -27,7 +31,7 @@ const pages = {
   privacy: { name: 'Privacy desk', icon: 'privacy', roles: ['manager'], view: Privacy },
 } as const
 type Page = keyof typeof pages
-const first: Record<Me['person']['role'], Page> = { counsellor: 'today', lead: 'team', manager: 'results' }
+const first: Record<Me['person']['role'], Page> = { counsellor: 'today', lead: 'team', manager: 'office' }
 
 export function useRoute() {
   const read = () => { const [page = '', id = ''] = location.hash.replace(/^#\/?/, '').split('/'); return { page, id } }
@@ -56,7 +60,7 @@ export function App({ demo }: { demo?: DemoTools }) {
   }, [])
   const signIn = async (person: number, password: string) => { await post('/api/login', { person, password }); setWhy(''); const m = await get<Me>('/api/me'); setMe(m); setGate('in'); go(first[m.person.role]) }
   const signOut = async () => { try { await post('/api/logout') } catch { /* already out */ } setMe(null); setGate('signin') }
-  const move = async (to: string) => { setPlace(to); setWhy(''); await demo!.moveTo(to as 'office'); setMe(null); setGate('loading'); await enter() }
+  const move = async (to: string) => { if (to !== 'office') did('home'); setPlace(to); setWhy(''); await demo!.moveTo(to as 'office'); setMe(null); setGate('loading'); await enter() }
   return <>
     {(isDemo || me?.practice) && <Practice demo={demo} me={me} place={place} move={move} signIn={signIn} phone={phone} setPhone={setPhone} />}
     <div className={`below ${phone ? 'withphone' : ''}`}>
@@ -68,18 +72,19 @@ export function App({ demo }: { demo?: DemoTools }) {
 }
 
 /** Only with made-up students: change who you are, where you sit, or play the student. */
-function Practice({ demo, me, place, move, signIn, phone, setPhone }: { demo?: DemoTools; me: Me | null; place: string; move: (p: string) => void; signIn: (id: number, p: string) => Promise<void>; phone: boolean; setPhone: (b: boolean) => void }) {
+function Practice({ demo, me, place, move, signIn, phone, setPhone }: { demo?: DemoTools; me: Me | null; place: string; move: (p: string) => void | Promise<void>; signIn: (id: number, p: string) => Promise<void>; phone: boolean; setPhone: (b: boolean) => void }) {
   return <div className="practice">
     <p><b>Practice office</b><span> {isDemo ? 'It runs inside this browser tab. All students are made up.' : 'All students are made up.'}</span></p>
     <div className="choices" role="group" aria-label="Who are you?">{([[5, 'Counsellor'], [2, 'Team lead'], [1, 'Manager']] as const).map(([id, name]) => <button key={id} disabled={place !== 'office'} aria-pressed={me?.person.id === id} onClick={() => void act(() => signIn(id, 'practice'))}>{name}</button>)}</div>
     {demo && <label className="place">You are <select value={place} onChange={(e) => move(e.target.value)}><option value="office">at an office computer</option><option value="home">at home, same laptop</option><option value="phone">on your own phone, office Wi-Fi</option></select></label>}
+    <TryThese ready={Boolean(me)} show={{ signIn: async (id) => { if (place !== 'office') await move('office'); if (me?.person.id !== id) await signIn(id, 'practice') }, go, phone: () => setPhone(true), home: demo ? () => move('home') : undefined }} />
     <button className={phone ? 'marigold on' : 'marigold'} disabled={!me} aria-pressed={phone} onClick={() => setPhone(!phone)}><Icon name="phone" />{phone ? 'Put the phone away' : 'Be the student'}</button>
   </div>
 }
 
 function Door({ gate, why, signIn, registered, demo, place, back }: { gate: Gate; why: string; signIn: (id: number, p: string) => Promise<void>; registered: () => void; demo?: DemoTools; place: string; back: () => void }) {
   if (gate === 'loading') return <main className="door"><div className="doorcard"><Mark /><p>Opening the office…</p></div></main>
-  return <main className="door"><div className="doorcard">
+  return <main className="door"><section className="front"><h2>The CRM that never leaves the office</h2><QuietOffice /><p>Every message is locked into a letterbox. The office collects it and gives it to one counsellor. Nothing on the internet can open a student’s file.</p></section><div className="doorcard">
     <Mark />
     {gate === 'gone' && <><h1>The office server doesn’t answer</h1><p>Check that this computer is on the office network. If others have the same problem, the server may be off.</p><button className="main" onClick={() => location.reload()}>Try again</button></>}
     {gate === 'outside' && <><Stamp>Outside the office</Stamp><h1>EduCRM opens only at the office</h1><p>This is not the office network, so nothing was loaded: no names, no lists, no sign-in form. The try was written down.</p>{demo && <button className="main" onClick={back}>Go back to the office</button>}</>}

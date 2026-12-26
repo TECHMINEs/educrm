@@ -176,3 +176,21 @@ export function breach(o: Office, v: Visitor, q: { person?: number; device?: num
   return { students: students.length, numbers, stopped, under18, reportBy: o.now() + 72 * hour, log: o.log.check(), person: q.person ? o.person(q.person)?.name : null, device: q.device ? o.db.get('SELECT name FROM devices WHERE id = ?', q.device)?.name : null, from: q.from, to: q.to }
 }
 export const everyone = (o: Office) => o.db.all('SELECT p.*, t.name AS team FROM people p LEFT JOIN teams t ON t.id = p.team_id WHERE p.hidden = 0 ORDER BY p.role, p.name').map((r) => ({ ...toPerson(r), team: r.team as string | null }))
+
+/** The office as a picture: who sits where, what lies on each desk, what just came in, and who was turned away. */
+export function floor(o: Office, v: Visitor, since: number) {
+  const now = o.now(), today = startOfDay(now), lead = v.person.role === 'lead'
+  const late = new Map(o.db.all(`SELECT owner_id, count(*) AS n FROM students s WHERE waiting_since < ? AND ${canAnswer} GROUP BY owner_id`, now - hour).map((r) => [r.owner_id, r.n as number]))
+  const teams = o.db.all('SELECT id, name FROM teams ORDER BY id').map((t) => ({ id: t.id as number, name: t.name as string, mine: !lead || t.id === v.person.team_id,
+    desks: lead && t.id !== v.person.team_id ? [] : loads(o.db, t.id).map((p) => ({ id: p.id, name: p.name, present: Boolean(p.present), waiting: p.waiting, late: late.get(p.id) ?? 0, open: p.open, capacity: p.capacity, languages: p.languages })) }))
+  const scope = o.scope(v.person)
+  const last = o.db.get('SELECT coalesce(max(id), 0) AS id FROM events')!.id as number
+  const news = o.db.all(`SELECT e.id, e.channel, e.direction, s.ref, s.owner_id AS owner, s.given_why AS why, e.extra FROM events e JOIN students s ON s.id = e.student_id WHERE e.id > ? AND e.direction <> 'office' AND ${scope.where} ORDER BY e.id DESC LIMIT 6`, since || last, ...scope.values).reverse()
+    .map((e) => ({ id: e.id as number, channel: e.channel as string, out: e.direction === 'out', ref: e.ref as string, owner: e.owner as number | null, why: e.why as string, hidden: Boolean(JSON.parse(e.extra).hidden) }))
+  const channels = Object.fromEntries(o.db.all("SELECT channel, count(*) AS n FROM events WHERE direction = 'in' AND at > ? GROUP BY channel", today).map((r) => [r.channel, r.n as number]))
+  // A team lead sees that someone was turned away. Who and where is for the manager.
+  const refused = o.db.get("SELECT count(*) AS n, max(id) AS id FROM log WHERE action = 'refused' AND person_id IS NULL AND at > ?", today)!
+  const lastRefused = refused.id ? o.db.get('SELECT at, detail FROM log WHERE id = ?', refused.id) : undefined
+  return { teams, last, news, channels, refused: refused.n as number, lastRefused: lastRefused ? { id: refused.id as number, at: lastRefused.at as number, detail: lastRefused.detail as string } : null,
+    entries: o.db.get('SELECT coalesce(max(id), 0) AS n FROM log')!.n as number, computers: o.db.get('SELECT count(*) AS n FROM devices WHERE hidden = 0 AND blocked_at IS NULL')!.n as number }
+}

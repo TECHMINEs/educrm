@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { go, type Me } from './app.tsx'
 import { post } from './door.ts'
 import { Dialog, Empty, Icon, Loading, Waiting, act, howLong, some, tell, useOffice, type Brief } from './bits.tsx'
+import { did } from './try.tsx'
 import { about } from './today.tsx'
 
 type Person = { id: number; name: string; languages: string[]; courses: string[]; capacity: number; present: boolean; open: number; waiting: number; oldest: number | null; answeredToday: number }
@@ -20,6 +21,6 @@ export function Team({ me }: { me: Me }) {
       <td><span className="load" role="img" aria-label={`${p.open} of ${p.capacity}`}><i style={{ width: `${Math.min(100, (p.open / p.capacity) * 100)}%` }} className={p.open / p.capacity > 0.9 ? 'full' : ''} /></span>{p.open} of {p.capacity}</td><td>{p.waiting}</td><td>{p.oldest ? <Waiting since={p.oldest} /> : ''}</td><td>{p.answeredToday}</td>
       <td><label className="switch"><input type="checkbox" checked={p.present} onChange={(e) => void act(() => post(`/api/team/${p.id}/present`, { present: e.target.checked }))} /><span>{p.present ? 'Here' : 'Away'}</span></label></td></tr>)}</tbody></table></div></section>
     <section><h2>Waiting for more than an hour</h2>{data.late.length ? <ul className="plainlist">{data.late.map((s) => <li key={s.id}><button className="link" onClick={() => go(`students/${s.id}`)}>{s.name}</button><span>{data.people.find((p) => p.id === s.ownerId)?.name ?? 'Nobody'}, {about(s)}</span><Waiting since={s.waitingSince!} /></li>)}</ul> : <Empty>Nobody.</Empty>}</section>
-    {share && <Dialog title={`Share out the students of ${share.name}`} close={() => setShare(null)}><p>{some(share.waiting, 'waiting student goes', 'waiting students go')} to colleagues who are here: same language first, then the same course, then whoever has the shortest list. Each file says why.</p><button className="main" onClick={async () => { try { const r = await post(`/api/team/${share.id}/share`); tell(`${some(r.moved, 'student')} shared out`); setShare(null); void act(async () => {}) } catch (e) { tell((e as Error).message, 'bad') } }}><Icon name="check" />Share them out</button></Dialog>}
+    {share && <Dialog title={`Share out the students of ${share.name}`} close={() => setShare(null)}><p>{some(share.waiting, 'waiting student goes', 'waiting students go')} to colleagues who are here: same language first, then the same course, then whoever has the shortest list. Each file says why.</p><button className="main" onClick={async () => { try { const r = await post(`/api/team/${share.id}/share`); did('share'); tell(`${some(r.moved, 'student')} shared out`); setShare(null); void act(async () => {}) } catch (e) { tell((e as Error).message, 'bad') } }}><Icon name="check" />Share them out</button></Dialog>}
   </div>
 }

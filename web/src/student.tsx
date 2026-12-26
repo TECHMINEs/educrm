@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Channel } from '../../core/types.ts'
 import type { Me } from './app.tsx'
-import { get, post } from './door.ts'
+import { get, post, type Stopped } from './door.ts'
 import { Dialog, Icon, Loading, act, channelName, clockTime, dayOf, howLong, refresh, tell, topicName, useOffice, type Brief } from './bits.tsx'
+import { did } from './try.tsx'
 import { VideoCall } from './video.tsx'
 
 type Event = { id: number; at: number; channel: Channel | 'office'; direction: 'in' | 'out' | 'office'; kind: string; person: string | null; text: string; extra: any; status: string }
@@ -37,7 +38,7 @@ export function Student({ me, id, next, openNext, back }: { me: Me; id: number; 
         <Timeline s={s} save={(found, whose) => act1('contact', { found, whose }, 'Saved, without showing it')} />
         {talk ? (talk.video ? <VideoCall me={me} s={s} talk={talk} done={async (outcome, note) => { if (await act1('endcall', { event: talk.event, outcome, note, seconds: (Date.now() - talk.from) / 1000 }, 'Video call saved')) setTalk(null) }} />
           : <Talking s={s} from={talk.from} done={async (outcome, note) => { if (await act1('endcall', { event: talk.event, outcome, note, seconds: outcome === 'Talked' ? (Date.now() - talk.from) / 1000 : 0 }, 'Call saved')) setTalk(null) }} />)
-          : <Composer key={s.events.filter((e) => e.direction === 'in').at(-1)?.id ?? 0} s={s} send={(channel, text) => act1('send', { channel, text })} note={(text) => act1('note', { text }, 'Note saved')} next={next} openNext={openNext} />}
+          : <Composer key={s.events.filter((e) => e.direction === 'in').at(-1)?.id ?? 0} s={s} send={async (channel, text) => { try { await post(`/api/students/${id}/send`, { channel, text }); did('answer'); refresh(); return true } catch (e) { if ((e as Stopped).code === 'private') did('poach'); tell((e as Error).message, 'bad'); return false } }} note={(text) => act1('note', { text }, 'Note saved')} next={next} openNext={openNext} />}
       </div>
       <aside className="file">
         <NextStep s={s} save={(step, at) => act1('next', { step, at }, 'Next step saved')} />

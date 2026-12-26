@@ -3,6 +3,7 @@ import { go, useRoute, type Me } from './app.tsx'
 import { get, post } from './door.ts'
 import { Icon, channelName, refresh, tell } from './bits.tsx'
 import type { Channel } from '../../core/types.ts'
+import { did } from './try.tsx'
 import { StudentVideo } from './video.tsx'
 
 /** Practice only: the student's side. One made-up student who can write on every channel. */
@@ -21,7 +22,7 @@ export function Phone({ me, close }: { me: Me; close: () => void }) {
   const be = (id: number, name: string) => { setWho({ id, name }); setWent(null) }
   useEffect(() => { const f = (e: any) => be(e.detail.id, e.detail.name); addEventListener('educrm-video', f); return () => removeEventListener('educrm-video', f) }, [])
   const send = async (body: object) => {
-    try { const r = await post('/api/practice', { channel, ...(who ? { student: who.id } : { phone: person.phone, ...(channel === 'email' ? { email: person.email } : {}), ...(channel === 'webchat' ? { chat: person.chat } : {}) }), about: who ? {} : { name: person.name, course: 'BBA', city: 'Gurgaon', language: 'Hindi' }, ...body }); if ('text' in body) said.current.set(r.eventId, String(body.text)); if (!who) setWent({ id: r.studentId, ownerId: r.ownerId, owner: r.owner, why: r.why }); setText(''); refresh() } catch (e) { tell((e as Error).message, 'bad') }
+    try { const r = await post('/api/practice', { channel, ...(who ? { student: who.id } : { phone: person.phone, ...(channel === 'email' ? { email: person.email } : {}), ...(channel === 'webchat' ? { chat: person.chat } : {}) }), about: who ? {} : { name: person.name, course: 'BBA', city: 'Gurgaon', language: 'Hindi' }, ...body }); did('student'); if ('text' in body) said.current.set(r.eventId, String(body.text)); if (!who) setWent({ id: r.studentId, ownerId: r.ownerId, owner: r.owner, why: r.why }); setText(''); refresh() } catch (e) { tell((e as Error).message, 'bad') }
   }
   const shown = lines.filter((l) => l.channel === channel), call = lines.at(-1), video = [...lines].reverse().find((l) => l.kind === 'video' && !l.mine && Date.now() - l.at < 10 * 6e4)
   const see = async () => { if (!went) return; if (me.person.role === 'counsellor' && went.ownerId && went.ownerId !== me.person.id) { await post('/api/login', { person: went.ownerId, password: 'practice' }); go(`today/${went.id}`); location.hash = `#/today/${went.id}`; dispatchEvent(new Event('educrm-switched')) } else go(`${me.person.role === 'counsellor' ? 'today' : 'students'}/${went.id}`) }
