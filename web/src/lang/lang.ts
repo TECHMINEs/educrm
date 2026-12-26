@@ -2,14 +2,18 @@ import { useSyncExternalStore } from 'react'
 import { patterns, words } from './hindi.ts'
 
 export type Lang = 'en' | 'hi'
-let lang: Lang = 'en'
-const listeners = new Set<() => void>()
-/** For whoever adds a screen: in Hindi, window.untranslated lists the words that hindi.ts doesn't have yet. */
-const missing = new Set<string>()
-if (typeof window !== 'undefined') (window as any).untranslated = missing
+/** One state for the page. Vite's development server loads this file twice, once for the screens and once for the JSX runtime. */
+type State = { lang: Lang; listeners: Set<() => void>; missing: Set<string> }
+const state: State = ((globalThis as { educrmWords?: State }).educrmWords ??= {
+  lang: 'en',
+  listeners: new Set(),
+  missing: new Set(),
+})
+/** For whoever adds a screen: in Hindi, `untranslated` in the console lists the words that hindi.ts doesn't have yet. */
+;(globalThis as { untranslated?: Set<string> }).untranslated = state.missing
 
 export function setLang(to: Lang, keep = true) {
-  lang = to
+  state.lang = to
   document.documentElement.lang = to
   if (keep)
     try {
@@ -17,7 +21,7 @@ export function setLang(to: Lang, keep = true) {
     } catch {
       /* not kept */
     }
-  for (const l of listeners) l()
+  for (const l of state.listeners) l()
 }
 export const keptLang = (): Lang => {
   try {
@@ -29,16 +33,16 @@ export const keptLang = (): Lang => {
 export const useLang = () =>
   useSyncExternalStore(
     (f) => {
-      listeners.add(f)
+      state.listeners.add(f)
       return () => {
-        listeners.delete(f)
+        state.listeners.delete(f)
       }
     },
-    () => lang,
+    () => state.lang,
   )
 
 export function say(text: string): string {
-  if (lang === 'en' || !/[A-Za-z]{2}/.test(text)) return text
+  if (state.lang === 'en' || !/[A-Za-z]{2}/.test(text)) return text
   const bare = text.trim(),
     found = words[bare]
   if (found !== undefined) return text.replace(bare, () => found)
@@ -47,6 +51,6 @@ export function say(text: string): string {
       return text.replace(bare, () =>
         bare.replace(from, (...m) => to.replace(/\$(\d)/g, (_, n) => say(m[Number(n)] ?? ''))),
       )
-  missing.add(bare)
+  state.missing.add(bare)
   return text
 }
