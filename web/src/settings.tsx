@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { toB64 } from '../../core/crypto.ts'
 import { post } from './door.ts'
 import { Icon, Loading, act, useOffice } from './bits.tsx'
+import { NoticeText } from './notice.tsx'
 
 type Answer = { key: string; name: string; english: string; hindi: string; changed: boolean }
 type Data = {
@@ -13,6 +14,8 @@ type Data = {
   answers: Answer[]
   answersChecked: boolean
   smsTexts: { id: string; text: string; topic: string }[] | null
+  privacy: string
+  helpers: string[]
   hours: { days: number[]; from: number; to: number }
   closed: { on: boolean; answer: boolean; english: string; hindi: string }
   address: string
@@ -62,6 +65,8 @@ export function SettingsPage() {
             hours: f.hours,
             closed: f.closed,
             smsTexts: f.smsTexts,
+            privacy: f.privacy,
+            helpers: f.helpers,
             ...(answered || f.answersChecked
               ? { answers: Object.fromEntries(f.answers.map((a) => [a.key, { english: a.english, hindi: a.hindi }])) }
               : {}),
@@ -323,6 +328,32 @@ export function SettingsPage() {
             </div>
           </>
         )}
+      </section>
+      <section>
+        <h2>Privacy</h2>
+        <p className="hint">
+          Students read this before they send their first question, and in every copy of their data.
+        </p>
+        <label>
+          Who answers questions about personal data, and how to reach them
+          <input
+            value={f.privacy}
+            placeholder="Neha Kapoor, privacy@college.in"
+            onChange={(e) => put({ privacy: e.target.value })}
+          />
+        </label>
+        <label>
+          Companies that carry messages for you, one in each line. You need a contract with each
+          <textarea
+            rows={4}
+            value={f.helpers.join('\n')}
+            onChange={(e) => put({ helpers: e.target.value.split('\n') })}
+          />
+        </label>
+        <details>
+          <summary>What students read</summary>
+          <NoticeText about={{ college: f.college, contact: f.privacy }} lang="en" />
+        </details>
       </section>
       <section>
         <h2>Files for students</h2>

@@ -19,7 +19,6 @@ type Person = {
 }
 type Data = {
   people: Person[]
-  requests: { id: number; reason: string; askedAt: number; asker: string; student: Brief }[]
   nobody: Brief[]
   late: Brief[]
 }
@@ -42,45 +41,6 @@ export function Team({ me }: { me: Me }) {
           <button onClick={() => setShare(p)}>Share them out</button>
         </div>
       ))}
-      {data.requests.length > 0 && (
-        <section>
-          <h2>Someone needs a full number</h2>
-          <ul className="requests">
-            {data.requests.map((r) => (
-              <li key={r.id}>
-                <div>
-                  <p>
-                    <b>
-                      {Date.now() - r.askedAt < 6e4
-                        ? `${r.asker} for ${r.student.name}`
-                        : `${r.asker} for ${r.student.name}, ${howLong(Date.now() - r.askedAt)} ago`}
-                    </b>
-                  </p>
-                  <p className="reason" translate="no">
-                    “{r.reason}”
-                  </p>
-                </div>
-                <div className="row">
-                  <button
-                    className="main"
-                    onClick={() =>
-                      void act(
-                        () => post(`/api/numbers/${r.id}`, { allowed: true }),
-                        `${r.asker.split(' ')[0]} can see it for one minute`,
-                      )
-                    }
-                  >
-                    Allow for a minute
-                  </button>
-                  <button onClick={() => void act(() => post(`/api/numbers/${r.id}`, { allowed: false }), 'Declined')}>
-                    Decline
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
       {data.nobody.length > 0 && (
         <section>
           <h2>Nobody has these yet</h2>

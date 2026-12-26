@@ -185,3 +185,30 @@ test('numbers mixed with words, spelled letter by letter or given in two parts a
   hideContacts('ek'.repeat(2400) + ' ' + 'n i n e '.repeat(600))
   assert.ok(Date.now() - t < 300)
 })
+
+test('addresses in any wrapping, labels that explain only the figure beside them, and places on the map', () => {
+  for (const t of [
+    'plz write riya.s[at]college[dot]ac[dot]in',
+    'riya(at)mail(dot)org par bhejo',
+    'riya_at_mail_dot_com hai',
+    'mail riya9@\nmail.net hai',
+    'रिया एट जीमेल डॉट कॉम',
+    'भेजो riya22 एट mail डॉट org पर',
+    'form bhar diya hai 9876543210 pe call karo',
+    'Application is done. 98765 43210',
+    'Form BCA-2027-0815. 98765 43210 is WhatsApp only',
+    'rank 4521 hai, 9876543210',
+  ])
+    assert.match(hideContacts(t).text, /hidden\]/, t)
+  for (const t of [
+    'Look at example.com for the brochure',
+    'I looked at the hostel. In March I come',
+    'My roll number is 9876543210',
+    'आवेदन संख्या 9876543210',
+    'receipt no: 9876543210 but no entry in the portal',
+    'My form code is ADM-9000000999',
+    'Campus at 28.4595 N, 77.0266 E?',
+    'JEE percentile 98.76 and 12th 91.4',
+  ])
+    assert.equal(hideContacts(t).text, t)
+})

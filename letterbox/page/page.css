@@ -55,3 +55,32 @@ body {
   align-items: start;
   margin-bottom: 10px;
 }
+
+.chat .thread button.main {
+  display: block;
+  margin-top: 10px;
+}
+.mydata {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  font-size: 14px;
+}
+.mydata summary {
+  cursor: pointer;
+  color: var(--soft);
+}
+.mydata > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.mydata > p {
+  margin-top: 10px;
+}
+@media (max-width: 420px) {
+  .noticetext dl > div {
+    grid-template-columns: 1fr;
+    gap: 1px;
+  }
+}

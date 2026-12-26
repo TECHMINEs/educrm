@@ -507,6 +507,7 @@ export function floor(o: Office, v: Visitor, since: number) {
         ? {
             staff: teams.some((t) => t.desks.length > 0),
             answers: o.settings.answersChecked && o.settings.courses.length > 0,
+            privacy: Boolean(o.settings.privacy),
             sms: o.settings.smsTexts === null || o.settings.smsTexts.length > 0,
             computers: o.db.get('SELECT count(*) AS n FROM devices WHERE hidden = 0 AND blocked_at IS NULL')!.n > 1,
             letterbox: o.settings.outside,

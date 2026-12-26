@@ -227,17 +227,31 @@ const between = /^[^\p{L}\p{N}₹$%?!]*$/u
 const phoneShape = /^(?:0|91|0?091)?([6-9]\d{9})$/
 const aboutPhone =
   /\b(?:call|phone|ph|mob(?:ile)?|whats\s?app|contact|dial|reach|ring|msg|message|text|sms|baat|number|num|no|nambar|nmbr)\b|फ़ोन|फोन|नंबर|नम्बर|कॉल|मोबाइल/iu
-const aboutFigures =
-  /\b(?:rank|roll|marks?|score[ds]?|percent(?:age|ile)?|[sc]?gpa|fees?|lakhs?|applications?|app|registration|reg|transaction|txn|utr|ref(?:erence)?|order|receipt|cuet|jee|neet|cat|board|form|challan)\b|%|₹|\brs\.?|अंक|फीस|रैंक|रोल/iu
+const phoneBehind =
+  /\b(?:call|phone|mobile|whats\s?app|contact|dial|reach|ring|msg|message|text|sms|baat)\b|फ़ोन|फोन|कॉल|मोबाइल|मैसेज/iu
+/** A label explains only the figure right behind it: "roll number: 98…", but not "form bhar diya, 98… pe call karo". */
+const label =
+    'rank|roll|marks?|scored?|percent(?:age|ile)?|[sc]?gpa|fees?|lakhs?|applications?|app|registration|reg|enrol?lment|admit card|hall ticket|transaction|txn|utr|ref(?:erence)?|order|receipt|cuet|jee|neet|cat|board|form|challan|अंक|फीस|फ़ीस|रैंक|रोल|फॉर्म|आवेदन|पंजीकरण|रसीद',
+  filler =
+    'no|num|number|nambar|nmbr|id|code|is|was|hai|h|ka|ki|ke|of|for|mera|meri|my|the|a|in|payment|नंबर|संख्या|है|का|की|मेरा',
+  labelled = new RegExp(
+    `(?<![\\p{L}\\p{M}])(?:${label})(?![\\p{L}\\p{M}])(?:[\\s:.#=()/-]{0,3}(?<![\\p{L}\\p{M}])(?:${label}|${filler})(?![\\p{L}\\p{M}])){0,5}[\\s:.#=(/-]{0,4}(?:[a-z]{2,6}[-/])?$`,
+    'iu',
+  )
+/** A place on the map: 12.9716 N, 77.5946 E. */
+const places =
+  /(?<![\d.])(?:[6-9]|[12]\d|3[0-7])\.\d{3,8}\s?°?\s?N?\s?[,;/ ]\s?(?:6[89]|[78]\d|9[0-8])\.\d{3,8}(?![\d.])/giu
 
 /** `strict` is for what the office sends: there, "application number 98…" is no excuse. */
 function numbers(text: string, strict = false): Found[] {
-  const found: Found[] = []
+  const found: Found[] = [],
+    maps = [...text.matchAll(places)].map((m) => [m.index, m.index + m[0].length] as const)
   let run: Piece[] = []
   const figures = (from: number, to: number) => {
     const raw = text.slice(from, to).trim(),
       groups = raw.split(/[^\d.,]+/).filter(Boolean),
       before = text.slice(Math.max(0, from - 45), from)
+    if (maps.some(([a, b]) => from >= a && to <= b)) return true
     // 85,000 / 96,000 are amounts. 8.5 9.1 7.8 are grades.
     if (
       groups.length > 1 &&
@@ -246,17 +260,9 @@ function numbers(text: string, strict = false): Found[] {
       return true
     if (groups.length > 2 && groups.every((g) => /^\d{1,2}\.\d{1,2}$/.test(g.replace(/,$/, '')))) return true
     if (/(?:₹|\brs\.?|\binr)\s*$/iu.test(before)) return true
-    if (
-      strict ||
-      aboutPhone.test(
-        before.replace(
-          /\b(?:application|app|roll|registration|reg|form|receipt|order|ref|transaction|txn|rank)\.?\s*(?:number|num|no|nambar)\b/giu,
-          (m) => m.split(/\s/)[0]!,
-        ),
-      )
-    )
-      return false
-    return aboutFigures.test(before)
+    // Whoever says "call" or "WhatsApp" right behind it means a phone, whatever stood before.
+    if (strict || phoneBehind.test(text.slice(to, to + 28).split(/[.!?;,\n]/)[0]!)) return false
+    return labelled.test(before)
   }
   const finish = () => {
     const all = run
@@ -314,7 +320,8 @@ function numbers(text: string, strict = false): Found[] {
   })
 }
 
-const hosts = 'gmail|yahoo|ymail|outlook|hotmail|rediff(?:mail)?|icloud|proton(?:mail)?|live'
+const hosts =
+  'gmail|yahoo|ymail|outlook|hotmail|rediff(?:mail)?|icloud|proton(?:mail)?|live|जीमेल|जी मेल|याहू|आउटलुक|हॉटमेल|रेडिफ(?:मेल)?'
 /** Words that follow "Instagram" or "Telegram" without being somebody's name there. */
 const notNames = new Set(
   'page pages par pe reel reels story post posts account link group channel ads dekha dekhi dekhkar and the for from with your you aapka aapki college admission kaise kahan message messages about ka ki ke ko se me mein hai hain tha thi nahi wala wali also only both live video videos photos update updates team official available please kya handle username user id is'.split(
@@ -330,27 +337,40 @@ function addresses(text: string): Found[] {
     }
   }
   // Every repeat has an upper limit, so that no message, however odd, takes long to read.
-  add('email', /(?<![\p{L}\d._%+-])[\p{L}\d._%+-]{1,64} ?@ ?[\p{L}\d-]{1,40}(?: ?\. ?[a-z]{2,10}){1,3}/giu, (s) =>
-    s.replace(/\s/g, '').toLowerCase(),
+  add(
+    'email',
+    /(?<![\p{L}\d._%+-])[\p{L}\d._%+-]{1,64}\s{0,3}@\s{0,3}[\p{L}\d-]{1,40}(?:\s{0,2}\.\s{0,2}[a-z]{2,10}){1,3}/giu,
+    (s) => s.replace(/\s/g, '').toLowerCase(),
   )
+  const atWords = 'at the rate(?: of)?|at|एट द रेट|ऐट द रेट|एट|ऐट|ऍट',
+    dotWords = 'dot|डॉट|डाट|डोट|dott',
+    ends = 'com|in|co|edu|ac|org|net|me|info|io|gov|कॉम|इन|नेट|ऑर्ग|को'
   const spoken = (s: string) =>
     s
       .toLowerCase()
       .replace(/[([{)\]}<>]/g, ' ')
-      .replace(/\s+(?:at the rate(?: of)?|at|@)\s+|\s*@\s*/, '@')
-      .replace(/\s*\b(?:dot|डॉट)\b\s*/g, '.')
+      .replace(new RegExp(`\\s+(?:${atWords}|@)\\s+|\\s*@\\s*`, 'u'), '@')
+      .replace(new RegExp(`\\s*(?<![\\p{L}\\p{M}])(?:${dotWords})(?![\\p{L}\\p{M}])\\s*`, 'gu'), '.')
       .replace(/\s/g, '')
-  const at = String.raw`\s{0,3}[([{<]?\s{0,2}(?:at the rate(?: of)?|at|@)\s{0,2}[)\]}>]?\s{0,3}`,
-    dot = String.raw`\s{0,3}[([{<]?\s{0,2}(?:dot|डॉट|\.)\s{0,2}[)\]}>]?\s{0,3}`,
-    name = String.raw`(?<![\p{L}\d._%+-])[a-z\d._%+-]{1,64}(?:\s{1,3}(?:dot|\.)\s{1,3}[a-z\d_-]{1,40}){0,3}`
-  add('email', new RegExp(`${name}${at}(?:${hosts})(?:${dot}(?:com|in|co|me|net|org))?(?![\\p{L}\\d])`, 'giu'), spoken)
+  // In brackets a word needs no space around it: name[at]example[dot]com.
+  const boxed = (w: string) => String.raw`\s{0,3}[([{<]\s{0,2}(?:${w})\s{0,2}[)\]}>]\s{0,3}`,
+    aloud = (w: string) => String.raw`\s{1,3}(?:${w})\s{1,3}`,
+    dash = (w: string) => `[-_](?:${w})[-_]`,
+    at = `(?:${boxed(`${atWords}|@`)}|${aloud(`${atWords}|@`)}|\\s{0,3}@\\s{0,3})`,
+    dot = `(?:${boxed(`${dotWords}|\\.`)}|${aloud(dotWords)}|\\s{0,2}\\.\\s{0,2})`,
+    said = `(?:${boxed(`${dotWords}|\\.`)}|${aloud(dotWords)}|${dash(dotWords)})`,
+    name = String.raw`(?<![\p{L}\p{M}\d._%+-])[\p{L}\p{M}\d._%+]{1,64}(?:(?:\s{1,3}(?:${dotWords}|\.)\s{1,3}|-)[\p{L}\p{M}\d_]{1,40}){0,3}`,
+    end = String.raw`(?:${ends})(?![\p{L}\p{M}\d])`
+  add('email', new RegExp(`${name}${at}(?:${hosts})(?:${dot}${end})?(?![\\p{L}\\p{M}\\d])`, 'giu'), spoken)
+  // With another host, either the "at" stands in brackets or as a sign, or the "dot" is said in words. "Look at example.com" is neither.
+  add('email', new RegExp(`${name}${at}[\\p{L}\\p{M}\\d-]{2,40}${said}${end}(?:${dot}${end})?`, 'giu'), spoken)
   add(
     'email',
     new RegExp(
-      `${name}${at}[a-z\\d-]{2,40}\\s{1,3}(?:dot|डॉट)\\s{1,3}(?:com|in|co|edu|ac|org|net|me|info)(?:\\s{1,3}(?:dot|डॉट)\\s{1,3}(?:in|com))?(?![\\p{L}\\d])`,
+      `${name}(?:${boxed(`${atWords}|@`)}|${dash(atWords)})[\\p{L}\\p{M}\\d-]{2,40}(?:${dot}|${dash(dotWords)})${end}(?:${dot}${end})?`,
       'giu',
     ),
-    spoken,
+    (s) => spoken(s.replace(/[-_](at|dot)[-_]/gi, ' $1 ')),
   )
   add('handle', /(?<![\p{L}\d._-])[a-z\d._-]{2,64}@[a-z\d]{2,30}(?![\w@]|\.[a-z])/giu)
   add(

@@ -86,7 +86,7 @@ export const defaults: Settings = {
   answers: {},
   answersChecked: true,
   hours: { days: [1, 2, 3, 4, 5, 6], from: 570, to: 1110 },
-  closed: { on: false, answer: true, english: closedText.english, hindi: closedText.hindi },
+  closed: { on: false, answer: false, english: closedText.english, hindi: closedText.hindi },
   privacy: 'Neha Kapoor, privacy@aravalli.example',
   helpers: [
     'Meta: WhatsApp messages',
@@ -902,7 +902,7 @@ export class Office {
         closed.answer &&
         !parent &&
         read[0] &&
-        read[0].sure > 0.8 &&
+        read[0].sure > 0.95 &&
         standsAlone.includes(read[0].topic) &&
         read[0].topic,
       answer = clear && this.approved(s, text).find((a) => a.topic === clear)?.text

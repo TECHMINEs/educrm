@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Reader } from '../core/reader.ts'
+import { Reader, sound } from '../core/reader.ts'
 
 /** Written apart from the examples in words.ts, and never shown to the reader. */
 const unseen: Record<string, string[]> = {
@@ -114,6 +114,34 @@ const nothing = [
   'network problem',
   'ha bolo',
 ]
+/** Hindi as people write it, with words that the reader has met only in the other script or not at all. */
+const hindi: Record<string, string[]> = {
+  fees: ['एमबीए की पूरी फ़ीस बता दीजिए', 'क्या हर महीने पैसे दे सकते हैं'],
+  scholarship: ['मेरिट वालों को कितनी स्कॉलरशिप', 'फीस माफी के लिए आवेदन कैसे करें'],
+  hostel: ['क्या लड़कों के हॉस्टल में जगह है', 'हॉस्टल में वाईफाई मिलेगा'],
+  eligibility: ['साइंस नहीं थी, बीसीए में एडमिशन मिलेगा', 'एडमिशन के लिए कितने परसेंट चाहिए'],
+  deadline: ['फॉर्म भरने की लास्ट डेट', 'क्लास कब शुरू होगी'],
+  documents: ['एडमिशन के लिए डॉक्यूमेंट की लिस्ट', 'आधार कार्ड नहीं है तो क्या करें'],
+  placement: ['बीटेक के बाद कितना पैकेज मिलता है', 'कैंपस में कौन सी कंपनी आई'],
+  visit: ['कॉलेज की लोकेशन भेजिए', 'शनिवार को कैंपस देख सकते हैं'],
+  course: ['एमबीए में कौन सी स्पेशलाइजेशन है', 'सिलेबस मिल सकता है'],
+  callme: ['प्लीज़ कॉल मी', 'मुझे अभी फ़ोन करिए'],
+  parent: ['मेरी मम्मी आपसे मिलना चाहती हैं', 'बेटे के एडमिशन के बारे में पूछना है'],
+  payment: ['पेमेंट फेल हो गया पैसे कट गए', 'रिफंड का स्टेटस क्या है'],
+  no: ['अब इंटरेस्ट नहीं है', 'दूसरे कॉलेज में एडमिशन हो गया'],
+}
+test('the reader understands Hindi in its own letters', () => {
+  const reader = new Reader(),
+    all = Object.entries(hindi).flatMap(([topic, texts]) => texts.map((text) => ({ topic, text }))),
+    wrong = all.filter((x) => reader.read(x.text)[0]?.topic !== x.topic)
+  console.log(
+    `first guess right: ${all.length - wrong.length} of ${all.length}`,
+    wrong.map((x) => `${x.text} → ${reader.read(x.text)[0]?.topic ?? 'silent'}`).join('; '),
+  )
+  assert.ok(wrong.length <= 5)
+  assert.equal(sound('हॉस्टल'), sound('hostel'))
+  assert.equal(sound('डॉक्यूमेंट'), sound('documents'))
+})
 test('the reader stays silent when there is nothing to answer', () => {
   const reader = new Reader(),
     wrong = nothing.filter((t) => reader.read(t).length)
@@ -135,6 +163,6 @@ test('the reader finds the topic of messages it has never seen', () => {
   for (const x of all)
     if (!first.includes(x))
       console.log('  ', x.topic, '|', x.text, '→', JSON.stringify(reader.read(x.text).map((r) => r.topic)))
-  assert.ok(first.length / all.length >= 0.8)
-  assert.ok(any.length / all.length >= 0.88)
+  assert.ok(first.length / all.length >= 0.9)
+  assert.ok(any.length / all.length >= 0.9)
 })

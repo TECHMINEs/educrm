@@ -9,6 +9,7 @@ type Env = {
   WHATSAPP_VERIFY: string
   COLLEGE?: string
   COURSES?: string
+  CONTACT?: string
 }
 const threeDays = 3 * 24 * 3600 * 1000
 
@@ -21,7 +22,7 @@ export class Letters extends DurableObject<Env> {
     )
   }
   async put(id: string, value: string) {
-    this.sql.exec('INSERT INTO letters VALUES (?,?,?)', id, value, Date.now())
+    this.sql.exec('INSERT OR REPLACE INTO letters VALUES (?,?,?)', id, value, Date.now())
     if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now() + threeDays)
   }
   async list(prefix: string, limit: number, after = '') {
@@ -61,6 +62,7 @@ export default {
       courses: env.COURSES?.split(',')
         .map((c) => c.trim())
         .filter(Boolean),
+      contact: env.CONTACT,
     })
   },
 }

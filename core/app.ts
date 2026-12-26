@@ -106,6 +106,7 @@ export function makeApp(o: Office) {
       team: v.person.team_id ? o.db.get('SELECT name FROM teams WHERE id = ?', v.person.team_id)?.name : null,
       device: o.db.get('SELECT name FROM devices WHERE id = ?', v.deviceId)?.name,
       college: o.settings.college,
+      contact: o.settings.privacy,
       courses: o.settings.courses.map((x) => x.name),
       stages,
       closedReasons,

@@ -8,11 +8,13 @@ import { fromB64, random, toB64 } from '../../core/crypto.ts'
 import { newPair, publicOf, seal, unseal } from '../../core/seal.ts'
 import { keptLang, setLang, useLang } from '../../web/src/lang/lang.ts'
 import { useCall, type Line, type Note } from '../../web/src/call.ts'
+import { NoticeText } from '../../web/src/notice.tsx'
+import { version, type About } from '../../core/notice.ts'
 
 /** What a student sees on the college's website. Everything is locked here, in this browser, before it leaves. */
 const base = location.origin
 let officeKey = ''
-type College = { key: string; college: string; courses: string[] }
+type College = { key: string; college: string; courses: string[]; contact: string }
 const askCollege = async (): Promise<College> => (await fetch(`${base}/key`)).json()
 async function letter(provider: string, raw: object) {
   officeKey ||= (await askCollege()).key
@@ -48,7 +50,7 @@ const languages = [
   'Urdu',
 ]
 
-function Enquiry({ courses }: { courses: string[] }) {
+function Enquiry({ courses, about }: { courses: string[]; about: About }) {
   const chat = useRef(pair()).current,
     address = `${chat.id}.${publicOf(chat.secret)}`
   const [f, set] = useState({
@@ -67,14 +69,15 @@ function Enquiry({ courses }: { courses: string[] }) {
     [busy, setBusy] = useState(false),
     [problem, setProblem] = useState('')
   // Until somebody chooses, the language of this page is the best guess.
-  const speaks = f.language || (useLang() === 'hi' ? 'Hindi' : 'English')
+  const lang = useLang(),
+    speaks = f.language || (lang === 'hi' ? 'Hindi' : 'English')
   const put = (x: Partial<typeof f>) => set((o) => ({ ...o, ...x }))
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (busy) return
     setBusy(true)
     try {
-      await letter('web', { form: true, id: toB64(random(9)), chat: address, ...f, language: speaks })
+      await letter('web', { form: true, id: toB64(random(9)), chat: address, ...f, language: speaks, notice: version })
       if (f.text.trim()) write(f.text.trim())
       sessionStorage.setItem('sent', '1')
       setSent(true)
@@ -175,13 +178,11 @@ function Enquiry({ courses }: { courses: string[] }) {
         </label>
       )}
       {problem && <p className="problem">{problem}</p>}
+      <NoticeText about={about} lang={lang} />
       <button className="main" disabled={busy}>
-        Send my question
+        I agree, send my question
       </button>
-      <p className="hint">
-        We use this only to answer you about admission. Your message is locked in this browser and can be opened only in
-        our office. Write STOP any time, or ask us to delete everything.
-      </p>
+      <p className="hint">Your message is locked in this browser and can be opened only in our office.</p>
     </form>
   )
 }
@@ -200,7 +201,27 @@ const write = (text: string) => {
   return all
 }
 
+/** An invitation counts only if it leads to this very page. The words of a message can't send anybody elsewhere. */
+const invited = (text: string) => {
+  const at = text.lastIndexOf(`${base}/#video=`)
+  if (at < 0) return null
+  const room = /^[\w-]{16,40}/.exec(text.slice(at + base.length + 8))?.[0]
+  return room ? { room, words: text.slice(0, at).trim() } : null
+}
 function Chat({ chat, address }: { chat: { id: string; secret: Uint8Array }; address: string }) {
+  const [room, setRoom] = useState('')
+  if (room) return <Video room={room} back={() => setRoom('')} />
+  return <Thread chat={chat} address={address} join={setRoom} />
+}
+function Thread({
+  chat,
+  address,
+  join,
+}: {
+  chat: { id: string; secret: Uint8Array }
+  address: string
+  join: (room: string) => void
+}) {
   const [mine, setMine] = useState(written),
     [theirs, setTheirs] = useState<{ text: string; at: number }[]>([]),
     [text, setText] = useState(''),
@@ -259,11 +280,19 @@ function Chat({ chat, address }: { chat: { id: string; secret: Uint8Array }; add
         Keep this page open to see the answer here. A counsellor also uses the other ways you ticked.
       </p>
       <div className="thread" aria-live="polite">
-        {all.map((m, i) => (
-          <p key={i} translate="no" className={m.mine ? 'mine' : ''}>
-            {m.text}
-          </p>
-        ))}
+        {all.map((m, i) => {
+          const call = m.mine ? null : invited(m.text)
+          return (
+            <p key={i} translate="no" className={m.mine ? 'mine' : ''}>
+              {call ? call.words : m.text}
+              {call && (
+                <button className="main" translate="yes" onClick={() => join(call.room)}>
+                  Join the video call
+                </button>
+              )}
+            </p>
+          )
+        })}
       </div>
       {problem && <p className="problem">{problem}</p>}
       <form className="phonewrite" onSubmit={(e) => void send(e)}>
@@ -272,10 +301,50 @@ function Chat({ chat, address }: { chat: { id: string; secret: Uint8Array }; add
           Send
         </button>
       </form>
+      <MyData address={address} said={(text) => setMine(write(text))} />
     </div>
   )
 }
-function Video({ room }: { room: string }) {
+/** Stopping has to be as easy as beginning, and so has asking (Act, section 6(4); Rules, rule 14). */
+function MyData({ address, said }: { address: string; said: (text: string) => void }) {
+  const [done, setDone] = useState(''),
+    [problem, setProblem] = useState('')
+  const ask = async (asks: string, text: string) => {
+    try {
+      await letter('web', { id: toB64(random(9)), chat: address, text, ...(asks ? { asks } : {}) })
+      said(text)
+      setProblem('')
+      setDone(
+        asks ? 'Passed to the office. You get an answer within 90 days.' : 'Nobody will write to you here any more.',
+      )
+    } catch (x) {
+      setProblem((x as Error).message)
+    }
+  }
+  return (
+    <details className="mydata">
+      <summary>My data</summary>
+      <div>
+        {(
+          [
+            ['', 'STOP', 'Stop writing to me here'],
+            ['copy', 'Please send me a copy of my data.', 'Send me a copy'],
+            ['correct', 'Something about me is wrong. Please correct it.', 'Something is wrong'],
+            ['delete', 'Please delete my data.', 'Delete my data'],
+            ['complaint', 'I have a complaint about my data.', 'I have a complaint'],
+          ] as const
+        ).map(([asks, text, name]) => (
+          <button key={name} className="small" onClick={() => void ask(asks, text)}>
+            {name}
+          </button>
+        ))}
+      </div>
+      {done && <p role="status">{done}</p>}
+      {problem && <p className="problem">{problem}</p>}
+    </details>
+  )
+}
+function Video({ room, back }: { room: string; back?: () => void }) {
   const [joined, setJoined] = useState(false),
     keys = useRef(newPair()).current
   const line = (): Line => {
@@ -336,6 +405,11 @@ function Video({ room }: { room: string }) {
               : 'Connecting…'}
         </p>
       )}
+      {back && (
+        <button className="small" onClick={back}>
+          Back to the chat
+        </button>
+      )}
     </div>
   )
 }
@@ -363,7 +437,14 @@ function Page() {
           {lang === 'hi' ? 'English' : 'हिंदी'}
         </button>
       </header>
-      {room ? <Video room={room} /> : <Enquiry courses={college?.courses ?? []} />}
+      {room ? (
+        <Video room={room} />
+      ) : (
+        <Enquiry
+          courses={college?.courses ?? []}
+          about={{ college: college?.college ?? '', contact: college?.contact ?? '' }}
+        />
+      )}
     </main>
   )
 }

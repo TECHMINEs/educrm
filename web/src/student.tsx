@@ -44,6 +44,7 @@ type Contact = {
   whose: 'student' | 'parent'
   shown: string
   checked: boolean
+  wrong: boolean
 }
 export type File = Brief & {
   ageKnown: boolean
@@ -57,6 +58,8 @@ export type File = Brief & {
   closedReason: string | null
   under18: boolean
   parentOkAt: number | null
+  parentSaidAt: number | null
+  parentChecked: string | null
   contacts: Contact[]
   consents: Record<string, { allowed: boolean; at: number; how: string }>
   events: Event[]
@@ -65,13 +68,7 @@ export type File = Brief & {
   suggestions: { topic: string; name: string; sure: number; text: string }[]
   photos: { id: number; eventId: number; at: number; voice: boolean }[]
   papers: { kind: string; done: boolean; photo: number | null; by: string | null }[]
-  request: {
-    id: number
-    contactId: number
-    allowed: boolean | null
-    decidedAt: number | null
-    openedAt: number | null
-  } | null
+  family: { id: number; mine: boolean; name: string; with: string }[]
   twins: Brief[]
 }
 
@@ -90,7 +87,7 @@ export function Student({
 }) {
   const { data: s, problem } = useOffice<File>(`/api/students/${id}`)
   const [talk, setTalk] = useState<{ event: number; video: boolean; room?: string; from: number } | null>(null)
-  const [ask, setAsk] = useState<'' | 'close' | 'privacy' | 'move' | 'edit' | 'join'>(''),
+  const [ask, setAsk] = useState<'' | 'close' | 'privacy' | 'move' | 'edit' | 'join' | 'parent'>(''),
     [side, setSide] = useState(false),
     [photo, setPhoto] = useState(0),
     [draft, setDraft] = useState<{ text: string; n: number } | null>(null)
@@ -141,7 +138,12 @@ export function Student({
       tell((e as Error).message, 'bad')
     }
   }
-  const unchecked = s.contacts.filter((c) => !c.checked)
+  const unchecked = s.contacts.filter((c) => !c.checked && !c.wrong)
+  // They wrote STOP and then wrote again. Rules can't tell a question from a complaint, so a person does.
+  const again = [...s.events]
+      .reverse()
+      .find((e) => e.extra.afterStop && !s.ways.find((w) => w.channel === e.channel)?.ok && !s.needsParent),
+    promised = s.events.find((e) => e.status === 'held' && e.person !== me.person.name && (e.goesAt ?? 0) > Date.now())
   const settle = (theirs: boolean) =>
     act(
       async () => {
@@ -210,9 +212,16 @@ export function Student({
           {s.needsParent && (
             <div className="notice">
               <p>
-                <b>{`${s.name.split(' ')[0]} is under 18.`}</b> A parent has to agree before you write or call.
+                <b>{`${s.name.split(' ')[0]} is under 18.`}</b>{' '}
+                {s.parentSaidAt
+                  ? 'The parent’s phone said yes. Check once that it is an adult and the parent.'
+                  : 'A parent has to agree before you write or call.'}
               </p>
-              {s.contacts.some((c) => c.whose === 'parent') ? (
+              {s.parentSaidAt ? (
+                <button className="main" onClick={() => setAsk('parent')}>
+                  Check who said yes
+                </button>
+              ) : s.contacts.some((c) => c.whose === 'parent') ? (
                 <button onClick={() => void act1('parent', {}, 'The parent was asked on WhatsApp')}>
                   Ask the parent
                 </button>
@@ -224,6 +233,7 @@ export function Student({
                   <button onClick={() => setAsk('edit')}>I have it</button>
                 </>
               )}
+              {!s.parentSaidAt && <button onClick={() => setAsk('parent')}>The parent is here</button>}
             </div>
           )}
           {unchecked.length > 0 && (
@@ -234,6 +244,39 @@ export function Student({
               </p>
               <button onClick={() => void settle(true)}>Yes, it is</button>
               <button onClick={() => void settle(false)}>No</button>
+            </div>
+          )}
+          {again && (
+            <div className="notice">
+              <p>
+                <b>{`STOP on ${channelName[again.channel]}, and then a new message.`}</b> Is it a question? Then you may
+                answer it, for one day. Nothing else goes there.
+              </p>
+              <button
+                onClick={() =>
+                  void act1('permit', { channel: again.channel, how: 'question' }, 'You can answer for one day')
+                }
+              >
+                Yes, answer it
+              </button>
+            </div>
+          )}
+          {promised && (
+            <div className="notice quietly">
+              <p>
+                <b>{`${promised.person} promised a message.`}</b>{' '}
+                <span>{`It goes out ${dayIn(promised.goesAt!)} at ${clockTime(promised.goesAt!)}, unless you take it back.`}</span>
+              </p>
+              <button
+                onClick={() =>
+                  void act(async () => {
+                    const r = await post(`/api/students/${id}/takeback`, { event: promised.id })
+                    setDraft({ text: r.text, n: Date.now() })
+                  }, 'Taken back. Nothing was sent')
+                }
+              >
+                Take it back
+              </button>
             </div>
           )}
           {s.twins.length > 0 && (
@@ -253,6 +296,7 @@ export function Student({
                 setDraft({ text: r.text, n: Date.now() })
               }, 'Taken back. Nothing was sent')
             }
+            moveTo={(event, to) => act1('movemessage', { event, to }, 'Moved to the other file')}
             save={(found, whose) => act1('contact', { found, whose }, 'Saved, without showing it')}
           />
           {talk ? (
@@ -335,6 +379,20 @@ export function Student({
                 <ContactRow key={c.id} c={c} s={s} />
               ))}
             </ul>
+            {s.family.map((f) => (
+              <p key={f.id} className="kin">
+                {f.mine ? (
+                  <>
+                    <span>Same phone or address as</span>{' '}
+                    <a href={`#/${me.person.role === 'counsellor' ? 'today' : 'students'}/${f.id}`} translate="no">
+                      {f.name}
+                    </a>
+                  </>
+                ) : (
+                  <span>{`Another student has the same phone or address${f.with ? `, with ${f.with}` : ''}.`}</span>
+                )}
+              </p>
+            ))}
           </section>
           <section>
             <h2>May we write or call?</h2>
@@ -347,6 +405,14 @@ export function Student({
                     <Icon name={w.channel} size={16} />
                     {w.name}
                     <span>{w.ok ? 'Yes' : w.why}</span>
+                    {!w.ok && /^(?:Said no|Hasn't agreed)/.test(w.why) && (
+                      <Agreed
+                        me={me}
+                        s={s}
+                        way={w}
+                        save={(how) => act1('permit', { channel: w.channel, how }, 'Written down')}
+                      />
+                    )}
                   </li>
                 ))}
               </ul>
@@ -369,7 +435,7 @@ export function Student({
               <span>, {dayOf(s.createdAt)}</span>
             </p>
             <button className="small quiet" onClick={() => setAsk('privacy')}>
-              Student asks for a copy, correction or deletion
+              Student asks about their data
             </button>
           </section>
         </aside>
@@ -400,6 +466,8 @@ export function Student({
                 ['copy', 'A copy of their data'],
                 ['correct', 'A correction'],
                 ['delete', 'Deletion'],
+                ['nominate', 'Somebody else acts for them'],
+                ['complaint', 'A complaint'],
               ] as const
             ).map(([k, t]) => (
               <button
@@ -421,6 +489,30 @@ export function Student({
           close={() => setPhoto(0)}
           accept={(kind, p) => act1('paper', { kind, photo: p }, `${kind} is in order`)}
         />
+      )}
+      {ask === 'parent' && (
+        <Dialog title="Who said yes?" close={() => setAsk('')}>
+          <p>
+            {s.parentSaidAt
+              ? 'A yes came from the parent’s phone. The law wants to know that this is an adult and the parent. Look at an ID once, and keep no copy of it.'
+              : 'The parent stands in front of you and says yes. Look at an ID once, and keep no copy of it.'}
+          </p>
+          <div className="choose">
+            {(s.parentSaidAt
+              ? ['Showed an ID on video', 'DigiLocker document', 'Showed an ID at the desk']
+              : ['Showed an ID at the desk']
+            ).map((how) => (
+              <button
+                key={how}
+                onClick={async () => {
+                  if (await act1('parentcheck', { how }, 'Noted. You can write to the student now')) setAsk('')
+                }}
+              >
+                {how}
+              </button>
+            ))}
+          </div>
+        </Dialog>
       )}
       {ask === 'edit' && <Edit me={me} s={s} close={() => setAsk('')} save={(b) => act1('edit', b, 'Corrected')} />}
       {ask === 'join' && s.twins[0] && (
@@ -607,8 +699,10 @@ function Timeline({
   save,
   see,
   takeBack,
+  moveTo,
 }: {
   s: File
+  moveTo: (event: number, to: number) => void
   see: (photo: number) => void
   takeBack: (event: number) => void
   save: (found: number, whose: 'student' | 'parent') => void
@@ -746,6 +840,21 @@ function Timeline({
                   <p className="problem">
                     Not delivered, after several tries.{' '}
                     {e.kind === 'call' ? 'Please call again.' : 'Please write on another channel.'}
+                  </p>
+                )}
+                {e.direction === 'in' && e.extra.wish && (
+                  <p className="pending">Read this first: it says how or when to reach them.</p>
+                )}
+                {e.direction === 'in' && e.extra.shared && s.family.length > 0 && (
+                  <p className="foundone">
+                    <Icon name="call" size={16} />
+                    <span>This phone belongs to more than one student. Is it about</span>{' '}
+                    {s.family.map((f, i) => (
+                      <button key={f.id} className="link" onClick={() => moveTo(e.id, f.id)}>
+                        {f.mine ? f.name.split(' ')[0] : i ? 'another one' : 'the other one'}
+                      </button>
+                    ))}
+                    ?
                   </p>
                 )}
                 {e.direction === 'in' && e.extra.claims && e.channel === 'webchat' && (
@@ -1164,88 +1273,137 @@ function NextStep({ s, save }: { s: File; save: (step: string, at: number | null
   )
 }
 
-/** A full number needs a reason and another person's yes. Then it is on the screen for one minute. */
-function ContactRow({ c, s }: { c: Contact; s: File }) {
-  const [asking, setAsking] = useState(false),
-    [reason, setReason] = useState(''),
-    [full, setFull] = useState<{ value: string; until: number } | null>(null),
-    [, tick] = useState(0)
-  useEffect(() => {
-    if (!full) return
-    const t = setInterval(() => {
-      if (Date.now() > full.until) setFull(null)
-      tick((n) => n + 1)
-    }, 500)
-    return () => clearInterval(t)
-  }, [full])
-  const r = s.request?.contactId === c.id ? s.request : null
-  const fresh = r?.allowed && Date.now() - r.decidedAt! < 15 * 6e4 && (!r.openedAt || Date.now() - r.openedAt < 6e4)
+/** What somebody agreed to on the phone or at the desk. After a written STOP, a counsellor alone can't undo it. */
+function Agreed({
+  me,
+  s,
+  way,
+  save,
+}: {
+  me: Me
+  s: File
+  way: { channel: Channel; name: string }
+  save: (how: 'phone' | 'desk') => Promise<boolean>
+}) {
+  const [open, setOpen] = useState(false)
+  if (me.person.role === 'counsellor' && /^Wrote /.test(s.consents[way.channel]?.how ?? '')) return null
   return (
-    <li>
-      <Icon name={c.kind === 'phone' ? 'call' : c.kind === 'email' ? 'email' : 'webchat'} size={16} />
+    <>
+      <button className="link" onClick={() => setOpen(true)}>
+        Agreed?
+      </button>
+      {open && (
+        <Dialog title={`${s.name.split(' ')[0]} agreed to ${way.name}`} close={() => setOpen(false)}>
+          <p>How did they say so? It stands in the file with your name.</p>
+          <div className="choose">
+            {(
+              [
+                ['phone', 'On the phone'],
+                ['desk', 'At the desk'],
+              ] as const
+            ).map(([how, text]) => (
+              <button key={how} onClick={async () => (await save(how)) && setOpen(false)}>
+                {text}
+              </button>
+            ))}
+          </div>
+        </Dialog>
+      )}
+    </>
+  )
+}
+
+/** Nobody sees a full number, and nobody needs to: what the student says on the phone is typed here, and the office tells whether it is the same. */
+function ContactRow({ c, s }: { c: Contact; s: File }) {
+  const [open, setOpen] = useState(false),
+    [value, setValue] = useState(''),
+    [other, setOther] = useState(false),
+    first = s.name.split(' ')[0],
+    phone = c.kind === 'phone'
+  const close = () => {
+    setOpen(false)
+    setValue('')
+    setOther(false)
+  }
+  const compare = async () => {
+    try {
+      const { same } = await post(`/api/students/${s.id}/compare`, { contact: c.id, value })
+      if (!same) return setOther(true)
+      close()
+      tell('Yes, it is the same one')
+    } catch (e) {
+      tell((e as Error).message, 'bad')
+    }
+  }
+  const keep = async (instead: boolean) => {
+    if (
+      await act(
+        () =>
+          post(`/api/students/${s.id}/newcontact`, {
+            kind: c.kind,
+            whose: c.whose,
+            value,
+            ...(instead ? { instead: c.id } : {}),
+          }),
+        instead ? 'Replaced' : 'Added',
+      )
+    )
+      close()
+  }
+  return (
+    <li className={c.wrong ? 'wrong' : ''}>
+      <Icon name={phone ? 'call' : c.kind === 'email' ? 'email' : 'webchat'} size={16} />
       <div>
-        <p className={full ? 'full' : ''}>{full?.value ?? c.shown}</p>
-        <small>
-          {full
-            ? `Hidden again in ${Math.max(0, Math.ceil((full.until - Date.now()) / 1000))} seconds`
-            : c.whose === 'parent'
-              ? 'Parent'
-              : 'Student'}
-        </small>
+        <p>{c.shown}</p>
+        <small>{c.wrong ? 'Wrong number, not used' : c.whose === 'parent' ? 'Parent' : 'Student'}</small>
       </div>
-      {!full &&
-        c.kind !== 'chat' &&
-        (fresh ? (
-          <button
-            className="small marigold"
-            onClick={async () => {
-              try {
-                setFull(await get(`/api/numbers/${r!.id}`))
-              } catch (e) {
-                tell((e as Error).message, 'bad')
-              }
-            }}
-          >
-            Show for a minute
-          </button>
-        ) : r && r.allowed === null ? (
-          <small className="pending">Waiting for a yes</small>
-        ) : (
-          <button
-            className="plain square"
-            aria-label="Ask to see it"
-            title="Ask to see it"
-            onClick={() => setAsking(true)}
-          >
-            <Icon name="eye" size={16} />
-          </button>
-        ))}
-      {asking && (
-        <Dialog title="Why do you need the full number?" close={() => setAsking(false)}>
-          <p>You can call and write without it. Your team lead or the manager decides, and it is written down.</p>
+      {c.kind !== 'chat' && (
+        <button
+          className="plain square"
+          aria-label="Compare or change"
+          title="Compare or change"
+          onClick={() => setOpen(true)}
+        >
+          <Icon name="check" size={16} />
+        </button>
+      )}
+      {open && (
+        <Dialog title={phone ? 'Is this their number?' : 'Is this their address?'} close={close}>
+          <p>{`Nobody can open the full ${phone ? 'number' : 'address'}, also not the manager. Ask ${c.whose === 'parent' ? 'the parent' : first} for it and type what you hear.`}</p>
           <form
-            onSubmit={async (e) => {
+            onSubmit={(e) => {
               e.preventDefault()
-              if (
-                await act(
-                  () => post(`/api/students/${s.id}/number`, { contact: c.id, reason }),
-                  'Your team lead was asked',
-                )
-              )
-                setAsking(false)
+              void compare()
             }}
           >
             <input
               autoFocus
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              aria-label="Reason"
-              placeholder="The courier needs it for the offer letter"
+              autoComplete="off"
+              inputMode={phone ? 'tel' : 'email'}
+              value={value}
+              onChange={(e) => {
+                setValue(e.target.value)
+                setOther(false)
+              }}
+              aria-label={phone ? 'The number they say' : 'The address they say'}
             />
-            <button className="main" disabled={reason.trim().length < 5}>
-              Ask
-            </button>
+            {!other && (
+              <button className="main" disabled={value.trim().length < 6}>
+                Compare
+              </button>
+            )}
           </form>
+          {other && (
+            <>
+              <p role="status">
+                <b>This is a different one.</b> Is it new?
+              </p>
+              <div className="choose">
+                <button onClick={() => void keep(true)}>Yes, use only the new one</button>
+                {!c.wrong && <button onClick={() => void keep(false)}>Yes, keep both</button>}
+              </div>
+            </>
+          )}
         </Dialog>
       )}
     </li>

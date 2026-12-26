@@ -35,6 +35,7 @@ serve(
         officeSign: OFFICE_SIGN,
         verifyToken: 'practice',
         college: process.env.COLLEGE ?? 'Aravalli Institute, Gurgaon',
+        contact: 'Neha Kapoor, privacy@aravalli.example',
         courses: ['BBA', 'BCA', 'B.Com', 'B.Tech CSE', 'MBA', 'BA Design'],
       })
     },

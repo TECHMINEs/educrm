@@ -110,7 +110,9 @@ test('every provider comes through the letterbox to one student; the letterbox k
     assert.doesNotMatch(kept, /secret words|9810012345|riya|hostel/i)
     assert.equal(await w.post.collect(), 5)
     assert.equal(await w.post.collect(), 0)
-    assert.equal(w.box.kept.size, 0)
+    // Only what everybody may read is left: the college's name, its courses, and whom to ask about data.
+    assert.deepEqual([...w.box.kept.keys()], ['about'])
+    assert.deepEqual(Object.keys(JSON.parse(w.box.kept.get('about')!)), ['college', 'courses', 'contact'])
     assert.equal(w.db.get('SELECT count(*) AS n FROM students')!.n, 1)
     assert.deepEqual(
       w.db.all("SELECT channel FROM events WHERE direction = 'in' ORDER BY id").map((e) => e.channel),

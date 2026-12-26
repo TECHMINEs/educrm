@@ -23,6 +23,8 @@ export class Post {
   private keys: ReturnType<typeof letterKeys>
   private done: string[] = []
   private practice: boolean
+  /** What the student's page shows of this college. Told again when it changes, and once a day, because the letterbox forgets after three. */
+  private told = { text: '', at: 0 }
   constructor(office: Office, config: Config, url: string, keys: ReturnType<typeof letterKeys>, practice: boolean) {
     this.office = office
     this.config = config
@@ -46,7 +48,12 @@ export class Post {
     return res.json() as Promise<any>
   }
   async collect(): Promise<number> {
-    const { letters } = await this.ask('/collect', { done: this.done })
+    const { college, courses, privacy } = this.office.settings,
+      about = { college, courses: courses.map((c) => c.name), contact: privacy },
+      text = JSON.stringify(about),
+      news = text !== this.told.text || Date.now() - this.told.at > 24 * 36e5
+    const { letters } = await this.ask('/collect', { done: this.done, ...(news ? { about } : {}) })
+    if (news) this.told = { text, at: Date.now() }
     this.done = []
     for (const letter of letters as { id: string; sealed: Sealed }[]) {
       try {

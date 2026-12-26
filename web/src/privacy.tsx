@@ -18,7 +18,7 @@ import {
 type Data = {
   list: {
     id: number
-    kind: 'copy' | 'correct' | 'delete'
+    kind: 'copy' | 'correct' | 'delete' | 'nominate' | 'complaint'
     askedAt: number
     dueAt: number
     doneAt: number | null
@@ -28,8 +28,17 @@ type Data = {
   under18: number
   saidNo: number
   consents: number
+  contact: string
+  old: number
+  away: number
 }
-const what = { copy: 'wants a copy of their data', correct: 'wants something corrected', delete: 'wants to be deleted' }
+const what = {
+  copy: 'wants a copy of their data',
+  correct: 'wants something corrected',
+  delete: 'wants to be deleted',
+  nominate: 'wants somebody else to act for them',
+  complaint: 'has a complaint',
+}
 const rule6 = [
   [
     'a',
@@ -43,12 +52,16 @@ const rule6 = [
     'Keep working after a failure',
     'One encrypted backup a day, fourteen kept. New messages wait in the letterbox.',
   ],
-  ['e', 'Keep logs for a year', 'The log has no delete. Deleting a student removes their data and keeps the log.'],
+  [
+    'e',
+    'Keep logs and data for a year',
+    'The log has no delete. A deleted student is gone from every screen and lies in a locked parcel until the year is over.',
+  ],
   ['f', 'Bind the companies that help', 'For you to do: contracts with the WhatsApp, SMS and phone providers.'],
   [
     'g',
     'Make sure people follow it',
-    'A second person for full numbers, limits per hour, alarms to the manager. Training is for you to do.',
+    'No role can see a full contact. Limits per hour, alarms to the manager. Training is for you to do.',
   ],
 ] as const
 
@@ -112,15 +125,19 @@ export function Privacy() {
                       onClick={() => {
                         if (
                           r.kind !== 'delete' ||
-                          confirm(`Delete the contacts and messages of ${r.student.name}? This can't be undone.`)
+                          confirm(`Delete ${r.student.name}? Nobody can open this file again. This can't be undone.`)
                         )
                           void act(
                             () => post(`/api/privacy/${r.id}/done`),
-                            r.kind === 'delete' ? 'Deleted' : 'Marked as done',
+                            r.kind === 'delete'
+                              ? 'Deleted'
+                              : r.kind === 'copy'
+                                ? 'On its way to the student'
+                                : 'Marked as done',
                           )
                       }}
                     >
-                      {r.kind === 'delete' ? 'Delete now' : 'Done'}
+                      {r.kind === 'delete' ? 'Delete now' : r.kind === 'copy' ? 'Send it to them' : 'Done'}
                     </button>
                   </>
                 )}
@@ -129,6 +146,26 @@ export function Privacy() {
           </ul>
         ) : (
           <Empty>No requests.</Empty>
+        )}
+        <p className="hint">
+          A copy goes straight to the student. Nobody in the office sees it, and there is still no export.
+          {d.away > 0 && ` ${some(d.away, 'deleted file')} wait locked until a year is over, as rule 8 asks.`}
+        </p>
+        {d.old > 0 && (
+          <div className="notice quietly">
+            <p>
+              <b>{`${some(d.old, 'file')} closed for more than a year.`}</b> The law wants data to go when it is no
+              longer needed.
+            </p>
+            <button
+              onClick={() => {
+                if (confirm(`Erase ${some(d.old, 'file')} for good? This can't be undone.`))
+                  void act(() => post('/api/privacy/old'), 'Erased')
+              }}
+            >
+              Erase them
+            </button>
+          </div>
         )}
       </section>
       <div className="pair">
@@ -163,10 +200,7 @@ export function Privacy() {
                 <li>
                   <b>{some(report.students, 'student')}</b> could be affected, {count(report.under18)} of them under 18.
                 </li>
-                <li>
-                  <b>{some(report.numbers, 'full number')}</b> {report.numbers === 1 ? 'was' : 'were'} seen. All others
-                  stayed masked.
-                </li>
+                <li>No full phone number or email was shown. No screen can show one.</li>
                 <li>
                   {some(report.stopped, 'request')} {report.stopped === 1 ? 'was' : 'were'} refused in this time.
                 </li>
@@ -183,7 +217,12 @@ export function Privacy() {
                   . Tell the Board and the students now, without delay.
                 </li>
               </ul>
-              <p className="hint">You add: what happened, why, what you did, and who students can ask.</p>
+              <p className="hint">You add for the Board: why it happened, and what you did against it.</p>
+              <TellThem
+                q={{ device: device || undefined, from: report.from, to: report.to }}
+                n={report.students}
+                contact={d.contact}
+              />
             </div>
           )}
         </section>
@@ -204,5 +243,85 @@ export function Privacy() {
         </section>
       </div>
     </div>
+  )
+}
+
+/** Rule 7: everybody affected is told without delay, in plain words. The office fills in three parts, the rest is always the same. */
+function TellThem({ q, n, contact }: { q: { device?: number; from: number; to: number }; n: number; contact: string }) {
+  const [f, set] = useState({
+      what: '',
+      means: 'Your name, course and messages with us may have been read. Your phone number and email were hidden.',
+      done: '',
+    }),
+    [trial, setTrial] = useState<{ to: number; nobody: number; letter: string } | null>(null)
+  if (!n) return null
+  const put = (x: Partial<typeof f>) => {
+    setTrial(null)
+    set((o) => ({ ...o, ...x }))
+  }
+  const look = async () => {
+    try {
+      setTrial(await post('/api/breach/tell', { ...q, ...f }))
+    } catch (e) {
+      tell((e as Error).message, 'bad')
+    }
+  }
+  return (
+    <form
+      className="tellthem"
+      onSubmit={(e) => {
+        e.preventDefault()
+        void look()
+      }}
+    >
+      <h3>Tell the students</h3>
+      <label>
+        What happened
+        <textarea
+          required
+          rows={2}
+          maxLength={180}
+          placeholder="A laptop of our office was stolen on Friday evening."
+          value={f.what}
+          onChange={(e) => put({ what: e.target.value })}
+        />
+      </label>
+      <label>
+        What it can mean for them
+        <textarea required rows={2} maxLength={220} value={f.means} onChange={(e) => put({ means: e.target.value })} />
+      </label>
+      <label>
+        What you did
+        <textarea
+          required
+          rows={2}
+          maxLength={180}
+          placeholder="We blocked the laptop within the hour."
+          value={f.done}
+          onChange={(e) => put({ done: e.target.value })}
+        />
+      </label>
+      {!contact && <p className="problem">Write in Settings first whom students can ask about their data.</p>}
+      {!trial ? (
+        <button disabled={!contact}>Read the letter</button>
+      ) : (
+        <>
+          <blockquote>{trial.letter}</blockquote>
+          <button
+            type="button"
+            className="main"
+            disabled={!trial.to}
+            onClick={async () => {
+              if (await act(() => post('/api/breach/tell', { ...q, ...f, trial: false }), 'On its way')) setTrial(null)
+            }}
+          >
+            {`Send it to ${some(trial.to, 'student')}`}
+          </button>
+          <p className="hint">
+            {`By email, WhatsApp or web chat, in Hindi for those who like Hindi. For a child it goes to the parent. STOP doesn’t hold it back, because the law asks for it.${trial.nobody ? ` ${some(trial.nobody, 'student')} can’t be reached.` : ''}`}
+          </p>
+        </>
+      )}
+    </form>
   )
 }

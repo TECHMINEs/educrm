@@ -24,6 +24,7 @@ export type Me = {
   team: string | null
   device: string
   college: string
+  contact: string
   courses: string[]
   smsTexts: string[] | null
   stages: string[]
@@ -671,7 +672,6 @@ function Shell({ me, signOut }: { me: Me; signOut: () => void }) {
     [seen, setSeen] = useState(''),
     [pulse, setPulse] = useState<{
       waiting: number
-      asks: number
       ringing: Ring | null
       due: Due | null
       code: string
@@ -778,7 +778,6 @@ function Shell({ me, signOut }: { me: Me; signOut: () => void }) {
             {p === 'today' && Boolean(pulse?.waiting) && (
               <b aria-label={`${pulse!.waiting} waiting`}>{count(pulse!.waiting)}</b>
             )}
-            {p === 'team' && Boolean(pulse?.asks) && <b aria-label={some(pulse!.asks, 'request')}>{pulse!.asks}</b>}
           </a>
         ))}
         <div className="self">

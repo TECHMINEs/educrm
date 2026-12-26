@@ -19,6 +19,7 @@ export type Bindings = {
   verifyToken: string
   college?: string
   courses?: string[]
+  contact?: string
 }
 type Letter = { sealed: Sealed }
 const maximum = 64 * 1024
@@ -30,9 +31,17 @@ const stamp = () =>
 export const letterbox = new Hono<{ Bindings: Bindings }>()
 letterbox.use('*', cors({ origin: '*', allowMethods: ['GET', 'POST'] }))
 letterbox.get('/', (c) => c.text('EduCRM letterbox. Nothing can be read here.'))
-letterbox.get('/key', (c) =>
-  c.json({ key: c.env.officeKey, college: c.env.college ?? '', courses: c.env.courses ?? [] }),
-)
+letterbox.get('/key', async (c) => {
+  // The office tells its name, courses and privacy contact when it collects. Until then, what was set up by hand counts.
+  const said = (await c.env.box.list('about', 1))[0]
+  return c.json({
+    key: c.env.officeKey,
+    college: c.env.college ?? '',
+    courses: c.env.courses ?? [],
+    contact: c.env.contact ?? '',
+    ...(said ? JSON.parse(said.value) : {}),
+  })
+})
 
 /** Meta asks once whether this address is ours. */
 letterbox.get('/in/whatsapp', (c) =>
@@ -113,8 +122,9 @@ const office = async (c: any, next: () => Promise<void>) => {
   await next()
 }
 letterbox.post('/collect', office, async (c: any) => {
-  const { done = [] } = c.get('body') as { done?: string[] }
+  const { done = [], about } = c.get('body') as { done?: string[]; about?: object }
   if (done.length) await c.env.box.remove(done.filter((id) => id.startsWith('in/')))
+  if (about) await c.env.box.put('about', JSON.stringify(about).slice(0, 8000))
   return c.json({
     letters: (await c.env.box.list('in/', 50)).map((l: { id: string; value: string }) => ({
       id: l.id,

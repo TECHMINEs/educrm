@@ -931,5 +931,5 @@ export const closedText = {
   hindi: 'नमस्ते {name}, लिखने के लिए धन्यवाद। दाख़िला कार्यालय अभी बंद है। हम आपको {when} जवाब देंगे।',
   also: { english: 'What we can say already:', hindi: 'इतना हम अभी बता सकते हैं:' },
 }
-/** Topics whose approved answer stands on its own. The others promise something that a person has to do. */
-export const standsAlone = ['fees', 'scholarship', 'hostel', 'eligibility', 'deadline', 'documents', 'course']
+/** Topics that may be answered while nobody is here. Not those that need a person to do something, and not deadlines or eligibility: a wrong one there can cost a place. */
+export const standsAlone = ['fees', 'scholarship', 'hostel', 'documents', 'course']

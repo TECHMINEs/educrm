@@ -1,3 +1,4 @@
+import { more, moreSmallTalk } from './examples.ts'
 import { smallTalk, topics } from './words.ts'
 
 /** What a provider's reader writes when there are no words, such as "Sent a photo". */
@@ -11,7 +12,42 @@ const noWords = /^Sent an? [a-z ]+$/
 const polite = new Set(
   'hi hii hello hey sir maam mam madam please pls plz thanks thank thankyou thx ok okay ji and the a an'.split(' '),
 )
-function features(text: string): string[] {
+const byEar: Record<string, string> = Object.fromEntries(
+  'कk खk गg घg चc छc जj झj टt ठt डd ढd णn तt थt दd धd नn पp फf बb भb मm यy रr लl वv शs षs सs हh ृr ऋr'
+    .split(' ')
+    .map((x) => [x[0]!, x.slice(1)]),
+)
+/** How a word sounds without its vowels, in either script: "हॉस्टल" and "hostel" are both "hstl", "फ़ीस" and "fees" both "fs". */
+export function sound(word: string): string {
+  const out = /[\u0900-\u097f]/.test(word)
+    ? [
+        ...word
+          .normalize('NFD')
+          .replace(/[ंँ](?=[पफबभम])/g, 'म')
+          .replace(/[ंँ]/g, 'न'),
+      ]
+        .map((c) => byEar[c] ?? '')
+        .join('')
+    : word
+        .replace(/sch/g, 'sk')
+        .replace(/ph/g, 'f')
+        .replace(/ch/g, '1')
+        .replace(/c(?=[eiy])/g, 's')
+        .replace(/ck|q/g, 'k')
+        .replace(/c/g, 'k')
+        .replace(/1/g, 'c')
+        .replace(/tion/g, 'sn')
+        .replace(/g(?=[ei])/g, 'j')
+        .replace(/z/g, 'j')
+        .replace(/w/g, 'v')
+        .replace(/x/g, 'ks')
+        .replace(/(?<=[bcdgjkpst])h/g, '')
+        .replace(/[aeiou]/g, '')
+        .replace(/[^a-z]/g, '')
+  const plain = out.replace(/(?<=.)y/g, '').replace(/(.)\1+/g, '$1')
+  return plain.length > 3 ? plain.replace(/s$/, '') : plain
+}
+export function features(text: string): string[] {
   const clean = text
     .toLowerCase()
     .replace(/\[[^\]]*hidden\]/g, ' ')
@@ -20,14 +56,17 @@ function features(text: string): string[] {
   for (const word of clean.split(/\s+/)) {
     if (!word || polite.has(word)) continue
     out.push(`w:${word}`)
+    const ear = sound(word)
+    if (ear.length > 2 || (ear.length === 2 && word.length > 3)) out.push(`s:${ear}`, `s:${ear}`)
     const padded = `<${word}>`
     for (let n = 3; n <= 4; n++) for (let i = 0; i + n <= padded.length; i++) out.push(padded.slice(i, i + n))
   }
   return out
 }
+export const lines = (list: string) => list.split('\n').filter(Boolean)
 export type Example = { text: string; topic: string }
-/** Found by leaving out one example at a time: `silence` is how much stronger small talk has to be before it wins. */
-const tuned = { silence: 1, share: 0.6, seen: 2 }
+/** `silence` is how much stronger small talk has to be before it wins. Below `first`, the best guess is too weak to be shown: a wrong suggestion costs more trust than none. */
+const tuned = { silence: 1, share: 0.6, seen: 2, first: 0.35 }
 export class Reader {
   private counts = new Map<string, Map<string, number>>()
   private totals = new Map<string, number>()
@@ -36,7 +75,8 @@ export class Reader {
   constructor(
     examples: Example[] = [
       ...topics.flatMap((t) => t.examples.map((text) => ({ text, topic: t.key }))),
-      ...smallTalk.map((text) => ({ text, topic: '' })),
+      ...Object.entries(more).flatMap(([topic, list]) => lines(list).map((text) => ({ text, topic }))),
+      ...[...smallTalk, ...lines(moreSmallTalk)].map((text) => ({ text, topic: '' })),
     ],
   ) {
     for (const e of examples) {
@@ -69,6 +109,7 @@ export class Reader {
     const sum = weights.reduce((a, b) => a + b, 0)
     const all = scores.map((s, i) => ({ topic: s.topic, sure: weights[i]! / sum })),
       quiet = all.find((s) => !s.topic)?.sure ?? 0
+    if ((all.find((s) => s.topic)?.sure ?? 0) < tuned.first) return []
     return all
       .filter((s) => s.topic && s.sure > (s.topic === 'no' ? 0.4 : 0.12) && s.sure * tuned.silence > quiet)
       .filter((s) => this.points(found, s.topic))

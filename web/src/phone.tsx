@@ -6,6 +6,8 @@ import type { Channel } from '../../core/types.ts'
 import { languages } from './walkin.tsx'
 import { did } from './try.tsx'
 import { StudentVideo } from './video.tsx'
+import { NoticeText } from './notice.tsx'
+import { version } from '../../core/notice.ts'
 
 /** Practice only: the student's side. One made-up student who can write on every channel. */
 const names = ['Tara Menon', 'Kabir Bedi', 'Naina Sood', 'Arnav Lal', 'Mehak Suri']
@@ -146,6 +148,7 @@ export function Phone({ me, close }: { me: Me; close: () => void }) {
         ...(f.under18 ? { parentPhone: person.phone.replace('+9198003', '+9198004') } : {}),
         allowed: f.allowed,
         source: 'Website form',
+        notice: version,
       },
     })
   }
@@ -407,7 +410,11 @@ function Form({
       <label className="tick">
         <input type="checkbox" checked={f.under18} onChange={(e) => put({ under18: e.target.checked })} />I am under 18
       </label>
-      <button className="main">Send my question</button>
+      <details>
+        <summary>What happens with your data</summary>
+        <NoticeText about={{ college: me.college, contact: me.contact }} lang="en" />
+      </details>
+      <button className="main">I agree, send my question</button>
       <small>Locked in this browser. Only the office can open it.</small>
     </form>
   )

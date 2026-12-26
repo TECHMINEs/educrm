@@ -993,13 +993,71 @@ nav :focus-visible {
   overflow-wrap: anywhere;
   font-size: 14px;
 }
-.contacts .full {
-  font-weight: 660;
-  font-size: 16px;
-  user-select: none;
+.contacts .wrong p {
+  text-decoration: line-through;
+  color: var(--soft);
 }
-.contacts .pending {
-  color: var(--marigoldink);
+.kin {
+  margin-top: 9px;
+  font-size: 13.5px;
+  color: var(--soft);
+}
+.noticetext {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.noticetext h2 {
+  font-size: 15px;
+}
+.noticetext dl {
+  display: grid;
+  gap: 7px;
+}
+.noticetext dl > div {
+  display: grid;
+  grid-template-columns: 86px minmax(0, 1fr);
+  gap: 12px;
+}
+.noticetext dt {
+  color: var(--soft);
+}
+.noticetext dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.settings details {
+  width: 100%;
+}
+.settings summary {
+  cursor: pointer;
+  padding: 6px 0;
+}
+.tellthem {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.tellthem blockquote {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  font-size: 14px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.tellthem > button {
+  justify-self: start;
 }
 .contacts > li > .icon {
   color: var(--soft);

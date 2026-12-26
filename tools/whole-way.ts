@@ -87,7 +87,7 @@ try {
     .fill('Is the hostel full? Call nau aath do do teen teen char char paanch paanch')
   await student.getByLabel('Video').check()
   if (shots) await student.screenshot({ path: join(shots, 'student-form.png'), fullPage: true })
-  await student.getByRole('button', { name: 'Send my question' }).click()
+  await student.getByRole('button', { name: 'I agree, send my question' }).click()
   await student.getByText('Your question has arrived').waitFor()
   check(
     'what the student sends is locked before it leaves their browser',
@@ -109,15 +109,7 @@ try {
   await student.getByText('there are rooms left').waitFor({ timeout: 15000 })
   check('the answer appears on the student’s page', true)
   await office.getByRole('button', { name: 'Video', exact: true }).click()
-  await office.waitForTimeout(500)
-  const { DatabaseSync } = await import('node:sqlite')
-  const d = new DatabaseSync(join(data, 'educrm.db'), { readOnly: true })
-  const link = JSON.parse(
-    (d.prepare("SELECT extra FROM events WHERE kind = 'video' ORDER BY id DESC LIMIT 1").get() as any).extra,
-  ).room
-  d.close()
-  await student.goto('about:blank')
-  await student.goto(`${letterboxUrl}/#video=${link}`)
+  // The student joins from the message itself, as they would.
   await student.getByRole('button', { name: 'Join the video call' }).click()
   const playing = (p: typeof office) =>
     p

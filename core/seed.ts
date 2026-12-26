@@ -220,7 +220,7 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
         at: Math.floor(born),
         do: () => {
           // Whoever wrote at night has the reply that the office gives by itself.
-          o.settings.closed = { ...o.settings.closed, on: true }
+          o.settings.closed = { ...o.settings.closed, on: true, answer: true }
           id = o.receive({
             channel,
             kind: form ? 'form' : channel === 'call' ? 'call' : channel === 'walkin' ? 'visit' : 'message',
@@ -575,7 +575,7 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
           person,
         )
         .map((s) => s.id as number)
-    o.settings.closed = { ...o.settings.closed, on: true }
+    o.settings.closed = { ...o.settings.closed, on: true, answer: true }
     o.keepSettings()
     o.db.run("UPDATE people SET present = 0 WHERE name IN ('Imran Khan','Aman Gill')")
     const add = (id: number | undefined, kind: string, ago: number) => {

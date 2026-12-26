@@ -24,7 +24,7 @@ type Data = {
   refused: number
   alarms: number
   opened: number
-  numbers: number
+  kept: number
   log: { ok: boolean; entries: number; brokenAt?: number; seal: string; full: number }
 }
 type Entry = {
@@ -94,8 +94,8 @@ export function Security() {
           <dd>{count(d.opened)}</dd>
         </div>
         <div>
-          <dt>Full numbers seen</dt>
-          <dd>{count(d.numbers)}</dd>
+          <dt>Private numbers stopped</dt>
+          <dd>{count(d.kept)}</dd>
         </div>
       </dl>
       {d.backup && (
@@ -267,7 +267,7 @@ function Log() {
           <option value="">Everything</option>
           <option value="stopped">Refused, tried and alarms</option>
           <option value="opened student">Students opened</option>
-          <option value="saw full number">Full numbers seen</option>
+          <option value="compared contact">Contacts compared</option>
           <option value="sent message">Messages sent</option>
           <option value="saw list">Lists seen</option>
         </select>
