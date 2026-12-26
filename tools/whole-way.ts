@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 const shots = process.argv[2], folder = mkdtempSync(join(tmpdir(), 'educrm-way-')), data = join(folder, 'data'), letterboxUrl = process.env.LETTERBOX ?? 'http://localhost:4700'
 mkdirSync(data)
-const env = { ...process.env, EDUCRM_DATA: data, EDUCRM_KEY: join(folder, 'way.key'), PORT: '4698' }, running: ChildProcess[] = []
+const env = { ...process.env, EDUCRM_DATA: data, EDUCRM_KEY: process.env.WAY_KEY ?? join(folder, 'way.key'), PORT: '4698' }, running: ChildProcess[] = []
 const run = (args: string[], more = {}) => { const p = spawn(process.execPath, args, { env: { ...env, ...more } }); running.push(p); return p }
 const text = (p: ChildProcess, until: RegExp) => new Promise<string>((ok, no) => { let s = ''; p.stdout!.on('data', (d) => { s += d; if (until.test(s)) ok(s) }); p.stderr!.on('data', (d) => { s += d }); p.on('exit', () => (until.test(s) ? ok(s) : no(new Error(s)))) })
 const check = (what: string, ok: boolean) => { console.log(ok ? '✔' : '✖', what); if (!ok) process.exitCode = 1 }

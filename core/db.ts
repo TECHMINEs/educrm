@@ -45,7 +45,7 @@ CREATE INDEX IF NOT EXISTS students_team ON students (team_id, last_at);
 CREATE INDEX IF NOT EXISTS students_last ON students (last_at);
 CREATE TABLE IF NOT EXISTS contacts (
   id INTEGER PRIMARY KEY, student_id INTEGER NOT NULL REFERENCES students(id), kind TEXT NOT NULL CHECK (kind IN ('phone','email','chat')),
-  whose TEXT NOT NULL DEFAULT 'student', value_enc TEXT NOT NULL, print TEXT NOT NULL UNIQUE, added_at INTEGER NOT NULL);
+  whose TEXT NOT NULL DEFAULT 'student', value_enc TEXT NOT NULL, print TEXT NOT NULL UNIQUE, added_at INTEGER NOT NULL, checked INTEGER NOT NULL DEFAULT 1);
 CREATE INDEX IF NOT EXISTS contacts_student ON contacts (student_id);
 CREATE TABLE IF NOT EXISTS consents (student_id INTEGER NOT NULL, channel TEXT NOT NULL, allowed INTEGER NOT NULL, at INTEGER NOT NULL, how TEXT NOT NULL, PRIMARY KEY (student_id, channel));
 CREATE TABLE IF NOT EXISTS events (

@@ -6,13 +6,23 @@ import { stages } from './types.ts'
 /** Lists, results and the manager's tools. Nothing here gives out a contact. */
 const pageSize = 25
 
+/** Lists refresh by themselves, so the same list counts once a minute. Turning pages is limited: nobody reads forty in an hour. */
+function sawList(o: Office, v: Visitor, what: string, page = 0) {
+  const now = o.now()
+  if (page && o.db.get("SELECT count(*) AS n FROM log WHERE person_id = ? AND action = 'saw list' AND at > ? AND detail LIKE '%page %'", v.person.id, now - hour)!.n >= 40) {
+    o.log.write(now, who(v), 'alarm', 'Turned more than 40 pages of students in an hour')
+    throw new Refused(429, 'limit', 'You have turned 40 pages in the last hour. Search by name instead.')
+  }
+  if (!o.db.get("SELECT 1 FROM log WHERE person_id = ? AND action = 'saw list' AND at > ? AND detail = ? AND device_id = ?", v.person.id, now - minute, what, v.deviceId)) o.log.write(now, who(v), 'saw list', what)
+}
+
 export function queue(o: Office, v: Visitor) {
   const scope = o.scope(v.person), now = o.now()
   const list = (where: string, order: string, ...values: unknown[]) => o.db.all(`SELECT s.* FROM students s WHERE ${scope.where} AND s.erased_at IS NULL AND ${where} ORDER BY ${order} LIMIT ${pageSize}`, ...scope.values, ...values).map((s) => o.brief(s))
   const count = (where: string, ...values: unknown[]) => o.db.get(`SELECT count(*) AS n FROM students s WHERE ${scope.where} AND s.erased_at IS NULL AND ${where}`, ...scope.values, ...values)!.n as number
   const due = "s.waiting_since IS NULL AND s.next_at IS NOT NULL AND s.next_at < ? AND s.stage NOT IN ('Enrolled','Closed')"
   const end = startOfDay(now) + day
-  o.log.write(now, who(v), 'saw list', 'Waiting and due today')
+  sawList(o, v, 'Waiting and due today')
   const waits = `s.waiting_since IS NOT NULL AND ${canAnswer}`, parents = `s.waiting_since IS NOT NULL AND NOT ${canAnswer}`
   return { waiting: list(waits, 's.waiting_since'), waitingCount: count(waits), parents: list(parents, 's.waiting_since DESC'), parentsCount: count(parents), due: list(due, 's.next_at', end), dueCount: count(due, end),
     open: count("s.stage NOT IN ('Enrolled','Closed')"), enrolled: count("s.stage = 'Enrolled'") }
@@ -24,7 +34,7 @@ export function search(o: Office, v: Visitor, q: { text?: string; stage?: string
   if (q.owner === 'none') wheres.push('s.owner_id IS NULL')
   else if (q.owner) { wheres.push('s.owner_id = ?'); values.push(Number(q.owner)) }
   const page = Math.max(0, Math.min(200, q.page ?? 0)), text = (q.text ?? '').trim().toLowerCase()
-  o.log.write(o.now(), who(v), 'saw list', [q.stage, text && 'search', page && `page ${page + 1}`].filter(Boolean).join(', ') || 'All')
+  sawList(o, v, [q.stage, text && 'search', page && `page ${page + 1}`].filter(Boolean).join(', ') || 'All', page)
   if (!text) {
     const total = o.db.get(`SELECT count(*) AS n FROM students s WHERE ${wheres.join(' AND ')}`, ...values)!.n as number
     return { total, page, pageSize, students: o.db.all(`SELECT s.* FROM students s WHERE ${wheres.join(' AND ')} ORDER BY s.last_at DESC LIMIT ${pageSize} OFFSET ?`, ...values, page * pageSize).map((s) => o.brief(s)) }
@@ -37,7 +47,7 @@ export function search(o: Office, v: Visitor, q: { text?: string; stage?: string
 
 export function board(o: Office, v: Visitor) {
   const scope = o.scope(v.person)
-  o.log.write(o.now(), who(v), 'saw list', 'Stages')
+  sawList(o, v, 'Stages')
   return stages.filter((s) => s !== 'Closed').map((stage) => ({
     stage, count: o.db.get(`SELECT count(*) AS n FROM students s WHERE ${scope.where} AND s.erased_at IS NULL AND s.stage = ?`, ...scope.values, stage)!.n as number,
     students: o.db.all(`SELECT s.* FROM students s WHERE ${scope.where} AND s.erased_at IS NULL AND s.stage = ? ORDER BY s.waiting_since IS NULL, s.waiting_since, s.last_at DESC LIMIT 8`, ...scope.values, stage).map((s) => o.brief(s)),

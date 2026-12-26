@@ -94,3 +94,14 @@ test('all twelve break-ins are held, and leave nothing behind but the log', asyn
   assert.equal(w.db.get('SELECT count(*) AS n FROM students')!.n, before)
   assert.ok(w.office.log.check().ok)
 })
+test('the break-in room also works in an empty office', async () => {
+  const w = await office(), m = await w.desk(w.ids.manager)
+  for (const id of ['other', 'export', 'number', 'poach', 'approve', 'log', 'file']) { const r = await m.ask('POST', `/api/attacks/${id}`, {}); assert.ok(r.data.held, `${id}: ${r.raw}`) }
+})
+test('a flood of refused requests does not fill the log, and turning pages has a limit', async () => {
+  const w = await office(), c = await w.desk(w.ids.manager)
+  for (let i = 0; i < 60; i++) await c.ask('GET', '/api/queue', undefined, { address: '103.21.58.14' })
+  assert.equal(w.db.get("SELECT count(*) AS n FROM log WHERE action = 'refused'")!.n, 30)
+  for (let i = 1; i <= 40; i++) assert.equal((await c.ask('GET', `/api/students?page=${i}`)).status, 200)
+  assert.equal((await c.ask('GET', '/api/students?page=41')).status, 429)
+})

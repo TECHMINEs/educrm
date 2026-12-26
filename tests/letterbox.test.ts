@@ -34,6 +34,9 @@ test('every provider comes through the letterbox to one student; the letterbox k
     assert.deepEqual(w.db.all("SELECT channel FROM events WHERE direction = 'in' ORDER BY id").map((e) => e.channel), ['whatsapp', 'call', 'sms', 'webchat', 'email'])
     // The answer to a web chat can be opened only by that browser.
     const v = { person: w.office.person(1)!, deviceId: 1, address: 'x', sessionPrint: '' }, id = w.db.get('SELECT id FROM students')!.id
+    // Her number was typed into a form, so this chat has to be checked before anyone answers it.
+    assert.throws(() => w.office.send(v, id, 'webchat', 'Hello Riya'), /Check first/)
+    w.office.checkContact(v, id, w.office.open(v, id).contacts.find((c) => c.kind === 'chat')!.id, true)
     w.office.send(v, id, 'webchat', 'Hello Riya'); await new Promise((r) => setTimeout(r, 30))
     const { letters } = await (await w.ask('/chat/abc')).json() as any
     assert.equal(unseal(chat.secret, letters[0].sealed).text, 'Hello Riya'); assert.throws(() => unseal(newPair().secret, letters[0].sealed))

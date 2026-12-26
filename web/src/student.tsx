@@ -6,7 +6,7 @@ import { Dialog, Icon, Loading, act, channelName, clockTime, dayOf, howLong, ref
 import { VideoCall } from './video.tsx'
 
 type Event = { id: number; at: number; channel: Channel | 'office'; direction: 'in' | 'out' | 'office'; kind: string; person: string | null; text: string; extra: any; status: string }
-type Contact = { id: number; kind: 'phone' | 'email' | 'chat'; whose: 'student' | 'parent'; shown: string }
+type Contact = { id: number; kind: 'phone' | 'email' | 'chat'; whose: 'student' | 'parent'; shown: string; checked: boolean }
 export type File = Brief & { owner: string | null; givenWhy: string; closedReason: string | null; under18: boolean; parentOkAt: number | null; contacts: Contact[]; consents: Record<string, { allowed: boolean; at: number; how: string }>; events: Event[]; found: { id: number; event_id: number; kind: string }[]
   ways: { channel: Channel; name: string; ok: boolean; why: string; price: number }[]; suggestions: { topic: string; name: string; sure: number; text: string }[]; request: { id: number; contactId: number; allowed: boolean | null; decidedAt: number | null; openedAt: number | null } | null; twins: Brief[] }
 
@@ -32,6 +32,7 @@ export function Student({ me, id, next, openNext, back }: { me: Me; id: number; 
     <div className={`two ${side ? 'side' : ''}`}>
       <div className="middle">
         {s.needsParent && <div className="notice"><p><b>{s.name.split(' ')[0]} is under 18.</b> A parent has to agree before you write or call.</p>{s.contacts.some((c) => c.whose === 'parent') ? <button onClick={() => void act1('parent', {}, 'The parent was asked on WhatsApp')}>Ask the parent</button> : <span>No parent’s number yet. When the student sends one, save it here.</span>}</div>}
+        {s.contacts.filter((c) => !c.checked).map((c) => <div key={c.id} className="notice"><p><b>Is this really {s.name.split(' ')[0]}?</b> A new {c.kind === 'email' ? 'email address' : 'web chat'} gave a phone number that we know. Anyone could type it. Call {s.name.split(' ')[0]} and ask before you answer there.</p><button onClick={() => void act1('check', { contact: c.id, theirs: true }, 'Good, you can answer there now')}>Yes, it is</button><button onClick={() => void act1('check', { contact: c.id, theirs: false }, 'Removed')}>No</button></div>)}
         {s.twins.length > 0 && <div className="notice"><p><b>Same person twice?</b> {s.twins[0]!.name} ({s.twins[0]!.ref}) has the same name, course and city.</p><button onClick={() => void act1('join', { other: s.twins[0]!.id }, 'The two files are one now')}>Join the files</button></div>}
         <Timeline s={s} save={(found, whose) => act1('contact', { found, whose }, 'Saved, without showing it')} />
         {talk ? (talk.video ? <VideoCall me={me} s={s} talk={talk} done={async (outcome, note) => { if (await act1('endcall', { event: talk.event, outcome, note, seconds: (Date.now() - talk.from) / 1000 }, 'Video call saved')) setTalk(null) }} />

@@ -11,7 +11,9 @@ export interface Box { put(id: string, value: string): Promise<void>; list(prefi
 export type Bindings = { box: Box; officeKey: string; officeSign: string; verifyToken: string }
 type Letter = { sealed: Sealed }
 const maximum = 64 * 1024
-const stamp = () => `${Date.now().toString().padStart(14, '0')}-${toB64(random(6))}`
+/** Letters that arrive in the same millisecond keep their order. */
+let turn = 0
+const stamp = () => `${Date.now().toString().padStart(14, '0')}-${String((turn = (turn + 1) % 1e6)).padStart(6, '0')}-${toB64(random(6))}`
 
 export const letterbox = new Hono<{ Bindings: Bindings }>()
 letterbox.use('*', cors({ origin: '*', allowMethods: ['GET', 'POST'] }))

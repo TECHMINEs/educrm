@@ -53,6 +53,7 @@ export class Office {
   /** Greetings for a video call pass through here. Picture and sound never do. */
   readonly rooms = new Map<string, { at: number; notes: unknown[]; say?: (note: unknown) => void }>()
   private once = new Map<string, number>()
+  private startedAt: number
 
   constructor(options: Options) {
     this.db = options.db
@@ -61,6 +62,7 @@ export class Office {
     this.now = options.now ?? Date.now
     this.settings = { ...defaults, ...options.settings }
     prepare(this.db)
+    this.startedAt = this.now()
   }
 
   // ─── The gates ────────────────────────────────────────────────────────────────────────────────
@@ -70,15 +72,13 @@ export class Office {
   /** Gates 1 to 3: the network, the computer, the person. Gates 4 and 5 are `needs` and `student`. */
   enter(request: { address: string; method: string; path: string; body: string; device?: string; time?: string; once?: string; signature?: string; session?: string }, needPerson = true): Visitor {
     const now = this.now()
-    if (!this.onOfficeNetwork(request.address)) {
-      this.log.write(now, { address: request.address }, 'refused', 'Not on the office network')
-      throw new Refused(403, 'network', 'EduCRM opens only on the office network.')
-    }
+    if (!this.onOfficeNetwork(request.address)) throw this.refuse(request.address, 'network', 'EduCRM opens only on the office network.', 'Not on the office network')
     const device = request.device ? this.db.get('SELECT * FROM devices WHERE id = ?', Number(request.device)) : undefined
     if (!device) throw this.refuse(request.address, 'device', 'This computer is not registered.', 'Computer not registered')
     if (device.blocked_at) throw this.refuse(request.address, 'device', 'This computer has been blocked.', `Blocked computer: ${device.name}`, device.id)
     const time = Number(request.time)
-    if (!time || Math.abs(now - time) > minute) throw this.refuse(request.address, 'late', 'This request is too old. Check the clock of this computer.', 'Request too old', device.id)
+    // Used numbers are remembered in memory, so nothing signed before a restart is accepted after it.
+    if (!time || Math.abs(now - time) > minute || time < this.startedAt - 1000) throw this.refuse(request.address, 'late', 'This request is too old. Check the clock of this computer.', 'Request too old', device.id)
     const signed = toSign({ method: request.method, path: request.path, time: request.time!, once: request.once ?? '', body: request.body })
     if (!request.once || !request.signature || !signatureFits(signed, request.signature, device.public_key))
       throw this.refuse(request.address, 'signature', 'This request was not signed by a registered computer.', `Signature does not fit ${device.name}`, device.id)
@@ -102,7 +102,9 @@ export class Office {
     return { ...nobody, person: this.person(session.person_id)!, sessionPrint: print }
   }
   private refuse(address: string, code: string, message: string, detail: string, deviceId: number | null = null) {
-    this.log.write(this.now(), { address, deviceId }, 'refused', detail)
+    // Thirty entries a minute from one address say enough. More would only fill the disk.
+    const lately = this.db.get("SELECT count(*) AS n FROM log WHERE address = ? AND at > ? AND action = 'refused'", address, this.now() - minute)!.n
+    if (lately < 30) this.log.write(this.now(), { address, deviceId }, 'refused', detail)
     return new Refused(403, code, message)
   }
   person(id: number): Person | undefined { const row = this.db.get('SELECT * FROM people WHERE id = ?', id); return row && toPerson(row) }
@@ -207,9 +209,12 @@ export class Office {
       if (match) studentId = match.student_id
       else { studentId = this.addStudent(e, at); created = true }
       const fromParent = match?.whose === 'parent'
-      for (const c of known) this.addContact(studentId, c.kind, c.value, 'student', at)
-      if (e.about?.parentPhone) { const p = cleanPhone(e.about.parentPhone); if (p) this.addContact(studentId, 'phone', p, 'parent', at) }
-      this.learn(studentId, e)
+      // Anybody can type a phone number into a form. If it belongs to a student we know, the message joins their timeline,
+      // but this chat gets no answer until a counsellor has checked that it is really them.
+      const claims = !created && e.channel === 'webchat' && known.some((c) => c.kind !== 'chat') && !known.some((c) => c.kind === 'chat' && c.print === match!.print) && !this.db.get("SELECT 1 FROM contacts WHERE print = ?", known.find((c) => c.kind === 'chat')?.print ?? '')
+      for (const c of known) this.addContact(studentId, c.kind, c.value, 'student', at, !claims)
+      if (e.about?.parentPhone && !claims) { const p = cleanPhone(e.about.parentPhone); if (p) this.addContact(studentId, 'phone', p, 'parent', at) }
+      if (!claims) this.learn(studentId, e)
 
       const raw = (e.text ?? '').slice(0, 4000)
       const { text, found } = hideContacts(raw)
@@ -231,7 +236,7 @@ export class Office {
       const finished = e.channel === 'walkin' || (e.kind === 'call' && !e.about?.missed) || e.kind === 'video'
       this.db.run(`UPDATE students SET last_at = max(last_at, ?), last_channel = ?, topic = coalesce(?, topic), waiting_since = ${finished ? 'waiting_since' : 'coalesce(waiting_since, ?)'} WHERE id = ?`,
         ...[at, e.channel, topic ?? null, ...(finished ? [] : [at]), studentId])
-      this.consentFrom(studentId, e, at, raw, fromParent)
+      this.consentFrom(studentId, claims ? { ...e, about: undefined } : e, at, raw, fromParent)
       if (created) this.give(studentId, at)
       this.log.write(at, { address: 'gateway' }, created ? 'student arrived' : 'message arrived', channelNames[e.channel], studentId)
       return { studentId, eventId, created, repeated: false }
@@ -250,10 +255,10 @@ export class Office {
     if (!out.length) throw new Refused(400, 'contact', 'This message has no usable phone number, email or chat.')
     return out
   }
-  addContact(studentId: number, kind: string, value: string, whose: string, at: number) {
+  addContact(studentId: number, kind: string, value: string, whose: string, at: number, checked = true) {
     const print = this.keys.fingerprint(kind, value)
     if (this.db.get('SELECT 1 FROM contacts WHERE print = ?', print)) return false
-    this.db.run('INSERT INTO contacts (student_id, kind, whose, value_enc, print, added_at) VALUES (?,?,?,?,?,?)', studentId, kind, whose, this.keys.lock(value, `contact:${studentId}`), print, at)
+    this.db.run('INSERT INTO contacts (student_id, kind, whose, value_enc, print, added_at, checked) VALUES (?,?,?,?,?,?,?)', studentId, kind, whose, this.keys.lock(value, `contact:${studentId}`), print, at, checked ? 1 : 0)
     return true
   }
   private addStudent(e: Envelope, at: number) {
@@ -265,9 +270,9 @@ export class Office {
   private learn(id: number, e: Envelope) {
     const a = e.about ?? {}, s = this.db.get('SELECT * FROM students WHERE id = ?', id)!
     if (a.name && this.keys.unlock(s.name_enc, `name:${id}`).startsWith('New student ')) this.db.run('UPDATE students SET name_enc = ? WHERE id = ?', this.keys.lock(hideContacts(a.name.slice(0, 80)).text, `name:${id}`), id)
-    if (a.course && !s.course) this.db.run('UPDATE students SET course = ? WHERE id = ?', a.course.slice(0, 60), id)
-    if (a.city && !s.city) this.db.run('UPDATE students SET city = ? WHERE id = ?', a.city.slice(0, 60), id)
-    if (a.language) this.db.run('UPDATE students SET language = ? WHERE id = ?', a.language.slice(0, 30), id)
+    if (a.course && !s.course) this.db.run('UPDATE students SET course = ? WHERE id = ?', hideContacts(a.course.slice(0, 60)).text, id)
+    if (a.city && !s.city) this.db.run('UPDATE students SET city = ? WHERE id = ?', hideContacts(a.city.slice(0, 60)).text, id)
+    if (a.language) this.db.run('UPDATE students SET language = ? WHERE id = ?', hideContacts(a.language.slice(0, 30)).text, id)
     if (a.under18) this.db.run('UPDATE students SET under18 = 1 WHERE id = ?', id)
   }
   addEvent(e: { studentId: number; at: number; channel: string; direction: 'in' | 'out' | 'office'; kind: string; personId?: number | null; body?: string; extra?: object; status?: string; providerId?: string | null }) {
@@ -320,7 +325,7 @@ export class Office {
     }
     const last = this.db.get('SELECT at FROM log WHERE person_id = ? AND action = ? AND student_id = ? ORDER BY id DESC LIMIT 1', v.person.id, 'opened student', id)
     if (!last || now - last.at > minute) this.log.write(now, who(v), 'opened student', `Screen ${this.screenCode(v)}`, id)
-    const contacts = this.db.all('SELECT * FROM contacts WHERE student_id = ? ORDER BY whose DESC, id', id).map((c) => ({ id: c.id, kind: c.kind, whose: c.whose, shown: mask(c.kind, this.keys.unlock(c.value_enc, `contact:${id}`)) }))
+    const contacts = this.db.all('SELECT * FROM contacts WHERE student_id = ? ORDER BY whose DESC, id', id).map((c) => ({ id: c.id, kind: c.kind, whose: c.whose, checked: Boolean(c.checked), shown: mask(c.kind, this.keys.unlock(c.value_enc, `contact:${id}`)) }))
     const consents = Object.fromEntries(this.db.all('SELECT * FROM consents WHERE student_id = ?', id).map((c) => [c.channel, { allowed: Boolean(c.allowed), at: c.at, how: c.how }]))
     const names = new Map(this.db.all('SELECT id, name FROM people').map((p) => [p.id, p.name]))
     const events = this.db.all('SELECT * FROM events WHERE student_id = ? ORDER BY at DESC, id DESC LIMIT 200', id).reverse().map((e) => ({ id: e.id, at: e.at, channel: e.channel, direction: e.direction, kind: e.kind, person: e.person_id ? names.get(e.person_id) : null, text: this.keys.unlock(e.body_enc, `event:${id}`), extra: JSON.parse(e.extra), status: e.status }))
@@ -330,10 +335,10 @@ export class Office {
       request: request ? { id: request.id, contactId: request.contact_id, allowed: request.allowed === null ? null : Boolean(request.allowed), decidedAt: request.decided_at, openedAt: request.opened_at } : null, twins: this.twins(s, v) }
   }
   /** Which channels can be used now, and if not, why. */
-  private ways(s: any, contacts: { kind: string; whose: string }[], consents: Record<string, { allowed: boolean }>) {
+  private ways(s: any, contacts: { kind: string; whose: string; checked: boolean | number }[], consents: Record<string, { allowed: boolean }>) {
     return channels.filter((c) => c !== 'walkin').map((channel) => {
-      const reach = contacts.some((c) => c.kind === contactFor[channel] && c.whose === 'student')
-      const why = s.erased_at ? 'The student asked to be deleted' : s.under18 && !s.parent_ok_at ? 'A parent has to agree first' : !reach && channel !== 'video' ? `No ${contactFor[channel] === 'phone' ? 'phone number' : contactFor[channel] === 'email' ? 'email address' : 'open web chat'}` : consents[channel]?.allowed === false ? `Said no to ${channelNames[channel]}` : !consents[channel] && !['call', 'video'].includes(channel) ? `Hasn't agreed to ${channelNames[channel]}` : ''
+      const own = contacts.filter((c) => c.kind === contactFor[channel] && c.whose === 'student'), reach = own.length > 0, checked = own.some((c) => c.checked)
+      const why = s.erased_at ? 'The student asked to be deleted' : s.under18 && !s.parent_ok_at ? 'A parent has to agree first' : !reach && channel !== 'video' ? `No ${contactFor[channel] === 'phone' ? 'phone number' : contactFor[channel] === 'email' ? 'email address' : 'open web chat'}` : reach && !checked ? 'Check first that it is them' : consents[channel]?.allowed === false ? `Said no to ${channelNames[channel]}` : !consents[channel] && !['call', 'video'].includes(channel) ? `Hasn't agreed to ${channelNames[channel]}` : ''
       return { channel, name: channelNames[channel], ok: !why, why, price: this.settings.prices[channel] }
     })
   }
@@ -358,7 +363,7 @@ export class Office {
     }).filter((x) => x !== null)
   }
   private contactValue(studentId: number, kind: string, whose = 'student') {
-    const c = this.db.get('SELECT * FROM contacts WHERE student_id = ? AND kind = ? AND whose = ? ORDER BY id DESC LIMIT 1', studentId, kind, whose)
+    const c = this.db.get('SELECT * FROM contacts WHERE student_id = ? AND kind = ? AND whose = ? AND checked = 1 ORDER BY id DESC LIMIT 1', studentId, kind, whose)
     return c ? this.keys.unlock(c.value_enc, `contact:${studentId}`) : null
   }
   practiceContact(studentId: number, kind: string, whose: string) { return this.settings.practice ? this.contactValue(studentId, kind, whose) : null }
@@ -378,7 +383,7 @@ export class Office {
   }
   private way(v: Visitor, id: number, channel: Channel) {
     const s = this.student(v, id)
-    const contacts = this.db.all('SELECT kind, whose FROM contacts WHERE student_id = ?', id) as { kind: string; whose: string }[]
+    const contacts = this.db.all('SELECT kind, whose, checked FROM contacts WHERE student_id = ?', id) as { kind: string; whose: string; checked: number }[]
     const consents = Object.fromEntries(this.db.all('SELECT * FROM consents WHERE student_id = ?', id).map((c) => [c.channel, { allowed: Boolean(c.allowed) }]))
     const way = this.ways(s, contacts, consents).find((w) => w.channel === channel)
     if (!way?.ok) { this.log.write(this.now(), who(v), 'refused', `${channelNames[channel]}: ${way?.why ?? 'not possible'}`, id); throw new Refused(403, 'consent', `${way?.why ?? 'This channel is not possible'}.`) }
@@ -465,6 +470,14 @@ export class Office {
     this.db.run('UPDATE found_contacts SET saved_at = ? WHERE id = ?', this.now(), foundId)
     this.log.write(this.now(), who(v), 'saved contact', `${f.kind}, unseen`, id)
     return { added }
+  }
+  /** The counsellor called the known number and the student confirmed that the new chat or address is theirs. Or not. */
+  checkContact(v: Visitor, id: number, contactId: number, theirs: boolean) {
+    this.student(v, id)
+    if (!this.db.get('SELECT 1 FROM contacts WHERE id = ? AND student_id = ? AND checked = 0', contactId, id)) throw new Refused(404, 'contact', 'This was already checked.')
+    if (theirs) this.db.run('UPDATE contacts SET checked = 1 WHERE id = ?', contactId)
+    else this.db.run('DELETE FROM contacts WHERE id = ?', contactId)
+    this.log.write(this.now(), who(v), theirs ? 'checked contact' : 'removed contact', theirs ? 'It is them' : 'It is not them', id)
   }
   askParent(v: Visitor, id: number) {
     const s = this.student(v, id)

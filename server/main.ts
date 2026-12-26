@@ -1,5 +1,5 @@
 import { createServer } from 'node:https'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { extname, join, normalize, resolve } from 'node:path'
 import { networkInterfaces } from 'node:os'
 import { serve } from '@hono/node-server'
@@ -28,6 +28,8 @@ mkdirSync(folder, { recursive: true, mode: 0o700 })
 type File = { port?: number; settings?: Partial<Settings>; letterbox?: string; channels?: Config }
 const settingsPath = join(folder, 'settings.json')
 const file: File = existsSync(settingsPath) ? JSON.parse(readFileSync(settingsPath, 'utf8')) : {}
+// It can hold the passwords of providers.
+if (existsSync(settingsPath)) chmodSync(settingsPath, 0o600)
 const { key, made } = officeKey(keyPath)
 const letters = letterKeys(key)
 

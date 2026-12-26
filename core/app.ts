@@ -77,6 +77,7 @@ export function makeApp(o: Office) {
   act('stage', (v, id, b) => o.move(v, id, String(b.stage), b.reason && String(b.reason)))
   act('next', (v, id, b) => o.next(v, id, String(b.step ?? ''), Number(b.at) || null))
   act('contact', (v, id, b) => o.saveFound(v, id, num(b.found), b.whose === 'parent' ? 'parent' : 'student'))
+  act('check', (v, id, b) => o.checkContact(v, id, num(b.contact), Boolean(b.theirs)))
   act('parent', (v, id) => o.askParent(v, id))
   act('join', (v, id, b) => o.merge(v, id, num(b.other)))
   act('number', (v, id, b) => o.askNumber(v, id, num(b.contact), String(b.reason ?? '')))

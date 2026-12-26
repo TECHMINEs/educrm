@@ -4,9 +4,6 @@
   "private": true,
   "description": "An admissions CRM that lives inside the office: every channel in one timeline, no student data outside",
   "type": "module",
-  "engines": {
-    "node": ">=24"
-  },
   "scripts": {
     "start": "node server/main.ts",
     "seed": "node server/main.ts --practice --seed-only",
@@ -15,10 +12,10 @@
     "build:demo": "DEMO=1 vite build -c web/vite.config.ts",
     "check": "tsc -p .",
     "test": "node --test tests/*.test.ts",
-    "attack": "node tools/attack.ts",
     "load": "node tools/load.ts",
     "letterbox": "node letterbox/local.ts",
-    "practice": "node server/main.ts --practice"
+    "practice": "node server/main.ts --practice",
+    "whole-way": "node tools/whole-way.ts"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.13",
@@ -44,5 +41,8 @@
     "playwright-core": "^1.66.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

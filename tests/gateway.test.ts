@@ -95,3 +95,13 @@ test('the log notices a changed, a removed and an added entry; a photo leads bac
   for (const sql of ["UPDATE log SET at = at + 1 WHERE id = 2", 'DELETE FROM log WHERE id = 2']) { o.db.run('SAVEPOINT x'); o.db.run(sql); assert.equal(o.log.check().brokenAt, 2, sql); o.db.run('ROLLBACK TO x'); o.db.run('RELEASE x') }
   assert.ok(o.log.check().ok)
 })
+test('someone who types a known number into the form gets no answers and changes nothing', () => {
+  const { office: o, asha } = office(), id = o.receive({ channel: 'whatsapp', kind: 'message', from: { phone: '9810012345' }, text: 'hi', about: { name: 'Riya S', city: '98100 12345' } }).studentId
+  const r = o.receive({ channel: 'webchat', kind: 'form', from: { phone: '9810012345', email: 'thief@example.com', chat: 'thief.key' }, text: 'what did my counsellor say?', about: { name: 'X', under18: true, parentPhone: '9899999999', allowed: [] } })
+  assert.equal(r.studentId, id)
+  const s = o.open(asha, id); assert.equal(s.under18, false); assert.equal(s.contacts.filter((c) => c.whose === 'parent').length, 0); assert.equal(s.city, '[number hidden]')
+  for (const c of ['webchat', 'email'] as const) assert.throws(() => o.send(asha, id, c, 'private answer'), refused('consent'))
+  o.send(asha, id, 'whatsapp', 'fine here')
+  for (const c of s.contacts.filter((c) => !c.checked)) o.checkContact(asha, id, c.id, false)
+  assert.equal(o.open(asha, id).contacts.length, 1)
+})

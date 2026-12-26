@@ -69,7 +69,9 @@ export async function runAttack(o: Office, v: Visitor, id: string, captured: Cap
     }
     try {
       if (id === 'other') {
-        const ids = o.db.all('SELECT id FROM students WHERE owner_id IS NOT NULL AND owner_id <> ? ORDER BY id LIMIT 12', inside.personId).map((s) => s.id)
+        const ids = o.db.all('SELECT id FROM students WHERE owner_id IS NOT NULL AND owner_id <> ? ORDER BY id LIMIT 12', inside.personId).map((s) => s.id as number)
+        // A new office has few students. Numbers that belong to nobody must be refused in the same way.
+        for (let n = 900001; ids.length < 12; n++) ids.push(n)
         const answers = []
         for (const s of ids) answers.push(await go(`Open student S-${s}`, 'GET', `/api/students/${s}`))
         held = answers.every((a) => a.status !== 200) && answers.at(-1)!.status === 401
@@ -127,8 +129,8 @@ export async function runAttack(o: Office, v: Visitor, id: string, captured: Cap
     const dump = tables.filter((t) => t !== 'people').map((t) => JSON.stringify(o.db.all(`SELECT * FROM ${t}`))).join('\n')
     size = dump.length
     for (const s of secrets) if (!staff.has(s) && dump.includes(s)) hits++
-    held = hits === 0 && secrets.size > 0
-    shots.push({ sent: `Search ${Math.round(size / 1024).toLocaleString('en-IN')} KB of stored data for ${secrets.size} real names, numbers and emails`, status: null, answer: hits ? `${hits} found` : 'None found' })
+    held = hits === 0
+    shots.push({ sent: `${secrets.size ? '' : 'No student yet. '}Search ${Math.round(size / 1024).toLocaleString('en-IN')} KB of stored data for ${secrets.size} real names, numbers and emails`, status: null, answer: hits ? `${hits} found` : 'None found' })
     const sample = o.db.get("SELECT value_enc FROM contacts WHERE kind = 'phone' LIMIT 1")
     if (sample) shots.push({ sent: 'What a phone number looks like in the file', status: null, answer: `${sample.value_enc.slice(0, 60)}…` })
     proof = 'The key is not in the data file. Course, city and stage are readable; whose they are is not.'
