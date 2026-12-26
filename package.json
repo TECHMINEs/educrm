@@ -19,6 +19,7 @@
     "format": "prettier --write \"**/*.{ts,tsx,css,html}\""
   },
   "dependencies": {
+    "@fontsource/ibm-plex-serif": "^6.0.0",
     "@hono/node-server": "^2.1.13",
     "@noble/ciphers": "^2.5.0",
     "@noble/curves": "^2.5.2",

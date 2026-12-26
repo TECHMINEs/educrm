@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/ibm-plex-sans/index.css'
+import '@fontsource/ibm-plex-serif/500.css'
 import '@fontsource/ibm-plex-sans-devanagari/400.css'
 import '../../web/src/style.css'
 import './page.css'
