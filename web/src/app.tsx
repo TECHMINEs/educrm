@@ -25,6 +25,7 @@ export type Me = {
   device: string
   college: string
   courses: string[]
+  smsTexts: string[] | null
   stages: string[]
   closedReasons: string[]
   practice: boolean

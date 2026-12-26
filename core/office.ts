@@ -5,6 +5,7 @@ import { acrossMessages, cleanEmail, cleanPhone, findContacts, hideContacts, mas
 import { choose, loads, toPerson } from './allocate.ts'
 import { Reader } from './reader.ts'
 import { closedText, standsAlone, topics } from './words.ts'
+import { fillSms, gaps, readSms, type SmsText } from './sms.ts'
 import { closedSince, inWords, isOpen, opensNext, type Hours } from './hours.ts'
 import {
   channelNames,
@@ -53,6 +54,8 @@ export type Settings = {
   hours: Hours
   /** One reply by itself to whoever writes while nobody is here. `answer`: with the approved answer, if the question is clear. */
   closed: { on: boolean; answer: boolean; english: string; hindi: string }
+  /** The registered SMS texts. null: any text may go out, as outside India. */
+  smsTexts: SmsText[] | null
   lateWhatsApp: number
   prices: Record<Channel, number>
 }
@@ -78,6 +81,7 @@ export const defaults: Settings = {
   answersChecked: true,
   hours: { days: [1, 2, 3, 4, 5, 6], from: 570, to: 1110 },
   closed: { on: false, answer: true, english: closedText.english, hindi: closedText.hindi },
+  smsTexts: null,
   lateWhatsApp: 0.8631,
   prices: { whatsapp: 0.115, call: 1, sms: 0.2, email: 0, webchat: 0, video: 0, walkin: 0 },
 }
@@ -326,10 +330,22 @@ export class Office {
 
   private keep(s: Partial<Settings>) {
     Object.assign(this.settings, s)
-    const { college, network, courses, lastDate, ownNumbers, answers, answersChecked, hours, closed } = this.settings
+    const { college, network, courses, lastDate, ownNumbers, answers, answersChecked, hours, closed, smsTexts } =
+      this.settings
     this.db.run(
       "INSERT INTO settings (key, value) VALUES ('office', ?) ON CONFLICT DO UPDATE SET value = excluded.value",
-      JSON.stringify({ college, network, courses, lastDate, ownNumbers, answers, answersChecked, hours, closed }),
+      JSON.stringify({
+        college,
+        network,
+        courses,
+        lastDate,
+        ownNumbers,
+        answers,
+        answersChecked,
+        hours,
+        closed,
+        smsTexts,
+      }),
     )
   }
   /** Was this data written with this key? The first key that writes here leaves its mark. */
@@ -445,6 +461,28 @@ export class Office {
       )
         throw new Refused(400, 'closed', "This reply has a number or address in it that is not the office's own.")
     }
+    if (b.smsTexts !== undefined) {
+      const wrong = (why: string) => new Refused(400, 'sms', why)
+      next.smsTexts =
+        b.smsTexts === null
+          ? null
+          : (Array.isArray(b.smsTexts) ? b.smsTexts : [])
+              .map((t: any) => ({ id: text(t?.id, 40), text: text(t?.text, 600), topic: text(t?.topic, 20) }))
+              .filter((t: SmsText) => t.id || t.text)
+              .slice(0, 40)
+      for (const t of next.smsTexts ?? []) {
+        if (!t.id || !t.text) throw wrong('A registered SMS text needs its number from the provider and its words.')
+        for (const gap of t.text.match(/\{\w*\}/g) ?? [])
+          if (!(gaps as readonly string[]).includes(gap))
+            throw wrong(`${gap} can't be filled in. Use ${gaps.join(', ')}.`)
+        if (
+          findContacts(t.text, true).some(
+            (f) => ![...this.settings.ownNumbers, ...(next.ownNumbers ?? [])].includes(f.value),
+          )
+        )
+          throw wrong("An SMS text has a number or address in it that is not the office's own.")
+      }
+    }
     this.keep(next)
     this.log.write(this.now(), who(v), 'changed settings', Object.keys(next).join(', '))
   }
@@ -468,6 +506,7 @@ export class Office {
       ownNumbers: [],
       lastDate: '',
       answersChecked: false,
+      smsTexts: [],
     })
     this.log.write(this.now(), { address }, 'office set up', b.network)
   }
@@ -1369,6 +1408,7 @@ export class Office {
       ways: this.ways(s, contacts, consents),
       suggestions: this.suggest(s, events),
       answers: this.approved(s, events.filter((e) => e.direction === 'in').at(-1)?.text),
+      smsTexts: this.smsFor(s),
       sheets: this.sheets().map((f) => ({ id: f.id, name: f.name })),
       photos: this.db
         .all('SELECT id, event_id, at, type FROM files WHERE student_id = ? ORDER BY id', id)
@@ -1501,6 +1541,32 @@ export class Office {
         return answer ? [{ ...answer, sure: Math.round(sure * 100) }] : []
       })
   }
+  /** One registered text for one of many students. Remembers it, so that it is filled in only once. */
+  private smsOne(s: any, raw: string, kept: Map<number, string>) {
+    const at = this.settings.smsTexts!.filter((t) => t.text === raw)[0]
+    if (!at) return true
+    const parts = (this.smsFor(s) ?? []).find((t) => readSms([at], t.text))
+    if (parts) kept.set(s.id, parts.text)
+    return Boolean(parts)
+  }
+  /** The registered SMS texts, filled in for this student. null: any text may go out. */
+  smsFor(s: any): { topic: string; name: string; text: string }[] | null {
+    if (!this.settings.smsTexts) return null
+    const course = this.settings.courses.find((c) => c.name === s.course),
+      first = this.name(s).split(' ')[0]!,
+      values = {
+        '{name}': first.startsWith('New') ? 'student' : first,
+        '{course}': s.course,
+        '{fee}': /\d/.test(course?.fee ?? '') ? course!.fee : '',
+        '{date}': this.settings.lastDate,
+      }
+    return this.settings.smsTexts.flatMap((t) => {
+      const text = fillSms(t, values)
+      return text
+        ? [{ topic: t.topic, name: topics.find((x) => x.key === t.topic)?.name ?? `${t.text.slice(0, 26)}…`, text }]
+        : []
+    })
+  }
   /** The courses that a message names: "btech", "B. Com" and "bca ki fees" count. */
   private coursesIn(text: string) {
     const plain = (x: string) =>
@@ -1597,6 +1663,11 @@ export class Office {
     // WhatsApp lets an office write freely only for a day after the last message from there. Later it has to be an approved template.
     const late = channel === 'whatsapp' && this.isLate(studentId, whose)
     if (late && more.file) return this.notSent(eventId, 'WhatsApp no longer takes a file here')
+    if (channel === 'sms' && this.settings.smsTexts) {
+      const registered = readSms(this.settings.smsTexts, text)
+      if (!registered) return this.notSent(eventId, 'This SMS text is no longer registered')
+      more = { ...more, registered }
+    }
     this.deliver(
       { channel, to, text, late, ref: this.db.get('SELECT ref FROM students WHERE id = ?', studentId)!.ref, ...more },
       eventId,
@@ -1788,6 +1859,13 @@ export class Office {
         throw new Refused(403, 'consent', `${way?.why ?? 'There is no number of a parent'}.`)
       }
     }
+    const texts = channel === 'sms' ? this.smsFor(this.db.get('SELECT * FROM students WHERE id = ?', id)) : null
+    if (texts && !texts.some((t) => t.text === text))
+      throw new Refused(
+        400,
+        'sms',
+        'Phone companies in India only deliver registered SMS texts. Choose one from the list, or write another way.',
+      )
     const mine = findContacts(text, true).filter((f) => !this.settings.ownNumbers.includes(f.value))
     if (mine.length || this.splitNumber(id, 'out', text, this.now(), true)) {
       this.log.write(this.now(), who(v), 'alarm', 'Tried to send a private number or address to a student', id)
@@ -1883,6 +1961,9 @@ export class Office {
     if (!writable.includes(b.channel)) throw new Refused(400, 'channel', 'Choose WhatsApp, SMS, email or web chat.')
     if (!(stages as readonly string[]).includes(b.stage) || ['Closed', 'Enrolled'].includes(b.stage))
       throw new Refused(400, 'stage', 'Choose a stage.')
+    const chosen = b.channel === 'sms' ? this.settings.smsTexts?.findIndex((t) => t.text === text) : undefined,
+      bySms = new Map<number, string>()
+    if (chosen === -1 && !trial) throw new Refused(400, 'sms', 'Choose one of the registered SMS texts.')
     let cost = 0
     for (const s of this.db.all(
       `SELECT * FROM students s WHERE ${scope.where} AND s.stage = ? AND s.erased_at IS NULL ${b.course ? 'AND s.course = ?' : ''} ORDER BY s.id`,
@@ -1903,7 +1984,9 @@ export class Office {
                 now - day,
               )
             ? 'Got such a message today'
-            : ''
+            : chosen !== undefined && !this.smsOne(s, text, bySms)
+              ? 'The SMS text has a gap that is empty for them'
+              : ''
       if (why) {
         left.set(why, (left.get(why) ?? 0) + 1)
         continue
@@ -1939,10 +2022,12 @@ export class Office {
     together(this.db, () => {
       go.forEach((s, i) => {
         const first = this.name(s).split(' ')[0]!,
-          words = text
-            .replaceAll('{name}', first === 'New' ? '' : first)
-            .replaceAll('{course}', s.course || 'the course')
-            .replace('Hi ,', 'Hi,')
+          words =
+            bySms.get(s.id) ??
+            text
+              .replaceAll('{name}', first === 'New' ? '' : first)
+              .replaceAll('{course}', s.course || 'the course')
+              .replace('Hi ,', 'Hi,')
         const eventId = this.addEvent({
           studentId: s.id,
           at: now,
@@ -1977,12 +2062,18 @@ export class Office {
     const s = this.way(v, id, video ? 'video' : 'call')
     // The link to a video call is a message, so it needs a channel that the student agreed to.
     const open = video
-        ? this.open(v, id)
-            .ways.filter((w) => w.ok && writable.includes(w.channel))
+        ? this.waysNow(s)
+            // A link is not one of the registered SMS texts, so it would never arrive.
+            .filter((w) => w.ok && writable.includes(w.channel) && !(w.channel === 'sms' && this.settings.smsTexts))
             .map((w) => w.channel)
         : [],
       via = open.includes(s.last_channel) ? s.last_channel : open[0]
-    if (video && !via) throw new Refused(403, 'consent', 'There is no channel for sending the link.')
+    if (video && !via)
+      throw new Refused(
+        403,
+        'consent',
+        'The link needs WhatsApp, email or web chat, and none of them is open for this student.',
+      )
     return together(this.db, () => {
       const at = this.now(),
         room = video ? toB64(random(16)) : undefined

@@ -304,8 +304,15 @@ export const writers: Partial<Record<Outgoing['channel'], (o: Outgoing, c: Confi
       method: 'POST',
       headers: { authkey: c.sms.authKey, 'content-type': 'application/json' },
       body: JSON.stringify({
-        template_id: c.sms.template,
-        recipients: [{ mobiles: o.to.replace('+', ''), message: o.text }],
+        template_id: o.registered?.id ?? c.sms.template,
+        recipients: [
+          {
+            mobiles: o.to.replace('+', ''),
+            ...(o.registered
+              ? Object.fromEntries(o.registered.values.map((v, i) => [`var${i + 1}`, v]))
+              : { message: o.text }),
+          },
+        ],
       }),
     }
   },

@@ -1,4 +1,5 @@
 import { hidePassword } from './crypto.ts'
+import { practiceTexts } from './sms.ts'
 import { day, hour, minute, startOfToday, type Office, type Visitor } from './office.ts'
 import { topics } from './words.ts'
 import { fromB64 } from './crypto.ts'
@@ -141,6 +142,12 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
       address: `192.168.1.${20 + personId}`,
       sessionPrint: '',
     })
+    o.settings.smsTexts = practiceTexts
+    /** An SMS is always one of the registered texts. */
+    const write = (v: Visitor, id: number, channel: Channel, text: string) => {
+      const texts = channel === 'sms' ? o.smsFor(o.db.get('SELECT * FROM students WHERE id = ?', id)) : null
+      return o.send(v, id, channel, texts ? texts[0]!.text : text)
+    }
     const deliver = o.deliver
     o.deliver = (out, eventId) => o.sent(eventId, `made-up-${eventId}`)
 
@@ -282,7 +289,7 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
       step(0, () => {
         const v = owner(),
           s = o.open(v, id).suggestions[0]
-        o.send(
+        write(
           v,
           id,
           good(channel),
@@ -310,7 +317,7 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
           step(minute * (3 + r() * 90), () => {
             const v = owner(),
               s = o.open(v, id).suggestions[0]
-            o.send(v, id, good(c), s?.text ?? 'Yes, of course. I will find out and write back today.')
+            write(v, id, good(c), s?.text ?? 'Yes, of course. I will find out and write back today.')
           })
       }
       if (chance(0.55))
@@ -415,7 +422,7 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
           o.assign(id, asha, 'speaks Hindi, handles BBA', clock.at, null)
       })
       add(50.8 * hour, () =>
-        o.send(
+        write(
           me(),
           id,
           'webchat',
@@ -424,7 +431,7 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
       )
       add(47 * hour, comes('whatsapp', '12वीं में 92% हैं, छात्रवृत्ति मिलेगी?'))
       add(46.7 * hour, () =>
-        o.send(me(), id, 'whatsapp', 'बहुत बढ़िया, रिया! 92% पर 30% छात्रवृत्ति मिलती है। क्या मैं आज आपको फ़ोन करूँ?'),
+        write(me(), id, 'whatsapp', 'बहुत बढ़िया, रिया! 92% पर 30% छात्रवृत्ति मिलती है। क्या मैं आज आपको फ़ोन करूँ?'),
       )
       add(45 * hour, () => {
         const c = o.call(me(), id)
@@ -440,7 +447,7 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
       add(44.9 * hour, () => o.move(me(), id, 'Counselled'))
       add(27 * hour, comes('email', 'Documents for BBA\nWhich papers should I bring when I visit?'))
       add(26.6 * hour, () =>
-        o.send(
+        write(
           me(),
           id,
           'email',
@@ -471,10 +478,10 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
       })
       add(3 * hour, comes('sms', 'Reached home. Thank you for the tour!'))
       add(2.9 * hour, () =>
-        o.send(
+        write(
           me(),
           id,
-          'sms',
+          'whatsapp',
           'You are welcome, Riya. Your application form is open. Write any time if you get stuck.',
         ),
       )
@@ -499,7 +506,7 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
           const v = at(s.owner_id),
             way = o.facts(s.id).ways.find((w) => w.ok && ['whatsapp', 'email', 'sms', 'webchat'].includes(w.channel))
           if (way)
-            o.send(
+            write(
               v,
               s.id,
               way.channel,

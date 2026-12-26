@@ -39,7 +39,7 @@ Open http://localhost:4600 and type the code from the terminal to register your 
 
 | Command | What it does |
 |---|---|
-| `npm test` | 79 tests: the gates, the gateway, hiding, the letterbox, the reader, and nonsense sent to every address |
+| `npm test` | 80 tests: the gates, the gateway, hiding, the letterbox, the reader, and nonsense sent to every address |
 | `npm run load -- 200 40` | 200 counsellors at work for 40 seconds |
 | `npm run whole-way` | Student's form, letterbox, office, answer and video, in two real browsers (needs Chrome) |
 
@@ -56,7 +56,7 @@ Open http://localhost:4600 and type the code from the terminal to register your 
 |---|---|
 | Counsellors | One queue, the longest wait on top. Suggested answers, documents with photos of marksheets, calls and video through the office number, the caller’s file while the phone rings, the office’s own files, seven seconds to take a message back or a send time tomorrow, plans that come up at their time, English or Hindi, `/` finds anything, and Ctrl with Enter alone works through the whole queue: take the answer, send, next |
 | Team leads | Who is overloaded or away, one click to share out their students, results of the team, a second pair of eyes for full numbers, one message to many students with the price and everyone who is left out |
-| Managers | The office as a live picture, results for any time and course compared with the time before, office hours, staff, settings, lists of leads, registered computers, the log, the break-in room, the privacy desk |
+| Managers | The office as a live picture, results for any time and course compared with the time before, office hours, registered SMS texts (DLT), staff, settings, lists of leads, registered computers, the log, the break-in room, the privacy desk |
 | Students | A form and chat that lock every message in their own browser, STOP at any time, a parent's yes for those under 18. While the office is closed, one reply by itself that says when somebody will answer |
 
 ## How it is built

@@ -31,7 +31,7 @@ export function Many({ me, close }: { me: Me; close: () => void }) {
     return () => {
       on = false
     }
-  }, [f.stage, f.course, f.missing, f.channel])
+  }, [f.stage, f.course, f.missing, f.channel, f.channel === 'sms' && f.text])
   const send = async () => {
     setBusy(true)
     try {
@@ -90,7 +90,17 @@ export function Many({ me, close }: { me: Me; close: () => void }) {
         </label>
         <label>
           By
-          <select value={f.channel} onChange={(e) => put({ channel: e.target.value })}>
+          <select
+            value={f.channel}
+            onChange={(e) =>
+              put({
+                channel: e.target.value,
+                ...(me.smsTexts && (e.target.value === 'sms' || f.channel === 'sms')
+                  ? { text: e.target.value === 'sms' ? (me.smsTexts[0] ?? '') : (start[f.stage] ?? '') }
+                  : {}),
+              })
+            }
+          >
             {(
               [
                 ['whatsapp', 'WhatsApp'],
@@ -107,7 +117,18 @@ export function Many({ me, close }: { me: Me; close: () => void }) {
         <fieldset>
           <label className="fullwidth">
             Message
-            <textarea rows={4} value={f.text} onChange={(e) => put({ text: e.target.value })} />
+            {f.channel === 'sms' && me.smsTexts ? (
+              <select value={f.text} onChange={(e) => put({ text: e.target.value })}>
+                {!me.smsTexts.length && <option value="">No SMS text is registered yet</option>}
+                {me.smsTexts.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <textarea rows={4} value={f.text} onChange={(e) => put({ text: e.target.value })} />
+            )}
           </label>
           <p className="hint">{'{name} and {course} are filled in for each student.'}</p>
         </fieldset>

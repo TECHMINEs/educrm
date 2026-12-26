@@ -112,6 +112,7 @@ export function makeApp(o: Office) {
       practice: o.settings.practice,
       outside: o.settings.outside,
       lock: o.settings.sessionIdle,
+      smsTexts: o.settings.smsTexts?.map((t) => t.text) ?? null,
     })
   })
   /** Copying, printing and the screenshot key are switched off on the page. A try is worth knowing about, once a minute. */
@@ -345,6 +346,7 @@ export function makeApp(o: Office) {
       answersChecked: o.settings.answersChecked,
       hours: o.settings.hours,
       closed: o.settings.closed,
+      smsTexts: o.settings.smsTexts,
       address: c.get('visitor').address,
     }),
   )

@@ -12,6 +12,7 @@ type Data = {
   ownNumbers: string[]
   answers: Answer[]
   answersChecked: boolean
+  smsTexts: { id: string; text: string; topic: string }[] | null
   hours: { days: number[]; from: number; to: number }
   closed: { on: boolean; answer: boolean; english: string; hindi: string }
   address: string
@@ -60,6 +61,7 @@ export function SettingsPage() {
             ownNumbers: f.ownNumbers,
             hours: f.hours,
             closed: f.closed,
+            smsTexts: f.smsTexts,
             ...(answered || f.answersChecked
               ? { answers: Object.fromEntries(f.answers.map((a) => [a.key, { english: a.english, hindi: a.hindi }])) }
               : {}),
@@ -251,6 +253,76 @@ export function SettingsPage() {
             </li>
           ))}
         </ul>
+      </section>
+      <section>
+        <h2>SMS texts</h2>
+        <p className="hint">
+          Phone companies in India only deliver an SMS whose words are registered with them (DLT). Write each text here
+          exactly as registered, with its number from your SMS provider. {'{name}, {course}, {fee} and {date}'} are
+          filled in, 30 characters each at most.
+        </p>
+        <label className="tick">
+          <input
+            type="checkbox"
+            checked={f.smsTexts !== null}
+            onChange={(e) => put({ smsTexts: e.target.checked ? (data?.smsTexts ?? []) : null })}
+          />
+          Only registered texts may go out
+        </label>
+        {f.smsTexts && (
+          <>
+            <ul className="smstexts">
+              {f.smsTexts.map((t, i) => {
+                const change = (x: object) =>
+                  put({ smsTexts: f.smsTexts!.map((o, k) => (k === i ? { ...o, ...x } : o)) })
+                return (
+                  <li key={i}>
+                    <textarea
+                      rows={2}
+                      aria-label="Registered words"
+                      value={t.text}
+                      onChange={(e) => change({ text: e.target.value })}
+                    />
+                    <input
+                      aria-label="Number from the provider"
+                      placeholder="Number from the provider"
+                      value={t.id}
+                      onChange={(e) => change({ id: e.target.value })}
+                    />
+                    <select
+                      aria-label="Answers questions about"
+                      value={t.topic}
+                      onChange={(e) => change({ topic: e.target.value })}
+                    >
+                      <option value="">For anything</option>
+                      {f.answers.map((a) => (
+                        <option key={a.key} value={a.key}>
+                          {a.name}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      className="plain square"
+                      aria-label="Remove this text"
+                      onClick={() => put({ smsTexts: f.smsTexts!.filter((_, k) => k !== i) })}
+                    >
+                      <Icon name="x" size={16} />
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+            <div>
+              <button
+                className="small"
+                onClick={() => put({ smsTexts: [...f.smsTexts!, { id: '', text: '', topic: '' }] })}
+              >
+                <Icon name="plus" size={16} />
+                SMS text
+              </button>
+            </div>
+          </>
+        )}
       </section>
       <section>
         <h2>Files for students</h2>

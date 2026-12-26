@@ -2868,3 +2868,25 @@ legend {
     grid-row: 2;
   }
 }
+
+.smstexts {
+  display: grid;
+  gap: 10px;
+}
+.smstexts li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 190px 170px 36px;
+  gap: 8px;
+  align-items: start;
+}
+@media (max-width: 760px) {
+  .smstexts li {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px;
+  }
+  .smstexts li textarea {
+    grid-column: 1 / -1;
+  }
+}
+.write textarea[readonly] {
+  background: var(--lane);
+}

@@ -48,6 +48,8 @@ type Contact = {
 export type File = Brief & {
   ageKnown: boolean
   answers: { topic: string; name: string; text: string }[]
+  /** The registered SMS texts, filled in. null: any words may go out. */
+  smsTexts: { topic: string; name: string; text: string }[] | null
   sheets: { id: number; name: string }[]
   parentWays: { channel: Channel; name: string; ok: boolean; why: string; price: number }[]
   owner: string | null
@@ -817,7 +819,10 @@ function Composer({
   useEffect(() => {
     if (draft) {
       setText(draft.text)
-      if (channel === 'note' && start) setChannel(start.channel)
+      // Free words can't go by SMS where only registered texts arrive.
+      const free = usable.find((w) => w.ok && !(w.channel === 'sms' && s.smsTexts))
+      if (free && (channel === 'note' || (channel === 'sms' && s.smsTexts)))
+        setChannel(start && start.channel !== 'sms' ? start.channel : free.channel)
       box.current?.focus()
     }
   }, [draft?.n])
@@ -825,8 +830,16 @@ function Composer({
     if (channel !== 'note' && !usable.find((w) => w.channel === channel)?.ok)
       setChannel(usable.find((w) => w.ok)?.channel ?? 'note')
   }, [to])
+  // An SMS is one of the registered texts, so the words can be chosen but not changed.
+  const fixed = channel === 'sms' ? s.smsTexts : null,
+    choices = fixed ?? s.answers
+  useEffect(() => {
+    if (fixed && text && !fixed.some((t) => t.text === text)) setText('')
+  }, [channel])
   const way = usable.find((w) => w.channel === channel),
-    suggestion = s.suggestions[idea]
+    suggestion = fixed
+      ? (fixed.find((t) => t.topic && t.topic === s.suggestions[idea]?.topic) ?? fixed[0])
+      : s.suggestions[idea]
   useEffect(() => {
     if (byKeys) box.current?.focus()
   }, [])
@@ -855,11 +868,13 @@ function Composer({
         <div className="idea">
           <p>
             <b>Suggested answer</b>
-            {s.suggestions.map((x, i) => (
-              <button key={x.topic} className="chip" aria-pressed={i === idea} onClick={() => setIdea(i)}>
-                {x.name}
-              </button>
-            ))}
+            {s.suggestions.map((x, i) =>
+              fixed && !fixed.some((t) => t.topic === x.topic) ? null : (
+                <button key={x.topic} className="chip" aria-pressed={i === idea} onClick={() => setIdea(i)}>
+                  {x.name}
+                </button>
+              ),
+            )}
           </p>
           <p translate="no">{suggestion.text}</p>
           <button onClick={take}>Use this answer</button>
@@ -917,10 +932,15 @@ function Composer({
             step()
           }}
           aria-label="Your message"
+          readOnly={Boolean(fixed)}
           placeholder={
             channel === 'note'
               ? 'A note that only the office can read'
-              : `Write to ${to === 'parent' ? `${first}’s parent` : first} on ${channelName[channel]}`
+              : fixed
+                ? fixed.length
+                  ? 'Choose a registered SMS text'
+                  : 'No SMS text is registered yet'
+                : `Write to ${to === 'parent' ? `${first}’s parent` : first} on ${channelName[channel]}`
           }
         />
         <button
@@ -943,21 +963,21 @@ function Composer({
                   ? `Costs about ${Math.round(way.price * 100)} paise to send. Ctrl and Enter sends.`
                   : 'Free to send. Ctrl and Enter sends.'}
         </small>
-        {channel !== 'note' && s.answers.length > 0 && (
+        {channel !== 'note' && choices.length > 0 && (
           <select
             className="pull"
             aria-label="Approved answers"
             value=""
             onChange={(e) => {
-              setText(s.answers.find((a) => a.topic === e.target.value)?.text ?? '')
+              setText(choices[Number(e.target.value)]?.text ?? '')
               box.current?.focus()
             }}
           >
             <option value="" disabled>
-              Answers
+              {fixed ? 'SMS texts' : 'Answers'}
             </option>
-            {s.answers.map((a) => (
-              <option key={a.topic} value={a.topic}>
+            {choices.map((a, i) => (
+              <option key={a.text} value={i}>
                 {a.name}
               </option>
             ))}

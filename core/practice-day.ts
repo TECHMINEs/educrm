@@ -35,7 +35,9 @@ export function practiceMoment(o: Office) {
           v,
           s.id,
           way.channel,
-          file.suggestions[0]?.text ?? 'Yes, of course. I will find out and write back today.',
+          way.channel === 'sms' && file.smsTexts
+            ? (file.smsTexts.find((t) => t.topic === file.suggestions[0]?.topic) ?? file.smsTexts[0])!.text
+            : (file.suggestions[0]?.text ?? 'Yes, of course. I will find out and write back today.'),
         )
       return
     }

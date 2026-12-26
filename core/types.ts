@@ -79,6 +79,8 @@ export type Outgoing = {
   video?: boolean
   /** One of the office's own files, such as the fee sheet. */
   file?: { name: string; type: string; data: Uint8Array }
+  /** SMS: the registered text and what was filled in. */
+  registered?: { id: string; values: string[] }
 }
 export type Status = {
   channel: Channel

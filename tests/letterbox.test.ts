@@ -257,3 +257,76 @@ test('an error inside an answer that says OK counts as not sent, and is tried ag
     w.end()
   }
 })
+test('in India only registered SMS texts go out, filled in, with the number the provider knows them by', () => {
+  const w = makeOffice(),
+    o = w.office,
+    out: any[] = []
+  o.deliver = (x) => void out.push(x)
+  const as = (id: number) => ({ person: o.person(id)!, deviceId: 1, address: '192.168.1.2', sessionPrint: '' })
+  w.db.run("INSERT INTO teams (id, name) VALUES (1, 'One')")
+  const add = (role: 'counsellor' | 'manager') =>
+      as(
+        o.addPerson({
+          name: role,
+          role,
+          team_id: role === 'manager' ? null : 1,
+          password: 'correct horse',
+          courses: ['BBA'],
+        }),
+      ),
+    asha = add('counsellor'),
+    manager = add('manager')
+  const student = (phone: string, course = 'BBA') => {
+    const id = o.receive({
+      channel: 'sms',
+      kind: 'message',
+      from: { phone },
+      text: 'fees?',
+      about: { name: 'Riya S', course },
+    }).studentId
+    o.assign(id, asha.person.id, 'test', w.clock.at, null)
+    return id
+  }
+  const id = student('9810012345')
+  const texts = [
+    { id: '1107', topic: 'fees', text: 'Fee for {course} at Aravalli (AI): {fee} a year.' },
+    { id: '1108', topic: '', text: 'Dear {name}, we will call you today. Aravalli' },
+  ]
+  assert.throws(() => o.set(manager, { smsTexts: [{ id: '', text: 'x' }] }), /needs its number/)
+  assert.throws(() => o.set(manager, { smsTexts: [{ id: '1', text: 'Hi {phone}' }] }), /can't be filled in/)
+  o.set(manager, { smsTexts: texts })
+  assert.throws(() => o.send(asha, id, 'sms', 'Hello Riya, how are you?'), /registered/)
+  assert.throws(() => o.send(asha, id, 'sms', 'Dear 98111 22334, we will call you today. Aravalli'), /registered/)
+  const [fee, call] = o.open(asha, id).smsTexts!
+  assert.equal(fee!.text, 'Fee for BBA at Aravalli (AI): ₹1,85,000 a year.')
+  o.send(asha, id, 'sms', fee!.text)
+  assert.deepEqual(out.at(-1).registered, { id: '1107', values: ['BBA', '₹1,85,000'] })
+  const body = JSON.parse(
+    writers.sms!(out.at(-1), { sms: { authKey: 'a', template: 't', secret: 's' } })!.body as string,
+  )
+  assert.deepEqual([body.template_id, body.recipients[0].var1, body.recipients[0].message], ['1107', 'BBA', undefined])
+  assert.equal(call!.text, 'Dear Riya, we will call you today. Aravalli')
+  // The link to a video call is no registered text. By SMS alone there is no way to send it.
+  o.db.run(
+    "INSERT INTO consents (student_id, channel, whose, allowed, at, how) VALUES (?, 'video', 'student', 1, 0, 'test')",
+    id,
+  )
+  assert.throws(() => o.call(asha, id, true), /link needs WhatsApp/)
+  // To many: the same text for each, and whoever has an empty gap is left out and named.
+  student('9810012346', 'Unknown course')
+  w.clock.at += 60_000
+  for (const x of w.db.all('SELECT id FROM students'))
+    w.db.run('UPDATE students SET waiting_since = NULL WHERE id = ?', x.id)
+  w.db.run("UPDATE students SET stage = 'Contacted'")
+  const many = { stage: 'Contacted', channel: 'sms' as const }
+  assert.throws(() => o.writeToMany(manager, { ...many, text: 'Hi all' }, false), /registered/)
+  const r = o.writeToMany(manager, { ...many, text: texts[0]!.text }, false)
+  assert.equal(r.to, 1)
+  assert.match(r.left[0]!.why, /gap/)
+  w.clock.at += 1000
+  o.retry()
+  assert.equal(out.at(-1).text, fee!.text)
+  // WhatsApp stays free.
+  assert.equal(o.set(manager, { smsTexts: null }), undefined)
+  o.send(asha, id, 'sms', 'Any words')
+})
