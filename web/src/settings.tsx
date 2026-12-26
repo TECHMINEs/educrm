@@ -83,7 +83,9 @@ export function SettingsPage() {
         <p>Your college, in your own words.</p>
       </header>
       <section>
-        <h2>College</h2>
+        <header>
+          <h2>College</h2>
+        </header>
         <label>
           Name
           <input value={f.college} onChange={(e) => put({ college: e.target.value })} />
@@ -102,7 +104,9 @@ export function SettingsPage() {
         </label>
       </section>
       <section>
-        <h2>Courses and fees</h2>
+        <header>
+          <h2>Courses and fees</h2>
+        </header>
         <ul className="courses">
           {f.courses.map((c, i) => (
             <li key={i}>
@@ -132,7 +136,9 @@ export function SettingsPage() {
         </div>
       </section>
       <section>
-        <h2>When the office is closed</h2>
+        <header>
+          <h2>When the office is closed</h2>
+        </header>
         <div className="week" role="group" aria-label="Days on which somebody is here">
           {week.map(([d, name]) => (
             <button
@@ -222,7 +228,9 @@ export function SettingsPage() {
         )}
       </section>
       <section>
-        <h2>Suggested answers</h2>
+        <header>
+          <h2>Suggested answers</h2>
+        </header>
         {!f.answersChecked && (
           <div className="notice">
             <p>
@@ -260,12 +268,14 @@ export function SettingsPage() {
         </ul>
       </section>
       <section>
-        <h2>SMS texts</h2>
-        <p className="hint">
-          Phone companies in India only deliver an SMS whose words are registered with them (DLT). Write each text here
-          exactly as registered, with its number from your SMS provider. {'{name}, {course}, {fee} and {date}'} are
-          filled in, 30 characters each at most.
-        </p>
+        <header>
+          <h2>SMS texts</h2>
+          <p className="hint">
+            Phone companies in India only deliver an SMS whose words are registered with them (DLT). Write each text
+            here exactly as registered, with its number from your SMS provider. {'{name}, {course}, {fee} and {date}'}{' '}
+            are filled in, 30 characters each at most.
+          </p>
+        </header>
         <label className="tick">
           <input
             type="checkbox"
@@ -330,10 +340,12 @@ export function SettingsPage() {
         )}
       </section>
       <section>
-        <h2>Privacy</h2>
-        <p className="hint">
-          Students read this before they send their first question, and in every copy of their data.
-        </p>
+        <header>
+          <h2>Privacy</h2>
+          <p className="hint">
+            Students read this before they send their first question, and in every copy of their data.
+          </p>
+        </header>
         <label>
           Who answers questions about personal data, and how to reach them
           <input
@@ -356,15 +368,19 @@ export function SettingsPage() {
         </details>
       </section>
       <section>
-        <h2>Files for students</h2>
-        <p className="hint">Fee sheets, hostel rules, reports. Counsellors can send these, and no other files.</p>
+        <header>
+          <h2>Files for students</h2>
+          <p className="hint">Fee sheets, hostel rules, reports. Counsellors can send these, and no other files.</p>
+        </header>
         <Files />
       </section>
       <section>
-        <h2>Office network</h2>
-        <p className="hint">
-          Only computers with these addresses get in, and only if they are registered. You are at {f.address}.
-        </p>
+        <header>
+          <h2>Office network</h2>
+          <p className="hint">
+            Only computers with these addresses get in, and only if they are registered. You are at {f.address}.
+          </p>
+        </header>
         <label>
           Address ranges, one in each line
           <textarea

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { post, recordOne } from './door.ts'
 import { Icon, Loading, some, tell, useOffice } from './bits.tsx'
 import { did } from './try.tsx'
+import { Gates } from './gates.tsx'
 import type { Attack, Result } from '../../core/attacks.ts'
 
 /** Real attacks on the running office. The page shows what was sent, what came back, and what the log kept. */
@@ -9,7 +10,8 @@ export function BreakIn() {
   const { data, problem } = useOffice<{ attacks: Attack[] }>('/api/attacks')
   const [results, setResults] = useState<Record<string, Result>>({}),
     [busy, setBusy] = useState(''),
-    [open, setOpen] = useState('')
+    [open, setOpen] = useState(''),
+    [last, setLast] = useState('')
   if (!data) return <Loading problem={problem} />
   const run = async (id: string) => {
     setBusy(id)
@@ -19,6 +21,7 @@ export function BreakIn() {
       did('breakin')
       setResults((x) => ({ ...x, [id]: r }))
       setOpen(id)
+      setLast(id)
     } catch (e) {
       tell((e as Error).message, 'bad')
     }
@@ -39,6 +42,7 @@ export function BreakIn() {
           Run all twelve
         </button>
       </header>
+      <Gates results={results} last={last} busy={busy} />
       {done.length > 0 && (
         <p className={`score ${held === done.length ? '' : 'bad'}`} role="status">
           <Icon name={held === done.length ? 'lock' : 'x'} />

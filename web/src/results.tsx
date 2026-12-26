@@ -295,7 +295,7 @@ function Days({ days, step }: { days: Data['daily']; step: number }) {
             onMouseEnter={() => setAt(i)}
             onFocus={() => setAt(i)}
             onBlur={() => setAt(null)}
-            className={i === at ? 'on' : ''}
+            className={`${i === at ? 'on' : ''} ${d.arrived === max ? 'top' : ''}`}
           >
             <i style={{ height: `${(d.arrived / max) * 100}%` }} />
           </button>

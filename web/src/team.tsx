@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { go, type Me } from './app.tsx'
 import { post } from './door.ts'
 import { Dialog, Empty, Icon, Loading, Waiting, act, howLong, some, tell, useOffice, type Brief } from './bits.tsx'
+import { Face } from './people.tsx'
 import { did } from './try.tsx'
 import { about } from './today.tsx'
 
@@ -74,7 +75,8 @@ export function Team({ me }: { me: Me }) {
             <tbody>
               {people.map((p) => (
                 <tr key={p.id} className={p.present ? '' : 'away'}>
-                  <td>
+                  <td className="person">
+                    <Face id={p.id} away={!p.present} />
                     <button className="link" onClick={() => go(`students?owner=${p.id}`)}>
                       {p.name}
                     </button>

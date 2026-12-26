@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { roleName, type Me } from './app.tsx'
 import { post } from './door.ts'
 import { Dialog, Icon, Loading, act, some, useOffice } from './bits.tsx'
+import { Face } from './people.tsx'
 import { languages } from './walkin.tsx'
 
 type Person = {
@@ -90,13 +91,14 @@ export function Staff({ me }: { me: Me }) {
                       <th>Speaks</th>
                       <th>Courses</th>
                       <th style={{ width: '12%' }}>Students</th>
-                      <th style={{ width: 76 }}>Leaves</th>
+                      <th style={{ width: 118 }}>Leaves</th>
                     </tr>
                   </thead>
                   <tbody>
                     {people.map((p) => (
                       <tr key={p.id}>
-                        <td>
+                        <td className="person">
+                          <Face id={p.id} size={32} />
                           <button className="link" onClick={() => edit(p)}>
                             {p.name}
                           </button>

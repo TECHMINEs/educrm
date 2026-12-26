@@ -16,6 +16,7 @@ import {
   tell,
   useOffice,
 } from './bits.tsx'
+import { Seal } from './gates.tsx'
 
 type Data = {
   devices: { id: number; name: string; addedAt: number; seenAt: number | null; blockedAt: number | null }[]
@@ -155,7 +156,7 @@ export function Security() {
         </div>
       )}
       <div className={`chain ${d.log.ok ? '' : 'broken'}`}>
-        <Icon name={d.log.ok ? 'check' : 'x'} />
+        <Seal whole={d.log.ok} />
         <p>
           <b>
             {d.log.ok

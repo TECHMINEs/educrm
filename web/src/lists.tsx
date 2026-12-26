@@ -18,6 +18,7 @@ import {
 import { about } from './today.tsx'
 import { Many } from './many.tsx'
 import { BringIn } from './bringin.tsx'
+import { Letters } from './people.tsx'
 import { Student } from './student.tsx'
 
 /** Every stage beside the next. Drag a student on, or open the file and press the stage. */
@@ -234,7 +235,8 @@ export function Students({ me, id }: { me: Me; id: string }) {
               <tbody>
                 {data.students.map((s) => (
                   <tr key={s.id} onClick={() => go(`students/${s.id}`)}>
-                    <td>
+                    <td className="person">
+                      <Letters name={s.name} id={s.id} size={32} />
                       <a href={`#/students/${s.id}`}>{s.name}</a>
                       <small>{s.ref}</small>
                     </td>
