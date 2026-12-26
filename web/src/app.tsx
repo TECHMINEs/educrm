@@ -114,6 +114,14 @@ function SignIn({ why, signIn }: { why: string; signIn: (id: number, p: string) 
     <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></label>{problem && <p className="problem">{problem}</p>}<button className="main" disabled={!person || !password}>Sign in</button></form></>
 }
 
+/** Light or dark is the only thing besides the key that this browser remembers. */
+const setLook = (dark: boolean) => { document.documentElement.dataset.look = dark ? 'dark' : 'light'; try { localStorage.setItem('look', dark ? 'dark' : 'light') } catch { /* not kept */ } }
+try { setLook(localStorage.getItem('look') === 'dark') } catch { /* stays light */ }
+function Look() {
+  const [dark, set] = useState(document.documentElement.dataset.look === 'dark')
+  return <button className="quiet square" aria-pressed={dark} aria-label={dark ? 'Light look' : 'Dark look'} title={dark ? 'Light look' : 'Dark look'} onClick={() => { setLook(!dark); set(!dark) }}><Icon name={dark ? 'sun' : 'moon'} size={16} /></button>
+}
+
 function Shell({ me, signOut }: { me: Me; signOut: () => void }) {
   const route = useRoute(), [walkin, setWalkin] = useState(false), [pulse, setPulse] = useState<{ waiting: number; asks: number; code: string } | null>(null)
   const active = useRef(Date.now())
@@ -136,7 +144,7 @@ function Shell({ me, signOut }: { me: Me; signOut: () => void }) {
     <nav aria-label="Pages">
       <p className="brand"><img src="./icon.svg" alt="" width="26" height="26" /><span>EduCRM</span></p>
       {mine.map((p) => <a key={p} href={`#/${p}`} aria-current={p === page ? 'page' : undefined} title={pages[p].name}><Icon name={pages[p].icon} /><span>{pages[p].name}</span>{p === 'today' && Boolean(pulse?.waiting) && <b aria-label={`${pulse!.waiting} waiting`}>{count(pulse!.waiting)}</b>}{p === 'team' && Boolean(pulse?.asks) && <b aria-label={`${pulse!.asks} requests`}>{pulse!.asks}</b>}</a>)}
-      <div className="self"><p className="where" title="This computer is registered and on the office network"><Icon name="office" size={16} /><span>{me.device}</span></p><p><b>{me.person.name}</b><span>{roleName[me.person.role]}{me.team ? `, ${me.team}` : ''}</span></p><button className="quiet" onClick={signOut}><Icon name="lock" size={16} /><span>Lock</span></button></div>
+      <div className="self"><p className="where" title="This computer is registered and on the office network"><Icon name="office" size={16} /><span>{me.device}</span></p><p><b>{me.person.name}</b><span>{roleName[me.person.role]}{me.team ? `, ${me.team}` : ''}</span></p><div className="row"><button className="quiet" onClick={signOut}><Icon name="lock" size={16} /><span>Lock</span></button><Look /></div></div>
     </nav>
     <main id="page"><View me={me} id={route.page === page ? route.id : ''} openWalkIn={() => setWalkin(true)} /></main>
     {walkin && <WalkIn me={me} close={() => setWalkin(false)} />}
