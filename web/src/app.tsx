@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { get, isDemo, loadDevice, post, registerDevice, thisDevice, whenStopped } from './door.ts'
-import { Dialog, Icon, Tells, act, count, setMark, tell, useOffice, clockTime } from './bits.tsx'
+import { Dialog, Icon, Tells, act, count, setMark, tell, useOffice, clockTime, some } from './bits.tsx'
 import { Today } from './today.tsx'
 import { Board, Students } from './lists.tsx'
 import { Team } from './team.tsx'
@@ -775,7 +775,7 @@ function Shell({ me, signOut }: { me: Me; signOut: () => void }) {
             {p === 'today' && Boolean(pulse?.waiting) && (
               <b aria-label={`${pulse!.waiting} waiting`}>{count(pulse!.waiting)}</b>
             )}
-            {p === 'team' && Boolean(pulse?.asks) && <b aria-label={`${pulse!.asks} requests`}>{pulse!.asks}</b>}
+            {p === 'team' && Boolean(pulse?.asks) && <b aria-label={some(pulse!.asks, 'request')}>{pulse!.asks}</b>}
           </a>
         ))}
         <div className="self">
