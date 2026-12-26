@@ -14,6 +14,7 @@ import { BreakIn } from './breakin.tsx'
 import { Privacy } from './privacy.tsx'
 import { WalkIn } from './walkin.tsx'
 import { Phone } from './phone.tsx'
+import { keptLang, setLang, useLang } from './lang/lang.ts'
 import type { DemoTools } from '../../demo/office.ts'
 
 export type Me = { person: { id: number; name: string; role: 'counsellor' | 'lead' | 'manager'; team_id: number | null }; team: string | null; device: string; college: string; courses: string[]; stages: string[]; closedReasons: string[]; practice: boolean; outside: boolean; lock: number }
@@ -62,6 +63,9 @@ export function App({ demo }: { demo?: DemoTools }) {
   }, [])
   const signIn = async (person: number, password: string) => { await post('/api/login', { person, password }); setWhy(''); const m = await get<Me>('/api/me'); setMe(m); setGate('in'); go(first[m.person.role]) }
   const signOut = async () => { try { await post('/api/logout') } catch { /* already out */ } setMe(null); setGate('signin') }
+  // Managers' pages are in English. Counsellors and team leads choose.
+  useLang()
+  useEffect(() => { setLang(me && me.person.role !== 'manager' ? keptLang() : 'en', false) }, [me?.person.id])
   const move = async (to: string) => { if (to !== 'office') did('home'); setPlace(to); setWhy(''); await demo!.moveTo(to as 'office'); setMe(null); setGate('loading'); await enter() }
   return <>
     {(isDemo || me?.practice) && <Practice demo={demo} me={me} place={place} move={move} signIn={signIn} phone={phone} setPhone={setPhone} />}
@@ -77,7 +81,7 @@ export function App({ demo }: { demo?: DemoTools }) {
 function Practice({ demo, me, place, move, signIn, phone, setPhone }: { demo?: DemoTools; me: Me | null; place: string; move: (p: string) => void | Promise<void>; signIn: (id: number, p: string) => Promise<void>; phone: boolean; setPhone: (b: boolean) => void }) {
   return <div className="practice">
     <p><b>Practice office</b><span> {isDemo ? 'It runs inside this browser tab. All students are made up.' : 'All students are made up.'}</span></p>
-    <div className="choices" role="group" aria-label="Who are you?">{([[5, 'Counsellor'], [2, 'Team lead'], [1, 'Manager']] as const).map(([id, name]) => <button key={id} disabled={place !== 'office'} aria-pressed={me?.person.id === id} onClick={() => void act(() => signIn(id, 'practice'))}>{name}</button>)}</div>
+    <div className="choices" translate="no" role="group" aria-label="Who are you?">{([[5, 'Counsellor'], [2, 'Team lead'], [1, 'Manager']] as const).map(([id, name]) => <button key={id} translate="no" disabled={place !== 'office'} aria-pressed={me?.person.id === id} onClick={() => void act(() => signIn(id, 'practice'))}>{name}</button>)}</div>
     {demo && <label className="place">You are <select value={place} onChange={(e) => move(e.target.value)}><option value="office">at an office computer</option><option value="home">at home, same laptop</option><option value="phone">on your own phone, office Wi-Fi</option></select></label>}
     <TryThese ready={Boolean(me)} show={{ signIn: async (id) => { if (place !== 'office') await move('office'); if (me?.person.id !== id) await signIn(id, 'practice') }, go, phone: () => setPhone(true), home: demo ? () => move('home') : undefined }} />
     <button className={phone ? 'marigold on' : 'marigold'} disabled={!me} aria-pressed={phone} onClick={() => setPhone(!phone)}><Icon name="phone" />{phone ? 'Put the phone away' : 'Be the student'}</button>
@@ -116,6 +120,10 @@ function SignIn({ why, signIn }: { why: string; signIn: (id: number, p: string) 
     <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></label>{problem && <p className="problem">{problem}</p>}<button className="main" disabled={!person || !password}>Sign in</button></form></>
 }
 
+function Speak() {
+  const lang = useLang()
+  return <button className="quiet square" translate="no" aria-label={lang === 'hi' ? 'English' : 'हिंदी में'} title={lang === 'hi' ? 'English' : 'हिंदी में'} onClick={() => setLang(lang === 'hi' ? 'en' : 'hi')}>{lang === 'hi' ? 'EN' : 'हिं'}</button>
+}
 /** Light or dark is the only thing besides the key that this browser remembers. */
 const setLook = (dark: boolean) => { document.documentElement.dataset.look = dark ? 'dark' : 'light'; try { localStorage.setItem('look', dark ? 'dark' : 'light') } catch { /* not kept */ } }
 try { setLook(localStorage.getItem('look') === 'dark') } catch { /* stays light */ }
@@ -150,7 +158,7 @@ function Shell({ me, signOut }: { me: Me; signOut: () => void }) {
     <nav aria-label="Pages">
       <p className="brand"><img src="./icon.svg" alt="" width="26" height="26" /><span>EduCRM</span></p>
       {mine.map((p) => <a key={p} href={`#/${p}`} aria-current={p === page ? 'page' : undefined} title={pages[p].name}><Icon name={pages[p].icon} /><span>{pages[p].name}</span>{p === 'today' && Boolean(pulse?.waiting) && <b aria-label={`${pulse!.waiting} waiting`}>{count(pulse!.waiting)}</b>}{p === 'team' && Boolean(pulse?.asks) && <b aria-label={`${pulse!.asks} requests`}>{pulse!.asks}</b>}</a>)}
-      <div className="self"><p className="where" title="This computer is registered and on the office network"><Icon name="office" size={16} /><span>{me.device}</span></p><p><b>{me.person.name}</b><span>{roleName[me.person.role]}{me.team ? `, ${me.team}` : ''}</span></p><div className="row"><button className="quiet" onClick={signOut}><Icon name="lock" size={16} /><span>Lock</span></button><Look />{!me.practice && <button className="quiet square" aria-label="New password" title="New password" onClick={() => setKey(true)}><Icon name="key" size={16} /></button>}</div></div>
+      <div className="self"><p className="where" title="This computer is registered and on the office network"><Icon name="office" size={16} /><span>{me.device}</span></p><p><b>{me.person.name}</b><span><i>{roleName[me.person.role]}</i>{me.team ? <>, <i>{me.team}</i></> : ''}</span></p><div className="row"><button className="quiet" onClick={signOut}><Icon name="lock" size={16} /><span>Lock</span></button>{me.person.role !== 'manager' && <Speak />}<Look />{!me.practice && <button className="quiet square" aria-label="New password" title="New password" onClick={() => setKey(true)}><Icon name="key" size={16} /></button>}</div></div>
     </nav>
     <main id="page"><View me={me} id={route.page === page ? route.id : ''} openWalkIn={() => setWalkin(true)} /></main>
     {key && <NewPassword close={() => setKey(false)} />}

@@ -5,7 +5,8 @@ const demo = process.env.DEMO === '1'
 export default defineConfig({
   root: import.meta.dirname,
   base: demo ? './' : '/',
-  plugins: [react()],
+  plugins: [react({ jsxImportSource: 'screen-words' })],
+  resolve: { alias: { 'screen-words/jsx-runtime': `${import.meta.dirname}/src/lang/jsx-runtime.ts`, 'screen-words/jsx-dev-runtime': `${import.meta.dirname}/src/lang/jsx-runtime.ts` } },
   define: { __DEMO__: JSON.stringify(demo) },
   optimizeDeps: { exclude: ['@sqlite.org/sqlite-wasm'] },
   build: { outDir: demo ? '../dist-demo' : '../dist', emptyOutDir: true, target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 1200, rollupOptions: { input: demo ? ['web/index.html'] : ['web/index.html'] } },
