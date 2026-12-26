@@ -5,6 +5,8 @@ import { acrossMessages, cleanEmail, cleanPhone, findContacts, hideContacts, mas
 import { choose, loads, toPerson } from './allocate.ts'
 import { copyOf } from './copy.ts'
 import { shorten } from './short.ts'
+import { planIn, type Plan } from './promises.ts'
+import { isQuiet, threadAgain, usualHours } from './quiet.ts'
 import { Reader } from './reader.ts'
 import { closedText, standsAlone, topics } from './words.ts'
 import { fillSms, gaps, readSms, type SmsText } from './sms.ts'
@@ -1761,6 +1763,10 @@ export class Office {
         id,
         v.person.id,
       ),
+      // Something was promised or asked for a certain time, and nobody has planned it yet.
+      offer: this.offer(s, events),
+      quiet: isQuiet(s, now),
+      usual: usualHours(events.filter((e) => e.direction === 'in' && e.kind !== 'visit').map((e) => e.at)),
       suggestions: this.suggest(s, events),
       answers: this.approved(s, events.filter((e) => e.direction === 'in').at(-1)?.text),
       smsTexts: this.smsFor(s),
@@ -1794,6 +1800,56 @@ export class Office {
         channel: last.channel,
       },
     ])[0]?.text
+  }
+  private offer(
+    s: any,
+    events: { id: number; at: number; direction: string; kind: string; text: string; extra: any; status: string }[],
+  ): (Plan & { event: number; ours: boolean }) | null {
+    if (['Closed', 'Enrolled'].includes(s.stage)) return null
+    // Only the last word of each side counts, and only while it is fresh. A plan that was made after it settles it.
+    const planned = events.filter((e) => e.extra.planned).at(-1)?.id ?? 0
+    for (const e of events
+      .filter((x) => x.direction !== 'office')
+      .reverse()
+      .slice(0, 3)) {
+      if (e.id <= planned || !['message', 'form'].includes(e.kind) || !e.text || e.at < this.now() - 2 * day)
+        return null
+      if (e.extra.auto !== undefined || e.extra.many || e.extra.parent || e.status === 'stopped') continue
+      const ours = e.direction === 'out',
+        plan = planIn(e.text, ours, e.at, this.settings.hours)
+      if (!plan || plan.at < this.now()) continue
+      if (s.next_at && Math.abs(s.next_at - plan.at) < 3 * hour) return null
+      return { ...plan, event: e.id, ours }
+    }
+    return null
+  }
+  /** Takes the offer into the plan, or puts it aside for good. The time is read again here; the screen only says yes or no. */
+  settlePlan(v: Visitor, id: number, eventId: number, take: boolean) {
+    const s = this.student(v, id),
+      e = this.db.get(
+        "SELECT * FROM events WHERE id = ? AND student_id = ? AND kind IN ('message','form')",
+        eventId,
+        id,
+      ),
+      plan = e && planIn(this.readable(e.body_enc, `event:${id}`, ''), e.direction === 'out', e.at, this.settings.hours)
+    if (!e || !plan) throw new Refused(404, 'plan', 'There is nothing to plan any more.')
+    this.db.run("UPDATE events SET extra = json_set(extra, '$.planned', ?) WHERE id = ?", take ? 'yes' : 'no', eventId)
+    if (take) {
+      const first = this.name(s).split(' ')[0]!,
+        name = first === 'New' ? 'the student' : first
+      this.next(
+        v,
+        id,
+        {
+          call: `Call ${name}`,
+          visit: `${name} comes to the campus`,
+          send: `Send ${name} what you promised`,
+          find: `Find it out for ${name}`,
+          write: `Write to ${name}`,
+        }[plan.what],
+        plan.at,
+      )
+    }
   }
   private waysNow(s: any) {
     const contacts = this.db.all(
@@ -1900,6 +1956,18 @@ export class Office {
   private suggest(s: any, events: { direction: string; text: string; kind: string; extra: any; channel: string }[]) {
     if (s.stage === 'Closed') return []
     // The last thing they wrote, unless somebody has written back since. A call in between changes nothing.
+    // Went quiet: pick up the thread where it was left, instead of "just checking in".
+    if (isQuiet(s, this.now())) {
+      const first = this.name(s).split(' ')[0]!
+      return [
+        {
+          topic: 'again',
+          name: 'Pick up the thread',
+          text: threadAgain(first === 'New' ? '' : first, s.topic, s.language === 'Hindi'),
+          sure: 100,
+        },
+      ]
+    }
     const written = events.filter(
         (e) =>
           ['message', 'form', 'askparent'].includes(e.kind) && e.direction !== 'office' && e.extra.auto === undefined,
@@ -1909,7 +1977,11 @@ export class Office {
       told = events.at(-1)?.extra.auto
     if (!last || last.direction !== 'in' || !last.text) return []
     const all = this.approved(s, last.text)
-    return this.about(last.text, last.channel as Channel)
+    const guesses = this.about(last.text, last.channel as Channel),
+      // The wish for a call goes into the plan. The answer is for whatever else they asked.
+      planned = guesses.length > 1 && planIn(last.text, false, this.now(), this.settings.hours)?.what === 'call'
+    return guesses
+      .filter((g) => !(planned && g.topic === 'callme'))
       .filter(({ topic }) => !(last.extra.parent && topic === 'no') && topic !== told)
       .flatMap(({ topic, sure }) => {
         const answer = all.find((a) => a.topic === topic)
@@ -1919,9 +1991,13 @@ export class Office {
   /** The reader's guesses, without any that goes against what they just said: "Don't call me before six" is no wish for a call. */
   private about(text: string, channel: Channel) {
     const said = wishes(text, channel)
-    return this.reader
-      .read(text)
-      .filter((t) => t.topic !== 'callme' || (!said.unsure && !said.no.some((c) => c === 'call' || c === 'video')))
+    return (
+      this.reader
+        .read(text)
+        .filter((t) => t.topic !== 'callme' || (!said.unsure && !said.no.some((c) => c === 'call' || c === 'video')))
+        // A question can be answered now. The wish for a call comes after it.
+        .sort((a, b) => Number(a.topic === 'callme') - Number(b.topic === 'callme'))
+    )
   }
   /** One registered text for one of many students. Remembers it, so that it is filled in only once. */
   private smsOne(s: any, raw: string, kept: Map<number, string>) {

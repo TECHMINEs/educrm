@@ -62,11 +62,6 @@ async function press(w: Frame, selector: string, words = '', ms = 6000, near = '
   return said
 }
 const names = ['Tara Menon', 'Naina Sood', 'Mehak Suri', 'Zoya Khan', 'Diya Rao', 'Kavya Nair', 'Meher Gill']
-const tomorrowAt = (h: number) => {
-  const india = 5.5 * 36e5
-  return Math.floor((Date.now() + india) / 864e5) * 864e5 - india + 864e5 + h * 36e5
-}
-
 export function Story({ demo, end }: { demo: DemoTools; end: (then?: 'student' | 'counsellor' | 'breakin') => void }) {
   const left = useRef<HTMLIFrameElement>(null),
     right = useRef<HTMLIFrameElement>(null),
@@ -188,16 +183,14 @@ export function Story({ demo, end }: { demo: DemoTools; end: (then?: 'student' |
       },
     },
     {
-      title: 'A promise for tomorrow',
+      title: 'She names a time, and nobody has to remember it',
       text: () =>
-        `${short(run.ownerName)} plans the next step: call ${first} tomorrow at 11. Then ${short(run.ownerName)} goes on leave.`,
+        `${first} asks for a call tomorrow at 11. EduCRM reads the time in Hindi, Hinglish or English and offers the plan. It does the same with every promise that a counsellor writes. Then ${short(run.ownerName)} goes on leave.`,
       look: 'left',
-      wait: 5500,
+      wait: 7000,
       go: async () => {
-        await frame(left).seat!.post(`/api/students/${run.id}/next`, {
-          step: `Call ${first} about the hostel`,
-          at: tomorrowAt(11),
-        })
+        await student({ channel: 'whatsapp', text: 'Kal subah 11 baje call kijiye please' })
+        await press(frame(left), '.promise button', 'Plan it')
       },
     },
     {

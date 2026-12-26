@@ -166,3 +166,17 @@ test('the reader finds the topic of messages it has never seen', () => {
   assert.ok(first.length / all.length >= 0.9)
   assert.ok(any.length / all.length >= 0.9)
 })
+
+test('several questions in one message are all heard', () => {
+  const reader = new Reader(),
+    heard = (text: string) =>
+      reader
+        .read(text)
+        .map((t) => t.topic)
+        .sort()
+        .join('+')
+  assert.equal(heard('Hostel ki fees kitni hai? Kal 11 baje call kijiye.'), 'callme+hostel')
+  assert.equal(heard('What is the last date? Is there a scholarship for 92%?'), 'deadline+scholarship')
+  assert.equal(heard('कौन से दस्तावेज़ चाहिए? प्लेसमेंट कैसा है?'), 'documents+placement')
+  assert.equal(heard('Hello sir. Good morning. Thank you.'), '')
+})

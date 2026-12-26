@@ -23,6 +23,7 @@ type Queue = {
   parentsCount: number
   due: Brief[]
   dueCount: number
+  quiet: { list: Brief[]; count: number }
   answeredToday: number
   open: number
   enrolled: number
@@ -47,12 +48,15 @@ export function Today({ me, id, openWalkIn }: { me: Me; id: string; openWalkIn: 
     }
   }, [data, chosen])
   if (!data) return <Loading problem={problem} />
-  const next = data.waiting.find((s) => s.id !== chosen) ?? data.due.find((s) => s.id !== chosen)
+  const next =
+    data.waiting.find((s) => s.id !== chosen) ??
+    data.due.find((s) => s.id !== chosen) ??
+    data.quiet.list.find((s) => s.id !== chosen)
   const open = (n: number | null) => {
     setChosen(n)
     go(n ? `today/${n}` : 'today')
   }
-  const row = (s: Brief, due?: boolean) => (
+  const row = (s: Brief, due?: boolean, quiet?: boolean) => (
     <li key={s.id}>
       <button aria-current={s.id === chosen} onClick={() => open(s.id)}>
         <span className="chan">
@@ -62,18 +66,22 @@ export function Today({ me, id, openWalkIn }: { me: Me; id: string; openWalkIn: 
           <b>{s.name}</b>
           <small>{about(s)}</small>
           <small className="topic">
-            {due
-              ? s.nextStep
-              : s.needsParent
-                ? 'Under 18'
-                : s.lastChannel === 'call'
-                  ? 'Missed call'
-                  : s.topic
-                    ? `${channelName[s.lastChannel ?? 'office']}: ${topicName[s.topic] ?? s.topic}`
-                    : channelName[s.lastChannel ?? 'office']}
+            {quiet
+              ? `${s.stage}${s.topic ? `, asked: ${topicName[s.topic] ?? s.topic}` : ''}`
+              : due
+                ? s.nextStep
+                : s.needsParent
+                  ? 'Under 18'
+                  : s.lastChannel === 'call'
+                    ? 'Missed call'
+                    : s.topic
+                      ? `${channelName[s.lastChannel ?? 'office']}: ${topicName[s.topic] ?? s.topic}`
+                      : channelName[s.lastChannel ?? 'office']}
           </small>
         </span>
-        {due ? (
+        {quiet ? (
+          <span className="due">{howLong(Date.now() - s.lastAt)}</span>
+        ) : due ? (
           <span className="due">{dayOf(s.nextAt!) === 'Today' ? clockTime(s.nextAt!) : dayOf(s.nextAt!)}</span>
         ) : s.needsParent ? (
           <span className="due">{howLong(Date.now() - s.waitingSince!)}</span>
@@ -108,6 +116,14 @@ export function Today({ me, id, openWalkIn }: { me: Me; id: string; openWalkIn: 
               Planned up to today <small>{data.dueCount}</small>
             </h2>
             <ul>{data.due.map((s) => row(s, true))}</ul>
+          </>
+        )}
+        {data.quiet.list.length > 0 && (
+          <>
+            <h2 title="They asked, got an answer, and then stopped writing. Nothing is planned.">
+              Gone quiet <small>{data.quiet.count}</small>
+            </h2>
+            <ul>{data.quiet.list.map((s) => row(s, false, true))}</ul>
           </>
         )}
         {data.parents.length > 0 && (

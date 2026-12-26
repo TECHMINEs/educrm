@@ -6,6 +6,8 @@ import { Refused, day, hour, minute, sameName, type Visitor } from '../core/offi
 import * as law from '../core/law.ts'
 import * as manage from '../core/manage.ts'
 import { gateway } from '../core/gateway.ts'
+import { planIn } from '../core/promises.ts'
+import { dayInWords } from '../core/quiet.ts'
 import { unusual } from '../core/unusual.ts'
 import { practicePassword, seed } from '../core/seed.ts'
 import { wishes } from '../core/wishes.ts'
@@ -553,4 +555,103 @@ test('the gateway page says what is connected, what came and went, what failed a
   o.retry()
   assert.equal(row('whatsapp').trouble, '')
   assert.ok(!JSON.stringify(gateway(o)).includes('Riya'))
+})
+
+test('promises and appointments are read out of messages with their time, and nothing else is', () => {
+  const now = Date.UTC(2026, 11, 28, 5, 50), // Monday, 11:20 AM in India
+    hours = { days: [1, 2, 3, 4, 5, 6], from: 570, to: 1110 },
+    read = (text: string, ours: boolean) => {
+      const p = planIn(text, ours, now, hours)
+      return p
+        ? `${p.what} ${new Date(p.at).toLocaleString('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'short', hour: '2-digit', minute: '2-digit' })}`
+        : '-'
+    }
+  for (const [text, want] of [
+    ['Hi Riya, I will call you tomorrow at 11.', 'call Tue 11:00'],
+    ['Kal subah call karungi aapko', 'call Tue 10:00'],
+    ['मैं शाम को फ़ोन करूँगी।', 'call Mon 18:00'],
+    ["We'll share the list on Friday.", 'send Fri 11:00'],
+    ['Let me check with the hostel.', 'find Tue 11:00'],
+    ['Shall I send you the full fee sheet?', '-'],
+    ['The fee is ₹1,85,000 a year.', '-'],
+  ])
+    assert.equal(read(text!, true), want, text)
+  for (const [text, want] of [
+    ['please call me tomorrow at 4', 'call Tue 16:00'],
+    ['call me after 5 pm', 'call Mon 17:00'],
+    ["don't call me before 6 pm", 'call Mon 18:05'],
+    ['कल 11 बजे कॉल कीजिए', 'call Tue 11:00'],
+    ['hum shanivar ko aa sakte hai kya', 'visit Sat 11:00'],
+    ['Can we visit on Sunday morning?', 'visit Sun 10:00'],
+    ['when is the last date', '-'],
+    ['exam at 10 so cannot talk', '-'],
+    ['I got 92 in 12th', '-'],
+    ['call me', '-'],
+  ])
+    assert.equal(read(text!, false), want, text)
+})
+test('an offer is made once, goes into the plan with its time, and comes up when it is due', () => {
+  const { o, asha, bala, says, give, clock } = office()
+  clock.at = Date.UTC(2026, 11, 28, 5, 50)
+  const id = says('Is there a hostel? Please call me tomorrow at 4').studentId
+  give(id, asha)
+  const offer = o.open(asha, id).offer!
+  assert.deepEqual([offer.what, offer.ours], ['call', false])
+  o.settlePlan(asha, id, offer.event, true)
+  assert.equal(o.open(asha, id).offer, null)
+  assert.equal(o.open(asha, id).nextAt, offer.at)
+  clock.at = offer.at + minute
+  assert.equal(o.dueNow(asha)!.id, id)
+  // What we promise ourselves counts as well. Put aside, it doesn't come back.
+  o.next(asha, id, '', null)
+  o.send(asha, id, 'whatsapp', 'I will find out and write back tomorrow.')
+  const mine = o.open(asha, id).offer!
+  assert.deepEqual([mine.what, mine.ours], ['find', true])
+  o.settlePlan(asha, id, mine.event, false)
+  assert.deepEqual([o.open(asha, id).offer, o.open(asha, id).nextAt], [null, null])
+  assert.throws(() => o.settlePlan(bala, id, mine.event, true), refused('notyours'))
+})
+test('who went quiet comes back on the list with a word about their own question, and nobody who said no', () => {
+  const { o, asha, says, give, clock, out } = office(),
+    talk = (phone: string, stop = false) => {
+      const id = says('Is there a hostel for girls?', phone).studentId
+      give(id, asha)
+      says('What does it cost?', phone)
+      o.send(asha, id, 'whatsapp', 'It is ₹96,000 a year.')
+      if (stop) says('stop', phone)
+      return id
+    },
+    quiet = talk('9810012345'),
+    planned = talk('9810012346')
+  talk('9810012347', true)
+  o.next(asha, planned, 'Call', clock.at + 30 * day)
+  assert.equal(manage.queue(o, asha).quiet.count, 0)
+  clock.at += 5 * day
+  assert.deepEqual(
+    manage.queue(o, asha).quiet.list.map((s) => s.id),
+    [quiet],
+  )
+  const s = o.open(asha, quiet)
+  assert.match(s.suggestions[0]!.text, /last time you asked about the (hostel|fees)\. Is that clear now/)
+  o.send(asha, quiet, 'whatsapp', s.suggestions[0]!.text)
+  assert.equal(out.at(-1)!.late, true)
+  assert.equal(manage.queue(o, asha).quiet.count, 0)
+})
+test('the day in words counts what really happened, for the own team only', () => {
+  const { o, asha, lead, manager, says, give, clock } = office()
+  assert.deepEqual(dayInWords(o, manager, 0).lines, ['Nobody wrote or came on this day.'])
+  const id = says('What is the fee?').studentId
+  give(id, asha)
+  says('Is there a hostel?', '9810012346')
+  clock.at += 10 * minute
+  o.send(asha, id, 'whatsapp', 'Hello')
+  const day0 = dayInWords(o, manager, 0).lines.join(' ')
+  assert.match(
+    day0,
+    /^2 new students arrived\. 1 had an answer within an hour, one still|^2 new students arrived\. 1 had an answer within an hour, 1 still has none\./,
+  )
+  assert.match(day0, /Asha wrote or spoke to the most students: 1\./)
+  assert.match(day0, /One student is waiting now\./)
+  assert.ok(!/Riya|New student 1/.test(day0))
+  assert.equal(dayInWords(o, { ...lead, person: { ...lead.person, team_id: 9 } }, 0).lines.length, 1)
 })

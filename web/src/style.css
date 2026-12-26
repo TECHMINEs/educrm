@@ -3275,3 +3275,28 @@ button.lit {
 .gateway .flow i + i {
   background: var(--passed);
 }
+
+/* a promise, or an appointment, found in the messages */
+.promise q {
+  quotes: '“' '”';
+  color: var(--soft);
+}
+.dayinwords {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 8px 16px;
+  align-items: center;
+  padding: 16px 20px 18px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.dayinwords h2 {
+  font-size: 16px;
+}
+.dayinwords p {
+  grid-column: 1 / -1;
+  max-width: 92ch;
+  font-size: 16px;
+  line-height: 1.55;
+}

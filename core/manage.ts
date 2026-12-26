@@ -12,6 +12,7 @@ import {
 import { loads, toPerson } from './allocate.ts'
 import { together } from './db.ts'
 import { oldFiles } from './law.ts'
+import { wentQuiet } from './quiet.ts'
 import { unusual, unusualLately } from './unusual.ts'
 import { topics } from './words.ts'
 import { stages, type Role } from './types.ts'
@@ -75,6 +76,7 @@ export function queue(o: Office, v: Visitor) {
     parentsCount: count(parents),
     due: list(due, 's.next_at', end),
     dueCount: count(due, end),
+    quiet: wentQuiet(o, v),
     open: count("s.stage NOT IN ('Enrolled','Closed')"),
     enrolled: count("s.stage = 'Enrolled'"),
     answeredToday: o.db.get(
@@ -88,7 +90,7 @@ export function queue(o: Office, v: Visitor) {
     v,
     'Waiting and due today',
     0,
-    [...lists.waiting, ...lists.parents, ...lists.due].map((s) => s.id),
+    [...lists.waiting, ...lists.parents, ...lists.due, ...lists.quiet.list].map((s) => s.id),
   )
   return lists
 }

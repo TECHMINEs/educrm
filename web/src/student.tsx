@@ -73,6 +73,15 @@ export type File = Brief & {
   twins: Brief[]
   newHere: boolean
   short: Short | null
+  offer: {
+    what: 'call' | 'visit' | 'send' | 'find' | 'write'
+    at: number
+    said: string
+    event: number
+    ours: boolean
+  } | null
+  quiet: boolean
+  usual: { from: number; to: number } | null
 }
 
 export function Student({
@@ -288,6 +297,29 @@ export function Student({
                 <b>Same person twice?</b> {s.twins[0]!.name} ({s.twins[0]!.ref}) has the same name, course and city.
               </p>
               <button onClick={() => setAsk('join')}>Join the files</button>
+            </div>
+          )}
+          {s.offer && !talk && (
+            <div className="notice quietly promise">
+              <p>
+                <b>
+                  {s.offer.ours
+                    ? 'A promise.'
+                    : s.offer.what === 'visit'
+                      ? `${s.name.split(' ')[0]} wants to come.`
+                      : `${s.name.split(' ')[0]} wants a call.`}
+                </b>{' '}
+                <q translate="no">{s.offer.said}</q>
+              </p>
+              <button
+                className="main"
+                onClick={() =>
+                  void act1('plan', { event: s.offer!.event, take: true }, 'It is in your plan. You will be reminded')
+                }
+              >
+                {`Plan it: ${dayOf(s.offer.at)}, ${clockTime(s.offer.at)}`}
+              </button>
+              <button onClick={() => void act1('plan', { event: s.offer!.event, take: false })}>Not needed</button>
             </div>
           )}
           {s.short && s.short.messages > 3 && <InShort key={id} s={s} short={s.short} />}
@@ -957,7 +989,7 @@ function Composer({
     if (byKeys) box.current?.focus()
   }, [])
   const answered = !s.waitingSince && s.events.filter((e) => e.direction !== 'office').at(-1)?.direction === 'out'
-  const offers = !text && channel !== 'note' && Boolean(suggestion) && Boolean(s.waitingSince),
+  const offers = !text && channel !== 'note' && Boolean(suggestion) && Boolean(s.waitingSince || s.quiet),
     onward = !text && !sheet && answered && Boolean(next && openNext)
   const take = () => {
     setText(suggestion!.text)
@@ -980,9 +1012,9 @@ function Composer({
       {offers && suggestion && (
         <div className="idea">
           <p>
-            <b>Suggested answer</b>
+            <b>{s.quiet ? 'Gone quiet. Pick up the thread' : 'Suggested answer'}</b>
             {s.suggestions.map((x, i) =>
-              fixed && !fixed.some((t) => t.topic === x.topic) ? null : (
+              x.topic === 'again' ? null : fixed && !fixed.some((t) => t.topic === x.topic) ? null : (
                 <button key={x.topic} className="chip" aria-pressed={i === idea} onClick={() => setIdea(i)}>
                   {x.name}
                 </button>
@@ -1277,6 +1309,7 @@ function NextStep({ s, save }: { s: File; save: (step: string, at: number | null
   )
 }
 
+const hourOf = (h: number) => `${((h + 11) % 12) + 1} ${h % 24 < 12 ? 'AM' : 'PM'}`
 /** The case in a few lines. It stands open for whoever has never written to this student, and one press away for everybody else. */
 function InShort({ s, short }: { s: File; short: Short }) {
   const [open, setOpen] = useState(s.newHere),
@@ -1342,6 +1375,12 @@ function InShort({ s, short }: { s: File; short: Short }) {
           <div>
             <dt>Their wish</dt>
             <dd translate="no">“{short.wish.text}”</dd>
+          </div>
+        )}
+        {s.usual && (
+          <div>
+            <dt>Usually writes</dt>
+            <dd>{`between ${hourOf(s.usual.from)} and ${hourOf(s.usual.to)}`}</dd>
           </div>
         )}
         {short.missing.length > 0 && (

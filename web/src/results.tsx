@@ -79,6 +79,7 @@ export function Results({ me }: { me: Me }) {
   return (
     <div className="page">
       {head}
+      <DayInWords />
       <dl className="figures">
         <div>
           <dt>New students</dt>
@@ -290,5 +291,28 @@ function Days({ days, step }: { days: Data['daily']; step: number }) {
         )}
       </figcaption>
     </figure>
+  )
+}
+
+/** The first question of an owner in the evening, answered in sentences. */
+function DayInWords() {
+  const [back, setBack] = useState(0),
+    { data: d } = useOffice<{ at: number; lines: string[] }>(`/api/day?back=${back}`)
+  return (
+    <section className="dayinwords">
+      <h2>The day in words</h2>
+      <div className="choices" role="group" aria-label="Which day">
+        {['Today', 'Yesterday'].map((name, i) => (
+          <button key={name} aria-pressed={back === i} onClick={() => setBack(i)}>
+            {name}
+          </button>
+        ))}
+      </div>
+      <p>
+        {d?.lines.map((l) => (
+          <span key={l}>{l} </span>
+        ))}
+      </p>
+    </section>
   )
 }

@@ -491,7 +491,7 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
         44 * minute,
         comes(
           'whatsapp',
-          'Papa bhi baat karna chahte hain, unka number nau aath shunya shunya do nau nau shunya shunya do hai. Hostel ki fees kitni hai?',
+          'Papa bhi baat karna chahte hain, unka number nau aath shunya shunya do nau nau shunya shunya do hai. Hostel ki fees kitni hai? Kal 11 baje call kijiye.',
         ),
       )
     }

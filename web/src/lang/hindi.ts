@@ -416,6 +416,15 @@ export const words: Record<string, string> = {
   'I am under 18': 'मैं 18 से कम का/की हूँ',
   'A parent’s phone. We ask them first.': 'अभिभावक का फ़ोन। हम पहले उनसे पूछेंगे।',
   'In short': 'संक्षेप में',
+  'A promise.': 'एक वादा।',
+  'It is in your plan. You will be reminded': 'आपकी योजना में है। याद दिलाया जाएगा',
+  'Not needed': 'ज़रूरत नहीं',
+  'Gone quiet': 'चुप हो गए',
+  'Gone quiet. Pick up the thread': 'चुप हो गए। बात फिर शुरू करें',
+  'Usually writes': 'अक्सर लिखते हैं',
+  'They asked, got an answer, and then stopped writing. Nothing is planned.':
+    'उन्होंने पूछा, जवाब मिला, फिर लिखना बंद हो गया। कोई योजना नहीं है।',
+  'The day in words': 'दिन का हाल',
   'Still open': 'अभी बाकी',
   Answered: 'जवाब दिया',
   'Last note': 'पिछला नोट',
@@ -510,6 +519,11 @@ export const words: Record<string, string> = {
 }
 /** For words with something changing in them. $1 is translated too, where hindi.ts knows it. */
 export const patterns: [RegExp, string][] = [
+  [/^(.+) wants a call\.$/, '$1 फ़ोन चाहते हैं।'],
+  [/^(.+) wants to come\.$/, '$1 आना चाहते हैं।'],
+  [/^Plan it: (.+), (\d+:\d+ [AP]M)$/, 'योजना में रखें: $1, $2'],
+  [/^between (.+) and (.+)$/, '$1 और $2 के बीच'],
+  [/^(Contacted|Counselled|Applied|Documents|Offer), asked: (.+)$/, '$1, सवाल: $2'],
   [/^(\d+) messages and calls since (.+)$/, '$2 से $1 संदेश और कॉल'],
   [/^Given to (.+?): (.+)$/, '$1 को दिया गया: $2'],
   [/^STOP on (.+), and then a new message\.$/, '$1 पर STOP, और फिर नया संदेश।'],

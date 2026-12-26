@@ -3,6 +3,7 @@ import { Refused, canAnswer, type Office, type Visitor } from './office.ts'
 import * as manage from './manage.ts'
 import * as law from './law.ts'
 import { gateway } from './gateway.ts'
+import { dayInWords } from './quiet.ts'
 import { practiceMoment } from './practice-day.ts'
 import { fromB64 } from './crypto.ts'
 import { specimen, specimenVoice } from './specimen.ts'
@@ -255,6 +256,7 @@ export function makeApp(o: Office) {
   act('stage', (v, id, b) => o.move(v, id, String(b.stage), b.reason && String(b.reason)))
   act('next', (v, id, b) => o.next(v, id, String(b.step ?? ''), Number(b.at) || null))
   act('notyet', (v, id) => o.notYet(v, id))
+  act('plan', (v, id, b) => o.settlePlan(v, id, num(b.event), Boolean(b.take)))
   act('contact', (v, id, b) => o.saveFound(v, id, num(b.found), b.whose === 'parent' ? 'parent' : 'student'))
   act('check', (v, id, b) => o.checkContact(v, id, num(b.contact), Boolean(b.theirs)))
   act('parent', (v, id, b) => (b.number ? o.askForParent(v, id) : o.askParent(v, id)))
@@ -378,6 +380,9 @@ export function makeApp(o: Office) {
         course: c.req.query('course'),
       }),
     ),
+  )
+  app.get('/api/day', only('lead', 'manager'), (c) =>
+    c.json(dayInWords(o, c.get('visitor'), Math.max(0, Math.min(30, Number(c.req.query('back')) || 0)))),
   )
   app.get('/api/gateway', only('manager'), (c) => c.json(gateway(o)))
   app.get('/api/security', only('manager'), (c) => c.json(manage.security(o)))

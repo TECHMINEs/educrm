@@ -92,6 +92,24 @@ export class Reader {
   }
   /** The best topics with a share of certainty each. Empty when nothing fits well enough: no guess is better than a wrong one. */
   read(text: string): { topic: string; sure: number }[] {
+    const whole = this.one(text),
+      parts = text
+        .split(/(?<=[.!?।])\s+|\n+/)
+        .map((x) => x.trim())
+        .filter((x) => x.split(/\s+/).length > 1)
+    if (parts.length < 2) return whole
+    // People ask two or three things at once. Each sentence is read by itself, and only a clear one adds its topic.
+    const found = new Map(whole.map((t) => [t.topic, t.sure]))
+    for (const part of parts.slice(0, 8)) {
+      const t = this.one(part)[0]
+      if (t && t.sure >= 0.6) found.set(t.topic, Math.max(t.sure, found.get(t.topic) ?? 0))
+    }
+    return [...found]
+      .map(([topic, sure]) => ({ topic, sure }))
+      .sort((a, b) => b.sure - a.sure)
+      .slice(0, 3)
+  }
+  private one(text: string): { topic: string; sure: number }[] {
     if (noWords.test(text.trim())) return []
     const found = features(text).filter((f) => this.known.has(f))
     if (!found.length) return []
