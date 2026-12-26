@@ -120,7 +120,7 @@ export function seed(o: Office, clock: { at: number }, count = 420) {
         'INSERT INTO devices (name, public_key, added_by, added_at, seen_at) VALUES (?,?,1,?,?)',
         i === 1 ? 'Manager’s room' : i <= 4 ? `Team lead ${i - 1}` : `Counter ${i - 4}`,
         `made-up-${i}`,
-        end - 60 * day,
+        end - 90 * day,
         end - Math.floor(r() * 3 * hour),
       )
     o.db.run(
@@ -158,7 +158,7 @@ export function seed(o: Office, clock: { at: number }, count = 420) {
     for (let i = 0; i < count; i++) {
       let w = r() * weights
       const source = sources.find((s) => (w -= s[2]) < 0) ?? sources[0]!
-      const age = Math.pow(r(), 1.35) * 34 * day
+      const age = Math.pow(r(), 1.2) * 62 * day
       const born = Math.min(
         end - minute * (3 + r() * 40),
         source[1] === 'walkin' || source[1] === 'call' || chance(0.7)
