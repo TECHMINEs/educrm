@@ -2,6 +2,9 @@ import { hidePassword } from './crypto.ts'
 import { together } from './db.ts'
 import { day, hour, minute, startOfToday, type Office, type Visitor } from './office.ts'
 import { topics } from './words.ts'
+import { fromB64 } from './crypto.ts'
+import { specimen } from './specimen.ts'
+import { papers } from './types.ts'
 import type { Channel, Stage } from './types.ts'
 
 /** A made-up college with made-up students. Every record goes through the same gateway as a real one. No real person is in it. */
@@ -90,7 +93,7 @@ export function seed(o: Office, clock: { at: number }, count = 420) {
       if (chance(0.1)) step(day * r() * 3, () => { o.receive({ channel: 'walkin', kind: 'visit', from: { phone }, text: 'Came with a parent and saw the campus.' }) })
       const path: Stage[] = ['Contacted', 'Counselled', 'Applied', 'Documents', 'Offer', 'Enrolled']
       if (target === 'Closed') step(day * r() * 2, () => o.move(owner(), id, 'Closed', pick(['Joined another college', 'Fees too high', 'Not interested', "Can't be reached", 'Not eligible'])))
-      else for (const s of path.slice(1, path.indexOf(target) + 1)) step(day * (0.2 + r() * 1.6), () => o.move(owner(), id, s))
+      else for (const s of path.slice(1, path.indexOf(target) + 1)) step(day * (0.2 + r() * 1.6), () => { const v = owner(); if (s === 'Offer') for (const p of papers) o.paper(v, id, p, null, true); else if (s === 'Documents' && chance(0.6)) o.paper(v, id, pick(papers), null, true); o.move(v, id, s) })
       if (target !== 'Enrolled' && target !== 'Closed' && chance(0.6)) plan.push({ at: Math.min(end - 3 * minute, t + minute), do: () => { if (o.db.get('SELECT owner_id FROM students WHERE id = ?', id)!.owner_id) o.next(owner(), id, pick(steps), startOfToday(end) + day * (Math.floor(r() * 5) - 1) + (10 + Math.floor(r() * 7)) * hour) } })
     }
     // One student from beginning to end, on all seven channels. She is the first that a new counsellor meets.
@@ -110,17 +113,18 @@ export function seed(o: Office, clock: { at: number }, count = 420) {
       add(25 * hour, () => { const c = o.call(me(), id, true); o.endCall(me(), id, c.eventId, 'Talked', 'Showed her and her mother the girls’ hostel on video.', 720) })
       add(4.2 * hour, comes('walkin', 'Came with her father and saw the campus. Both liked the library.', 'visit'))
       add(4 * hour, () => o.move(me(), id, 'Applied'))
+      add(3.4 * hour, () => { const r = o.receive({ channel: 'whatsapp', kind: 'message', from: { phone }, text: 'Class 12 marksheet', photos: [{ type: 'image/jpeg', data: fromB64(specimen) }] }); o.paper(me(), id, 'Class 12 marksheet', o.db.get('SELECT id FROM files WHERE event_id = ?', r.eventId)!.id, true) })
       add(3 * hour, comes('sms', 'Reached home. Thank you for the tour!'))
       add(2.9 * hour, () => o.send(me(), id, 'sms', 'You are welcome, Riya. Your application form is open. Write any time if you get stuck.'))
       add(44 * minute, comes('whatsapp', 'Papa bhi baat karna chahte hain, unka number nau aath shunya shunya do nau nau shunya shunya do hai. Hostel ki fees kitni hai?'))
     }
     // Before Riya writes, Asha has answered everybody. After that, new questions come in for the whole office.
-    const waiting = (more: string, ...values: unknown[]) => o.db.all(`SELECT id, owner_id FROM students WHERE owner_id IS NOT NULL AND (under18 = 0 OR parent_ok_at IS NOT NULL) AND stage NOT IN ('Closed','Enrolled') AND ${more}`, ...values)
-    plan.push({ at: end - 70 * minute, do: () => { for (const s of waiting('waiting_since IS NOT NULL AND (owner_id = 5 OR waiting_since < ?)', end - 26 * hour)) { const v = at(s.owner_id), way = o.open(v, s.id).ways.find((w) => w.ok && ['whatsapp', 'email', 'sms', 'webchat'].includes(w.channel)); if (way) o.send(v, s.id, way.channel, 'Thank you for waiting. I have checked, and yes, it is possible. Shall I call you today?') } } })
+    const waiting = (more: string, ...values: unknown[]) => o.db.all(`SELECT id, owner_id FROM students WHERE owner_id IS NOT NULL AND (under18 = 0 OR parent_ok_at IS NOT NULL) AND ${more}`, ...values)
+    plan.push({ at: end - 44 * minute - 1000, do: () => { for (const s of waiting('waiting_since IS NOT NULL AND (owner_id = 5 OR waiting_since < ?)', end - 26 * hour)) { const v = at(s.owner_id), way = o.open(v, s.id).ways.find((w) => w.ok && ['whatsapp', 'email', 'sms', 'webchat'].includes(w.channel)); if (way) o.send(v, s.id, way.channel, 'Thank you for waiting. I have checked, and yes, it is possible. Shall I call you today?'); else if (o.open(v, s.id).ways.find((w) => w.channel === 'call')?.ok) { const c = o.call(v, s.id); o.endCall(v, s.id, c.eventId, 'Talked', '', 140) } else o.db.run('UPDATE students SET waiting_since = NULL WHERE id = ?', s.id) } } })
     const asks: [Channel, string][] = [['whatsapp', 'fees kitni hai sir'], ['whatsapp', 'hostel available for girls?'], ['webchat', 'last date kya hai'], ['sms', 'pls call me'], ['whatsapp', 'placement kaisa hai BBA ka'], ['email', 'What documents do I need?'], ['whatsapp', 'can my parents visit on Sunday'], ['whatsapp', 'payment ho gaya but receipt nahi mili']]
     for (const [i, ago] of [41, 38, 35, 33, 30, 27, 25, 22, 20, 17, 15, 13, 11, 9, 7, 5, 4, 3, 2, 37, 31, 24, 19].entries()) plan.push({ at: end - ago * minute, do: () => {
       const owner = [5, 6, 9, 5, 14, 10, 7, 5, 13, 11, 5, 15, 16, 9, 5, 10, 6, 14, 5, 8, 12, 8, 12][i]!, [channel, text] = asks[i % asks.length]!
-      const list = waiting('owner_id = ? AND waiting_since IS NULL', owner), kind = channel === 'email' ? 'email' : channel === 'webchat' ? 'chat' : 'phone'
+      const list = waiting("owner_id = ? AND waiting_since IS NULL AND stage NOT IN ('Closed','Enrolled')", owner), kind = channel === 'email' ? 'email' : channel === 'webchat' ? 'chat' : 'phone'
       const c = [...list.slice(i % 5), ...list].map((s) => o.db.get('SELECT * FROM contacts WHERE student_id = ? AND kind = ? AND whose = ?', s.id, kind, 'student')).find(Boolean)
       if (!c) return
       const value = o.keys.unlock(c.value_enc, `contact:${c.student_id}`)

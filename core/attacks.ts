@@ -151,6 +151,6 @@ function insider(o: Office, v: Visitor) {
   return { key, personId: person, deviceId, token, leave: () => { o.db.run('UPDATE sessions SET ended_at = ? WHERE person_id = ? AND ended_at IS NULL', o.now(), person); o.db.run('UPDATE devices SET blocked_at = ? WHERE id = ?', o.now(), deviceId) } }
 }
 function forget(o: Office, studentId: number) {
-  for (const table of ['found_contacts', 'number_requests', 'consents', 'contacts', 'events']) o.db.run(`DELETE FROM ${table} WHERE student_id = ?`, studentId)
+  for (const table of ['files', 'papers', 'found_contacts', 'number_requests', 'consents', 'contacts', 'events']) o.db.run(`DELETE FROM ${table} WHERE student_id = ?`, studentId)
   o.db.run('DELETE FROM students WHERE id = ?', studentId)
 }

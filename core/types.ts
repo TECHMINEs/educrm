@@ -6,6 +6,9 @@ export const stages = ['New', 'Contacted', 'Counselled', 'Applied', 'Documents',
 export type Stage = (typeof stages)[number]
 export const closedReasons = ['Joined another college', 'Fees too high', 'Not eligible', "Can't be reached", 'Not interested', 'Sent by mistake'] as const
 
+/** What the college needs before an offer. */
+export const papers = ['Class 10 marksheet', 'Class 12 marksheet', 'Passport photo', 'ID card'] as const
+
 export type Person = { id: number; name: string; role: Role; team_id: number | null; languages: string[]; courses: string[]; capacity: number; present: number }
 
 /** The one shape that every channel is turned into before EduCRM looks at it. */
@@ -17,6 +20,10 @@ export type Envelope = {
   providerId?: string
   at?: number
   text?: string
+  /** Photos that came with it. */
+  photos?: { type: string; data: Uint8Array }[]
+  /** Photos that the provider keeps until the office fetches them. */
+  media?: string[]
   about?: {
     name?: string; course?: string; city?: string; language?: string; under18?: boolean; parentPhone?: string
     allowed?: Channel[]; seconds?: number; missed?: boolean; source?: string; chatKey?: string

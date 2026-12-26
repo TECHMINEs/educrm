@@ -27,8 +27,9 @@ export const readers: Record<string, (m: Incoming, c: Config) => Read> = {
     const out: Read = { envelopes: [], statuses: [] }
     for (const entry of JSON.parse(m.raw).entry ?? []) for (const { value } of entry.changes ?? []) {
       for (const x of value?.messages ?? []) {
-        const text = x.text?.body ?? x.button?.text ?? x.interactive?.button_reply?.title ?? x.interactive?.list_reply?.title ?? x[x.type]?.caption ?? `Sent ${x.type === 'image' ? 'a photo' : x.type === 'audio' ? 'a voice message' : `a ${x.type}`}`
-        out.envelopes.push({ channel: 'whatsapp', kind: 'message', from: { phone: x.from }, providerId: x.id, at: Number(x.timestamp) * 1000 || undefined, text, about: { name: value.contacts?.find((p: any) => p.wa_id === x.from)?.profile?.name, source: x.referral ? 'WhatsApp ad' : undefined } })
+        const photo = x.type === 'image' ? x.image : x.type === 'document' && /^image\//.test(x.document?.mime_type ?? '') ? x.document : null
+        const text = x.text?.body ?? x.button?.text ?? x.interactive?.button_reply?.title ?? x.interactive?.list_reply?.title ?? x[x.type]?.caption ?? `Sent ${photo ? 'a photo' : x.type === 'audio' ? 'a voice message' : `a ${x.type}`}`
+        out.envelopes.push({ channel: 'whatsapp', kind: 'message', from: { phone: x.from }, providerId: x.id, at: Number(x.timestamp) * 1000 || undefined, text, media: photo?.id ? [String(photo.id)] : undefined, about: { name: value.contacts?.find((p: any) => p.wa_id === x.from)?.profile?.name, source: x.referral ? 'WhatsApp ad' : undefined } })
       }
       for (const s of value?.statuses ?? []) if (['sent', 'delivered', 'read', 'failed'].includes(s.status)) out.statuses.push({ channel: 'whatsapp', providerId: s.id, status: s.status })
     }
@@ -61,6 +62,16 @@ export const readers: Record<string, (m: Incoming, c: Config) => Read> = {
   },
 }
 
+/** WhatsApp gives a photo in two steps: first where it lies, then the photo itself. Both are fetched by the office. */
+export async function fetchPhoto(id: string, c: Config): Promise<Uint8Array | null> {
+  if (!c.whatsapp || !/^\d+$/.test(id)) return null
+  const ask = (url: string) => fetch(url, { headers: { authorization: `Bearer ${c.whatsapp!.token}` }, signal: AbortSignal.timeout(20_000) })
+  const where = await ask(`https://graph.facebook.com/v23.0/${id}`), { url } = await where.json() as { url?: string }
+  // The address comes from Meta. Anything else would hand our token to a stranger.
+  if (!where.ok || !url || !/^https:\/\/[\w.-]+\.(?:fbsbx|facebook|whatsapp)\.(?:com|net)\//.test(url)) return null
+  const res = await ask(url)
+  return res.ok && Number(res.headers.get('content-length') ?? 0) <= 6_000_000 ? new Uint8Array(await res.arrayBuffer()) : null
+}
 export const writers: Partial<Record<Outgoing['channel'], (o: Outgoing, c: Config) => WebRequest | null>> = {
   whatsapp(o, c) {
     if (!c.whatsapp) return null

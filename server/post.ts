@@ -1,5 +1,5 @@
 import { createTransport } from 'nodemailer'
-import { idFrom, readers, writers, type Config, type Incoming } from '../core/channels/index.ts'
+import { fetchPhoto, idFrom, readers, writers, type Config, type Incoming } from '../core/channels/index.ts'
 import { Refused, type Office } from '../core/office.ts'
 import { seal, signFor, unseal, type Sealed } from '../core/seal.ts'
 import type { Outgoing } from '../core/types.ts'
@@ -46,7 +46,10 @@ export class Post {
     const read = readers[m.provider]
     if (!read) throw new Refused(400, 'provider', 'Unknown provider.')
     const { envelopes, statuses } = read(m, this.config)
-    for (const e of envelopes) this.office.receive({ ...e, at: Math.min(e.at ?? this.office.now(), this.office.now()) })
+    for (const e of envelopes) {
+      const r = this.office.receive({ ...e, at: Math.min(e.at ?? this.office.now(), this.office.now()) })
+      if (!r.repeated) for (const id of e.media ?? []) void fetchPhoto(id, this.config).then((data) => { if (data) this.office.addPhoto(r.studentId, r.eventId, data) }, (error) => console.error('Photo:', (error as Error).message))
+    }
     for (const s of statuses) this.office.status(s)
   }
   async send(out: Outgoing, eventId: number) {

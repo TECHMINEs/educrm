@@ -154,7 +154,7 @@ export function finishPrivacy(o: Office, v: Visitor, id: number) {
     if (r.kind === 'delete') {
       const s = r.student_id
       // Contacts go at once, so nobody can write or call. The text goes too. The log stays, as Rule 8 asks for a year.
-      for (const table of ['contacts', 'found_contacts', 'number_requests', 'consents']) o.db.run(`DELETE FROM ${table} WHERE student_id = ?`, s)
+      for (const table of ['contacts', 'found_contacts', 'number_requests', 'consents', 'files', 'papers']) o.db.run(`DELETE FROM ${table} WHERE student_id = ?`, s)
       o.db.run("UPDATE events SET body_enc = '' WHERE student_id = ?", s)
       o.db.run("UPDATE students SET name_enc = ?, city = '', stage = 'Closed', closed_reason = 'Deleted on request', waiting_since = NULL, next_step = '', next_at = NULL, erased_at = ? WHERE id = ?", o.keys.lock('Deleted', `name:${s}`), o.now(), s)
     }

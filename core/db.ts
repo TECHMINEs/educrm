@@ -56,6 +56,9 @@ CREATE INDEX IF NOT EXISTS events_student ON events (student_id, at);
 CREATE INDEX IF NOT EXISTS events_news ON events (student_id, id);
 CREATE INDEX IF NOT EXISTS events_at ON events (at);
 CREATE TABLE IF NOT EXISTS found_contacts (id INTEGER PRIMARY KEY, event_id INTEGER NOT NULL, student_id INTEGER NOT NULL, kind TEXT NOT NULL, value_enc TEXT NOT NULL, saved_at INTEGER);
+CREATE TABLE IF NOT EXISTS files (id INTEGER PRIMARY KEY, student_id INTEGER NOT NULL REFERENCES students(id), event_id INTEGER, type TEXT NOT NULL, size INTEGER NOT NULL, data_enc TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS files_student ON files (student_id);
+CREATE TABLE IF NOT EXISTS papers (student_id INTEGER NOT NULL, kind TEXT NOT NULL, file_id INTEGER, checked_by INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (student_id, kind));
 CREATE TABLE IF NOT EXISTS outbox (id INTEGER PRIMARY KEY, event_id INTEGER NOT NULL, channel TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0, next_try INTEGER NOT NULL, sent_at INTEGER, problem TEXT);
 CREATE TABLE IF NOT EXISTS number_requests (
   id INTEGER PRIMARY KEY, student_id INTEGER NOT NULL, contact_id INTEGER NOT NULL, asked_by INTEGER NOT NULL, reason TEXT NOT NULL, asked_at INTEGER NOT NULL,

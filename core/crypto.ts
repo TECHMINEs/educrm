@@ -44,18 +44,19 @@ export class Keys {
     this.backup = key('backup')
   }
   /** `place` ties the locked text to its row, so that it can't be moved to another student's record. */
-  lock(value: string, place: string): string {
+  lock(value: string, place: string): string { return this.lockBytes(bytes(value), place) }
+  lockBytes(value: Uint8Array, place: string): string {
     const nonce = random(12)
-    const sealed = gcm(this.field, nonce, bytes(place)).encrypt(bytes(value))
+    const sealed = gcm(this.field, nonce, bytes(place)).encrypt(value)
     const all = new Uint8Array(12 + sealed.length)
     all.set(nonce)
     all.set(sealed, 12)
     return `1.${toB64(all)}`
   }
-  unlock(value: string, place: string): string {
-    if (!value) return ''
+  unlock(value: string, place: string): string { return value ? text.decode(this.unlockBytes(value, place)) : '' }
+  unlockBytes(value: string, place: string): Uint8Array {
     const all = fromB64(value.slice(2))
-    return text.decode(gcm(this.field, all.subarray(0, 12), bytes(place)).decrypt(all.subarray(12)))
+    return gcm(this.field, all.subarray(0, 12), bytes(place)).decrypt(all.subarray(12))
   }
   fingerprint(kind: string, value: string): string {
     return toB64(hmac(sha256, this.print, bytes(`${kind}:${value}`)))

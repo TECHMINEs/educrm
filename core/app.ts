@@ -2,6 +2,8 @@ import { Hono } from 'hono'
 import { Refused, canAnswer, type Office, type Visitor } from './office.ts'
 import * as manage from './manage.ts'
 import { practiceMoment } from './practice-day.ts'
+import { fromB64 } from './crypto.ts'
+import { specimen } from './specimen.ts'
 import { attacks, runAttack } from './attacks.ts'
 import { closedReasons, stages, channelNames, type Channel, type Envelope } from './types.ts'
 
@@ -74,6 +76,8 @@ export function makeApp(o: Office) {
   act('endcall', (v, id, b) => o.endCall(v, id, num(b.event), String(b.outcome), String(b.note ?? ''), Number(b.seconds) || 0))
   act('greet', (v, id, b) => { const r = o.room(v, id, num(b.event)); r.say?.(b.note); return { ok: true } })
   app.get('/api/students/:id/greet/:event', (c) => { const r = o.room(c.get('visitor'), num(c.req.param('id')), num(c.req.param('event'))); return c.json({ notes: r.notes.slice(Number(c.req.query('from')) || 0) }) })
+  app.get('/api/students/:id/photos/:photo', (c) => c.json(o.photo(c.get('visitor'), num(c.req.param('id')), num(c.req.param('photo')))))
+  act('paper', (v, id, b) => o.paper(v, id, String(b.kind), Number(b.photo) || null, b.done !== false))
   act('note', (v, id, b) => o.note(v, id, String(b.text ?? '')))
   act('stage', (v, id, b) => o.move(v, id, String(b.stage), b.reason && String(b.reason)))
   act('next', (v, id, b) => o.next(v, id, String(b.step ?? ''), Number(b.at) || null))
@@ -127,11 +131,11 @@ export function makeApp(o: Office) {
         from = kind === 'email' ? { email: value } : kind === 'chat' ? { chat: value } : { phone: value }
       }
       const kind = channel === 'call' ? 'call' : channel === 'video' ? 'video' : channel === 'walkin' ? 'visit' : b.form ? 'form' : 'message'
-      const r = o.receive({ channel, kind, from, text: String(b.text ?? ''), about: b.about ?? {}, providerId: b.providerId || undefined })
+      const r = o.receive({ channel, kind, from, photos: b.specimen ? [{ type: 'image/jpeg', data: fromB64(specimen) }] : [], text: String(b.text ?? ''), about: b.about ?? {}, providerId: b.providerId || undefined })
       const s = o.db.get('SELECT owner_id, given_why FROM students WHERE id = ?', r.studentId)!
       return c.json({ ...r, ownerId: s.owner_id, owner: s.owner_id ? o.person(s.owner_id)?.name : null, why: s.given_why })
     })
-    app.get('/api/practice/:id', (c) => c.json({ messages: o.db.all("SELECT * FROM events WHERE student_id = ? AND direction IN ('in','out') ORDER BY at, id", num(c.req.param('id'))).slice(-30).map((e) => ({ id: e.id, at: e.at, channel: e.channel, kind: e.kind, mine: e.direction === 'in', parent: Boolean(JSON.parse(e.extra).parent), text: o.keys.unlock(e.body_enc, `event:${e.student_id}`) })) }))
+    app.get('/api/practice/:id', (c) => c.json({ messages: o.db.all("SELECT * FROM events WHERE student_id = ? AND direction IN ('in','out') ORDER BY at, id", num(c.req.param('id'))).slice(-30).map((e) => ({ id: e.id, at: e.at, channel: e.channel, kind: e.kind, mine: e.direction === 'in', parent: Boolean(JSON.parse(e.extra).parent), photo: Boolean(o.db.get('SELECT 1 FROM files WHERE event_id = ?', e.id)), text: o.keys.unlock(e.body_enc, `event:${e.student_id}`) })) }))
   }
   return app
 }

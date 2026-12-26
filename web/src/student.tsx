@@ -4,17 +4,18 @@ import type { Me } from './app.tsx'
 import { get, post, type Stopped } from './door.ts'
 import { Dialog, Icon, Loading, act, channelName, clockTime, dayOf, howLong, refresh, tell, topicName, useOffice, type Brief } from './bits.tsx'
 import { did } from './try.tsx'
+import { Papers, PhotoDialog } from './papers.tsx'
 import { VideoCall } from './video.tsx'
 
 type Event = { id: number; at: number; channel: Channel | 'office'; direction: 'in' | 'out' | 'office'; kind: string; person: string | null; text: string; extra: any; status: string }
 type Contact = { id: number; kind: 'phone' | 'email' | 'chat'; whose: 'student' | 'parent'; shown: string; checked: boolean }
 export type File = Brief & { owner: string | null; givenWhy: string; closedReason: string | null; under18: boolean; parentOkAt: number | null; contacts: Contact[]; consents: Record<string, { allowed: boolean; at: number; how: string }>; events: Event[]; found: { id: number; event_id: number; kind: string }[]
-  ways: { channel: Channel; name: string; ok: boolean; why: string; price: number }[]; suggestions: { topic: string; name: string; sure: number; text: string }[]; request: { id: number; contactId: number; allowed: boolean | null; decidedAt: number | null; openedAt: number | null } | null; twins: Brief[] }
+  ways: { channel: Channel; name: string; ok: boolean; why: string; price: number }[]; suggestions: { topic: string; name: string; sure: number; text: string }[]; photos: { id: number; eventId: number; at: number }[]; papers: { kind: string; done: boolean; photo: number | null; by: string | null }[]; request: { id: number; contactId: number; allowed: boolean | null; decidedAt: number | null; openedAt: number | null } | null; twins: Brief[] }
 
 export function Student({ me, id, next, openNext, back }: { me: Me; id: number; next?: Brief; openNext?: () => void; back?: () => void }) {
   const { data: s, problem } = useOffice<File>(`/api/students/${id}`)
   const [talk, setTalk] = useState<{ event: number; video: boolean; room?: string; from: number } | null>(null)
-  const [ask, setAsk] = useState<'' | 'close' | 'privacy' | 'move'>(''), [side, setSide] = useState(false)
+  const [ask, setAsk] = useState<'' | 'close' | 'privacy' | 'move'>(''), [side, setSide] = useState(false), [photo, setPhoto] = useState(0), [draft, setDraft] = useState<{ text: string; n: number } | null>(null)
   if (!s) return <section className="student"><Loading problem={problem} /></section>
   const act1 = (path: string, body: object, done?: string) => act(() => post(`/api/students/${id}/${path}`, body), done)
   const call = async (video: boolean) => { try { const r = await post(`/api/students/${id}/call`, { video }); setTalk({ event: r.eventId, video, room: r.room, from: Date.now() }); if (video) dispatchEvent(new CustomEvent('educrm-video', { detail: { id, name: s!.name } })); refresh() } catch (e) { tell((e as Error).message, 'bad') } }
@@ -35,13 +36,14 @@ export function Student({ me, id, next, openNext, back }: { me: Me; id: number; 
         {s.needsParent && <div className="notice"><p><b>{s.name.split(' ')[0]} is under 18.</b> A parent has to agree before you write or call.</p>{s.contacts.some((c) => c.whose === 'parent') ? <button onClick={() => void act1('parent', {}, 'The parent was asked on WhatsApp')}>Ask the parent</button> : <span>No parent’s number yet. When the student sends one, save it here.</span>}</div>}
         {s.contacts.filter((c) => !c.checked).map((c) => <div key={c.id} className="notice"><p><b>Is this really {s.name.split(' ')[0]}?</b> A new {c.kind === 'email' ? 'email address' : 'web chat'} gave a phone number that we know. Anyone could type it. Call {s.name.split(' ')[0]} and ask before you answer there.</p><button onClick={() => void act1('check', { contact: c.id, theirs: true }, 'Good, you can answer there now')}>Yes, it is</button><button onClick={() => void act1('check', { contact: c.id, theirs: false }, 'Removed')}>No</button></div>)}
         {s.twins.length > 0 && <div className="notice"><p><b>Same person twice?</b> {s.twins[0]!.name} ({s.twins[0]!.ref}) has the same name, course and city.</p><button onClick={() => void act1('join', { other: s.twins[0]!.id }, 'The two files are one now')}>Join the files</button></div>}
-        <Timeline s={s} save={(found, whose) => act1('contact', { found, whose }, 'Saved, without showing it')} />
+        <Timeline s={s} see={setPhoto} save={(found, whose) => act1('contact', { found, whose }, 'Saved, without showing it')} />
         {talk ? (talk.video ? <VideoCall me={me} s={s} talk={talk} done={async (outcome, note) => { if (await act1('endcall', { event: talk.event, outcome, note, seconds: (Date.now() - talk.from) / 1000 }, 'Video call saved')) setTalk(null) }} />
           : <Talking s={s} from={talk.from} done={async (outcome, note) => { if (await act1('endcall', { event: talk.event, outcome, note, seconds: outcome === 'Talked' ? (Date.now() - talk.from) / 1000 : 0 }, 'Call saved')) setTalk(null) }} />)
-          : <Composer key={s.events.filter((e) => e.direction === 'in').at(-1)?.id ?? 0} s={s} send={async (channel, text) => { try { await post(`/api/students/${id}/send`, { channel, text }); did('answer'); refresh(); return true } catch (e) { if ((e as Stopped).code === 'private') did('poach'); tell((e as Error).message, 'bad'); return false } }} note={(text) => act1('note', { text }, 'Note saved')} next={next} openNext={openNext} />}
+          : <Composer draft={draft} key={s.events.filter((e) => e.direction === 'in').at(-1)?.id ?? 0} s={s} send={async (channel, text) => { try { await post(`/api/students/${id}/send`, { channel, text }); did('answer'); refresh(); return true } catch (e) { if ((e as Stopped).code === 'private') did('poach'); tell((e as Error).message, 'bad'); return false } }} note={(text) => act1('note', { text }, 'Note saved')} next={next} openNext={openNext} />}
       </div>
       <aside className="file">
         <NextStep s={s} save={(step, at) => act1('next', { step, at }, 'Next step saved')} />
+        <Papers s={s} open={setPhoto} set={(kind, done) => void act1('paper', { kind, done })} ask={(text) => { setSide(false); setDraft({ text, n: Date.now() }) }} />
         <section><h2>Contact</h2><ul className="contacts">{s.contacts.map((c) => <ContactRow key={c.id} c={c} s={s} />)}</ul></section>
         <section><h2>May we write or call?</h2>{s.ways.every((w) => !w.ok && w.why === s.ways[0]!.why) ? <p>Not yet. {s.ways[0]!.why}.</p> : <ul className="consents">{s.ways.map((w) => <li key={w.channel} className={w.ok ? 'yes' : 'no'}><Icon name={w.channel} size={16} />{w.name}<span>{w.ok ? 'Yes' : w.why}</span></li>)}</ul>}</section>
         <section><h2>Counsellor</h2><p>{s.owner ?? 'Nobody yet'}</p><small>{s.givenWhy}</small>{me.person.role !== 'counsellor' && <button className="small" onClick={() => setAsk('move')}>Give to someone else</button>}</section>
@@ -50,6 +52,7 @@ export function Student({ me, id, next, openNext, back }: { me: Me; id: number; 
     </div>
     {ask === 'close' && <Dialog title={`Close the file of ${s.name}`} close={() => setAsk('')}><p>Why? This helps the college see what to improve.</p><div className="choose">{me.closedReasons.map((r) => <button key={r} onClick={async () => { if (await act1('stage', { stage: 'Closed', reason: r }, 'File closed')) setAsk('') }}>{r}</button>)}</div></Dialog>}
     {ask === 'privacy' && <Dialog title="What does the student ask for?" close={() => setAsk('')}><p>The manager gets the request. The law gives the office 90 days at most.</p><div className="choose">{([['copy', 'A copy of their data'], ['correct', 'A correction'], ['delete', 'Deletion']] as const).map(([k, t]) => <button key={k} onClick={async () => { if (await act1('privacy', { kind: k }, 'Passed to the manager')) setAsk('') }}>{t}</button>)}</div></Dialog>}
+    {photo > 0 && <PhotoDialog s={s} photo={photo} close={() => setPhoto(0)} accept={(kind, p) => act1('paper', { kind, photo: p }, `${kind} is in order`)} />}
     {ask === 'move' && <Move s={s} close={() => setAsk('')} give={async (person) => { if (await act1('assign', { person }, 'Given')) setAsk('') }} />}
   </section>
 }
@@ -65,7 +68,7 @@ function Stages({ me, s, move }: { me: Me; s: File; move: (stage: string) => voi
   return <div className="stages" role="group" aria-label="Stage">{list.map((x, i) => <button key={x} className={i < at ? 'done' : i === at ? 'now' : ''} aria-current={i === at ? 'step' : undefined} disabled={i === 0 && at > 0} onClick={() => i !== at && move(x)}>{x}</button>)}<button className="end" onClick={() => move('Closed')}>Close</button></div>
 }
 
-function Timeline({ s, save }: { s: File; save: (found: number, whose: 'student' | 'parent') => void }) {
+function Timeline({ s, save, see }: { s: File; see: (photo: number) => void; save: (found: number, whose: 'student' | 'parent') => void }) {
   const list = useRef<HTMLOListElement>(null), atEnd = useRef(true), last = s.events.at(-1)?.id
   const down = () => { const l = list.current; if (l) l.scrollTop = l.scrollHeight }
   useEffect(() => { atEnd.current = true; down() }, [last])
@@ -82,6 +85,7 @@ function Timeline({ s, save }: { s: File; save: (found: number, whose: 'student'
         : <div className="card"><p className="by"><b>{who ?? 'EduCRM'}</b> {e.kind === 'note' ? 'note, only for the office' : channelName[e.channel]}{e.extra.parent && e.direction === 'out' ? ' to a parent' : ''}<time>{clockTime(e.at)}</time></p>
           {(e.kind === 'call' || e.kind === 'video') && <p className="talk">{e.extra.open ? 'Not finished yet' : e.extra.missed ? 'Missed call' : [e.extra.outcome ?? (e.direction === 'in' ? 'Called us' : ''), e.extra.seconds ? howLong(Math.max(6e4, e.extra.seconds * 1000)) : ''].filter(Boolean).join(', ')}</p>}
           {e.text && <p className="text"><Marked text={e.text} /></p>}
+          {s.photos.filter((p) => p.eventId === e.id).map((p) => { const as = s.papers.find((k) => k.photo === p.id); return <button key={p.id} className="photo" onClick={() => see(p.id)}><Icon name="photo" />{as ? as.kind : 'Photo'}<span>{as ? 'In order' : 'Open and check'}</span></button> })}
           {found.map((f) => <p key={f.id} className="foundone"><Icon name="lock" size={16} />{f.kind === 'phone' ? 'A phone number' : 'An email address'} is in this message. Save it as <button className="link" onClick={() => save(f.id, 'student')}>the student’s</button> or <button className="link" onClick={() => save(f.id, 'parent')}>a parent’s</button>.</p>)}
           {e.status === 'failed' && <p className="problem">Not sent yet. It is tried again when the provider answers.</p>}</div>}
     </li>
@@ -89,12 +93,13 @@ function Timeline({ s, save }: { s: File; save: (found: number, whose: 'student'
 }
 const Marked = ({ text }: { text: string }) => <>{text.split(/(\[[^\]]*hidden\])/).map((p, i) => (/hidden\]$/.test(p) ? <mark key={i}>{p.slice(1, -1)}</mark> : p))}</>
 
-function Composer({ s, send, note, next, openNext }: { s: File; send: (c: Channel, t: string) => Promise<boolean>; note: (t: string) => Promise<boolean>; next?: Brief; openNext?: () => void }) {
+function Composer({ draft, s, send, note, next, openNext }: { draft: { text: string; n: number } | null; s: File; send: (c: Channel, t: string) => Promise<boolean>; note: (t: string) => Promise<boolean>; next?: Brief; openNext?: () => void }) {
   const usable = s.ways.filter((w) => !['call', 'video'].includes(w.channel))
   const lastIn = s.events.filter((e) => e.direction === 'in').at(-1)
   const start = usable.find((w) => w.ok && w.channel === lastIn?.channel) ?? usable.find((w) => w.ok)
   const [channel, setChannel] = useState<Channel | 'note'>(start?.channel ?? 'note'), [text, setText] = useState(''), [idea, setIdea] = useState(0), [busy, setBusy] = useState(false)
   const box = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => { if (draft) { setText(draft.text); if (channel === 'note' && start) setChannel(start.channel); box.current?.focus() } }, [draft?.n])
   const way = usable.find((w) => w.channel === channel), suggestion = s.suggestions[idea]
   const answered = !s.waitingSince && s.events.filter((e) => e.direction !== 'office').at(-1)?.direction === 'out'
   const go = async () => { if (!text.trim() || busy) return; setBusy(true); if (await (channel === 'note' ? note(text) : send(channel, text))) setText(''); setBusy(false) }

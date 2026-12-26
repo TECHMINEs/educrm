@@ -5,7 +5,7 @@ import { cleanEmail, cleanPhone, findContacts, hideContacts, joinsIntoNumber, ma
 import { choose, loads, toPerson } from './allocate.ts'
 import { Reader } from './reader.ts'
 import { topics } from './words.ts'
-import { channelNames, channels, stages, type Channel, type Envelope, type Outgoing, type Person, type Role, type Status } from './types.ts'
+import { channelNames, channels, papers, stages, type Channel, type Envelope, type Outgoing, type Person, type Role, type Status } from './types.ts'
 
 export const minute = 60_000, hour = 60 * minute, day = 24 * hour
 
@@ -232,6 +232,8 @@ export class Office {
       const eventId = this.addEvent({ studentId, at, channel: e.channel, direction: 'in', kind: e.kind, body, extra, providerId: e.providerId })
       for (const f of found) if (f.kind === 'phone' || f.kind === 'email') this.db.run('INSERT INTO found_contacts (event_id, student_id, kind, value_enc) VALUES (?,?,?,?)', eventId, studentId, f.kind, this.keys.lock(f.value, `found:${studentId}`))
 
+      for (const photo of (e.photos ?? []).slice(0, 5)) this.addPhoto(studentId, eventId, photo.data, at)
+
       const topic = raw && (e.kind === 'message' || e.kind === 'form') ? this.reader.read(text)[0]?.topic : undefined
       const finished = e.channel === 'walkin' || (e.kind === 'call' && !e.about?.missed) || e.kind === 'video'
       this.db.run(`UPDATE students SET last_at = max(last_at, ?), last_channel = ?, topic = coalesce(?, topic), waiting_since = ${finished ? 'waiting_since' : 'coalesce(waiting_since, ?)'} WHERE id = ?`,
@@ -245,6 +247,14 @@ export class Office {
   status(s: Status) {
     this.db.run('UPDATE events SET status = ? WHERE channel = ? AND provider_id = ?', s.status, s.channel, s.providerId)
     if (s.seconds !== undefined) this.db.run("UPDATE events SET extra = json_set(extra, '$.seconds', ?) WHERE channel = ? AND provider_id = ?", s.seconds, s.channel, s.providerId)
+  }
+  /** Keeps a picture, encrypted. What it is gets read from the first bytes, not from what the sender says. */
+  addPhoto(studentId: number, eventId: number, data: Uint8Array, at = this.now()) {
+    const starts = (...b: number[]) => b.every((x, i) => data[i] === x)
+    const type = starts(0xff, 0xd8, 0xff) ? 'image/jpeg' : starts(0x89, 0x50, 0x4e, 0x47) ? 'image/png' : starts(0x52, 0x49, 0x46, 0x46) && data[8] === 0x57 ? 'image/webp' : null
+    if (!type || data.length > 6_000_000) { this.log.write(at, { address: 'gateway' }, 'refused', type ? 'Photo larger than 6 MB' : 'A file that is not a photo', studentId); return null }
+    this.db.run('INSERT INTO files (student_id, event_id, type, size, data_enc, at) VALUES (?,?,?,?,?,?)', studentId, eventId, type, data.length, this.keys.lockBytes(data, `file:${studentId}`), at)
+    return this.db.get('SELECT max(id) AS id FROM files')!.id as number
   }
   private contactsOf(from: Envelope['from']) {
     const out: { kind: string; value: string; print: string }[] = []
@@ -332,6 +342,8 @@ export class Office {
     const found = this.db.all('SELECT id, event_id, kind FROM found_contacts WHERE student_id = ? AND saved_at IS NULL', id)
     const request = this.db.get('SELECT * FROM number_requests WHERE student_id = ? AND asked_by = ? ORDER BY id DESC LIMIT 1', id, v.person.id)
     return { ...this.brief(s), owner: s.owner_id ? names.get(s.owner_id) : null, givenWhy: s.given_why, closedReason: s.closed_reason, under18: Boolean(s.under18), parentOkAt: s.parent_ok_at, contacts, consents, events, found, ways: this.ways(s, contacts, consents), suggestions: this.suggest(s, events),
+      photos: this.db.all('SELECT id, event_id, at FROM files WHERE student_id = ? ORDER BY id', id).map((f) => ({ id: f.id, eventId: f.event_id, at: f.at })),
+      papers: papers.map((kind) => { const p = this.db.get('SELECT * FROM papers WHERE student_id = ? AND kind = ?', id, kind); return { kind, done: Boolean(p), photo: p?.file_id ?? null, by: p ? names.get(p.checked_by) : null } }),
       request: request ? { id: request.id, contactId: request.contact_id, allowed: request.allowed === null ? null : Boolean(request.allowed), decidedAt: request.decided_at, openedAt: request.opened_at } : null, twins: this.twins(s, v) }
   }
   /** Which channels can be used now, and if not, why. */
@@ -479,6 +491,24 @@ export class Office {
     else this.db.run('DELETE FROM contacts WHERE id = ?', contactId)
     this.log.write(this.now(), who(v), theirs ? 'checked contact' : 'removed contact', theirs ? 'It is them' : 'It is not them', id)
   }
+  /** One picture for the screen. Every look is in the log. */
+  photo(v: Visitor, id: number, fileId: number) {
+    this.student(v, id)
+    const f = this.db.get('SELECT * FROM files WHERE id = ? AND student_id = ?', fileId, id)
+    if (!f) throw new Refused(404, 'photo', 'This photo was not found.')
+    const code = this.screenCode(v)
+    this.log.write(this.now(), who(v), 'opened photo', `Screen ${code}`, id)
+    return { type: f.type as string, data: toB64(this.keys.unlockBytes(f.data_enc, `file:${id}`)), code }
+  }
+  paper(v: Visitor, id: number, kind: string, fileId: number | null, done: boolean) {
+    this.student(v, id)
+    if (!(papers as readonly string[]).includes(kind)) throw new Refused(400, 'paper', 'This document is not on the list.')
+    if (fileId && !this.db.get('SELECT 1 FROM files WHERE id = ? AND student_id = ?', fileId, id)) throw new Refused(404, 'photo', 'This photo was not found.')
+    if (done) this.db.run('INSERT INTO papers (student_id, kind, file_id, checked_by, at) VALUES (?,?,?,?,?) ON CONFLICT DO UPDATE SET file_id = coalesce(excluded.file_id, file_id), checked_by = excluded.checked_by, at = excluded.at', id, kind, fileId, v.person.id, this.now())
+    else this.db.run('DELETE FROM papers WHERE student_id = ? AND kind = ?', id, kind)
+    this.addEvent({ studentId: id, at: this.now(), channel: 'office', direction: 'office', kind: 'paper', personId: v.person.id, body: done ? `${kind} is in order` : `${kind} is missing again` })
+    this.log.write(this.now(), who(v), done ? 'accepted document' : 'took back document', kind, id)
+  }
   askParent(v: Visitor, id: number) {
     const s = this.student(v, id)
     if (!s.under18 || s.parent_ok_at) throw new Refused(400, 'parent', 'No parent has to agree here.')
@@ -496,6 +526,8 @@ export class Office {
       for (const e of this.db.all('SELECT id, body_enc FROM events WHERE student_id = ?', drop)) this.db.run('UPDATE events SET student_id = ?, body_enc = ? WHERE id = ?', keep, e.body_enc ? this.keys.lock(this.keys.unlock(e.body_enc, `event:${drop}`), `event:${keep}`) : '', e.id)
       for (const c of this.db.all('SELECT id, value_enc FROM contacts WHERE student_id = ?', drop)) this.db.run('UPDATE contacts SET student_id = ?, value_enc = ? WHERE id = ?', keep, this.keys.lock(this.keys.unlock(c.value_enc, `contact:${drop}`), `contact:${keep}`), c.id)
       for (const f of this.db.all('SELECT id, value_enc FROM found_contacts WHERE student_id = ?', drop)) this.db.run('UPDATE found_contacts SET student_id = ?, value_enc = ? WHERE id = ?', keep, this.keys.lock(this.keys.unlock(f.value_enc, `found:${drop}`), `found:${keep}`), f.id)
+      for (const f of this.db.all('SELECT id, data_enc FROM files WHERE student_id = ?', drop)) this.db.run('UPDATE files SET student_id = ?, data_enc = ? WHERE id = ?', keep, this.keys.lockBytes(this.keys.unlockBytes(f.data_enc, `file:${drop}`), `file:${keep}`), f.id)
+      this.db.run('UPDATE OR IGNORE papers SET student_id = ? WHERE student_id = ?', keep, drop)
       // A "no" on either file stays a "no".
       for (const c of this.db.all('SELECT * FROM consents WHERE student_id = ?', drop)) this.db.run('INSERT INTO consents (student_id, channel, allowed, at, how) VALUES (?,?,?,?,?) ON CONFLICT DO UPDATE SET allowed = min(allowed, excluded.allowed)', keep, c.channel, c.allowed, c.at, c.how)
       this.db.run('DELETE FROM consents WHERE student_id = ?', drop)
