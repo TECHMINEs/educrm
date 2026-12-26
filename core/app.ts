@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import { Refused, type Office, type Visitor } from './office.ts'
+import { Refused, canAnswer, type Office, type Visitor } from './office.ts'
 import * as manage from './manage.ts'
 import { attacks, runAttack } from './attacks.ts'
 import { closedReasons, stages, channelNames, type Channel, type Envelope } from './types.ts'
@@ -47,10 +47,11 @@ export function makeApp(o: Office) {
   /** Small and asked often: has anything changed, and which code belongs on this screen? */
   app.get('/api/pulse', (c) => {
     const v = c.get('visitor'), scope = o.scope(v.person)
-    const r = o.db.get(`SELECT count(*) AS waiting, max(s.last_at) AS last FROM students s WHERE ${scope.where} AND s.waiting_since IS NOT NULL`, ...scope.values)!
-    const last = o.db.get('SELECT max(id) AS id FROM events')!.id
-    const asks = v.person.role === 'counsellor' ? 0 : manage.team(o, v).requests.length
-    return c.json({ waiting: r.waiting, mark: `${last}.${r.waiting}.${r.last}.${asks}`, asks, code: o.screenCode(v) })
+    const waiting = o.db.get(`SELECT count(*) AS n FROM students s WHERE ${scope.where} AND s.waiting_since IS NOT NULL AND ${canAnswer}`, ...scope.values)!.n
+    // Only news about this person's own students, so that a busy office doesn't make every screen ask again.
+    const last = v.person.role === 'manager' ? o.db.get('SELECT max(id) AS id FROM events')!.id : o.db.get(`SELECT max(e.id) AS id FROM students s CROSS JOIN events e ON e.student_id = s.id WHERE ${scope.where}`, ...scope.values)!.id
+    const asks = v.person.role === 'counsellor' ? 0 : manage.askCount(o, v)
+    return c.json({ waiting, mark: `${last}.${waiting}.${asks}`, asks, code: o.screenCode(v) })
   })
   app.get('/api/queue', (c) => c.json(manage.queue(o, c.get('visitor'))))
   app.get('/api/board', (c) => c.json(manage.board(o, c.get('visitor'))))

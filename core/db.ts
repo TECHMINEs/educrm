@@ -53,6 +53,7 @@ CREATE TABLE IF NOT EXISTS events (
   direction TEXT NOT NULL CHECK (direction IN ('in','out','office')), kind TEXT NOT NULL, person_id INTEGER, body_enc TEXT NOT NULL DEFAULT '',
   extra TEXT NOT NULL DEFAULT '{}', status TEXT NOT NULL DEFAULT '', provider_id TEXT, UNIQUE (channel, provider_id));
 CREATE INDEX IF NOT EXISTS events_student ON events (student_id, at);
+CREATE INDEX IF NOT EXISTS events_news ON events (student_id, id);
 CREATE INDEX IF NOT EXISTS events_at ON events (at);
 CREATE TABLE IF NOT EXISTS found_contacts (id INTEGER PRIMARY KEY, event_id INTEGER NOT NULL, student_id INTEGER NOT NULL, kind TEXT NOT NULL, value_enc TEXT NOT NULL, saved_at INTEGER);
 CREATE TABLE IF NOT EXISTS outbox (id INTEGER PRIMARY KEY, event_id INTEGER NOT NULL, channel TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0, next_try INTEGER NOT NULL, sent_at INTEGER, problem TEXT);
@@ -65,6 +66,7 @@ CREATE TABLE IF NOT EXISTS log (
   id INTEGER PRIMARY KEY, at INTEGER NOT NULL, person_id INTEGER, device_id INTEGER, address TEXT NOT NULL, action TEXT NOT NULL,
   student_id INTEGER, detail TEXT NOT NULL, prev TEXT NOT NULL, seal TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS log_person ON log (person_id, action, at);
+CREATE INDEX IF NOT EXISTS log_refused ON log (address, at);
 CREATE INDEX IF NOT EXISTS log_student ON log (student_id, at);
 `
 export function prepare(db: Db) {

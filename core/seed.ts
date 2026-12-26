@@ -50,10 +50,11 @@ export function seed(o: Office, clock: { at: number }, count = 420) {
       let w = r() * weights
       const source = sources.find((s) => (w -= s[2]) < 0) ?? sources[0]!
       const age = Math.pow(r(), 1.35) * 34 * day
-      const born = Math.min(end - minute * (3 + r() * 40), source[1] === 'walkin' || source[1] === 'call' ? Math.min(inHours(end - age), end - minute * 20) : end - age)
+      const born = Math.min(end - minute * (3 + r() * 40), source[1] === 'walkin' || source[1] === 'call' || chance(0.7) ? Math.min(inHours(end - age), end - minute * 20) : end - age)
       const [city, spoken] = pick(cities), language = pick(spoken), name = `${pick(first)} ${pick(last)}`
       const course = pick(['BBA', 'BBA', 'BCA', 'BCA', 'B.Com', 'B.Tech CSE', 'B.Tech CSE', 'MBA', 'BA Design'])
       const under18 = course !== 'MBA' && chance(0.16)
+      const hasParent = under18 && chance(0.85)
       // 98000 0xxxx: one block, so that made-up numbers are easy to recognise.
       const phone = `+9198000${String(10000 + i * 7).padStart(5, '0')}`, parentPhone = `+9198001${String(10000 + i * 7).padStart(5, '0')}`, email = `${name.toLowerCase().replace(' ', '.')}${i}@example.com`
       const channel = source[1]
@@ -67,15 +68,15 @@ export function seed(o: Office, clock: { at: number }, count = 420) {
       const target: Stage = age0 < 2 * hour ? 'New' : goes < 0.2 ? 'New' : goes < 0.48 ? 'Contacted' : goes < 0.68 ? 'Counselled' : goes < 0.8 ? 'Applied' : goes < 0.9 ? 'Documents' : goes < 0.98 ? 'Offer' : goes < 1.13 ? 'Enrolled' : 'Closed'
       plan.push({ at: Math.floor(born), do: () => {
         id = o.receive({ channel, kind: form ? 'form' : channel === 'call' ? 'call' : channel === 'walkin' ? 'visit' : 'message', from, at: clock.at, text: channel === 'call' ? '' : channel === 'walkin' ? pick(notes) : pick(topic.examples),
-          about: { name, course, city, language, under18, parentPhone: under18 && chance(0.85) ? parentPhone : undefined, source: source[0], ...(channel === 'call' ? { seconds: 40 + Math.floor(r() * 300) } : {}), ...(form || channel === 'walkin' ? { allowed: (['whatsapp', 'call', 'email', 'sms', 'webchat', 'video'] as Channel[]).filter((c) => c === 'whatsapp' || c === 'webchat' || chance(0.75)) } : {}) } }).studentId
+          about: { name, course, city, language, under18, parentPhone: hasParent ? parentPhone : undefined, source: source[0], ...(channel === 'call' ? { seconds: 40 + Math.floor(r() * 300) } : {}), ...(form || channel === 'walkin' ? { allowed: (['whatsapp', 'call', 'email', 'sms', 'webchat', 'video'] as Channel[]).filter((c) => c === 'whatsapp' || c === 'webchat' || chance(0.75)) } : {}) } }).studentId
       } })
       if (target === 'New' && age0 < 20 * hour && chance(0.8)) continue
-      let t = born + minute * (4 + Math.pow(r(), 2) * 170)
+      let t = born + minute * (3 + Math.pow(r(), 3) * 150)
       const step = (gap: number, work: () => void) => { t = inHours(t + gap); if (t < end - 2 * minute) plan.push({ at: Math.floor(t), do: () => { try { work() } catch { /* consent or a parent stood in the way, as it would in the office */ } } }) }
       const skip = (): never => { throw new Error('skip') }
       const owner = () => at(o.db.get('SELECT owner_id FROM students WHERE id = ?', id)!.owner_id ?? 5)
       const good = (want: Channel): Channel => { const c = o.open(owner(), id).ways.filter((x) => x.ok && ['whatsapp', 'email', 'sms', 'webchat'].includes(x.channel)); return (c.find((x) => x.channel === want) ?? c[0])?.channel ?? skip() }
-      if (under18) { step(0, () => { if (o.open(owner(), id).contacts.some((c) => c.whose === 'parent')) o.askParent(owner(), id) }); if (chance(0.7)) step(hour * r() * 5, () => { o.receive({ channel: 'whatsapp', kind: 'message', from: { phone: parentPhone }, text: pick(['Yes', 'haan ji', 'YES']) }) }) }
+      if (under18) { step(0, () => { if (o.open(owner(), id).contacts.some((c) => c.whose === 'parent')) o.askParent(owner(), id) }); if (hasParent && chance(0.8)) step(hour * r() * 5, () => { o.receive({ channel: 'whatsapp', kind: 'message', from: { phone: parentPhone }, text: pick(['Yes', 'haan ji', 'YES']) }) }) }
       step(0, () => { const v = owner(), s = o.open(v, id).suggestions[0]; o.send(v, id, good(channel), s?.text ?? `Hello, I am ${v.person.name.split(' ')[0]} from ${o.settings.college}. How can I help you?`) })
       const rounds = 1 + Math.floor(r() * 3)
       for (let k = 0; k < rounds; k++) {
@@ -85,17 +86,51 @@ export function seed(o: Office, clock: { at: number }, count = 420) {
       }
       if (chance(0.55)) step(hour * r() * 26, () => { const v = owner(); if (o.open(v, id).needsParent) skip(); const call = o.call(v, id); const talked = chance(0.75); o.endCall(v, id, call.eventId, talked ? 'Talked' : 'No answer', talked && chance(0.6) ? pick(notes) : '', talked ? 60 + r() * 500 : 0) })
       if (chance(0.12)) step(day * r(), () => { const v = owner(); if (!o.open(v, id).ways.find((w) => w.channel === 'video')?.ok) skip(); const call = o.call(v, id, true); o.endCall(v, id, call.eventId, 'Talked', 'Showed the campus and the hostel on video.', 300 + r() * 900) })
+      if (target === 'Closed' && chance(0.4)) step(hour, () => { o.receive({ channel: 'whatsapp', kind: 'message', from: { phone }, text: pick(['STOP', 'stop', 'बंद करो']) }) })
       if (chance(0.1)) step(day * r() * 3, () => { o.receive({ channel: 'walkin', kind: 'visit', from: { phone }, text: 'Came with a parent and saw the campus.' }) })
       const path: Stage[] = ['Contacted', 'Counselled', 'Applied', 'Documents', 'Offer', 'Enrolled']
       if (target === 'Closed') step(day * r() * 2, () => o.move(owner(), id, 'Closed', pick(['Joined another college', 'Fees too high', 'Not interested', "Can't be reached", 'Not eligible'])))
       else for (const s of path.slice(1, path.indexOf(target) + 1)) step(day * (0.2 + r() * 1.6), () => o.move(owner(), id, s))
-      if (target !== 'Enrolled' && target !== 'Closed' && chance(0.6)) plan.push({ at: Math.min(end - 3 * minute, t + minute), do: () => o.next(owner(), id, pick(steps), startOfToday(end) + day * (Math.floor(r() * 5) - 1) + (10 + Math.floor(r() * 7)) * hour) })
+      if (target !== 'Enrolled' && target !== 'Closed' && chance(0.6)) plan.push({ at: Math.min(end - 3 * minute, t + minute), do: () => { if (o.db.get('SELECT owner_id FROM students WHERE id = ?', id)!.owner_id) o.next(owner(), id, pick(steps), startOfToday(end) + day * (Math.floor(r() * 5) - 1) + (10 + Math.floor(r() * 7)) * hour) } })
     }
+    // One student from beginning to end, on all seven channels. She is the first that a new counsellor meets.
+    {
+      const phone = '+919800299001', email = 'riya.sharma@example.com', chat = 'chat-riya', asha = 5
+      let id = 0
+      const add = (ago: number, work: () => void) => plan.push({ at: Math.floor(end - ago), do: work }), me = () => at(asha)
+      const comes = (channel: Channel, text: string, kind: 'message' | 'form' | 'visit' = 'message') => () => { id = o.receive({ channel, kind, from: { phone, email, chat }, text, about: { name: 'Riya Sharma', course: 'BBA', city: 'Gurgaon', language: 'Hindi', source: 'Website form', ...(kind === 'form' ? { allowed: ['whatsapp', 'call', 'sms', 'email', 'webchat', 'video'] } : {}) } }).studentId }
+      add(51 * hour, () => { comes('webchat', 'What is the total fee for BBA? Is there a scholarship?', 'form')(); if (o.db.get('SELECT owner_id FROM students WHERE id = ?', id)!.owner_id !== asha) o.assign(id, asha, 'speaks Hindi, handles BBA', clock.at, null) })
+      add(50.8 * hour, () => o.send(me(), id, 'webchat', 'Hi Riya, the BBA fee is ₹1,85,000 a year. There is a scholarship of up to 40% on Class 12 marks. What did you get?'))
+      add(47 * hour, comes('whatsapp', '12वीं में 92% हैं, छात्रवृत्ति मिलेगी?'))
+      add(46.7 * hour, () => o.send(me(), id, 'whatsapp', 'बहुत बढ़िया, रिया! 92% पर 30% छात्रवृत्ति मिलती है। क्या मैं आज आपको फ़ोन करूँ?'))
+      add(45 * hour, () => { const c = o.call(me(), id); o.endCall(me(), id, c.eventId, 'Talked', 'Father is worried about hostel safety. Wants to see the campus first.', 380) })
+      add(44.9 * hour, () => o.move(me(), id, 'Counselled'))
+      add(27 * hour, comes('email', 'Documents for BBA\nWhich papers should I bring when I visit?'))
+      add(26.6 * hour, () => o.send(me(), id, 'email', 'Hi Riya, please bring your Class 10 and 12 marksheets, one photo and an ID. See you soon.'))
+      add(25 * hour, () => { const c = o.call(me(), id, true); o.endCall(me(), id, c.eventId, 'Talked', 'Showed her and her mother the girls’ hostel on video.', 720) })
+      add(4.2 * hour, comes('walkin', 'Came with her father and saw the campus. Both liked the library.', 'visit'))
+      add(4 * hour, () => o.move(me(), id, 'Applied'))
+      add(3 * hour, comes('sms', 'Reached home. Thank you for the tour!'))
+      add(2.9 * hour, () => o.send(me(), id, 'sms', 'You are welcome, Riya. Your application form is open. Write any time if you get stuck.'))
+      add(44 * minute, comes('whatsapp', 'Papa bhi baat karna chahte hain, unka number nau aath shunya shunya do nau nau shunya shunya do hai. Hostel ki fees kitni hai?'))
+    }
+    // Before Riya writes, Asha has answered everybody. After that, new questions come in for the whole office.
+    const waiting = (more: string, ...values: unknown[]) => o.db.all(`SELECT id, owner_id FROM students WHERE owner_id IS NOT NULL AND (under18 = 0 OR parent_ok_at IS NOT NULL) AND stage NOT IN ('Closed','Enrolled') AND ${more}`, ...values)
+    plan.push({ at: end - 70 * minute, do: () => { for (const s of waiting('waiting_since IS NOT NULL AND (owner_id = 5 OR waiting_since < ?)', end - 26 * hour)) { const v = at(s.owner_id), way = o.open(v, s.id).ways.find((w) => w.ok && ['whatsapp', 'email', 'sms', 'webchat'].includes(w.channel)); if (way) o.send(v, s.id, way.channel, 'Thank you for waiting. I have checked, and yes, it is possible. Shall I call you today?') } } })
+    const asks: [Channel, string][] = [['whatsapp', 'fees kitni hai sir'], ['whatsapp', 'hostel available for girls?'], ['webchat', 'last date kya hai'], ['sms', 'pls call me'], ['whatsapp', 'placement kaisa hai BBA ka'], ['email', 'What documents do I need?'], ['whatsapp', 'can my parents visit on Sunday'], ['whatsapp', 'payment ho gaya but receipt nahi mili']]
+    for (const [i, ago] of [41, 38, 35, 33, 30, 27, 25, 22, 20, 17, 15, 13, 11, 9, 7, 5, 4, 3, 2].entries()) plan.push({ at: end - ago * minute, do: () => {
+      const owner = [5, 6, 9, 5, 14, 10, 7, 5, 13, 11, 5, 15, 16, 9, 5, 10, 6, 14, 5][i]!, [channel, text] = asks[i % asks.length]!
+      const s = waiting('owner_id = ? AND waiting_since IS NULL', owner)[i % 5]
+      const c = s && o.db.get('SELECT * FROM contacts WHERE student_id = ? AND kind = ? AND whose = ?', s.id, channel === 'email' ? 'email' : channel === 'webchat' ? 'chat' : 'phone', 'student')
+      if (!c) return
+      const value = o.keys.unlock(c.value_enc, `contact:${s!.id}`)
+      o.receive({ channel, kind: 'message', from: c.kind === 'email' ? { email: value } : c.kind === 'chat' ? { chat: value } : { phone: value }, text })
+    } })
     plan.sort((a, b) => a.at - b.at)
     for (const p of plan) { clock.at = p.at; p.do() }
 
     // A morning that needs a team lead: two people away, a few requests, one deletion.
-    clock.at = end - 90 * minute
+    clock.at = end
     const students = (person: number, more = '') => o.db.all(`SELECT id FROM students WHERE owner_id = ? AND stage NOT IN ('Enrolled','Closed') ${more} ORDER BY last_at DESC LIMIT 6`, person).map((s) => s.id as number)
     o.db.run("UPDATE people SET present = 0 WHERE name IN ('Imran Khan','Aman Gill')")
     for (const [person, reason] of [[5, 'Father asked me to call from the car, the bridge number was busy'], [9, 'Courier needs the number for the offer letter'], [13, 'Student changed the phone, checking the last digits']] as const) {

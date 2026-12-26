@@ -6,7 +6,7 @@ export const toPerson = (row: any): Person => ({ id: row.id, name: row.name, rol
 export type Load = Person & { open: number; waiting: number }
 export function loads(db: Db, teamId?: number | null): Load[] {
   const rows = db.all(`SELECT p.*, (SELECT count(*) FROM students s WHERE s.owner_id = p.id AND s.stage NOT IN ('Enrolled','Closed')) AS open,
-    (SELECT count(*) FROM students s WHERE s.owner_id = p.id AND s.waiting_since IS NOT NULL) AS waiting
+    (SELECT count(*) FROM students s WHERE s.owner_id = p.id AND s.waiting_since IS NOT NULL AND (s.under18 = 0 OR s.parent_ok_at IS NOT NULL)) AS waiting
     FROM people p WHERE p.role = 'counsellor' AND p.hidden = 0 ${teamId ? 'AND p.team_id = ?' : ''} ORDER BY p.name`, ...(teamId ? [teamId] : []))
   return rows.map((r) => ({ ...toPerson(r), open: r.open, waiting: r.waiting }))
 }

@@ -1,4 +1,4 @@
-import { day, hour, minute, Refused, startOfToday as startOfDay, who, type Office, type Visitor } from './office.ts'
+import { canAnswer, day, hour, minute, Refused, startOfToday as startOfDay, who, type Office, type Visitor } from './office.ts'
 import { loads, toPerson } from './allocate.ts'
 import { together } from './db.ts'
 import { stages } from './types.ts'
@@ -13,7 +13,8 @@ export function queue(o: Office, v: Visitor) {
   const due = "s.waiting_since IS NULL AND s.next_at IS NOT NULL AND s.next_at < ? AND s.stage NOT IN ('Enrolled','Closed')"
   const end = startOfDay(now) + day
   o.log.write(now, who(v), 'saw list', 'Waiting and due today')
-  return { waiting: list('s.waiting_since IS NOT NULL', 's.waiting_since'), waitingCount: count('s.waiting_since IS NOT NULL'), due: list(due, 's.next_at', end), dueCount: count(due, end),
+  const waits = `s.waiting_since IS NOT NULL AND ${canAnswer}`, parents = `s.waiting_since IS NOT NULL AND NOT ${canAnswer}`
+  return { waiting: list(waits, 's.waiting_since'), waitingCount: count(waits), parents: list(parents, 's.waiting_since DESC'), parentsCount: count(parents), due: list(due, 's.next_at', end), dueCount: count(due, end),
     open: count("s.stage NOT IN ('Enrolled','Closed')"), enrolled: count("s.stage = 'Enrolled'") }
 }
 
@@ -43,15 +44,19 @@ export function board(o: Office, v: Visitor) {
   }))
 }
 
+export function askCount(o: Office, v: Visitor): number {
+  const scope = o.scope(v.person)
+  return o.db.get(`SELECT count(*) AS n FROM number_requests r JOIN students s ON s.id = r.student_id WHERE r.decided_at IS NULL AND r.asked_by <> ? AND ${scope.where}`, v.person.id, ...scope.values)!.n
+}
 export function team(o: Office, v: Visitor) {
   const people = loads(o.db, v.person.role === 'lead' ? v.person.team_id : null), now = o.now()
   const scope = o.scope(v.person)
-  const oldest = new Map(o.db.all('SELECT owner_id, min(waiting_since) AS at FROM students WHERE waiting_since IS NOT NULL GROUP BY owner_id').map((r) => [r.owner_id, r.at]))
+  const oldest = new Map(o.db.all(`SELECT owner_id, min(waiting_since) AS at FROM students s WHERE waiting_since IS NOT NULL AND ${canAnswer} GROUP BY owner_id`).map((r) => [r.owner_id, r.at]))
   const today = new Map(o.db.all("SELECT person_id, count(*) AS n FROM events WHERE at > ? AND direction = 'out' GROUP BY person_id", startOfDay(now)).map((r) => [r.person_id, r.n]))
   const requests = o.db.all(`SELECT r.id, r.reason, r.asked_at, p.name AS asker, s.id AS sid FROM number_requests r JOIN people p ON p.id = r.asked_by JOIN students s ON s.id = r.student_id WHERE r.decided_at IS NULL AND r.asked_by <> ? AND ${scope.where} ORDER BY r.asked_at`, v.person.id, ...scope.values)
     .map((r) => ({ id: r.id, reason: r.reason, askedAt: r.asked_at, asker: r.asker, student: o.brief(o.db.get('SELECT * FROM students WHERE id = ?', r.sid)) }))
   const nobody = o.db.all(`SELECT s.* FROM students s WHERE s.owner_id IS NULL AND s.erased_at IS NULL AND s.stage NOT IN ('Enrolled','Closed') ORDER BY s.waiting_since LIMIT ${pageSize}`).map((s) => o.brief(s))
-  const late = o.db.all(`SELECT s.* FROM students s WHERE ${scope.where} AND s.waiting_since < ? ORDER BY s.waiting_since LIMIT 8`, ...scope.values, now - hour).map((s) => o.brief(s))
+  const late = o.db.all(`SELECT s.* FROM students s WHERE ${scope.where} AND s.waiting_since < ? AND ${canAnswer} ORDER BY s.waiting_since LIMIT 8`, ...scope.values, now - hour).map((s) => o.brief(s))
   return { people: people.map((p) => ({ id: p.id, name: p.name, teamId: p.team_id, languages: p.languages, courses: p.courses, capacity: p.capacity, present: Boolean(p.present), open: p.open, waiting: p.waiting, oldest: oldest.get(p.id) ?? null, answeredToday: today.get(p.id) ?? 0 })), requests, nobody, late }
 }
 export function setPresent(o: Office, v: Visitor, personId: number, present: boolean) {
@@ -66,7 +71,7 @@ export function shareOut(o: Office, v: Visitor, personId: number) {
   if (!p || (v.person.role === 'lead' && p.team_id !== v.person.team_id)) throw new Refused(403, 'team', 'This person is not in your team.')
   if (p.present) setPresent(o, v, personId, false)
   let moved = 0
-  for (const s of o.db.all('SELECT id FROM students WHERE owner_id = ? AND waiting_since IS NOT NULL', personId)) if (o.give(s.id)) moved++
+  for (const s of o.db.all(`SELECT id FROM students s WHERE owner_id = ? AND waiting_since IS NOT NULL AND ${canAnswer}`, personId)) if (o.give(s.id)) moved++
   o.log.write(o.now(), who(v), 'shared out', `${moved} students of ${p.name}`)
   return { moved }
 }
@@ -80,8 +85,8 @@ export function results(o: Office) {
   const first = o.db.all('SELECT first_reply_at - created_at AS wait FROM students WHERE first_reply_at IS NOT NULL AND created_at > ? ORDER BY wait', now - 14 * day).map((r) => r.wait as number)
   const sources = o.db.all("SELECT source, count(*) AS n, sum(stage = 'Enrolled') AS enrolled FROM students GROUP BY source ORDER BY n DESC")
   const closed = o.db.all("SELECT closed_reason AS reason, count(*) AS n FROM students WHERE stage = 'Closed' AND erased_at IS NULL GROUP BY closed_reason ORDER BY n DESC LIMIT 6")
-  const teams = o.db.all(`SELECT t.name, count(s.id) AS students, sum(s.stage = 'Enrolled') AS enrolled, sum(s.waiting_since IS NOT NULL) AS waiting FROM teams t LEFT JOIN students s ON s.team_id = t.id GROUP BY t.id`)
-  return { students: o.db.get('SELECT count(*) AS n FROM students WHERE erased_at IS NULL')!.n, waiting: o.db.get('SELECT count(*) AS n FROM students WHERE waiting_since IS NOT NULL')!.n, enrolled: o.db.get("SELECT count(*) AS n FROM students WHERE stage = 'Enrolled'")!.n,
+  const teams = o.db.all(`SELECT t.name, count(s.id) AS students, sum(s.stage = 'Enrolled') AS enrolled, sum(s.waiting_since IS NOT NULL AND ${canAnswer}) AS waiting FROM teams t LEFT JOIN students s ON s.team_id = t.id GROUP BY t.id`)
+  return { students: o.db.get('SELECT count(*) AS n FROM students WHERE erased_at IS NULL')!.n, waiting: o.db.get(`SELECT count(*) AS n FROM students s WHERE waiting_since IS NOT NULL AND ${canAnswer}`)!.n, enrolled: o.db.get("SELECT count(*) AS n FROM students WHERE stage = 'Enrolled'")!.n,
     firstReply: first.length ? first[Math.floor(first.length / 2)]! : null, daily, reached, byChannel, sources, closed, teams }
 }
 

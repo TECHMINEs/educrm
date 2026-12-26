@@ -37,6 +37,8 @@ const yesWords = /^\s*(?:(?:ok|okay|yes|y|haan?|han|ji|theek hai|agreed?|i agree
 export type Deliver = (out: Outgoing, eventId: number) => void
 export type Options = { db: Db; key: Uint8Array; settings?: Partial<Settings>; now?: () => number }
 export type Visitor = { person: Person; deviceId: number; address: string; sessionPrint: string }
+/** Someone waits for us only if we may answer. Under 18, a parent has to agree first. */
+export const canAnswer = '(s.under18 = 0 OR s.parent_ok_at IS NOT NULL)'
 export const who = (v: Visitor): Who => ({ personId: v.person.id, deviceId: v.deviceId, address: v.address })
 
 export class Office {
@@ -223,7 +225,7 @@ export class Office {
       const eventId = this.addEvent({ studentId, at, channel: e.channel, direction: 'in', kind: e.kind, body, extra, providerId: e.providerId })
       for (const f of found) if (f.kind === 'phone' || f.kind === 'email') this.db.run('INSERT INTO found_contacts (event_id, student_id, kind, value_enc) VALUES (?,?,?,?)', eventId, studentId, f.kind, this.keys.lock(f.value, `found:${studentId}`))
 
-      const topic = raw && (e.kind === 'message' || e.kind === 'form') ? this.reader.read(raw)[0]?.topic : undefined
+      const topic = raw && (e.kind === 'message' || e.kind === 'form') ? this.reader.read(text)[0]?.topic : undefined
       const finished = e.channel === 'walkin' || (e.kind === 'call' && !e.about?.missed) || e.kind === 'video'
       this.db.run(`UPDATE students SET last_at = max(last_at, ?), last_channel = ?, topic = coalesce(?, topic), waiting_since = ${finished ? 'waiting_since' : 'coalesce(waiting_since, ?)'} WHERE id = ?`,
         ...[at, e.channel, topic ?? null, ...(finished ? [] : [at]), studentId])

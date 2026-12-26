@@ -27,9 +27,9 @@ function useCall(side: Note['from'], room: string | null) {
   }, [room, side])
   return { mine, theirs, state }
 }
-export function VideoCall({ s, talk, done }: { s: File; talk: { event: number; room?: string }; done: (outcome: string, note: string) => void }) {
+export function VideoCall({ s, talk, done, practice }: { practice: boolean; s: File; talk: { event: number; room?: string }; done: (outcome: string, note: string) => void }) {
   const { mine, theirs, state } = useCall('office', String(talk.event)), [note, setNote] = useState(''), first = s.name.split(' ')[0]
-  return <div className="composer talking"><div className="screens"><video ref={theirs} autoPlay playsInline /><video ref={mine} autoPlay playsInline muted className="me" />{state !== 'on' && <p>{state === 'blocked' ? 'This browser has no camera, or it was not allowed.' : state === 'over' ? `${first} has left the call.` : `Waiting for ${first} to join.`}</p>}</div>
+  return <div className="composer talking"><div className="screens"><video ref={theirs} autoPlay playsInline /><video ref={mine} autoPlay playsInline muted className="me" />{state !== 'on' && <p>{state === 'blocked' ? 'This browser has no camera, or it was not allowed.' : state === 'over' ? `${first} has left the call.` : `Waiting for ${first} to join.${practice ? ' Press “Be the student” above, then join from the phone.' : ''}`}</p>}</div>
     <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="What did you talk about?" aria-label="Note about the video call" /><div className="outcomes">{['Talked', 'No answer', 'Call back later'].map((o) => <button key={o} className={o === 'Talked' ? 'main' : ''} onClick={() => done(o, note)}>{o}</button>)}</div></div>
 }
 export function StudentVideo({ line }: { line: number }) {
