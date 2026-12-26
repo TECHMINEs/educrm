@@ -4300,9 +4300,9 @@ dialog h1 {
     animation-delay: 120ms;
   }
 }
+/* Only a movement. Content never starts invisible, so it is there even where animations stand still. */
 @keyframes rise {
   from {
-    opacity: 0;
     transform: translateY(8px);
   }
 }

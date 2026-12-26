@@ -42,7 +42,7 @@ export function BreakIn() {
           Run all twelve
         </button>
       </header>
-      <div className="scene">
+      <div className="scene" tabIndex={0} role="group" aria-label="The way to the data">
         <Gates results={results} last={last} busy={busy} />
       </div>
       {done.length > 0 && (
