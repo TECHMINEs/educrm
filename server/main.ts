@@ -1,11 +1,12 @@
 import { createServer } from 'node:https'
+import { X509Certificate } from 'node:crypto'
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { extname, join, normalize, resolve } from 'node:path'
 import { networkInterfaces } from 'node:os'
 import { serve } from '@hono/node-server'
 import { generate } from 'selfsigned'
 import { makeApp } from '../core/app.ts'
-import { Office, minute, type Settings } from '../core/office.ts'
+import { Office, day, minute, type Settings } from '../core/office.ts'
 import { practicePassword, seed } from '../core/seed.ts'
 import type { Config } from '../core/channels/index.ts'
 import { backUp, restore } from './backup.ts'
@@ -29,15 +30,26 @@ const keyPath = resolve(process.env.EDUCRM_KEY ?? join(folder, '..', `${practice
 mkdirSync(folder, { recursive: true, mode: 0o700 })
 
 type File = { port?: number; settings?: Partial<Settings>; letterbox?: string; channels?: Config }
-const settingsPath = join(folder, 'settings.json')
-const file: File = existsSync(settingsPath) ? JSON.parse(readFileSync(settingsPath, 'utf8')) : {}
-// It can hold the passwords of providers.
-if (existsSync(settingsPath)) chmodSync(settingsPath, 0o600)
-const dataPath = join(folder, 'educrm.db')
 const stop = (...lines: string[]): never => {
   console.error(`\n  ${lines.join('\n  ')}\n`)
   process.exit(1)
 }
+const settingsPath = join(folder, 'settings.json')
+const file: File = (() => {
+  if (!existsSync(settingsPath)) return {}
+  try {
+    return JSON.parse(readFileSync(settingsPath, 'utf8'))
+  } catch (error) {
+    return stop(
+      `There is a typing mistake in ${settingsPath}.`,
+      (error as Error).message.split('\n')[0]!,
+      'Often it is a comma too many or a missing quotation mark. EduCRM has changed nothing.',
+    )
+  }
+})()
+// It can hold the passwords of providers.
+if (existsSync(settingsPath)) chmodSync(settingsPath, 0o600)
+const dataPath = join(folder, 'educrm.db')
 // Never make a new key for data that already has one: nobody could read the old data, and the new data would not fit it.
 if (!existsSync(keyPath) && (existsSync(dataPath) || after('--restore')))
   stop(
@@ -120,7 +132,9 @@ if (!practice) {
   const daily = () => {
     try {
       backUp(db, office.keys.backup, join(folder, 'backups'), new Date().toISOString().slice(0, 10))
+      office.backedUp()
     } catch (error) {
+      office.backedUp((error as Error).message)
       console.error('Backup:', (error as Error).message)
     }
   }
@@ -239,12 +253,19 @@ async function answer(request: Request, bindings: any): Promise<Response> {
 }
 
 const port = Number(process.env.PORT ?? file.port ?? (practice ? 4600 : 4443))
+const busy = (error: NodeJS.ErrnoException) =>
+  error.code === 'EADDRINUSE'
+    ? stop(
+        `Port ${port} is taken. EduCRM probably runs already, in another window.`,
+        'Close that window first, or choose another port in the settings file.',
+      )
+    : stop(error.message)
 if (practice)
   serve({ fetch: answer, port, hostname: '127.0.0.1' }, () => {
     console.log(`\n  EduCRM, practice office: http://localhost:${port}\n  Everyone's password: ${practicePassword}`)
     if (!db.get("SELECT 1 FROM devices WHERE public_key NOT LIKE 'made-up%' AND hidden = 0 AND blocked_at IS NULL"))
       console.log(`  First, register this browser with: ${office.makeDeviceCode('This computer', null)}\n`)
-  })
+  }).on('error', busy)
 else {
   const certPath = join(folder, 'office-certificate.pem'),
     certKey = join(folder, 'office-certificate.key')
@@ -252,7 +273,9 @@ else {
     .flat()
     .filter((a) => a && !a.internal && a.family === 'IPv4')
     .map((a) => a!.address)
-  if (!existsSync(certPath)) {
+  // Made again two weeks before it runs out.
+  const fits = () => Date.parse(new X509Certificate(readFileSync(certPath)).validTo) > Date.now() + 14 * day
+  if (!existsSync(certPath) || !fits()) {
     const until = new Date()
     until.setFullYear(until.getFullYear() + 2)
     const pem = await generate([{ name: 'commonName', value: 'EduCRM office' }], {
@@ -298,5 +321,5 @@ else {
           `  Register the first computer with: ${office.makeDeviceCode("Manager's computer", null)} (ten minutes)`,
         )
     },
-  )
+  ).on('error', busy)
 }

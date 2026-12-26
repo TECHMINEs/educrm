@@ -384,6 +384,7 @@ export function security(o: Office) {
       )
       .map((d) => ({ id: d.id, name: d.name, addedAt: d.added_at, seenAt: d.seen_at, blockedAt: d.blocked_at })),
     network: o.settings.network,
+    backup: o.lastBackup(),
     refused: count('refused'),
     alarms: count('alarm'),
     opened: count('opened student'),
@@ -780,6 +781,13 @@ export function advise(o: Office, v: Visitor): Advice[] {
       go: `students/${late.id}`,
     })
   if (v.person.role === 'manager') {
+    const b = o.lastBackup()
+    if (b && (b.problem || !b.at || b.at < now - 2 * day))
+      out.unshift({
+        text: b.at ? `The last backup is ${lasting(now - b.at)} old.` : 'No backup could be made yet.',
+        button: 'See why',
+        go: 'security',
+      })
     const wish = o.db.get(
       "SELECT count(*) AS n FROM privacy_requests WHERE done_at IS NULL AND (kind = 'delete' OR due_at < ?)",
       now + 30 * day,

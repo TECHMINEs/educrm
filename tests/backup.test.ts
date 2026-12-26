@@ -5,9 +5,11 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { random } from '../core/crypto.ts'
-import { Office } from '../core/office.ts'
+import { advise, security } from '../core/manage.ts'
+import { Office, day } from '../core/office.ts'
 import { backUp, restore } from '../server/backup.ts'
 import { openDb } from '../server/sqlite.ts'
+import { makeOffice } from './helpers.ts'
 
 test('a backup is locked, opens only with the office key, and brings everything back', () => {
   const folder = mkdtempSync(join(tmpdir(), 'educrm-backup-')),
@@ -58,7 +60,25 @@ test('the server never starts on existing data without its own key, and never ma
     assert.equal(other.status, 1)
     assert.match(other.stderr, /belongs to another office/)
     assert.equal(start('right.key').status, 0)
+    writeFileSync(join(folder, 'data', 'settings.json'), '{ "port": 4443, }')
+    assert.match(start('right.key').stderr, /typing mistake in .*settings\.json/)
   } finally {
     rmSync(folder, { recursive: true })
   }
+})
+
+test('the manager hears of a backup that failed or is old', () => {
+  const w = makeOffice(),
+    o = w.office
+  const id = o.addPerson({ name: 'Meera', role: 'manager', password: 'correct horse' }),
+    v = { person: o.person(id)!, deviceId: 1, address: 'x', sessionPrint: '' },
+    told = () => advise(o, v).find((a) => /backup/.test(a.text))?.text
+  assert.equal(told(), undefined)
+  o.backedUp('disk full')
+  assert.equal(told(), 'No backup could be made yet.')
+  o.backedUp()
+  assert.equal(told(), undefined)
+  w.clock.at += 3 * day
+  assert.equal(told(), 'The last backup is 3 days old.')
+  assert.equal(security(o).backup!.problem, '')
 })

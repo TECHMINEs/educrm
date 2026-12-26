@@ -20,6 +20,7 @@ import {
 type Data = {
   devices: { id: number; name: string; addedAt: number; seenAt: number | null; blockedAt: number | null }[]
   network: string[]
+  backup: { at: number | null; problem: string } | null
   refused: number
   alarms: number
   opened: number
@@ -97,6 +98,24 @@ export function Security() {
           <dd>{count(d.numbers)}</dd>
         </div>
       </dl>
+      {d.backup && (
+        <div className={`chain ${d.backup.problem ? 'broken' : ''}`}>
+          <Icon name={d.backup.problem ? 'x' : 'check'} />
+          <p>
+            <b>
+              {d.backup.problem
+                ? 'The last backup did not work'
+                : `Locked backup made ${dayIn(d.backup.at!)} at ${clockTime(d.backup.at!)}`}
+            </b>
+            {d.backup.problem && (
+              <span>
+                {`The server says: ${d.backup.problem}. `}
+                {d.backup.at ? `The newest one is from ${dayIn(d.backup.at)}.` : 'There is none yet.'} Is the disk full?
+              </span>
+            )}
+          </p>
+        </div>
+      )}
       <div className={`chain ${d.log.ok ? '' : 'broken'}`}>
         <Icon name={d.log.ok ? 'check' : 'x'} />
         <p>

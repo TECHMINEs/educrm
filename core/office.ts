@@ -347,6 +347,18 @@ export class Office {
     this.db.run("INSERT INTO settings (key, value) VALUES ('key mark', ?)", mark)
     return true
   }
+  /** The server says how its daily backup went. The manager sees it, not only the window on the server. */
+  backedUp(problem = '') {
+    const last = this.lastBackup()
+    this.db.run(
+      "INSERT INTO settings (key, value) VALUES ('backup', ?) ON CONFLICT DO UPDATE SET value = excluded.value",
+      JSON.stringify({ at: problem ? (last?.at ?? null) : this.now(), problem: problem.slice(0, 200) }),
+    )
+  }
+  lastBackup(): { at: number | null; problem: string } | null {
+    const kept = this.db.get("SELECT value FROM settings WHERE key = 'backup'")
+    return kept ? JSON.parse(kept.value) : null
+  }
   keepSettings = () => this.keep({})
   answers() {
     return topics.map((t) => ({
