@@ -102,6 +102,14 @@ export function Student({
       tell((e as Error).message, 'bad')
     }
   }
+  const unchecked = s.contacts.filter((c) => !c.checked)
+  const settle = (theirs: boolean) =>
+    act(
+      async () => {
+        for (const c of unchecked) await post(`/api/students/${id}/check`, { contact: c.id, theirs })
+      },
+      theirs ? 'Good, you can answer there now' : 'Removed',
+    )
   const way = (c: Channel) => s.ways.find((w) => w.channel === c)!
   return (
     <section className="student" aria-label={s.name}>
@@ -179,23 +187,16 @@ export function Student({
               )}
             </div>
           )}
-          {s.contacts
-            .filter((c) => !c.checked)
-            .map((c) => (
-              <div key={c.id} className="notice">
-                <p>
-                  <b>Is this really {s.name.split(' ')[0]}?</b> A new{' '}
-                  {c.kind === 'email' ? 'email address' : c.kind === 'phone' ? 'phone number' : 'web chat'} came into
-                  this file. Anyone could have typed it. Call {s.name.split(' ')[0]} and ask before you answer there.
-                </p>
-                <button
-                  onClick={() => void act1('check', { contact: c.id, theirs: true }, 'Good, you can answer there now')}
-                >
-                  Yes, it is
-                </button>
-                <button onClick={() => void act1('check', { contact: c.id, theirs: false }, 'Removed')}>No</button>
-              </div>
-            ))}
+          {unchecked.length > 0 && (
+            <div className="notice">
+              <p>
+                <b>{`Is this really ${s.name.split(' ')[0]}?`}</b>{' '}
+                <span>{`Anyone could have typed ${unchecked.map((c) => (c.kind === 'email' ? 'the email address' : c.kind === 'phone' ? 'the phone number' : 'in the web chat')).join(' and ')}. Call and ask once.`}</span>
+              </p>
+              <button onClick={() => void settle(true)}>Yes, it is</button>
+              <button onClick={() => void settle(false)}>No</button>
+            </div>
+          )}
           {s.twins.length > 0 && (
             <div className="notice">
               <p>

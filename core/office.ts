@@ -1209,7 +1209,8 @@ export class Office {
       .map((channel) => {
         const own = contacts.filter((c) => c.kind === contactFor[channel] && c.whose === 'student'),
           reach = own.length > 0,
-          checked = own.some((c) => c.checked)
+          // A call is how a number gets checked, so it is always possible.
+          checked = channel === 'call' || own.some((c) => c.checked)
         const why = s.erased_at
           ? 'The student asked to be deleted'
           : s.under18 && !s.parent_ok_at
@@ -1304,9 +1305,9 @@ export class Office {
       })
       .filter((x) => x !== null)
   }
-  private contactValue(studentId: number, kind: string, whose = 'student') {
+  private contactValue(studentId: number, kind: string, whose = 'student', toCheck = false) {
     const c = this.db.get(
-      'SELECT * FROM contacts WHERE student_id = ? AND kind = ? AND whose = ? AND checked = 1 ORDER BY proven DESC, id DESC LIMIT 1',
+      `SELECT * FROM contacts WHERE student_id = ? AND kind = ? AND whose = ? ${toCheck ? '' : 'AND checked = 1'} ORDER BY checked DESC, proven DESC, id DESC LIMIT 1`,
       studentId,
       kind,
       whose,
@@ -1343,7 +1344,7 @@ export class Office {
     more: Partial<Outgoing>,
     whose: string,
   ) {
-    const to = this.contactValue(studentId, contactFor[channel], whose)
+    const to = this.contactValue(studentId, contactFor[channel], whose, channel === 'call')
     if (!to) return this.notSent(eventId, 'No contact')
     // WhatsApp lets an office write freely only for a day after the last message from there. Later it has to be an approved template.
     const late =

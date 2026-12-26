@@ -316,6 +316,9 @@ export const words: Record<string, string> = {
   'Left out': 'छोड़े गए',
   'Waits for an answer from a person': 'किसी के जवाब के इंतज़ार में',
   'Got such a message today': 'आज ऐसा संदेश मिल चुका',
+  'the phone number': 'फ़ोन नंबर',
+  'the email address': 'ईमेल पता',
+  'in the web chat': 'वेब चैट',
   Hindi: 'हिंदी',
   English: 'अंग्रेज़ी',
   Punjabi: 'पंजाबी',
@@ -330,6 +333,9 @@ export const words: Record<string, string> = {
 }
 /** For words with something changing in them. $1 is translated too, where hindi.ts knows it. */
 export const patterns: [RegExp, string][] = [
+  [/^Is this really (.+)\?$/, 'क्या यह सच में $1 हैं?'],
+  [/^Anyone could have typed (.+)\. Call and ask once\.$/, 'यह कोई भी लिख सकता था: $1। एक बार फ़ोन करके पूछ लें।'],
+  [/^(the phone number|the email address|in the web chat) and (.+)$/, '$1 और $2'],
   [/^([\d,]+) students? waiting$/, '$1 छात्र इंतज़ार में'],
   [/^(\d+) h (\d+) min$/, '$1 घं $2 मि'],
   [/^(\d+) min$/, '$1 मिनट'],

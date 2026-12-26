@@ -1886,6 +1886,30 @@ tbody tr[onclick],
   width: 100%;
 }
 
+.miniform {
+  display: grid;
+  gap: 9px;
+  font-size: 14px;
+}
+.miniform b {
+  font-size: 16px;
+}
+.miniform input:not([type='checkbox']),
+.miniform select,
+.miniform textarea {
+  min-height: 32px;
+  padding: 4px 8px;
+  font-size: 14px;
+}
+.miniform > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.miniform fieldset {
+  gap: 5px 12px;
+}
+
 /* documents */
 .papers ul {
   width: 100%;

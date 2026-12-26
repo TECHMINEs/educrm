@@ -396,7 +396,11 @@ export function makeApp(o: Office) {
       }
       if (b.student) {
         const kind = channel === 'email' ? 'email' : channel === 'webchat' ? 'chat' : 'phone'
-        const value = o.practiceContact(num(b.student), kind, b.parent ? 'parent' : 'student')
+        let value = o.practiceContact(num(b.student), kind, b.parent ? 'parent' : 'student')
+        // The made-up student gave the counsellor this address earlier, so to speak.
+        const given = b[kind] && String(b[kind])
+        if (!value && given && !b.parent && o.addContact(num(b.student), kind, given, 'student', o.now(), true, true))
+          value = given
         if (!value) throw new Refused(400, 'contact', 'This student has no such contact.')
         from = kind === 'email' ? { email: value } : kind === 'chat' ? { chat: value } : { phone: value }
       }

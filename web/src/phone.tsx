@@ -3,6 +3,7 @@ import { go, useRoute, type Me } from './app.tsx'
 import { get, post } from './door.ts'
 import { Icon, channelName, refresh, tell } from './bits.tsx'
 import type { Channel } from '../../core/types.ts'
+import { languages } from './walkin.tsx'
 import { did } from './try.tsx'
 import { StudentVideo } from './video.tsx'
 
@@ -84,12 +85,14 @@ export function Phone({ me, close }: { me: Me; close: () => void }) {
         channel,
         ...(who
           ? { student: who.id }
-          : {
-              phone: person.phone,
-              ...(channel === 'email' ? { email: person.email } : {}),
-              ...(channel === 'webchat' ? { chat: person.chat } : {}),
-            }),
-        about: who ? {} : { name: person.name, course: 'BBA', city: 'Gurgaon', language: 'Hindi' },
+          : went
+            ? { student: went.id, email: person.email, chat: person.chat }
+            : {
+                phone: person.phone,
+                ...(channel === 'email' ? { email: person.email } : {}),
+                ...(channel === 'webchat' ? { chat: person.chat } : {}),
+              }),
+        about: id ? {} : { name: person.name, course: 'BBA', city: 'Gurgaon', language: 'Hindi' },
         ...body,
       })
       did('student')
@@ -101,6 +104,34 @@ export function Phone({ me, close }: { me: Me; close: () => void }) {
       tell((e as Error).message, 'bad')
     }
   }
+  const form = async (f: {
+    name: string
+    course: string
+    language: string
+    question: string
+    under18: boolean
+    allowed: Channel[]
+  }) => {
+    setPerson({ ...person, name: f.name })
+    await send({
+      form: true,
+      phone: person.phone,
+      email: person.email,
+      text: f.question,
+      about: {
+        name: f.name,
+        course: f.course,
+        city: 'Gurgaon',
+        language: f.language,
+        under18: f.under18,
+        ...(f.under18 ? { parentPhone: person.phone.replace('+9198003', '+9198004') } : {}),
+        allowed: f.allowed,
+        source: 'Website form',
+      },
+    })
+  }
+  // The parent holds a phone of their own. Here, one button is enough.
+  const parentAsked = lines.filter((l) => l.parent).at(-1)
   const shown = lines.filter((l) => l.channel === channel),
     call = lines.at(-1),
     video = [...lines].reverse().find((l) => l.kind === 'video' && !l.mine && Date.now() - l.at < 10 * 6e4)
@@ -129,10 +160,12 @@ export function Phone({ me, close }: { me: Me; close: () => void }) {
           ))}
         </div>
         <div className="thread">
-          {shown.length ? (
+          {channel === 'webchat' && !id ? (
+            <Form me={me} name={person.name} send={form} />
+          ) : shown.length ? (
             shown.map((l) => (
               <p key={l.id} className={l.mine ? 'mine' : ''}>
-                {l.parent && <small>To the parent</small>}
+                {l.parent && <small>{l.mine ? 'The parent' : 'To the parent'}</small>}
                 {l.photo && (
                   <span className="sentphoto">
                     <Icon name="photo" size={26} />
@@ -159,7 +192,14 @@ export function Phone({ me, close }: { me: Me; close: () => void }) {
           <div ref={end} />
         </div>
         {video && !call?.mine && <StudentVideo line={video.id} />}
-        {channel === 'call' || channel === 'walkin' ? (
+        {parentAsked && !parentAsked.mine && channel === 'whatsapp' && (
+          <div className="phonewrite">
+            <button className="marigold" onClick={() => void send({ student: id, parent: true, text: 'Yes' })}>
+              Answer “Yes” as the parent
+            </button>
+          </div>
+        )}
+        {channel === 'webchat' && !id ? null : channel === 'call' || channel === 'walkin' ? (
           <div className="phonewrite">
             <button
               className="main"
@@ -168,7 +208,7 @@ export function Phone({ me, close }: { me: Me; close: () => void }) {
                   channel === 'call'
                     ? {
                         about: {
-                          ...(who ? {} : { name: person.name, course: 'BBA', city: 'Gurgaon', language: 'Hindi' }),
+                          ...(id ? {} : { name: person.name, course: 'BBA', city: 'Gurgaon', language: 'Hindi' }),
                           missed: true,
                           seconds: 0,
                         },
@@ -260,5 +300,90 @@ export function Phone({ me, close }: { me: Me; close: () => void }) {
         </button>
       </div>
     </aside>
+  )
+}
+
+/** The form on the college's website, small. The real one is letterbox/page. */
+function Form({
+  me,
+  name,
+  send,
+}: {
+  me: Me
+  name: string
+  send: (f: {
+    name: string
+    course: string
+    language: string
+    question: string
+    under18: boolean
+    allowed: Channel[]
+  }) => Promise<void>
+}) {
+  const [f, set] = useState({
+    name,
+    course: 'BBA',
+    language: 'Hindi',
+    question: 'Is there a scholarship for 92%?',
+    under18: false,
+    allowed: ['whatsapp', 'webchat'] as Channel[],
+  })
+  const put = (x: Partial<typeof f>) => set((o) => ({ ...o, ...x }))
+  return (
+    <form
+      className="miniform"
+      onSubmit={(e) => {
+        e.preventDefault()
+        void send(f)
+      }}
+    >
+      <b>Ask us about admission</b>
+      <label>
+        Your name
+        <input required value={f.name} onChange={(e) => put({ name: e.target.value })} />
+      </label>
+      <div>
+        <label>
+          Course
+          <select value={f.course} onChange={(e) => put({ course: e.target.value })}>
+            {me.courses.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          I speak
+          <select value={f.language} onChange={(e) => put({ language: e.target.value })}>
+            {languages.map((l) => (
+              <option key={l}>{l}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <label>
+        Your question
+        <textarea required rows={2} value={f.question} onChange={(e) => put({ question: e.target.value })} />
+      </label>
+      <fieldset>
+        <legend>You may answer me by</legend>
+        {(['whatsapp', 'webchat', 'call', 'sms', 'email'] as Channel[]).map((c) => (
+          <label key={c} className="tick">
+            <input
+              type="checkbox"
+              checked={f.allowed.includes(c)}
+              onChange={(e) =>
+                put({ allowed: e.target.checked ? [...f.allowed, c] : f.allowed.filter((x) => x !== c) })
+              }
+            />
+            {channelName[c]}
+          </label>
+        ))}
+      </fieldset>
+      <label className="tick">
+        <input type="checkbox" checked={f.under18} onChange={(e) => put({ under18: e.target.checked })} />I am under 18
+      </label>
+      <button className="main">Send my question</button>
+      <small>Locked in this browser. Only the office can open it.</small>
+    </form>
   )
 }

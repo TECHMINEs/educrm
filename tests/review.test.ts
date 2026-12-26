@@ -447,3 +447,19 @@ test('a message to many goes only to those who agreed, once a day, at a stated p
   assert.equal(out.at(-1)!.late, true)
   assert.equal(o.writeToMany(lead, b, true).to, 0)
 })
+
+test('a number that has to be checked can be called, because the call is the check', () => {
+  const { o, asha, out } = office()
+  const id = o.receive({
+    channel: 'webchat',
+    kind: 'form',
+    from: { chat: 'c.k', phone: '9810012345', email: 'riya@example.com' },
+    text: 'hi',
+    about: { name: 'Riya S', under18: false, allowed: ['call', 'whatsapp', 'email'] },
+  }).studentId
+  o.assign(id, asha.person.id, 't', 0, null)
+  o.receive({ channel: 'email', kind: 'message', from: { email: 'riya@example.com' }, text: 'it is me' })
+  assert.throws(() => o.send(asha, id, 'whatsapp', 'x'), refused('consent'))
+  o.call(asha, id)
+  assert.equal(out.at(-1)!.to, '+919810012345')
+})
