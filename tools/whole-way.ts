@@ -91,9 +91,13 @@ try {
   check('nothing is ticked beforehand, and nothing is sent without a choice', sent.length === 0)
   await student.getByLabel('Chat on this page').check()
   await student.getByLabel('Video').check()
+  await student.getByRole('button', { name: 'I agree, send my question' }).click()
+  await student.getByText('Please say whether you are 18 or older').waitFor()
+  check('nobody is taken for an adult or a child without having said so', sent.length === 0)
+  await student.getByLabel('18 or older').check()
   if (shots) await student.screenshot({ path: join(shots, 'student-form.png'), fullPage: true })
   await student.getByRole('button', { name: 'I agree, send my question' }).click()
-  await student.getByText('Your question has arrived').waitFor()
+  await student.getByText('Sent securely').waitFor()
   check(
     'what the student sends is locked before it leaves their browser',
     sent.length === 1 && !/Zubin|98003|hostel/i.test(sent[0]!),
@@ -109,6 +113,8 @@ try {
     'it reaches one timeline, with the number in words hidden',
     /number hidden/.test(page) && !/nau aath/.test(page),
   )
+  await student.getByText('The office has your question').waitFor({ timeout: 20000 })
+  check('the student reads “the office has it” only after the office has it', true)
   await office.getByLabel('Your message').fill('Hi Zubin, there are rooms left.')
   await office.getByRole('button', { name: 'Send', exact: true }).click()
   await student.getByText('there are rooms left').waitFor({ timeout: 15000 })

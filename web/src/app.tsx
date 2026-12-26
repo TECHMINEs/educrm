@@ -282,7 +282,7 @@ function Practice({
         }}
       />
       <button
-        className={phone ? 'marigold on' : 'light'}
+        className={`bestudent ${phone ? 'marigold on' : 'light'}`}
         disabled={!me}
         aria-pressed={phone}
         onClick={() => setPhone(!phone)}

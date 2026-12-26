@@ -1,14 +1,16 @@
 # Cost of one counsellor seat a month
 
-| 100 seats | A computer the office already has | A new small computer |
+**What it takes to run EduCRM, 100 seats**
+
+| | A computer the office already has | A new small computer |
 |---|---|---|
 | Computer, over 3 years | ₹0 | ₹952.75 |
 | Backup drive, over 3 years | ₹111.11 | ₹111.11 |
 | Electricity, day and night | ₹204.40 | ₹87.60 |
-| Letterbox, licences | ₹0 | ₹0 |
+| Letterbox on the free plan, licences | ₹0 | ₹0 |
 | **One seat a month** | **₹3.16** | **₹11.51** |
 
-The figure for the contest is **₹3.16**. An office with registered computers has one that can stay on. The [Excel sheet](EduCRM-cost-per-seat.xlsx) has every price, source and formula, and works for any number of seats.
+The figure for the contest is **₹3.16**: 100 seats, a computer that is there already, the free plan. The [Excel sheet](EduCRM-cost-per-seat.xlsx) has every price, source and formula. The prices of hardware and power are assumptions, not offers.
 
 | Seats | Computer already there | New computer |
 |---|---|---|
@@ -18,6 +20,17 @@ The figure for the contest is **₹3.16**. An office with registered computers h
 | 100 | ₹3.16 | ₹11.51 |
 | 200 | ₹1.58 | ₹5.76 |
 
-200 seats on one computer were [measured](LOAD.md).
+200 seats on one computer were [measured](LOAD.md), on a fast one.
 
-**Not included:** staff time, training, and what Meta and the phone company charge for messages and calls. Those cost about the same with every CRM. The sheet's second page works them out: about ₹924 a seat for a busy counsellor, most of it for calls, before GST. That page rests on assumed numbers of messages and an assumed call price.
+**Messages and calls come on top**, for one busy counsellor, before GST:
+
+| | With calls, SMS and marketing messages | Together with the ₹3.16 |
+|---|---|---|
+| Every WhatsApp answer is charged at ₹0.115 | ₹923.83 | ₹926.98 |
+| WhatsApp answers within a day are free | ₹835.28 | ₹838.44 |
+
+Sources disagree on whether answers within a day of the student's message still are free since October 2026, so both are here. The number of messages and the price of a call minute are assumptions.
+
+**The free plan has a limit.** Cloudflare allows 100,000 requests a day. The office asks for letters every 2 seconds while something is going on, every 5 when it is quiet and every 30 while it is closed: at most about 18,000 a day. Thirty students with an open chat for eight hours add about 58,000. A page in the background doesn't ask. Above the limit, new letters are refused until the next day. The paid plan is $5 a month, about ₹5 more for each of 100 seats. It has to be chosen; it doesn't start by itself.
+
+**Not included:** staff time, setup, training and support, the internet line, the rent of the phone number, registering SMS texts (DLT), and GST.

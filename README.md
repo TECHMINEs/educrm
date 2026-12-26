@@ -1,6 +1,6 @@
 # EduCRM
 
-An admissions CRM that lives inside the office. Calls, WhatsApp, SMS, email, web chat, video and walk-ins reach one timeline for each student. Student data never leaves the building.
+An admissions CRM that lives inside the office. Calls, WhatsApp, SMS, email, web chat, video and walk-ins reach one timeline for each student. The records are stored and opened only in the office; a message to a student still travels through the provider that carries it.
 
 Built for TAWG Creatology's case in the NOVA '26 AI Hackathon, IIM Bangalore. All students in it are made up.
 
@@ -17,9 +17,12 @@ Paper on a desk is a student who waits. Letters are locked in the letterbox and 
 | Security note, one page | [docs/SECURITY-NOTE.md](docs/SECURITY-NOTE.md) · [PDF](docs/EduCRM-security-note.pdf) |
 | Cost per seat | [docs/COST.md](docs/COST.md) · [Excel](docs/EduCRM-cost-per-seat.xlsx) |
 | Architecture | [below](#how-it-is-built) |
-| Video, 2:32, with captions | [docs/EduCRM-video.mp4](docs/EduCRM-video.mp4) |
+| Video, 2:50, with captions | [docs/EduCRM-video.mp4](docs/EduCRM-video.mp4) |
 | Slides | [docs/EduCRM-slides.pptx](docs/EduCRM-slides.pptx) |
 | Load test | [docs/LOAD.md](docs/LOAD.md) |
+| What was found and what is open | [docs/OPEN.md](docs/OPEN.md) |
+
+**Which version is this?** The first page of the demo shows the revision that it was built from. It is the newest commit of this repository. Reloading the page starts the practice office afresh.
 
 ## Run it
 
@@ -39,7 +42,7 @@ Open http://localhost:4600 and type the code from the terminal to register your 
 
 | Command | What it does |
 |---|---|
-| `npm test` | 81 tests: the gates, the gateway, hiding, the letterbox, the reader, and nonsense sent to every address |
+| `npm test` | 140 tests: the gates, the gateway, consent, age, hiding, the letterbox, the reader, and nonsense sent to every address |
 | `npm run load -- 200 40` | 200 counsellors at work for 40 seconds |
 | `npm run whole-way` | Student's form, letterbox, office, answer and video, in two real browsers (needs Chrome) |
 
@@ -55,7 +58,7 @@ Open http://localhost:4600 and type the code from the terminal to register your 
 | For | |
 |---|---|
 | Counsellors | One queue, the longest wait on top. Suggested answers, documents with photos of marksheets, calls and video through the office number, the caller’s file while the phone rings, the office’s own files, seven seconds to take a message back or a send time tomorrow, plans that come up at their time, English or Hindi, `/` finds anything, and Ctrl with Enter alone works through the whole queue: take the answer, send, next |
-| Team leads | Who is overloaded or away, one click to share out their students, results of the team, a second pair of eyes for full numbers, one message to many students with the price and everyone who is left out |
+| Team leads | Who is overloaded or away, one click to share out their students, results of the team, one message to many students with the price and everyone who is left out |
 | Managers | The office as a live picture, results for any time and course compared with the time before, office hours, registered SMS texts (DLT), staff, settings, lists of leads, registered computers, the log, the break-in room, the privacy desk |
 | Students | A form and chat that lock every message in their own browser, STOP at any time, a parent's yes for those under 18. While the office is closed, one reply by itself that says when somebody will answer |
 
@@ -72,12 +75,14 @@ Open http://localhost:4600 and type the code from the terminal to register your 
 | `web/` | The screens |
 | `demo/` | Runs the office inside a browser tab, for the public demo |
 
-**To build on it:** [docs/DEVELOP.md](docs/DEVELOP.md). **Where to start reading:** `enter()` in [core/office.ts](core/office.ts) is the gates, `receive()` is the gateway, and [core/words.ts](core/words.ts) holds the examples that the language reader learns from. On messages it had never seen, it names the topic of 50 out of 53 questions and stays silent on 33 of 36 pieces of small talk. All of them were written for this test, so expect less with real ones. To translate a screen, add to [web/src/lang/hindi.ts](web/src/lang/hindi.ts).
+**To build on it:** [docs/DEVELOP.md](docs/DEVELOP.md). **Where to start reading:** `enter()` in [core/office.ts](core/office.ts) is the gates, `receive()` is the gateway, and [core/words.ts](core/words.ts) holds the examples that the language reader learns from. On messages it had never seen, it names the topic of 51 out of 53 questions and stays silent on 32 of 36 pieces of small talk. All of them were written for this test. On another set of 316 messages, written separately and not part of this repository, it named 248 (78%). Expect that rather than the first figure. To translate a screen, add to [web/src/lang/hindi.ts](web/src/lang/hindi.ts).
 
 ## What is not done
 
+The whole list is in [docs/OPEN.md](docs/OPEN.md). The main points:
+
 - The reply by itself is off until a manager switches it on. It uses only approved answers, but nobody reads it before it goes out.
-- The browser demo was tried in Chrome, Firefox and Safari's engine on a Mac. Windows and real phones were not tried.
+- Earlier versions of the demo were tried in Chrome, Firefox and Safari's engine on a Mac, the newest one in Chrome. Windows and real phones were not tried.
 - The WhatsApp, Exotel, MSG91 and email connections are written from the providers' documents and tested with made-up messages. No paid account has been connected.
 - Photos are shown and voice messages played. PDFs are only noted in the timeline.
 - What is said in a voice message or seen in a photo can't be hidden. Opening either is logged.

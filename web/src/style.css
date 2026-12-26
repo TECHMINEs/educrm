@@ -2778,7 +2778,7 @@ legend {
   .practice .place select {
     font-size: 14px;
   }
-  .practice .marigold {
+  .practice .bestudent {
     margin-left: auto;
     font-size: 0;
     gap: 0;
@@ -4473,8 +4473,8 @@ button.inenglish {
   gap: 4px 8px;
 }
 button.light {
-  color: var(--green);
-  border-color: color-mix(in srgb, var(--green) 45%, transparent);
+  color: var(--link);
+  border-color: color-mix(in srgb, var(--link) 45%, transparent);
 }
 .settles {
   display: grid;
@@ -4520,6 +4520,7 @@ button.light {
     margin-top: auto;
     gap: 8px;
     padding-block: 8px;
+    box-shadow: 0 12px 0 var(--card);
   }
   .middle .idea p:nth-child(2) {
     -webkit-line-clamp: 2;
@@ -4546,11 +4547,60 @@ button.light {
     gap: 4px 8px;
     padding: 4px 10px;
   }
+  .practice > p {
+    order: 2;
+    margin: 0;
+  }
   .practice .trybox {
-    order: 0;
+    order: 3;
   }
   .practice .place {
     order: 4;
-    flex: 1 1 120px;
+    flex: 1 1 90px;
+    min-width: 0;
   }
+  .practice .place select {
+    min-width: 0;
+    width: 100%;
+  }
+}
+@media (max-width: 960px) {
+  /* the same change of place is in the list "Things to try" */
+  .practice .place {
+    display: none;
+  }
+}
+
+.below2 .pull.chosen {
+  max-width: 190px;
+  color: var(--ink);
+  font-weight: 500;
+}
+@container middle (max-width: 460px) {
+  .idea {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+  }
+  .idea p:nth-child(2) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .idea > button {
+    grid-area: 1 / 2;
+    min-height: 32px;
+    padding: 4px 12px;
+  }
+}
+
+.tick input[type='radio'] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--green);
+}
+.tick:has([type='radio']) {
+  white-space: nowrap;
 }

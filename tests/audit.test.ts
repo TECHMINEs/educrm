@@ -16,7 +16,7 @@ import { random } from '../core/crypto.ts'
 import { seal } from '../core/seal.ts'
 import type { Channel, Envelope, Outgoing } from '../core/types.ts'
 
-/** What an outside review of revision 17d0f71 found, each with the behaviour that is right. */
+/** What a second code review of revision 17d0f71 found, each with the behaviour that is right. */
 function office() {
   const w = makeOffice(),
     o = w.office,

@@ -14,7 +14,7 @@ import { StandingCard, small } from '../../web/src/standing.tsx'
 import { lightNow, Street } from '../../web/src/scenery.tsx'
 import type { Standing } from '../../core/standing.ts'
 import { version, type About } from '../../core/notice.ts'
-import { formProblem, needsPhone } from '../../core/form.ts'
+import { formProblem } from '../../core/form.ts'
 
 /** What a student sees on the college's website. Everything is locked here, in this browser, before it leaves. */
 const base = location.origin
@@ -132,23 +132,11 @@ function Enquiry({ courses, about }: { courses: string[]; about: About }) {
         </label>
         <label>
           Phone
-          <input
-            required={needsPhone(f.allowed)}
-            inputMode="tel"
-            autoComplete="tel"
-            value={f.phone}
-            onChange={(e) => put({ phone: e.target.value })}
-          />
+          <input inputMode="tel" autoComplete="tel" value={f.phone} onChange={(e) => put({ phone: e.target.value })} />
         </label>
         <label>
           Email
-          <input
-            type="email"
-            required={f.allowed.includes('email')}
-            autoComplete="email"
-            value={f.email}
-            onChange={(e) => put({ email: e.target.value })}
-          />
+          <input type="email" autoComplete="email" value={f.email} onChange={(e) => put({ email: e.target.value })} />
         </label>
         <label>
           City
@@ -188,7 +176,7 @@ function Enquiry({ courses, about }: { courses: string[]; about: About }) {
             ] as const
           ).map(([k, t]) => (
             <label key={t} className="tick">
-              <input type="radio" name="age" required checked={f.under18 === k} onChange={() => put({ under18: k })} />
+              <input type="radio" name="age" checked={f.under18 === k} onChange={() => put({ under18: k })} />
               {t}
             </label>
           ))}
@@ -196,15 +184,14 @@ function Enquiry({ courses, about }: { courses: string[]; about: About }) {
         {f.under18 && (
           <label className="all">
             A parent’s phone. We ask them first.
-            <input
-              required
-              inputMode="tel"
-              value={f.parentPhone}
-              onChange={(e) => put({ parentPhone: e.target.value })}
-            />
+            <input inputMode="tel" value={f.parentPhone} onChange={(e) => put({ parentPhone: e.target.value })} />
           </label>
         )}
-        {problem && <p className="problem">{problem}</p>}
+        {problem && (
+          <p className="problem" role="alert">
+            {problem}
+          </p>
+        )}
         <NoticeText about={about} lang={lang} />
         <button className="main" disabled={busy}>
           I agree, send my question

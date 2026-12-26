@@ -1,6 +1,6 @@
 # EduCRM security note
 
-**The idea.** Student records are stored and opened only on one computer in the office. That computer accepts nothing from the internet. It calls out to collect messages from a letterbox that holds only locked copies.
+**The idea.** Student records are stored on one computer in the office and opened only on registered computers there. That computer accepts nothing from the internet. It calls out to collect messages from a letterbox that holds only locked copies. A message to a student leaves through the provider that carries it.
 
 **Who gets in.** Every request passes five gates, in this order. Refusals are logged, and a flood of them is summed up.
 
@@ -12,24 +12,25 @@
 | Role | Counsellor, team lead, manager | Reaching another role's tools |
 | Own students | Checked for every student, with the same answer for "not yours" and "doesn't exist". Ten refusals in ten minutes sign the person out | Trying numbers one by one |
 
-**What people see.** Contacts are masked on the server, so the full number never reaches the screen. Numbers and emails are also hidden inside messages: digits, words, emoji, Hindi, Hinglish, or split over several messages. The same check stops a counsellor from sending a private number to a student. A full number needs a reason and a second person's yes, stays for one minute and is logged.
+**What people see.** Contacts are masked on the server, so the full number never reaches the screen. Numbers and emails are also hidden inside messages: digits, words, emoji, Hindi, Hinglish, or split over several messages. The same check stops a counsellor from sending a private number to a student. Nobody can uncover a number, not even a manager: a counsellor who hears a new one types it in, and EduCRM says whether it fits.
 
 **What can't be done.** No export exists for anyone. Lists show 25 names without contacts. In an hour, a counsellor can open 60 files and see 150 names; a lead or manager 120 files and 200 or 250 names. More raises an alarm.
 
-**What is kept.** Names, contacts, messages, photos and plans are encrypted with AES-256-GCM, each tied to its record. Numbers are matched by a keyed fingerprint. The key is kept apart from the data. A locked backup is made every day and fourteen are kept. Course, city and stage stay readable in the file.
+**What is kept.** Names, contacts, messages, photos and plans are encrypted with AES-256-GCM, each tied to its record. Numbers are matched by a keyed fingerprint. The key is kept apart from the data. A locked backup is made every day and fourteen are kept; a second drive has to be set up for a copy that survives a broken disk. Course, city and stage stay readable in the file.
 
-**The log.** Every opened student, list and refusal. Each entry is sealed with the one before it, so a change shows, and where. Cutting off the end shows too. Write the day's seal down elsewhere to protect it from someone who holds server and key.
+**The log.** Every opened student, every list with who stood in it, and every refusal, at the office's own time. Each entry is sealed with the one before it, so a change shows, and where. Cutting off the end shows too. Write the day's seal down elsewhere to protect it from someone who holds server and key.
 
-**The law (DPDP Rules 2025, in force from 13 May 2027).** Rule 6's points on encryption and masking, access control, logs, backups and one-year logs are built in. Contracts with providers are for the college to sign. Consent is kept for each channel, and STOP ends it, also for a message that is already waiting to go out. Once a student is known to be under 18, nothing goes to them until a parent agrees, except one fixed question for a parent's number. The form asks for the age; for others the file asks the counsellor.
+**The law (DPDP Rules 2025, in force from 13 May 2027).** Rule 6's points on encryption and masking, access control, logs, backups and one-year logs are built in. Contracts with providers are for the college to sign. Consent is kept for each channel with every change, and STOP ends it, also for a message that is already waiting. Once a student is known to be under 18, nothing goes to them until a parent agrees, except one fixed question for a parent's number. An unknown age is never taken for an adult: such students get answers, but no message to many.
 
-**Who is who.** Anyone can type a phone number into a form. A typed number that belongs to a known student joins the timeline and changes nothing else. A new chat or email gets no answers until a counsellor has checked it. The privacy desk prepares the facts for the 72-hour report.
+**Who is who.** Anyone can type a phone number into a form. A typed number that belongs to a known student joins the timeline and changes nothing else. A new chat or email gets no answers until a counsellor has checked it. The privacy desk prepares the facts for the 72-hour report; the time runs from when the office learned of it and doesn't move.
 
-**Tested.** 81 automatic tests, among them one for each hole that a hostile review found on 26 December, twelve live attacks in the break-in room, and a run with two real browsers from the student's form to the counsellor's answer.
+**Tested on 27 December 2026.** 140 automatic tests, among them tests for the faults that two code reviews found (neither was a professional audit), twelve live attacks in the break-in room, and a run with two real browsers from the student's form to the counsellor's answer.
 
 **Limits, plainly.**
-- A phone camera can photograph a screen. The photo shows masked contacts and a faint code that leads to the person, computer and time.
+- A phone camera can photograph a screen. The photo shows masked contacts and a code that leads to the person, computer and time.
 - Whoever holds both the server and the office key can read everything. An administrator with malware on a registered computer can act as that computer. Use disk encryption and separate the key.
 - WhatsApp and phone companies see their own traffic. The letterbox sees a provider's message for the moment it takes to lock it.
-- Number hiding works by rules, so a new trick can get through, and it can't read photos. Every message and every look at a photo is logged.
+- Number hiding works by rules, so a new trick can get through, and it can't read photos or voice messages. Every look at one is logged.
 - The WhatsApp, Exotel, MSG91 and email connections follow the providers' documents. They have not been used with paid accounts.
-- This note is not legal advice, and nobody outside has audited the code.
+- If a computer loses the office, its screen is covered after half a minute. What is still open: `docs/OPEN.md`.
+- This note is not legal advice, and nobody outside has tested the running system.

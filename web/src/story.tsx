@@ -221,7 +221,7 @@ export function Story({ demo, end }: { demo: DemoTools; end: (then?: 'student' |
     {
       title: 'The first screen lets go',
       text: () =>
-        `${short(run.ownerName)}’s screen was still open. Within two seconds the file was gone from it. ${short(run.nextName)} has the whole history, and on top the case in short: what is open, what was promised. It is put together in the office, from the file alone.`,
+        `${short(run.ownerName)}’s screen was still open. A moment later the file was gone from it. ${short(run.nextName)} has the whole history, and on top the case in short: what is open, what was promised. It is put together in the office, from the file alone.`,
       look: 'left',
       wait: 8500,
       go: async () => {

@@ -72,10 +72,10 @@ export function Privacy() {
     { data: s } = useOffice<{ devices: { id: number; name: string }[] }>('/api/security')
   const [device, setDevice] = useState(0),
     [hours, setHours] = useState(24),
-    [report, setReport] = useState<any>(null)
-  if (!d) return <Loading problem={problem} />
-  const [closing, setClosing] = useState(0),
+    [report, setReport] = useState<any>(null),
+    [closing, setClosing] = useState(0),
     [outcome, setOutcome] = useState('')
+  if (!d) return <Loading problem={problem} />
   const prepare = async (other = false) => {
     try {
       setReport(

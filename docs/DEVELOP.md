@@ -28,14 +28,16 @@ npm run format       # before you commit
 
 ## Rules that keep it safe
 
-1. No request gives out a full contact, except `showNumber()`. Send `mask()` instead.
+1. No request gives out a full contact. Send `mask()` instead.
 2. Whatever shows or changes a student calls `student()` first and writes to the log.
 3. A contact is *proven* when a message really came from it, and *checked* when a person confirmed it. Only checked contacts get answers.
 4. New columns with names, contacts or free text end in `_enc` and go through `keys.lock()`, with the record's own place as second argument.
 5. Text from people is shown inside an element with `translate="no"`.
 6. The page may load nothing from outside. The security header in `server/main.ts` would stop it anyway.
 7. A message can wait for days. `mayGo()` asks again, at the moment it goes, whether it still may.
-8. For every hole you close, leave a test in `tests/review.test.ts`.
+9. A yes or no to a channel goes through `setConsent()` only. It knows which one is older.
+10. Whatever isn't an answer to a question of theirs is for those known to be 18 or older: `adult` and `isAdult()`.
+8. For every hole you close, leave a test in `tests/audit.test.ts`.
 
 ## Good next steps
 

@@ -10,6 +10,7 @@ import { clearOut, openParcel } from '../core/law.ts'
 import { Office, day, minute, type Settings } from '../core/office.ts'
 import { practicePassword, seed } from '../core/seed.ts'
 import type { Config } from '../core/channels/index.ts'
+import { isOpen } from '../core/hours.ts'
 import { backUp, restore } from './backup.ts'
 import { letterKeys, officeKey } from './keys.ts'
 import { Post } from './post.ts'
@@ -109,10 +110,16 @@ if (has('--seed-only')) {
 
 const post = new Post(office, file.channels ?? {}, file.letterbox ?? '', letters, practice)
 if (file.letterbox) {
+  let news = Date.now()
   const collect = async () => {
-    let wait = 2000
+    // Every two seconds while something is going on, every five in a quiet hour, twice a minute while the office is closed.
+    // The free relay allows 100,000 requests a day; asking every two seconds around the clock would use 43,200 of them.
+    let wait = Date.now() - news < 5 * minute ? 2000 : isOpen(office.settings.hours, Date.now()) ? 5000 : 30_000
     try {
-      if ((await post.collect()) >= 12) wait = 0
+      const n = await post.collect()
+      if (n) news = Date.now()
+      if (n >= 12) wait = 0
+      else if (n) wait = 2000
     } catch (error) {
       wait = 15_000
       console.error((error as Error).message)

@@ -850,6 +850,9 @@ function Timeline({
   const down = () => {
     const l = list.current
     if (l) l.scrollTop = l.scrollHeight
+    // On a low screen the timeline doesn't scroll by itself: it scrolls together with the rest of the middle.
+    const middle = l?.closest('.middle')
+    if (middle) middle.scrollTop = middle.scrollHeight
   }
   useEffect(() => {
     atEnd.current = true
@@ -1346,7 +1349,7 @@ function Composer({
           )}
           {channel !== 'note' && (
             <select
-              className="pull"
+              className={`pull ${later ? 'chosen' : ''}`}
               aria-label="Send when"
               value={later ? 'later' : ''}
               onChange={(e) => setLater(e.target.value === 'later' ? tomorrowAtTen() : 0)}
