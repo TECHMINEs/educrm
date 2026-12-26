@@ -424,16 +424,14 @@ export function trace(o: Office, v: Visitor, code: string) {
 
 const kinds = ['copy', 'correct', 'delete'] as const
 export function privacy(o: Office, v: Visitor) {
-  const list = o.db
-    .all('SELECT * FROM privacy_requests ORDER BY done_at IS NOT NULL, due_at LIMIT 50')
-    .map((r) => ({
-      id: r.id,
-      kind: r.kind,
-      askedAt: r.asked_at,
-      dueAt: r.due_at,
-      doneAt: r.done_at,
-      student: o.brief(o.db.get('SELECT * FROM students WHERE id = ?', r.student_id)),
-    }))
+  const list = o.db.all('SELECT * FROM privacy_requests ORDER BY done_at IS NOT NULL, due_at LIMIT 50').map((r) => ({
+    id: r.id,
+    kind: r.kind,
+    askedAt: r.asked_at,
+    dueAt: r.due_at,
+    doneAt: r.done_at,
+    student: o.brief(o.db.get('SELECT * FROM students WHERE id = ?', r.student_id)),
+  }))
   const n = (sql: string) => o.db.get(sql)!.n as number
   sawList(
     o,
@@ -541,26 +539,24 @@ export function floor(o: Office, v: Visitor, since: number) {
       )
       .map((r) => [r.owner_id, r.n as number]),
   )
-  const teams = o.db
-    .all('SELECT id, name FROM teams ORDER BY id')
-    .map((t) => ({
-      id: t.id as number,
-      name: t.name as string,
-      mine: !lead || t.id === v.person.team_id,
-      desks:
-        lead && t.id !== v.person.team_id
-          ? []
-          : loads(o.db, t.id).map((p) => ({
-              id: p.id,
-              name: p.name,
-              present: Boolean(p.present),
-              waiting: p.waiting,
-              late: late.get(p.id) ?? 0,
-              open: p.open,
-              capacity: p.capacity,
-              languages: p.languages,
-            })),
-    }))
+  const teams = o.db.all('SELECT id, name FROM teams ORDER BY id').map((t) => ({
+    id: t.id as number,
+    name: t.name as string,
+    mine: !lead || t.id === v.person.team_id,
+    desks:
+      lead && t.id !== v.person.team_id
+        ? []
+        : loads(o.db, t.id).map((p) => ({
+            id: p.id,
+            name: p.name,
+            present: Boolean(p.present),
+            waiting: p.waiting,
+            late: late.get(p.id) ?? 0,
+            open: p.open,
+            capacity: p.capacity,
+            languages: p.languages,
+          })),
+  }))
   const scope = o.scope(v.person)
   const last = o.db.get('SELECT coalesce(max(id), 0) AS id FROM events')!.id as number
   const news = o.db

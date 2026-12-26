@@ -81,7 +81,7 @@ export function Student({
 }) {
   const { data: s, problem } = useOffice<File>(`/api/students/${id}`)
   const [talk, setTalk] = useState<{ event: number; video: boolean; room?: string; from: number } | null>(null)
-  const [ask, setAsk] = useState<'' | 'close' | 'privacy' | 'move' | 'edit'>(''),
+  const [ask, setAsk] = useState<'' | 'close' | 'privacy' | 'move' | 'edit' | 'join'>(''),
     [side, setSide] = useState(false),
     [photo, setPhoto] = useState(0),
     [draft, setDraft] = useState<{ text: string; n: number } | null>(null)
@@ -201,9 +201,7 @@ export function Student({
               <p>
                 <b>Same person twice?</b> {s.twins[0]!.name} ({s.twins[0]!.ref}) has the same name, course and city.
               </p>
-              <button onClick={() => void act1('join', { other: s.twins[0]!.id }, 'The two files are one now')}>
-                Join the files
-              </button>
+              <button onClick={() => setAsk('join')}>Join the files</button>
             </div>
           )}
           <Timeline
@@ -378,6 +376,20 @@ export function Student({
         />
       )}
       {ask === 'edit' && <Edit me={me} s={s} close={() => setAsk('')} save={(b) => act1('edit', b, 'Corrected')} />}
+      {ask === 'join' && s.twins[0] && (
+        <Dialog title="Join these two files?" close={() => setAsk('')}>
+          <p>{`${s.twins[0].ref} goes into ${s.ref}: all messages, contacts and documents. This can’t be taken apart again.`}</p>
+          <p className="hint">New contacts have to be checked before you answer there.</p>
+          <button
+            className="main"
+            onClick={async () => {
+              if (await act1('join', { other: s.twins[0]!.id }, 'The two files are one now')) setAsk('')
+            }}
+          >
+            Join them
+          </button>
+        </Dialog>
+      )}
       {ask === 'move' && (
         <Move
           s={s}

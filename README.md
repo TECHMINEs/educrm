@@ -68,7 +68,7 @@ Open http://localhost:4600 and type the code from the terminal to register your 
 | `web/` | The screens |
 | `demo/` | Runs the office inside a browser tab, for the public demo |
 
-**Where to start reading:** `enter()` in [core/office.ts](core/office.ts) is the gates, `receive()` is the gateway, and [core/words.ts](core/words.ts) holds the examples that the language reader learns from. To translate a screen, add to [web/src/lang/hindi.ts](web/src/lang/hindi.ts).
+**To build on it:** [docs/DEVELOP.md](docs/DEVELOP.md). **Where to start reading:** `enter()` in [core/office.ts](core/office.ts) is the gates, `receive()` is the gateway, and [core/words.ts](core/words.ts) holds the examples that the language reader learns from. To translate a screen, add to [web/src/lang/hindi.ts](web/src/lang/hindi.ts).
 
 ## What is not done
 
