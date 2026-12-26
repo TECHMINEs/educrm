@@ -16,7 +16,7 @@ export const closedReasons = [
   'Joined another college',
   'Fees too high',
   'Not eligible',
-  "Can't be reached",
+  'Can’t be reached',
   'Not interested',
   'Sent by mistake',
 ] as const

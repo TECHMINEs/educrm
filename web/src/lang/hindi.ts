@@ -153,7 +153,7 @@ export const words: Record<string, string> = {
   'Joined another college': 'दूसरे कॉलेज में गए',
   'Fees too high': 'फ़ीस ज़्यादा लगी',
   'Not eligible': 'योग्य नहीं',
-  "Can't be reached": 'संपर्क नहीं हो रहा',
+  'Can’t be reached': 'संपर्क नहीं हो रहा',
   'Sent by mistake': 'ग़लती से आया',
   'What does the student ask for?': 'छात्र क्या चाहते हैं?',
   'The manager gets the request. The law gives the office 90 days at most.':

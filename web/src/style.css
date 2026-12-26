@@ -168,6 +168,12 @@ i,
 em {
   font-style: normal;
 }
+/* never the browser's own 700 */
+b,
+strong,
+h3 {
+  font-weight: 600;
+}
 .icon {
   flex: none;
   vertical-align: -3px;
@@ -227,6 +233,26 @@ button.main:disabled {
   background: var(--offmain);
   border-color: var(--offmain);
   color: #fff;
+}
+button.danger {
+  background: var(--red);
+  border-color: var(--red);
+}
+button.danger:hover:not(:disabled) {
+  background: #97211a;
+  border-color: #97211a;
+}
+::file-selector-button {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+  margin-right: 12px;
+  padding: 2px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--card);
+  cursor: pointer;
 }
 button.marigold {
   background: var(--marigold);
@@ -310,6 +336,12 @@ textarea:focus-visible {
 textarea {
   resize: vertical;
   line-height: 1.45;
+}
+.code::placeholder {
+  font:
+    400 15px/1.45 'IBM Plex Sans Variable',
+    sans-serif;
+  letter-spacing: 0;
 }
 ::placeholder {
   color: var(--soft);
@@ -987,7 +1019,7 @@ nav :focus-visible {
   align-self: center;
 }
 .page > section,
-.pair > section {
+:is(.pair, .stack) > section {
   display: grid;
   gap: 12px;
   align-content: start;
@@ -1024,10 +1056,9 @@ nav :focus-visible {
   position: sticky;
   top: 0;
   background: var(--card);
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
   gap: 2px 8px;
   padding: 20px 16px 12px 20px;
   z-index: 1;
@@ -1669,7 +1700,7 @@ mark {
     display: none;
   }
   .tabs:has(.to) button {
-    padding: 0 7px;
+    padding: 0 6px;
   }
   .tabs .to {
     margin-right: 4px;
@@ -1697,7 +1728,7 @@ mark {
   background-color: transparent;
   background-position: right 8px center;
   min-height: 32px;
-  padding: 4px 26px 4px 8px;
+  padding: 4px 28px 4px 8px;
   font-size: 14px;
   color: var(--soft);
   cursor: pointer;
@@ -2079,13 +2110,32 @@ tbody tr[onclick],
   border-radius: 0 4px 4px 0;
   min-width: 2px;
 }
+/* one bar leads: the largest, or in the funnel the one that counts */
+.bars li:not(:first-child) i b,
+.bars.reach li:not(:last-child) i b {
+  background: color-mix(in srgb, var(--green) 56%, var(--card));
+}
+.bars.reach li:last-child i b {
+  background: var(--green);
+}
+.bars li:not(:has(small)) {
+  grid-template-columns: 108px minmax(60px, 1fr) 46px;
+}
 .bars em {
   font-style: normal;
   text-align: right;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
+/* two columns of sheets that end at about the same height */
+.stack {
+  display: grid;
+  gap: 24px;
+  align-content: start;
+  min-width: 0;
+}
 .pair:has(.days) {
+  align-items: stretch;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
 }
 .pair:has(.days) .bars li {
@@ -2109,7 +2159,7 @@ tbody tr[onclick],
 .days i {
   width: 100%;
   max-width: 22px;
-  background: color-mix(in srgb, var(--green) 42%, var(--card));
+  background: color-mix(in srgb, var(--green) 56%, var(--card));
   border-radius: 4px 4px 0 0;
   min-height: 2px;
   transition: background-color 0.14s var(--ease);
@@ -2174,7 +2224,7 @@ tbody tr[onclick],
   color: var(--redtext);
 }
 .devices {
-  max-height: 340px;
+  max-height: 260px;
   overflow: auto;
 }
 .inline {
@@ -2555,11 +2605,8 @@ tbody tr[onclick],
   font-size: 14px;
   margin-top: 4px;
 }
-.queue header {
-  flex-wrap: wrap;
-}
 .queue header small {
-  width: 100%;
+  grid-column: 1 / -1;
 }
 
 .ringing {
@@ -2641,6 +2688,9 @@ tbody tr[onclick],
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+.week button {
+  padding-inline: 11px;
 }
 .week button[aria-pressed='true'] {
   background: var(--greentint, var(--marigoldtint));
@@ -3064,6 +3114,9 @@ fieldset {
 legend {
   font-weight: 500;
   padding: 0 0 6px;
+}
+.settings .tick {
+  max-width: none;
 }
 .tick {
   display: flex;
@@ -4231,17 +4284,17 @@ button.lit {
 
 /* ─── Surfaces. Paper is square, controls are round. A box stands only where data lies on paper; sentences and figures stand on the page. ─── */
 .page:not(.settings) > section:not(.standing):not(.dayinwords):not(.firststeps),
-.pair > section {
+:is(.pair, .stack) > section {
   gap: 12px;
 }
-.pair > section,
+:is(.pair, .stack) > section,
 .plainlist,
 .factors {
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--r2);
 }
-.pair > section {
+:is(.pair, .stack) > section {
   padding: 20px 24px 24px;
 }
 .plainlist {
@@ -4250,12 +4303,21 @@ button.lit {
 .plainlist > li:last-child {
   border-bottom: 0;
 }
-.pair > section .tablebox {
+:is(.pair, .stack) > section > table :is(th, td):first-child {
+  padding-left: 0;
+}
+:is(.pair, .stack) > section > table :is(th, td):last-child {
+  padding-right: 0;
+}
+:is(.pair, .stack) > section > table tr:last-child td {
+  padding-bottom: 0;
+}
+:is(.pair, .stack) > section .tablebox {
   border: 0;
   border-radius: 0;
   margin: 0 -24px -24px;
 }
-.pair > section .plainlist {
+:is(.pair, .stack) > section .plainlist {
   border: 0;
   padding: 0;
   background: none;
@@ -4311,8 +4373,8 @@ button.lit {
 .factors .bars li {
   grid-template-columns: minmax(0, 124px) minmax(60px, 1fr) 40px 112px;
 }
-.factors .second {
-  background: var(--passed);
+.factors .bars .second {
+  background: color-mix(in srgb, var(--green) 56%, var(--card));
 }
 .factors .says {
   display: grid;
@@ -4378,4 +4440,30 @@ dialog h1 {
     min-height: 104px;
     padding-block: 12px;
   }
+}
+
+/* The log: an entry is one line, and only what was stopped stands out. */
+.log b {
+  font-weight: 400;
+}
+.log .stop b {
+  font-weight: 600;
+}
+.log td small {
+  display: inline;
+  margin-left: 8px;
+}
+.log td .alone {
+  margin-left: 0;
+}
+.answersused :is(th, td):is(:nth-child(2), :nth-child(3)) {
+  text-align: right;
+  width: 14%;
+}
+.answersused :is(th, td):nth-child(4) {
+  padding-left: 64px;
+  width: 36%;
+}
+.gateway :is(th, td):last-child {
+  text-align: right;
 }

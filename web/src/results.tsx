@@ -147,7 +147,7 @@ function Numbers({ me }: { me: Me }) {
         </section>
         <section>
           <h2>How far students get</h2>
-          <ul className="bars">
+          <ul className="bars reach">
             {d.reached.map((r, i) => (
               <li key={r.stage}>
                 <span>{r.stage}</span>
@@ -162,121 +162,120 @@ function Numbers({ me }: { me: Me }) {
         </section>
       </div>
       <div className="pair">
-        <section>
-          <h2>Messages and calls by channel</h2>
-          <ul className="bars">
-            {d.byChannel.map((c) => (
-              <li key={c.channel}>
-                <span>{channelName[c.channel]}</span>
-                <i>
-                  <b style={{ width: `${(c.n / channels) * 100}%` }} />
-                </i>
-                <em>{count(c.n)}</em>
-                <small>{count(c.came)} from students</small>
-              </li>
-            ))}
-          </ul>
-        </section>
-        <section>
-          <h2>Where enrolled students came from</h2>
-          <table>
-            <thead>
-              <tr>
-                <th>Source</th>
-                <th className="n">Students</th>
-                <th className="n">Enrolled</th>
-                <th className="n">Share</th>
-              </tr>
-            </thead>
-            <tbody>
-              {d.sources.map((s) => (
-                <tr key={s.source}>
-                  <td>{s.source}</td>
-                  <td className="n">{s.n}</td>
-                  <td className="n">{s.enrolled}</td>
-                  <td className="n">{Math.round((s.enrolled / s.n) * 100)}%</td>
-                </tr>
+        <div className="stack">
+          <section>
+            <h2>Messages and calls by channel</h2>
+            <ul className="bars">
+              {d.byChannel.map((c) => (
+                <li key={c.channel}>
+                  <span>{channelName[c.channel]}</span>
+                  <i>
+                    <b style={{ width: `${(c.n / channels) * 100}%` }} />
+                  </i>
+                  <em>{count(c.n)}</em>
+                  <small>{count(c.came)} from students</small>
+                </li>
               ))}
-            </tbody>
-          </table>
-        </section>
-      </div>
-      <div className="pair">
-        <section>
-          <h2>What students ask about</h2>
-          <ul className="bars">
-            {d.topics.map((t) => (
-              <li key={t.topic}>
-                <span>{topicName[t.topic] ?? t.topic}</span>
-                <i>
-                  <b style={{ width: `${(t.n / Math.max(1, d.topics[0]!.n)) * 100}%` }} />
-                </i>
-                <em>{count(t.n)}</em>
-                <small />
-              </li>
-            ))}
-          </ul>
-          <p className="hint">Read on this computer from their last message. No outside service sees it.</p>
-        </section>
-        <section>
-          <h2>Counsellors</h2>
-          <table>
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th className="n">Students</th>
-                <th className="n">Enrolled</th>
-                <th className="n">Usual first answer</th>
-              </tr>
-            </thead>
-            <tbody>
-              {d.people.map((p) => (
-                <tr key={p.name}>
-                  <td>{p.name}</td>
-                  <td className="n">{p.students}</td>
-                  <td className="n">{p.enrolled}</td>
-                  <td className="n">{p.firstReply === null ? '' : howLong(p.firstReply)}</td>
-                </tr>
+            </ul>
+          </section>
+          <section>
+            <h2>What students ask about</h2>
+            <ul className="bars">
+              {d.topics.map((t) => (
+                <li key={t.topic}>
+                  <span>{topicName[t.topic] ?? t.topic}</span>
+                  <i>
+                    <b style={{ width: `${(t.n / Math.max(1, d.topics[0]!.n)) * 100}%` }} />
+                  </i>
+                  <em>{count(t.n)}</em>
+                </li>
               ))}
-            </tbody>
-          </table>
-        </section>
-      </div>
-      <div className="pair">
-        <section>
-          <h2>Why files were closed</h2>
-          <ul className="plainlist">
-            {d.closed.map((c) => (
-              <li key={c.reason}>
-                {c.reason}
-                <em>{c.n}</em>
-              </li>
-            ))}
-          </ul>
-        </section>
-        <section>
-          <h2>Teams</h2>
-          <table>
-            <thead>
-              <tr>
-                <th>Team</th>
-                <th className="n">Students</th>
-                <th className="n">Enrolled</th>
-                <th className="n">Waiting</th>
-              </tr>
-            </thead>
-            <tbody>
-              {d.teams.map((t) => (
-                <tr key={t.name}>
-                  <td>{t.name}</td>
-                  <td className="n">{t.students}</td>
-                  <td className="n">{t.enrolled}</td>
-                  <td className="n">{t.waiting}</td>
-                </tr>
+            </ul>
+            <p className="hint">Read on this computer from their last message. No outside service sees it.</p>
+          </section>
+          <section>
+            <h2>Why files were closed</h2>
+            <ul className="plainlist">
+              {d.closed.map((c) => (
+                <li key={c.reason}>
+                  {c.reason}
+                  <em>{c.n}</em>
+                </li>
               ))}
-            </tbody>
-          </table>
-        </section>
+            </ul>
+          </section>
+          <section>
+            <h2>Teams</h2>
+            <table>
+              <thead>
+                <tr>
+                  <th>Team</th>
+                  <th className="n">Students</th>
+                  <th className="n">Enrolled</th>
+                  <th className="n">Waiting</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.teams.map((t) => (
+                  <tr key={t.name}>
+                    <td>{t.name}</td>
+                    <td className="n">{t.students}</td>
+                    <td className="n">{t.enrolled}</td>
+                    <td className="n">{t.waiting}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        </div>
+        <div className="stack">
+          <section>
+            <h2>Where enrolled students came from</h2>
+            <table>
+              <thead>
+                <tr>
+                  <th>Source</th>
+                  <th className="n">Students</th>
+                  <th className="n">Enrolled</th>
+                  <th className="n">Share</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.sources.map((s) => (
+                  <tr key={s.source}>
+                    <td>{s.source}</td>
+                    <td className="n">{s.n}</td>
+                    <td className="n">{s.enrolled}</td>
+                    <td className="n">{Math.round((s.enrolled / s.n) * 100)}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+          <section>
+            <h2>Counsellors</h2>
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th className="n">Students</th>
+                  <th className="n">Enrolled</th>
+                  <th className="n">Usual first answer</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.people.map((p) => (
+                  <tr key={p.name}>
+                    <td>{p.name}</td>
+                    <td className="n">{p.students}</td>
+                    <td className="n">{p.enrolled}</td>
+                    <td className="n">{p.firstReply === null ? '' : howLong(p.firstReply)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        </div>
       </div>
     </div>
   )

@@ -154,7 +154,7 @@ export function Staff({ me }: { me: Me }) {
             What they did stays in the log.
           </p>
           <button
-            className="main"
+            className="main danger"
             onClick={async () => {
               if (await act(() => post(`/api/staff/${leaving.id}/remove`), `${leaving.name} is removed`))
                 setLeaving(null)

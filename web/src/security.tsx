@@ -361,7 +361,7 @@ function Log({ who, everybody }: { who: { id: number; name: string } | null; eve
                   <td>{e.person ?? 'EduCRM'}</td>
                   <td>
                     {e.device ?? ''}
-                    <small>{e.address}</small>
+                    <small className={e.device ? undefined : 'alone'}>{e.address}</small>
                   </td>
                   <td>{e.student ?? ''}</td>
                   <td>

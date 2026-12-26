@@ -374,7 +374,7 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
             owner(),
             id,
             'Closed',
-            pick(['Joined another college', 'Fees too high', 'Not interested', "Can't be reached", 'Not eligible']),
+            pick(['Joined another college', 'Fees too high', 'Not interested', 'Can’t be reached', 'Not eligible']),
           ),
         )
       else
