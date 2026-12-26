@@ -83,7 +83,7 @@ test('two files of one student become one; a no stays a no; text can still be re
 })
 test('deletion removes contacts and text, keeps the log, and frees the number', () => {
   const { office: o, manager } = office(), id = o.receive({ channel: 'whatsapp', kind: 'message', from: { phone: '9810012345' }, text: 'secret words', about: { name: 'Riya S' } }).studentId
-  manage.askPrivacy(o, manager, id, 'delete'); manage.finishPrivacy(o, manager, manage.privacy(o).list[0]!.id)
+  manage.askPrivacy(o, manager, id, 'delete'); manage.finishPrivacy(o, manager, manage.privacy(o, manager).list[0]!.id)
   const s = o.open(manager, id); assert.equal(s.contacts.length, 0); assert.equal(s.name, 'Deleted'); assert.ok(s.events.every((e) => !e.text.includes('secret'))); assert.ok(o.log.check().ok)
   assert.notEqual(o.receive({ channel: 'whatsapp', kind: 'message', from: { phone: '9810012345' }, text: 'hi' }).studentId, id)
 })
@@ -117,5 +117,5 @@ test('a marksheet photo is kept encrypted, opened only by its counsellor, logged
   assert.throws(() => o.paper(asha, id, 'Bank card', null, true), refused('paper'))
   const twin = o.receive({ channel: 'email', kind: 'message', from: { email: 'r@example.com' }, text: 'hi' }).studentId; o.merge(manager, twin, id)
   assert.equal(o.photo(manager, twin, s.photos[0]!.id).data, photo.data); assert.equal(o.open(manager, twin).papers.filter((p) => p.done).length, 1)
-  manage.askPrivacy(o, manager, twin, 'delete'); manage.finishPrivacy(o, manager, manage.privacy(o).list[0]!.id); assert.equal(o.db.get('SELECT count(*) AS n FROM files')!.n, 0)
+  manage.askPrivacy(o, manager, twin, 'delete'); manage.finishPrivacy(o, manager, manage.privacy(o, manager).list[0]!.id); assert.equal(o.db.get('SELECT count(*) AS n FROM files')!.n, 0)
 })

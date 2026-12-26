@@ -26,9 +26,11 @@ export type Envelope = {
   media?: string[]
   about?: {
     name?: string; course?: string; city?: string; language?: string; under18?: boolean; parentPhone?: string
+    /** Whether the provider made sure that the sender is who they say. Only email leaves this open. */
+    verified?: boolean
     allowed?: Channel[]; seconds?: number; missed?: boolean; source?: string; chatKey?: string
   }
 }
 /** What goes out. The contact is filled in on the server, at the last moment. */
-export type Outgoing = { channel: Channel; to: string; text: string; ref: string; link?: string; desk?: string; subject?: string; late?: boolean }
+export type Outgoing = { channel: Channel; to: string; text: string; ref: string; link?: string; desk?: string; subject?: string; late?: boolean; video?: boolean }
 export type Status = { channel: Channel; providerId: string; status: 'sent' | 'delivered' | 'read' | 'failed'; seconds?: number }

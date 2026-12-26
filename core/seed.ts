@@ -101,7 +101,7 @@ export function seed(o: Office, clock: { at: number }, count = 420) {
       const phone = '+919800299001', email = 'riya.sharma@example.com', chat = 'chat-riya', asha = 5
       let id = 0
       const add = (ago: number, work: () => void) => plan.push({ at: Math.floor(end - ago), do: work }), me = () => at(asha)
-      const comes = (channel: Channel, text: string, kind: 'message' | 'form' | 'visit' = 'message') => () => { id = o.receive({ channel, kind, from: { phone, email, chat }, text, about: { name: 'Riya Sharma', course: 'BBA', city: 'Gurgaon', language: 'Hindi', source: 'Website form', ...(kind === 'form' ? { allowed: ['whatsapp', 'call', 'sms', 'email', 'webchat', 'video'] } : {}) } }).studentId }
+      const comes = (channel: Channel, text: string, kind: 'message' | 'form' | 'visit' = 'message') => () => { id = o.receive({ channel, kind, from: { phone, email, chat }, text, about: { name: 'Riya Sharma', course: 'BBA', city: 'Gurgaon', language: 'Hindi', source: 'Website form', under18: false, ...(kind === 'form' ? { allowed: ['whatsapp', 'call', 'sms', 'email', 'webchat', 'video'] } : {}) } }).studentId }
       add(51 * hour, () => { comes('webchat', 'What is the total fee for BBA? Is there a scholarship?', 'form')(); if (o.db.get('SELECT owner_id FROM students WHERE id = ?', id)!.owner_id !== asha) o.assign(id, asha, 'speaks Hindi, handles BBA', clock.at, null) })
       add(50.8 * hour, () => o.send(me(), id, 'webchat', 'Hi Riya, the BBA fee is ₹1,85,000 a year. There is a scholarship of up to 40% on Class 12 marks. What did you get?'))
       add(47 * hour, comes('whatsapp', '12वीं में 92% हैं, छात्रवृत्ति मिलेगी?'))
@@ -131,7 +131,9 @@ export function seed(o: Office, clock: { at: number }, count = 420) {
       o.receive({ channel, kind: 'message', from: c.kind === 'email' ? { email: value } : c.kind === 'chat' ? { chat: value } : { phone: value }, text })
     } })
     plan.sort((a, b) => a.at - b.at)
-    for (const p of plan) { clock.at = p.at; p.do() }
+    // In a real morning, counsellors have asked "is this chat yours?" long ago. Two students are left, to show the question.
+    const settle = () => o.db.run('UPDATE contacts SET checked = 1 WHERE checked = 0')
+    for (const p of plan) { clock.at = p.at; p.do(); settle() }
 
     // A morning that needs a team lead: two people away, a few requests, one deletion.
     clock.at = end

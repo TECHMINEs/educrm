@@ -46,6 +46,7 @@ export function makeApp(o: Office) {
     const v = c.get('visitor')
     return c.json({ person: v.person, team: v.person.team_id ? o.db.get('SELECT name FROM teams WHERE id = ?', v.person.team_id)?.name : null, device: o.db.get('SELECT name FROM devices WHERE id = ?', v.deviceId)?.name, college: o.settings.college, courses: o.settings.courses.map((x) => x.name), stages, closedReasons, channelNames, practice: o.settings.practice, outside: o.settings.outside, lock: o.settings.sessionIdle })
   })
+  app.post('/api/password', (c) => { o.changePassword(c.get('visitor'), String(c.get('body').old ?? ''), String(c.get('body').password ?? '')); return c.json({ ok: true }) })
   app.post('/api/logout', (c) => { o.signOut(c.get('visitor')); c.env.setSession(null); return c.json({ ok: true }) })
   /** Small and asked often: has anything changed, and which code belongs on this screen? */
   app.get('/api/pulse', (c) => {
@@ -61,7 +62,7 @@ export function makeApp(o: Office) {
   app.get('/api/students', (c) => c.json(manage.search(o, c.get('visitor'), { text: c.req.query('text'), stage: c.req.query('stage'), owner: c.req.query('owner'), page: Number(c.req.query('page') ?? 0) || 0 })))
   app.post('/api/students', (c) => {
     const v = c.get('visitor'), b = c.get('body')
-    const e: Envelope = { channel: 'walkin', kind: 'visit', from: { phone: b.phone || undefined, email: b.email || undefined }, text: String(b.note ?? ''), about: { name: String(b.name ?? ''), course: String(b.course ?? ''), city: String(b.city ?? ''), language: String(b.language ?? 'English'), under18: Boolean(b.under18), parentPhone: b.parentPhone || undefined, allowed: Array.isArray(b.allowed) ? b.allowed : [], source: 'Walk-in' } }
+    const e: Envelope = { channel: 'walkin', kind: 'visit', from: { phone: b.phone ? String(b.phone) : undefined, email: b.email ? String(b.email) : undefined }, text: String(b.note ?? ''), about: { name: String(b.name ?? ''), course: String(b.course ?? ''), city: String(b.city ?? ''), language: String(b.language ?? 'English'), under18: Boolean(b.under18), parentPhone: b.parentPhone ? String(b.parentPhone) : undefined, allowed: Array.isArray(b.allowed) ? b.allowed : [], source: 'Walk-in' } }
     if (!e.about!.name!.trim()) throw new Refused(400, 'name', "Write the student's name.")
     const r = o.receive(e)
     o.log.write(o.now(), { personId: v.person.id, deviceId: v.deviceId, address: v.address }, 'entered walk-in', '', r.studentId)
@@ -71,7 +72,7 @@ export function makeApp(o: Office) {
   })
   app.get('/api/students/:id', (c) => c.json(o.open(c.get('visitor'), num(c.req.param('id')))))
   const act = (path: string, work: (v: Visitor, id: number, b: any) => unknown) => app.post(`/api/students/:id/${path}`, (c) => c.json((work(c.get('visitor'), num(c.req.param('id')), c.get('body')) as object) ?? { ok: true }))
-  act('send', (v, id, b) => o.send(v, id, b.channel as Channel, String(b.text ?? '')))
+  act('send', (v, id, b) => o.send(v, id, b.channel as Channel, String(b.text ?? ''), b.to === 'parent' ? 'parent' : 'student'))
   act('call', (v, id, b) => o.call(v, id, Boolean(b.video)))
   act('endcall', (v, id, b) => o.endCall(v, id, num(b.event), String(b.outcome), String(b.note ?? ''), Number(b.seconds) || 0))
   act('greet', (v, id, b) => { const r = o.room(v, id, num(b.event)); r.say?.(b.note); return { ok: true } })
@@ -79,6 +80,7 @@ export function makeApp(o: Office) {
   app.get('/api/students/:id/photos/:photo', (c) => c.json(o.photo(c.get('visitor'), num(c.req.param('id')), num(c.req.param('photo')))))
   act('paper', (v, id, b) => o.paper(v, id, String(b.kind), Number(b.photo) || null, b.done !== false))
   act('note', (v, id, b) => o.note(v, id, String(b.text ?? '')))
+  act('edit', (v, id, b) => o.edit(v, id, { ...(typeof b.name === 'string' ? { name: b.name } : {}), ...(typeof b.course === 'string' ? { course: b.course } : {}), ...(typeof b.city === 'string' ? { city: b.city } : {}), ...(typeof b.language === 'string' ? { language: b.language } : {}), ...(typeof b.under18 === 'boolean' ? { under18: b.under18 } : {}), ...(b.parentPhone ? { parentPhone: String(b.parentPhone) } : {}) }))
   act('stage', (v, id, b) => o.move(v, id, String(b.stage), b.reason && String(b.reason)))
   act('next', (v, id, b) => o.next(v, id, String(b.step ?? ''), Number(b.at) || null))
   act('contact', (v, id, b) => o.saveFound(v, id, num(b.found), b.whose === 'parent' ? 'parent' : 'student'))
@@ -104,13 +106,17 @@ export function makeApp(o: Office) {
     if (o.settings.practice && c.req.query('since')) practiceMoment(o)
     return c.json(manage.floor(o, c.get('visitor'), Number(c.req.query('since')) || 0))
   })
+  app.get('/api/staff', only('manager'), (c) => c.json(manage.staff(o)))
+  app.post('/api/staff', only('manager'), (c) => c.json(manage.savePerson(o, c.get('visitor'), c.get('body'))))
+  app.post('/api/staff/:id/remove', only('manager'), (c) => c.json(manage.removePerson(o, c.get('visitor'), num(c.req.param('id')))))
+  app.post('/api/teams', only('manager'), (c) => { manage.addTeam(o, c.get('visitor'), String(c.get('body').name ?? '')); return c.json({ ok: true }) })
   app.get('/api/results', only('manager'), (c) => c.json(manage.results(o)))
   app.get('/api/security', only('manager'), (c) => c.json(manage.security(o)))
   app.post('/api/devices/code', only('manager'), (c) => { const v = c.get('visitor'), name = String(c.get('body').name ?? '').trim().slice(0, 40); if (!name) throw new Refused(400, 'name', 'Give this computer a name.'); return c.json({ code: o.makeDeviceCode(name, { personId: v.person.id, deviceId: v.deviceId, address: v.address }) }) })
   app.post('/api/devices/:id/block', only('manager'), (c) => { manage.blockDevice(o, c.get('visitor'), num(c.req.param('id')), Boolean(c.get('body').blocked)); return c.json({ ok: true }) })
   app.get('/api/log', only('manager'), (c) => c.json({ entries: manage.readLog(o, { action: c.req.query('action'), person: Number(c.req.query('person')) || undefined, student: c.req.query('student'), before: Number(c.req.query('before')) || undefined }) }))
   app.post('/api/trace', only('manager'), (c) => c.json(manage.trace(o, c.get('visitor'), String(c.get('body').code ?? ''))))
-  app.get('/api/privacy', only('manager'), (c) => c.json(manage.privacy(o)))
+  app.get('/api/privacy', only('manager'), (c) => c.json(manage.privacy(o, c.get('visitor'))))
   app.post('/api/privacy/:id/done', only('manager'), (c) => { manage.finishPrivacy(o, c.get('visitor'), num(c.req.param('id'))); return c.json({ ok: true }) })
   app.post('/api/breach', only('manager'), (c) => { const b = c.get('body'); return c.json(manage.breach(o, c.get('visitor'), { person: Number(b.person) || undefined, device: Number(b.device) || undefined, from: Number(b.from), to: Number(b.to) })) })
   app.get('/api/attacks', only('manager'), (c) => c.json({ attacks }))

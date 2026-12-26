@@ -29,7 +29,7 @@ export const readers: Record<string, (m: Incoming, c: Config) => Read> = {
       for (const x of value?.messages ?? []) {
         const photo = x.type === 'image' ? x.image : x.type === 'document' && /^image\//.test(x.document?.mime_type ?? '') ? x.document : null
         const text = x.text?.body ?? x.button?.text ?? x.interactive?.button_reply?.title ?? x.interactive?.list_reply?.title ?? x[x.type]?.caption ?? `Sent ${photo ? 'a photo' : x.type === 'audio' ? 'a voice message' : `a ${x.type}`}`
-        out.envelopes.push({ channel: 'whatsapp', kind: 'message', from: { phone: x.from }, providerId: x.id, at: Number(x.timestamp) * 1000 || undefined, text, media: photo?.id ? [String(photo.id)] : undefined, about: { name: value.contacts?.find((p: any) => p.wa_id === x.from)?.profile?.name, source: x.referral ? 'WhatsApp ad' : undefined } })
+        out.envelopes.push({ channel: 'whatsapp', kind: 'message', from: { phone: `+${String(x.from).replace(/\D/g, '')}` }, providerId: x.id, at: Number(x.timestamp) * 1000 || undefined, text, media: photo?.id ? [String(photo.id)] : undefined, about: { name: value.contacts?.find((p: any) => p.wa_id === x.from)?.profile?.name, source: x.referral ? 'WhatsApp ad' : undefined } })
       }
       for (const s of value?.statuses ?? []) if (['sent', 'delivered', 'read', 'failed'].includes(s.status)) out.statuses.push({ channel: 'whatsapp', providerId: s.id, status: s.status })
     }
@@ -47,11 +47,12 @@ export const readers: Record<string, (m: Incoming, c: Config) => Read> = {
     const f = m.raw.trim().startsWith('{') ? JSON.parse(m.raw) : Object.fromEntries(new URLSearchParams(m.raw))
     return { statuses: [], envelopes: [{ channel: 'sms', kind: 'message', from: { phone: String(f.mobile ?? f.sender ?? f.from ?? '') }, providerId: f.requestId ?? f.id, text: String(f.message ?? f.content ?? f.text ?? '') }] }
   },
+  /** The forwarder says in `verified` whether SPF or DKIM fits. Without that, a sender's address proves nothing. */
   email(m, c) {
     secretFits(m.headers['x-path-secret'], c.email?.secret)
     const f = JSON.parse(m.raw), address = /<([^>]+)>/.exec(f.from)?.[1] ?? f.from
     const text = String(f.text ?? '').split(/\n(?:On .+ wrote:|-{2,}\s*Original|>)/)[0]!.trim()
-    return { statuses: [], envelopes: [{ channel: 'email', kind: 'message', from: { email: address }, providerId: f.id, text: [f.subject && !/^re:/i.test(f.subject) ? f.subject : '', text].filter(Boolean).join('\n'), about: { name: /^"?([^"<]+?)"?\s*</.exec(f.from)?.[1] } }] }
+    return { statuses: [], envelopes: [{ channel: 'email', kind: 'message', from: { email: address }, providerId: f.id, text: [f.subject && !/^re:/i.test(f.subject) ? f.subject : '', text].filter(Boolean).join('\n'), about: { name: /^"?([^"<]+?)"?\s*</.exec(f.from)?.[1], verified: f.verified === true } }] }
   },
   /** Our own form and chat. The student's browser locked it for us, so there is nothing else to check, and nothing else to trust: limits are applied here. */
   web(m) {

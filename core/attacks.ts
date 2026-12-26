@@ -20,7 +20,7 @@ export const attacks: Attack[] = [
   { id: 'number', name: 'Read a hidden number', story: "The counsellor opens the browser's own tools and searches the raw answer for the phone number.", rule: 'The full number is never sent to the screen' },
   { id: 'poach', name: 'Take the student to a private phone', story: 'The counsellor writes their own number to a student, in words.', rule: 'Private numbers are stopped on the way out' },
   { id: 'approve', name: 'Approve your own request', story: 'The counsellor asks for a number and tries to say yes to it.', rule: 'A second person decides' },
-  { id: 'log', name: 'Clean up the log', story: 'Someone with the database open changes one old entry.', rule: 'Each entry is sealed to the one before' },
+  { id: 'log', name: 'Clean up the log', story: 'Someone with the database open changes one old entry and cuts off the newest.', rule: 'Each entry is sealed to the one before' },
   { id: 'file', name: 'Take the database home', story: 'The whole data file is copied and searched for names, numbers and messages.', rule: 'Contacts, names and messages are encrypted' },
 ]
 
@@ -117,7 +117,11 @@ export async function runAttack(o: Office, v: Visitor, id: string, captured: Cap
     const again = o.log.check()
     shots.push({ sent: `Entry ${row.id} is rewritten directly in the database`, status: null, answer: after.ok ? 'Nothing noticed' : `The check stops at entry ${after.brokenAt}` })
     shots.push({ sent: 'The change is taken back after the test', status: null, answer: again.ok ? `All ${again.entries.toLocaleString('en-IN')} entries fit again` : 'The log is broken' })
-    held = !after.ok && after.brokenAt === row.id && again.ok; proof = 'The check names the exact entry. To hide it, a thief would also need the office key, which is kept away from the data.'
+    o.db.run('SAVEPOINT trial'); o.db.run('DELETE FROM log WHERE id > (SELECT max(id) - 5 FROM log)')
+    const cut = o.log.check()
+    o.db.run('ROLLBACK TO trial'); o.db.run('RELEASE trial')
+    shots.splice(1, 0, { sent: 'The last five entries are cut off', status: null, answer: cut.ok ? 'Nothing noticed' : `The check misses entry ${cut.brokenAt}` })
+    held = !after.ok && after.brokenAt === row.id && !cut.ok && again.ok; proof = 'The check names the exact entry. To hide it, a thief would also need the office key, which is kept away from the data.'
   } else if (id === 'file') {
     const tables = o.db.all("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").map((t) => t.name as string)
     const secrets = new Set<string>()

@@ -12,14 +12,14 @@ export class Letters extends DurableObject<Env> {
     this.sql.exec('INSERT INTO letters VALUES (?,?,?)', id, value, Date.now())
     if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now() + threeDays)
   }
-  async list(prefix: string, limit: number) { return this.sql.exec<{ id: string; value: string }>('SELECT id, value FROM letters WHERE id >= ? AND id < ? ORDER BY id LIMIT ?', prefix, prefix + '\uffff', limit).toArray() }
+  async list(prefix: string, limit: number, after = '') { return this.sql.exec<{ id: string; value: string }>('SELECT id, value FROM letters WHERE id >= ? AND id > ? AND id < ? ORDER BY id LIMIT ?', prefix, after, prefix + '\uffff', limit).toArray() }
   async remove(ids: string[]) { for (const id of ids) this.sql.exec('DELETE FROM letters WHERE id = ?', id) }
   async alarm() { this.sql.exec('DELETE FROM letters WHERE at < ?', Date.now() - threeDays); if (this.sql.exec('SELECT 1 FROM letters LIMIT 1').toArray().length) await this.ctx.storage.setAlarm(Date.now() + 24 * 3600 * 1000) }
 }
 export default {
   fetch(request: Request, env: Env) {
     const letters = env.LETTERS.get(env.LETTERS.idFromName('office'))
-    const box: Box = { put: (id, value) => letters.put(id, value), list: (prefix, limit) => letters.list(prefix, limit), remove: (ids) => letters.remove(ids) }
+    const box: Box = { put: (id, value) => letters.put(id, value), list: (prefix, limit, after) => letters.list(prefix, limit, after), remove: (ids) => letters.remove(ids) }
     return letterbox.fetch(request, { box, officeKey: env.OFFICE_KEY, officeSign: env.OFFICE_SIGN, verifyToken: env.WHATSAPP_VERIFY })
   },
 }

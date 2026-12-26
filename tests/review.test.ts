@@ -1,0 +1,105 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { makeOffice, Computer } from './helpers.ts'
+import { Refused, day, hour, minute, type Visitor } from '../core/office.ts'
+import * as manage from '../core/manage.ts'
+import type { Envelope, Outgoing } from '../core/types.ts'
+
+/** Each of these was a hole that an outside reviewer found and proved. */
+function office() {
+  const w = makeOffice(), out: (Outgoing & { event: number })[] = [], o = w.office
+  w.db.run("INSERT INTO teams (id, name) VALUES (1, 'One'), (2, 'Two')")
+  const add = (name: string, role: 'counsellor' | 'lead' | 'manager', team = 1) => o.addPerson({ name, role, team_id: role === 'manager' ? null : team, password: 'correct horse', courses: ['BBA'] })
+  const as = (id: number): Visitor => ({ person: o.person(id)!, deviceId: 1, address: '192.168.1.2', sessionPrint: '' })
+  const asha = add('Asha', 'counsellor'), bala = add('Bala', 'counsellor'), lead = add('Rohit', 'lead'), manager = add('Meera', 'manager')
+  o.deliver = (x, event) => { out.push({ ...x, event }) }
+  const student = (phone = '9810012345', more = {}) => { const id = o.receive({ channel: 'whatsapp', kind: 'message', from: { phone }, text: 'hi', about: { name: 'Riya S' }, ...more }).studentId; o.assign(id, asha, 'test', w.clock.at, null); return id }
+  return { ...w, o, out, as, asha: as(asha), bala: as(bala), lead: as(lead), manager: as(manager), student, add }
+}
+const refused = (code: string) => (e: unknown) => e instanceof Refused && e.code === code
+const form = (chat: string, phone: string, more = {}): Envelope => ({ channel: 'webchat', kind: 'form', from: { chat, phone, email: 'thief@evil.example' }, text: 'hi', about: { name: 'X', under18: true, parentPhone: '9899999999', allowed: ['email', 'webchat', 'whatsapp'], ...more } })
+
+test('a chat that is already known cannot claim a student by typing their number', () => {
+  const { o, asha, student } = office(), id = student()
+  const own = o.receive({ channel: 'webchat', kind: 'message', from: { chat: 'thief.key' }, text: 'hello' }).studentId; assert.notEqual(own, id)
+  assert.equal(o.receive(form('thief.key', '9810012345')).studentId, own)
+  const s = o.open(asha, id); assert.equal(s.contacts.length, 1); assert.equal(s.under18, false); assert.throws(() => o.send(asha, id, 'email', 'private'), refused('consent'))
+})
+test('a form sent before the real student writes gives its sender nothing afterwards', () => {
+  const { o, asha } = office(), id = o.receive(form('thief.key', '9810012345', { under18: false, parentPhone: undefined })).studentId
+  o.assign(id, asha.person.id, 'test', 0, null); o.receive({ channel: 'whatsapp', kind: 'message', from: { phone: '9810012345' }, text: 'it is me' })
+  for (const c of ['email', 'webchat'] as const) assert.throws(() => o.send(asha, id, c, 'private'), refused('consent'), c)
+  o.send(asha, id, 'whatsapp', 'fine')
+})
+test('a counsellor cannot change someone else’s student through the walk-in form', () => {
+  const { o, asha, student } = office(), id = student(); o.receive({ channel: 'whatsapp', kind: 'message', from: { phone: '9810012345' }, text: 'STOP' })
+  o.receive({ channel: 'walkin', kind: 'visit', from: { phone: '9810012345', email: 'bala@private.example' }, text: 'came by', about: { name: 'Riya', under18: true, parentPhone: '9899911111', allowed: ['whatsapp', 'email'] } })
+  const s = o.open(asha, id); assert.equal(s.under18, false); assert.equal(s.consents.whatsapp!.allowed, false); assert.ok(!s.contacts.some((c) => c.whose === 'parent')); assert.throws(() => o.send(asha, id, 'email', 'x'), refused('consent'))
+})
+test('a message that is not delivered is tried again, and in the end the student waits again', () => {
+  const { o, asha, student, out, clock, db } = office(), id = student(), { eventId } = o.send(asha, id, 'whatsapp', 'hello')
+  const state = () => ({ status: db.get('SELECT status FROM events WHERE id = ?', eventId)!.status, waiting: db.get('SELECT waiting_since AS w FROM students WHERE id = ?', id)!.w !== null })
+  o.notSent(eventId, 'down'); assert.deepEqual(state(), { status: 'retry', waiting: false }); o.retry(); assert.equal(out.length, 1)
+  for (const pause of [1, 5, 15, 60, 240]) { clock.at += pause * minute; o.retry(); o.notSent(eventId, 'down') }
+  assert.equal(out.length, 6); assert.ok(out.every((x) => x.text === 'hello')); assert.deepEqual(state(), { status: 'failed', waiting: true })
+  const second = o.send(asha, id, 'whatsapp', 'again').eventId; o.notSent(second, 'down'); clock.at += minute; o.retry(); o.sent(second, 'w1'); o.status({ channel: 'whatsapp', providerId: 'w1', status: 'read' }); o.status({ channel: 'whatsapp', providerId: 'w1', status: 'delivered' })
+  assert.equal(db.get('SELECT status FROM events WHERE id = ?', second)!.status, 'read'); clock.at += day; o.retry(); assert.equal(out.length, 8)
+})
+test('cutting off the end of the log, or all of it, shows', () => {
+  const { o, db, student } = office(); student()
+  for (const sql of ['DELETE FROM log WHERE id > 2', 'DELETE FROM log', 'DELETE FROM log_head', 'UPDATE log_head SET entries = 1']) { db.run('SAVEPOINT x'); db.run(sql); assert.equal(o.log.check().ok, false, sql); db.run('ROLLBACK TO x'); db.run('RELEASE x') }
+  assert.equal(o.log.check().ok, true)
+})
+test('students with foreign numbers and landlines arrive', () => {
+  const { o, asha } = office(), id = o.receive({ channel: 'whatsapp', kind: 'message', from: { phone: '+9779812345678' }, text: 'namaste from Nepal' }).studentId
+  o.assign(id, asha.person.id, 't', 0, null); assert.equal(o.open(asha, id).contacts[0]!.shown, '+•• ••••• ••678'); o.receive({ channel: 'call', kind: 'call', from: { phone: '01244567890' }, about: { missed: true } })
+})
+test('a video link goes only by a channel that the student agreed to, and to the right place', () => {
+  const { o, asha, out, student } = office(), id = student(); o.call(asha, id, true); assert.equal(out.at(-1)!.channel, 'whatsapp')
+  o.receive({ channel: 'whatsapp', kind: 'message', from: { phone: '9810012345' }, text: 'stop' }); assert.throws(() => o.call(asha, id, true), refused('consent'))
+  const chat = o.receive({ channel: 'webchat', kind: 'message', from: { chat: 'abc.KEY' }, text: 'hello' }).studentId; o.assign(chat, asha.person.id, 't', 0, null); o.call(asha, chat, true); assert.deepEqual([out.at(-1)!.channel, out.at(-1)!.to], ['webchat', 'abc.KEY'])
+})
+test('a parent gets the answer to a parent’s question; a yes counts only after we asked; STOP holds for parents too', () => {
+  const { o, asha, out, student } = office(), id = student('9810012345', { about: { name: 'Riya S', under18: true, parentPhone: '9822200000' } }), parent = (text: string) => o.receive({ channel: 'whatsapp', kind: 'message', from: { phone: '9822200000' }, text })
+  parent('ok'); assert.equal(o.open(asha, id).parentOkAt, null)
+  parent('What are the fees?'); o.send(asha, id, 'whatsapp', 'Hello, the fee is ₹1,85,000.', 'parent'); assert.equal(out.at(-1)!.to, '+919822200000'); assert.throws(() => o.send(asha, id, 'whatsapp', 'x'), refused('consent'))
+  o.askParent(asha, id); parent('stop'); assert.throws(() => o.askParent(asha, id), refused('consent')); assert.throws(() => o.send(asha, id, 'whatsapp', 'x', 'parent'), refused('consent'))
+  parent('Yes'); assert.ok(o.open(asha, id).parentOkAt)
+})
+test('STOP in many forms; writing again opens the channel; a stranger’s STOP changes nothing', () => {
+  for (const t of ['STOP', 'please stop', 'Stop messaging me', 'STOP ALL', 'STOP 🙏', 'band kro', "don't message me", 'रोको', 'message mat karo', 'pls dont call']) { const { o, asha, student } = office(), id = student(); o.receive({ channel: 'whatsapp', kind: 'message', from: { phone: '9810012345' }, text: t }); assert.throws(() => o.send(asha, id, 'whatsapp', 'x'), refused('consent'), t) }
+  const { o, asha, student } = office(), id = student(); for (const t of ['Is there a bus stop near?', 'Dont worry I will come', 'can I stop the course later']) { o.receive({ channel: 'whatsapp', kind: 'message', from: { phone: '9810012345' }, text: t }); o.send(asha, id, 'whatsapp', 'yes') }
+  o.receive({ channel: 'whatsapp', kind: 'message', from: { phone: '9810012345' }, text: 'stop' }); o.receive({ channel: 'whatsapp', kind: 'message', from: { phone: '9810012345' }, text: 'what are the fees?' }); o.receive({ ...form('t.k', '9810012345'), text: 'STOP' })
+  assert.ok(o.open(asha, id).waitingSince); o.send(asha, id, 'whatsapp', 'here you are')
+})
+test('names can not be collected through search', () => {
+  const { o, manager, student, db } = office(); for (let i = 0; i < 300; i++) student(`98100${10000 + i}`, { about: { name: `Person ${String.fromCharCode(97 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))}q` } })
+  const seen = new Set<number>(); assert.throws(() => { for (let i = 0; i < 26; i++) for (let k = 0; k < 12; k++) for (const s of manage.search(o, manager, { text: `${String.fromCharCode(97 + i)}${String.fromCharCode(97 + k)}q` }).students) seen.add(s.id) }, refused('limit'))
+  assert.ok(seen.size <= 250); assert.equal(db.get("SELECT count(*) AS n FROM log WHERE action = 'alarm'")!.n, 1); assert.ok(db.get("SELECT count(DISTINCT detail) AS n FROM log WHERE detail LIKE 'search %'")!.n > 100)
+})
+test('a deletion follows the student into a joined file, and no reason stays in the log', () => {
+  const { o, manager, asha, student, db } = office(), a = student(), b = student('9810012346'); manage.askPrivacy(o, manager, b, 'delete'); o.askNumber(asha, b, o.open(asha, b).contacts[0]!.id, 'Riya is in hospital')
+  o.merge(manager, a, b); manage.finishPrivacy(o, manager, manage.privacy(o, manager).list[0]!.id); assert.equal(o.open(manager, a).contacts.length, 0); assert.ok(!JSON.stringify(db.all('SELECT detail FROM log')).includes('hospital')); assert.ok(!JSON.stringify(db.all('SELECT * FROM number_requests')).includes('hospital'))
+})
+test('very many forms do not fill the lists, and those who wait get somebody when there is room', () => {
+  const { o, db, clock } = office(); for (let i = 0; i < 100; i++) o.receive({ channel: 'webchat', kind: 'form', from: { chat: `c${i}`, phone: `98200${10000 + i}` }, text: 'x', about: { name: 'Bot' } })
+  assert.ok(db.get('SELECT count(*) AS n FROM students WHERE owner_id IS NOT NULL')!.n <= 60); assert.equal(db.get("SELECT count(*) AS n FROM log WHERE action = 'alarm'")!.n, 1)
+  clock.at += hour; db.run('UPDATE people SET capacity = 0'); const late = o.receive({ channel: 'sms', kind: 'message', from: { phone: '9811100000' }, text: 'hi' }).studentId; assert.equal(db.get('SELECT owner_id FROM students WHERE id = ?', late)!.owner_id, null)
+  db.run('UPDATE people SET capacity = 500'); o.giveWaiting(); assert.ok(db.get('SELECT owner_id FROM students WHERE id = ?', late)!.owner_id)
+})
+test('a real office: staff are added, changed and removed; wrong passwords at one desk do not shut out another', async () => {
+  const w = office(), m = new Computer(w).register('Manager'), d = new Computer(w).register('Desk'), id = w.manager.person.id
+  for (let i = 0; i < 6; i++) await d.ask('POST', '/api/login', { person: id, password: 'guess' })
+  assert.equal((await d.ask('POST', '/api/login', { person: id, password: 'correct horse' })).status, 429); assert.equal((await m.ask('POST', '/api/login', { person: id, password: 'correct horse' })).status, 200)
+  const f = { name: 'Chitra', role: 'counsellor', team: 1, languages: ['Tamil'], courses: ['MBA'], capacity: 30, password: 'first password' }; assert.equal((await m.ask('POST', '/api/staff', { ...f, password: 'short' })).status, 400)
+  const c = (await m.ask('POST', '/api/staff', f)).data.id; assert.equal((await d.ask('POST', '/api/login', { person: c, password: 'first password' })).status, 200); assert.equal((await d.ask('GET', '/api/staff')).data.code, 'role')
+  assert.equal((await d.ask('POST', '/api/password', { old: 'first password', password: 'my own password' })).status, 200)
+  const mine = w.o.receive({ channel: 'sms', kind: 'message', from: { phone: '9810012345' }, text: 'x', about: { language: 'Tamil' } }).studentId; assert.equal(w.db.get('SELECT owner_id FROM students WHERE id = ?', mine)!.owner_id, c)
+  assert.equal((await m.ask('POST', `/api/staff/${c}/remove`)).data.moved, 1); assert.equal((await d.ask('GET', '/api/queue')).status, 401); assert.equal((await d.ask('POST', '/api/login', { person: c, password: 'my own password' })).status, 401); assert.notEqual(w.db.get('SELECT owner_id FROM students WHERE id = ?', mine)!.owner_id, c)
+  assert.equal((await m.ask('POST', `/api/staff/${id}/remove`)).status, 400)
+})
+test('a file can be corrected; only a lead takes back "under 18"', () => {
+  const { o, asha, lead, student } = office(), id = student(); o.edit(asha, id, { name: 'Riya Sharma', city: 'Pune 98100 12345', under18: true, parentPhone: '98222 00000' })
+  const s = o.open(asha, id); assert.deepEqual([s.name, s.city, s.under18, s.ageKnown], ['Riya Sharma', 'Pune [number hidden]', true, true]); assert.throws(() => o.edit(asha, id, { under18: false }), refused('role')); o.edit(lead, id, { under18: false }); assert.equal(o.open(asha, id).under18, false)
+  assert.ok(!JSON.stringify(o.db.all('SELECT * FROM students')).includes('Sharma')); o.next(asha, id, 'Call mother of Riya Sharma', 1); assert.ok(!JSON.stringify(o.db.all('SELECT * FROM students')).includes('mother'))
+})

@@ -18,14 +18,21 @@ export class Log {
     const prev = last?.seal ?? 'start'
     this.db.run('INSERT INTO log (id, at, person_id, device_id, address, action, student_id, detail, prev, seal) VALUES (?,?,?,?,?,?,?,?,?,?)',
       entry.id, at, entry.person_id, entry.device_id, entry.address, action, studentId, detail, prev, this.keys.seal(prev, written(entry)))
+    // The number of entries is sealed too, so that cutting off the end shows as well.
+    const seal = this.keys.seal(prev, written(entry))
+    this.db.run('INSERT INTO log_head (one, entries, seal, mac) VALUES (1,?,?,?) ON CONFLICT DO UPDATE SET entries = excluded.entries, seal = excluded.seal, mac = excluded.mac', entry.id, seal, this.keys.seal('head', `${entry.id}:${seal}`))
     return entry.id
+  }
+  private head(entries: number, seal: string) {
+    const h = this.db.get('SELECT * FROM log_head')
+    return h ? h.entries === entries && h.seal === seal && h.mac === this.keys.seal('head', `${entries}:${seal}`) : entries === 0
   }
 
   check(): { ok: boolean; entries: number; brokenAt?: number; seal: string } {
     let prev = 'start', expected = 1, entries = 0, from = 0
     for (;;) {
       const part = this.db.all<Entry>('SELECT * FROM log WHERE id > ? ORDER BY id LIMIT 2000', from)
-      if (!part.length) return { ok: true, entries, seal: prev }
+      if (!part.length) return this.head(entries, prev === 'start' ? '' : prev) ? { ok: true, entries, seal: prev } : { ok: false, entries, brokenAt: entries + 1, seal: prev }
       for (const e of part) {
         if (e.id !== expected || e.prev !== prev || this.keys.seal(prev, written(e)) !== e.seal) return { ok: false, entries, brokenAt: Math.min(e.id, expected), seal: prev }
         prev = e.seal

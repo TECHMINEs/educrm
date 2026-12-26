@@ -46,19 +46,26 @@ export class Post {
     const read = readers[m.provider]
     if (!read) throw new Refused(400, 'provider', 'Unknown provider.')
     const { envelopes, statuses } = read(m, this.config)
+    // One message that can't be used must not take the others in the same delivery with it.
     for (const e of envelopes) {
-      const r = this.office.receive({ ...e, at: Math.min(e.at ?? this.office.now(), this.office.now()) })
-      if (!r.repeated) for (const id of e.media ?? []) void fetchPhoto(id, this.config).then((data) => { if (data) this.office.addPhoto(r.studentId, r.eventId, data) }, (error) => console.error('Photo:', (error as Error).message))
+      try {
+        const r = this.office.receive({ ...e, at: Math.min(e.at ?? this.office.now(), this.office.now()) })
+        if (!r.repeated) for (const id of e.media ?? []) void this.photo(id, r.eventId, 0)
+      } catch (error) { this.office.log.write(this.office.now(), { address: 'letterbox' }, 'refused', `${m.provider}: ${error instanceof Refused ? error.message : 'a message could not be read'}`) }
     }
     for (const s of statuses) this.office.status(s)
   }
+  /** A photo is fetched again a few times. It goes to whoever the message belongs to by then. */
+  private async photo(id: string, eventId: number, tries: number) {
+    try {
+      const data = await fetchPhoto(id, this.config), e = this.office.db.get('SELECT student_id FROM events WHERE id = ?', eventId)
+      if (data && e) { this.office.addPhoto(e.student_id, eventId, data); return }
+    } catch (error) { console.error('Photo:', (error as Error).message) }
+    if (tries < 4) setTimeout(() => void this.photo(id, eventId, tries + 1), 30_000 * 4 ** tries).unref()
+  }
   async send(out: Outgoing, eventId: number) {
     try {
-      if (out.channel === 'video') {
-        if (this.practice && !this.url) return this.office.sent(eventId, `practice-${eventId}`)
-        // The invitation goes out as a WhatsApp message. Its link opens the student's page with this one room.
-        out = { ...out, channel: 'whatsapp', text: `${out.text} ${this.url}/#video=${out.link}` }
-      }
+      if (out.video && this.url) out = { ...out, text: `${out.text} ${this.url}/#video=${out.link}` }
       if (out.channel === 'webchat' && this.url) {
         // The chat's contact is its own address and key: "<id>.<public key>". Only that browser can open the answer.
         const [chat, key] = out.to.split('.')

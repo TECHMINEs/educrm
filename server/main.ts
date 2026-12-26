@@ -53,6 +53,7 @@ if (file.letterbox) {
   const collect = async () => { let wait = 2000; try { if ((await post.collect()) === 50) wait = 0 } catch (error) { wait = 15_000; console.error((error as Error).message) } setTimeout(collect, wait) }
   void collect()
 }
+setInterval(() => { try { office.retry(); office.giveWaiting() } catch (error) { console.error('Retry:', (error as Error).message) } }, 20_000)
 if (!practice) {
   const daily = () => { try { backUp(db, office.keys.backup, join(folder, 'backups'), new Date().toISOString().slice(0, 10)) } catch (error) { console.error('Backup:', (error as Error).message) } }
   setTimeout(daily, 10_000); setInterval(daily, 6 * 60 * minute)
@@ -67,6 +68,19 @@ const safe: Record<string, string> = {
 }
 const secure = !practice
 const cookieName = secure ? '__Host-educrm' : 'educrm'
+/** Counts while reading, because the length that a sender announces can be left out or wrong. */
+async function readUpTo(request: Request, limit: number): Promise<string | null> {
+  const reader = request.body?.getReader(), parts: Uint8Array[] = []
+  let size = 0
+  while (reader) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.length
+    if (size > limit) { void reader.cancel(); return null }
+    parts.push(value)
+  }
+  return Buffer.concat(parts).toString('utf8')
+}
 async function answer(request: Request, bindings: any): Promise<Response> {
   const url = new URL(request.url)
   // The address of the connection itself. A forwarded address in a header could be made up, so it is never read.
@@ -76,10 +90,13 @@ async function answer(request: Request, bindings: any): Promise<Response> {
   if (url.pathname.startsWith('/api/')) {
     const origin = request.headers.get('origin')
     if (origin && new URL(origin).host !== request.headers.get('host')) return new Response('No', { status: 403, headers })
-    if (Number(request.headers.get('content-length') ?? 0) > 100_000) return new Response('Too long', { status: 413, headers })
+    // A stranger's request is refused before a single byte of it is read.
+    if (!office.onOfficeNetwork(address)) { headers.set('content-type', 'application/json'); return new Response(JSON.stringify(url.pathname === '/api/hello' ? { inside: false } : office.stranger(address)), { status: url.pathname === '/api/hello' ? 200 : 403, headers }) }
+    const body = request.method === 'GET' || request.method === 'HEAD' ? undefined : await readUpTo(request, 100_000)
+    if (body === null) return new Response('Too long', { status: 413, headers })
     const session = request.headers.get('cookie')?.split(/;\s*/).find((c) => c.startsWith(`${cookieName}=`))?.slice(cookieName.length + 1)
     let cookie: string | undefined
-    const res = await app.fetch(request, { address, session, setSession: (t) => { cookie = `${cookieName}=${t ?? ''}; Path=/; HttpOnly; SameSite=Strict${secure ? '; Secure' : ''}; Max-Age=${t ? 43200 : 0}` } })
+    const res = await app.fetch(new Request(url, { method: request.method, headers: request.headers, ...(body ? { body } : {}) }), { address, session, setSession: (t) => { cookie = `${cookieName}=${t ?? ''}; Path=/; HttpOnly; SameSite=Strict${secure ? '; Secure' : ''}; Max-Age=${t ? 43200 : 0}` } })
     for (const [k, v] of res.headers) headers.set(k, v)
     if (cookie) headers.append('set-cookie', cookie)
     return new Response(res.body, { status: res.status, headers })

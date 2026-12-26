@@ -1,13 +1,14 @@
 import { canAnswer, day, hour, minute, Refused, startOfToday as startOfDay, who, type Office, type Visitor } from './office.ts'
 import { loads, toPerson } from './allocate.ts'
 import { together } from './db.ts'
-import { stages } from './types.ts'
+import { stages, type Role } from './types.ts'
 
 /** Lists, results and the manager's tools. Nothing here gives out a contact. */
 const pageSize = 25
 
 /** Lists refresh by themselves, so the same list counts once a minute. Turning pages is limited: nobody reads forty in an hour. */
-function sawList(o: Office, v: Visitor, what: string, page = 0) {
+function sawList(o: Office, v: Visitor, what: string, page = 0, ids: number[] = []) {
+  o.countListed(v, ids)
   const now = o.now()
   if (page && o.db.get("SELECT count(*) AS n FROM log WHERE person_id = ? AND action = 'saw list' AND at > ? AND detail LIKE '%page %'", v.person.id, now - hour)!.n >= 40) {
     o.log.write(now, who(v), 'alarm', 'Turned more than 40 pages of students in an hour')
@@ -22,10 +23,11 @@ export function queue(o: Office, v: Visitor) {
   const count = (where: string, ...values: unknown[]) => o.db.get(`SELECT count(*) AS n FROM students s WHERE ${scope.where} AND s.erased_at IS NULL AND ${where}`, ...scope.values, ...values)!.n as number
   const due = "s.waiting_since IS NULL AND s.next_at IS NOT NULL AND s.next_at < ? AND s.stage NOT IN ('Enrolled','Closed')"
   const end = startOfDay(now) + day
-  sawList(o, v, 'Waiting and due today')
   const waits = `s.waiting_since IS NOT NULL AND ${canAnswer}`, parents = `s.waiting_since IS NOT NULL AND NOT ${canAnswer}`
-  return { waiting: list(waits, 's.waiting_since'), waitingCount: count(waits), parents: list(parents, 's.waiting_since DESC'), parentsCount: count(parents), due: list(due, 's.next_at', end), dueCount: count(due, end),
+  const lists = { waiting: list(waits, 's.waiting_since'), waitingCount: count(waits), parents: list(parents, 's.waiting_since DESC'), parentsCount: count(parents), due: list(due, 's.next_at', end), dueCount: count(due, end),
     open: count("s.stage NOT IN ('Enrolled','Closed')"), enrolled: count("s.stage = 'Enrolled'") }
+  sawList(o, v, 'Waiting and due today', 0, [...lists.waiting, ...lists.parents, ...lists.due].map((s) => s.id))
+  return lists
 }
 
 export function search(o: Office, v: Visitor, q: { text?: string; stage?: string; owner?: string; page?: number }) {
@@ -34,24 +36,29 @@ export function search(o: Office, v: Visitor, q: { text?: string; stage?: string
   if (q.owner === 'none') wheres.push('s.owner_id IS NULL')
   else if (q.owner) { wheres.push('s.owner_id = ?'); values.push(Number(q.owner)) }
   const page = Math.max(0, Math.min(200, q.page ?? 0)), text = (q.text ?? '').trim().toLowerCase()
-  sawList(o, v, [q.stage, text && 'search', page && `page ${page + 1}`].filter(Boolean).join(', ') || 'All', page)
+  const saw = (students: ReturnType<Office['brief']>[]) => sawList(o, v, [q.stage, text && `search ${o.keys.fingerprint('search', text).slice(0, 6)}`, page && `page ${page + 1}`].filter(Boolean).join(', ') || 'All', page, students.map((s) => s.id))
   if (!text) {
     const total = o.db.get(`SELECT count(*) AS n FROM students s WHERE ${wheres.join(' AND ')}`, ...values)!.n as number
-    return { total, page, pageSize, students: o.db.all(`SELECT s.* FROM students s WHERE ${wheres.join(' AND ')} ORDER BY s.last_at DESC LIMIT ${pageSize} OFFSET ?`, ...values, page * pageSize).map((s) => o.brief(s)) }
+    const students = o.db.all(`SELECT s.* FROM students s WHERE ${wheres.join(' AND ')} ORDER BY s.last_at DESC LIMIT ${pageSize} OFFSET ?`, ...values, page * pageSize).map((s) => o.brief(s))
+    saw(students)
+    return { total, page, pageSize, students }
   }
   // Names are encrypted, so they are matched here, in memory, and only within what this person may see.
   const found = o.db.all(`SELECT s.* FROM students s WHERE ${wheres.join(' AND ')} ORDER BY s.last_at DESC`, ...values)
     .filter((s) => s.ref.toLowerCase() === text || o.name(s).toLowerCase().includes(text) || s.city.toLowerCase().startsWith(text) || s.course.toLowerCase() === text)
-  return { total: found.length, page, pageSize, students: found.slice(page * pageSize, (page + 1) * pageSize).map((s) => o.brief(s)) }
+  const students = found.slice(page * pageSize, (page + 1) * pageSize).map((s) => o.brief(s))
+  saw(students)
+  return { total: found.length, page, pageSize, students }
 }
 
 export function board(o: Office, v: Visitor) {
   const scope = o.scope(v.person)
-  sawList(o, v, 'Stages')
-  return stages.filter((s) => s !== 'Closed').map((stage) => ({
+  const columns = stages.filter((s) => s !== 'Closed').map((stage) => ({
     stage, count: o.db.get(`SELECT count(*) AS n FROM students s WHERE ${scope.where} AND s.erased_at IS NULL AND s.stage = ?`, ...scope.values, stage)!.n as number,
     students: o.db.all(`SELECT s.* FROM students s WHERE ${scope.where} AND s.erased_at IS NULL AND s.stage = ? ORDER BY s.waiting_since IS NULL, s.waiting_since, s.last_at DESC LIMIT 8`, ...scope.values, stage).map((s) => o.brief(s)),
   }))
+  sawList(o, v, 'Stages', 0, columns.flatMap((c) => c.students.map((s) => s.id)))
+  return columns
 }
 
 export function askCount(o: Office, v: Visitor): number {
@@ -63,10 +70,11 @@ export function team(o: Office, v: Visitor) {
   const scope = o.scope(v.person)
   const oldest = new Map(o.db.all(`SELECT owner_id, min(waiting_since) AS at FROM students s WHERE waiting_since IS NOT NULL AND ${canAnswer} GROUP BY owner_id`).map((r) => [r.owner_id, r.at]))
   const today = new Map(o.db.all("SELECT person_id, count(*) AS n FROM events WHERE at > ? AND direction = 'out' GROUP BY person_id", startOfDay(now)).map((r) => [r.person_id, r.n]))
-  const requests = o.db.all(`SELECT r.id, r.reason, r.asked_at, p.name AS asker, s.id AS sid FROM number_requests r JOIN people p ON p.id = r.asked_by JOIN students s ON s.id = r.student_id WHERE r.decided_at IS NULL AND r.asked_by <> ? AND ${scope.where} ORDER BY r.asked_at`, v.person.id, ...scope.values)
-    .map((r) => ({ id: r.id, reason: r.reason, askedAt: r.asked_at, asker: r.asker, student: o.brief(o.db.get('SELECT * FROM students WHERE id = ?', r.sid)) }))
+  const requests = o.db.all(`SELECT r.id, r.reason_enc, r.asked_at, p.name AS asker, s.id AS sid FROM number_requests r JOIN people p ON p.id = r.asked_by JOIN students s ON s.id = r.student_id WHERE r.decided_at IS NULL AND r.asked_by <> ? AND ${scope.where} ORDER BY r.asked_at`, v.person.id, ...scope.values)
+    .map((r) => ({ id: r.id, reason: o.keys.unlock(r.reason_enc, `reason:${r.sid}`), askedAt: r.asked_at, asker: r.asker, student: o.brief(o.db.get('SELECT * FROM students WHERE id = ?', r.sid)) }))
   const nobody = o.db.all(`SELECT s.* FROM students s WHERE s.owner_id IS NULL AND s.erased_at IS NULL AND s.stage NOT IN ('Enrolled','Closed') ORDER BY s.waiting_since LIMIT ${pageSize}`).map((s) => o.brief(s))
   const late = o.db.all(`SELECT s.* FROM students s WHERE ${scope.where} AND s.waiting_since < ? AND ${canAnswer} ORDER BY s.waiting_since LIMIT 8`, ...scope.values, now - hour).map((s) => o.brief(s))
+  sawList(o, v, 'Team', 0, [...nobody, ...late, ...requests.map((r) => r.student)].map((s) => s.id))
   return { people: people.map((p) => ({ id: p.id, name: p.name, teamId: p.team_id, languages: p.languages, courses: p.courses, capacity: p.capacity, present: Boolean(p.present), open: p.open, waiting: p.waiting, oldest: oldest.get(p.id) ?? null, answeredToday: today.get(p.id) ?? 0 })), requests, nobody, late }
 }
 export function setPresent(o: Office, v: Visitor, personId: number, present: boolean) {
@@ -74,6 +82,7 @@ export function setPresent(o: Office, v: Visitor, personId: number, present: boo
   if (!p || (v.person.role === 'lead' && p.team_id !== v.person.team_id)) throw new Refused(403, 'team', 'This person is not in your team.')
   o.db.run('UPDATE people SET present = ? WHERE id = ?', present ? 1 : 0, personId)
   o.log.write(o.now(), who(v), present ? 'marked present' : 'marked away', p.name)
+  if (present) o.giveWaiting()
 }
 /** Shares the waiting students of one person among the others, by the same rules as new ones. */
 export function shareOut(o: Office, v: Visitor, personId: number) {
@@ -81,7 +90,7 @@ export function shareOut(o: Office, v: Visitor, personId: number) {
   if (!p || (v.person.role === 'lead' && p.team_id !== v.person.team_id)) throw new Refused(403, 'team', 'This person is not in your team.')
   if (p.present) setPresent(o, v, personId, false)
   let moved = 0
-  for (const s of o.db.all(`SELECT id FROM students s WHERE owner_id = ? AND waiting_since IS NOT NULL AND ${canAnswer}`, personId)) if (o.give(s.id)) moved++
+  for (const s of o.db.all(`SELECT id FROM students s WHERE owner_id = ? AND waiting_since IS NOT NULL AND ${canAnswer}`, personId)) if (o.give(s.id, o.now(), p.team_id)) moved++
   o.log.write(o.now(), who(v), 'shared out', `${moved} students of ${p.name}`)
   return { moved }
 }
@@ -136,9 +145,10 @@ export function trace(o: Office, v: Visitor, code: string) {
 // ─── Privacy desk ───────────────────────────────────────────────────────────────────────────────
 
 const kinds = ['copy', 'correct', 'delete'] as const
-export function privacy(o: Office) {
+export function privacy(o: Office, v: Visitor) {
   const list = o.db.all('SELECT * FROM privacy_requests ORDER BY done_at IS NOT NULL, due_at LIMIT 50').map((r) => ({ id: r.id, kind: r.kind, askedAt: r.asked_at, dueAt: r.due_at, doneAt: r.done_at, student: o.brief(o.db.get('SELECT * FROM students WHERE id = ?', r.student_id)) }))
   const n = (sql: string) => o.db.get(sql)!.n as number
+  sawList(o, v, 'Privacy desk', 0, list.map((r) => r.student.id))
   return { list, noParent: n("SELECT count(*) AS n FROM students WHERE under18 = 1 AND parent_ok_at IS NULL AND erased_at IS NULL"), under18: n('SELECT count(*) AS n FROM students WHERE under18 = 1 AND erased_at IS NULL'), saidNo: n("SELECT count(*) AS n FROM consents WHERE allowed = 0 AND how = 'Wrote STOP'"), consents: n('SELECT count(*) AS n FROM consents WHERE allowed = 1') }
 }
 export function askPrivacy(o: Office, v: Visitor, studentId: number, kind: string) {
@@ -156,7 +166,7 @@ export function finishPrivacy(o: Office, v: Visitor, id: number) {
       // Contacts go at once, so nobody can write or call. The text goes too. The log stays, as Rule 8 asks for a year.
       for (const table of ['contacts', 'found_contacts', 'number_requests', 'consents', 'files', 'papers']) o.db.run(`DELETE FROM ${table} WHERE student_id = ?`, s)
       o.db.run("UPDATE events SET body_enc = '' WHERE student_id = ?", s)
-      o.db.run("UPDATE students SET name_enc = ?, city = '', stage = 'Closed', closed_reason = 'Deleted on request', waiting_since = NULL, next_step = '', next_at = NULL, erased_at = ? WHERE id = ?", o.keys.lock('Deleted', `name:${s}`), o.now(), s)
+      o.db.run("UPDATE students SET name_enc = ?, city = '', stage = 'Closed', closed_reason = 'Deleted on request', waiting_since = NULL, next_step_enc = '', next_at = NULL, erased_at = ? WHERE id = ?", o.keys.lock('Deleted', `name:${s}`), o.now(), s)
     }
     o.db.run('UPDATE privacy_requests SET done_at = ?, done_by = ? WHERE id = ?', o.now(), v.person.id, id)
     o.log.write(o.now(), who(v), 'privacy request done', r.kind, r.student_id)
@@ -175,7 +185,7 @@ export function breach(o: Office, v: Visitor, q: { person?: number; device?: num
   o.log.write(o.now(), who(v), 'prepared breach report', `${students.length} students`)
   return { students: students.length, numbers, stopped, under18, reportBy: o.now() + 72 * hour, log: o.log.check(), person: q.person ? o.person(q.person)?.name : null, device: q.device ? o.db.get('SELECT name FROM devices WHERE id = ?', q.device)?.name : null, from: q.from, to: q.to }
 }
-export const everyone = (o: Office) => o.db.all('SELECT p.*, t.name AS team FROM people p LEFT JOIN teams t ON t.id = p.team_id WHERE p.hidden = 0 ORDER BY p.role, p.name').map((r) => ({ ...toPerson(r), team: r.team as string | null }))
+export const everyone = (o: Office) => o.db.all('SELECT p.*, t.name AS team FROM people p LEFT JOIN teams t ON t.id = p.team_id WHERE p.hidden = 0 AND p.left_at IS NULL ORDER BY p.role, p.name').map((r) => ({ ...toPerson(r), team: r.team as string | null }))
 
 /** The office as a picture: who sits where, what lies on each desk, what just came in, and who was turned away. */
 export function floor(o: Office, v: Visitor, since: number) {
@@ -193,4 +203,55 @@ export function floor(o: Office, v: Visitor, since: number) {
   const lastRefused = refused.id ? o.db.get('SELECT at, detail FROM log WHERE id = ?', refused.id) : undefined
   return { teams, last, news, channels, refused: refused.n as number, lastRefused: lastRefused ? { id: refused.id as number, at: lastRefused.at as number, detail: lastRefused.detail as string } : null,
     entries: o.db.get('SELECT coalesce(max(id), 0) AS n FROM log')!.n as number, computers: o.db.get('SELECT count(*) AS n FROM devices WHERE hidden = 0 AND blocked_at IS NULL')!.n as number }
+}
+
+// ─── Staff ──────────────────────────────────────────────────────────────────────────────────────
+
+export const staff = (o: Office) => ({ teams: o.db.all('SELECT t.id, t.name, count(p.id) AS people FROM teams t LEFT JOIN people p ON p.team_id = t.id AND p.left_at IS NULL AND p.hidden = 0 GROUP BY t.id ORDER BY t.name'),
+  people: everyone(o).map((p) => ({ ...p, open: o.db.get("SELECT count(*) AS n FROM students WHERE owner_id = ? AND stage NOT IN ('Enrolled','Closed')", p.id)!.n as number })) })
+export function addTeam(o: Office, v: Visitor, name: string) {
+  name = name.trim().slice(0, 40)
+  if (!name) throw new Refused(400, 'name', 'Give the team a name.')
+  if (o.db.get('SELECT 1 FROM teams WHERE name = ?', name)) throw new Refused(409, 'name', 'There is a team with this name.')
+  o.db.run('INSERT INTO teams (name) VALUES (?)', name)
+  o.log.write(o.now(), who(v), 'made team', name)
+}
+export type StaffForm = { id?: number; name: string; role: Role; team: number | null; languages: string[]; courses: string[]; capacity: number; password?: string }
+export function savePerson(o: Office, v: Visitor, f: StaffForm) {
+  const name = String(f.name ?? '').trim().slice(0, 60), words = (x: unknown) => (Array.isArray(x) ? x.map((y) => String(y).slice(0, 40)).slice(0, 20) : [])
+  if (!name) throw new Refused(400, 'name', 'Write the name.')
+  if (!['counsellor', 'lead', 'manager'].includes(f.role)) throw new Refused(400, 'role', 'Choose a role.')
+  if (f.role !== 'manager' && !o.db.get('SELECT 1 FROM teams WHERE id = ?', f.team)) throw new Refused(400, 'team', 'Choose a team.')
+  if (f.password !== undefined && f.password.length < 10) throw new Refused(400, 'password', 'Take ten characters or more.')
+  const team = f.role === 'manager' ? null : f.team, capacity = Math.max(1, Math.min(500, Math.round(Number(f.capacity) || 40)))
+  if (!f.id) {
+    if (!f.password) throw new Refused(400, 'password', 'Set a first password.')
+    const id = o.addPerson({ name, role: f.role, team_id: team, languages: words(f.languages), courses: words(f.courses), capacity, password: f.password })
+    o.log.write(o.now(), who(v), 'added person', `${name}, ${f.role}`)
+    o.giveWaiting()
+    return { id }
+  }
+  const old = o.person(f.id)
+  if (!old) throw new Refused(404, 'person', 'This person was not found.')
+  if (old.id === v.person.id && f.role !== 'manager') throw new Refused(400, 'role', "You can't take the manager's role from yourself.")
+  o.db.run('UPDATE people SET name = ?, role = ?, team_id = ?, languages = ?, courses = ?, capacity = ? WHERE id = ?', name, f.role, team, JSON.stringify(words(f.languages)), JSON.stringify(words(f.courses)), capacity, old.id)
+  if (team !== old.team_id) o.db.run('UPDATE students SET team_id = ? WHERE owner_id = ?', team, old.id)
+  if (f.password || f.role !== old.role) o.endSessions(old.id, f.password)
+  o.log.write(o.now(), who(v), 'changed person', `${name}${f.password ? ', new password' : ''}${f.role !== old.role ? `, now ${f.role}` : ''}`)
+  o.giveWaiting()
+  return { id: old.id }
+}
+/** Somebody leaves: out at once, students go to colleagues, and what they did stays in the log under their name. */
+export function removePerson(o: Office, v: Visitor, id: number) {
+  const p = o.person(id)
+  if (!p) throw new Refused(404, 'person', 'This person was not found.')
+  if (id === v.person.id) throw new Refused(400, 'person', "You can't remove yourself.")
+  return together(o.db, () => {
+    o.db.run('UPDATE people SET left_at = ?, present = 0 WHERE id = ?', o.now(), id)
+    o.endSessions(id)
+    let moved = 0
+    for (const s of o.db.all("SELECT id FROM students WHERE owner_id = ? AND stage NOT IN ('Enrolled','Closed')", id)) { if (!o.give(s.id, o.now(), p.team_id)) o.give(s.id); moved++ }
+    o.log.write(o.now(), who(v), 'removed person', `${p.name}. ${moved} students went to colleagues`)
+    return { moved }
+  })
 }
