@@ -64,17 +64,22 @@ function Enquiry({ courses }: { courses: string[] }) {
       allowed: ['webchat', 'whatsapp'],
     }),
     [sent, setSent] = useState(sessionStorage.getItem('sent') === '1'),
+    [busy, setBusy] = useState(false),
     [problem, setProblem] = useState('')
   const put = (x: Partial<typeof f>) => set((o) => ({ ...o, ...x }))
   const submit = async (e: FormEvent) => {
     e.preventDefault()
+    if (busy) return
+    setBusy(true)
     try {
       await letter('web', { form: true, id: toB64(random(9)), chat: address, ...f })
+      if (f.text.trim()) write(f.text.trim())
       sessionStorage.setItem('sent', '1')
       setSent(true)
     } catch (x) {
       setProblem((x as Error).message)
     }
+    setBusy(false)
   }
   if (sent) return <Chat chat={chat} address={address} />
   return (
@@ -168,7 +173,9 @@ function Enquiry({ courses }: { courses: string[] }) {
         </label>
       )}
       {problem && <p className="problem">{problem}</p>}
-      <button className="main">Send my question</button>
+      <button className="main" disabled={busy}>
+        Send my question
+      </button>
       <p className="hint">
         We use this only to answer you about admission. Your message is locked in this browser and can be opened only in
         our office. Write STOP any time, or ask us to delete everything.
@@ -176,8 +183,23 @@ function Enquiry({ courses }: { courses: string[] }) {
     </form>
   )
 }
+type Said = { text: string; at: number }
+/** What this student wrote, for as long as this tab is open. The letterbox has it only locked, and can't show it. */
+const written = (): Said[] => {
+  try {
+    return JSON.parse(sessionStorage.getItem('mine') ?? '[]')
+  } catch {
+    return []
+  }
+}
+const write = (text: string) => {
+  const all = [...written(), { text, at: Date.now() }].slice(-60)
+  sessionStorage.setItem('mine', JSON.stringify(all))
+  return all
+}
+
 function Chat({ chat, address }: { chat: { id: string; secret: Uint8Array }; address: string }) {
-  const [mine, setMine] = useState<{ text: string; at: number }[]>([]),
+  const [mine, setMine] = useState(written),
     [theirs, setTheirs] = useState<{ text: string; at: number }[]>([]),
     [text, setText] = useState(''),
     [problem, setProblem] = useState('')
@@ -192,7 +214,13 @@ function Chat({ chat, address }: { chat: { id: string; secret: Uint8Array }; add
         if (letters.length) {
           after = letters.at(-1).id
           wait = 3000
-          const fresh = letters.map((l: any) => unseal(chat.secret, l.sealed))
+          const fresh = letters.flatMap((l: any) => {
+            try {
+              return [unseal<Said>(chat.secret, l.sealed)]
+            } catch {
+              return []
+            }
+          })
           setTheirs((old) => [...old, ...fresh])
         }
       } catch {
@@ -212,7 +240,7 @@ function Chat({ chat, address }: { chat: { id: string; secret: Uint8Array }; add
     if (!t) return
     try {
       await letter('web', { id: toB64(random(9)), chat: address, text: t })
-      setMine((m) => [...m, { text: t, at: Date.now() }])
+      setMine(write(t))
       setText('')
       setProblem('')
     } catch (x) {
@@ -228,7 +256,7 @@ function Chat({ chat, address }: { chat: { id: string; secret: Uint8Array }; add
       <p className="lead">
         Keep this page open to see the answer here. A counsellor also uses the other ways you ticked.
       </p>
-      <div className="thread">
+      <div className="thread" aria-live="polite">
         {all.map((m, i) => (
           <p key={i} translate="no" className={m.mine ? 'mine' : ''}>
             {m.text}

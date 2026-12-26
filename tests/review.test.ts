@@ -642,6 +642,10 @@ test('whoever writes while the office is closed gets one reply, and still waits 
   write('STOP', '9810012346')
   o.receive(form('someone', '9810012347'))
   assert.equal(out.filter((x) => x.channel === 'whatsapp').length, 1)
+  // A web form is answered in its own chat, unless a parent has to agree first.
+  const asked = form('night', '9810012399', { under18: false, parentPhone: undefined })
+  o.receive({ ...asked, from: { chat: 'night', phone: '9810012399' } })
+  assert.deepEqual([out.at(-1)!.channel, out.at(-1)!.to], ['webchat', 'night'])
   // On Sunday night it is still the same closing. On Monday night it is a new one.
   clock.at += day
   write('anybody there')
