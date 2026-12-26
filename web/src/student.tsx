@@ -3,19 +3,20 @@ import type { Channel } from '../../core/types.ts'
 import type { Me } from './app.tsx'
 import { get, post, type Stopped } from './door.ts'
 import { Dialog, Icon, Loading, act, channelName, clockTime, dayOf, howLong, refresh, tell, topicName, useOffice, type Brief } from './bits.tsx'
+import { languages } from './walkin.tsx'
 import { did } from './try.tsx'
 import { Papers, PhotoDialog } from './papers.tsx'
 import { VideoCall } from './video.tsx'
 
 type Event = { id: number; at: number; channel: Channel | 'office'; direction: 'in' | 'out' | 'office'; kind: string; person: string | null; text: string; extra: any; status: string }
 type Contact = { id: number; kind: 'phone' | 'email' | 'chat'; whose: 'student' | 'parent'; shown: string; checked: boolean }
-export type File = Brief & { owner: string | null; givenWhy: string; closedReason: string | null; under18: boolean; parentOkAt: number | null; contacts: Contact[]; consents: Record<string, { allowed: boolean; at: number; how: string }>; events: Event[]; found: { id: number; event_id: number; kind: string }[]
+export type File = Brief & { ageKnown: boolean; parentWays: { channel: Channel; name: string; ok: boolean; why: string; price: number }[]; owner: string | null; givenWhy: string; closedReason: string | null; under18: boolean; parentOkAt: number | null; contacts: Contact[]; consents: Record<string, { allowed: boolean; at: number; how: string }>; events: Event[]; found: { id: number; event_id: number; kind: string }[]
   ways: { channel: Channel; name: string; ok: boolean; why: string; price: number }[]; suggestions: { topic: string; name: string; sure: number; text: string }[]; photos: { id: number; eventId: number; at: number }[]; papers: { kind: string; done: boolean; photo: number | null; by: string | null }[]; request: { id: number; contactId: number; allowed: boolean | null; decidedAt: number | null; openedAt: number | null } | null; twins: Brief[] }
 
 export function Student({ me, id, next, openNext, back }: { me: Me; id: number; next?: Brief; openNext?: () => void; back?: () => void }) {
   const { data: s, problem } = useOffice<File>(`/api/students/${id}`)
   const [talk, setTalk] = useState<{ event: number; video: boolean; room?: string; from: number } | null>(null)
-  const [ask, setAsk] = useState<'' | 'close' | 'privacy' | 'move'>(''), [side, setSide] = useState(false), [photo, setPhoto] = useState(0), [draft, setDraft] = useState<{ text: string; n: number } | null>(null)
+  const [ask, setAsk] = useState<'' | 'close' | 'privacy' | 'move' | 'edit'>(''), [side, setSide] = useState(false), [photo, setPhoto] = useState(0), [draft, setDraft] = useState<{ text: string; n: number } | null>(null)
   if (!s) return <section className="student"><Loading problem={problem} /></section>
   const act1 = (path: string, body: object, done?: string) => act(() => post(`/api/students/${id}/${path}`, body), done)
   const call = async (video: boolean) => { try { const r = await post(`/api/students/${id}/call`, { video }); setTalk({ event: r.eventId, video, room: r.room, from: Date.now() }); if (video) dispatchEvent(new CustomEvent('educrm-video', { detail: { id, name: s!.name } })); refresh() } catch (e) { tell((e as Error).message, 'bad') } }
@@ -23,7 +24,7 @@ export function Student({ me, id, next, openNext, back }: { me: Me; id: number; 
   return <section className="student" aria-label={s.name}>
     <header className="head">
       {back && <button className="plain square onlysmall" aria-label="Back to the list" onClick={back}><Icon name="back" /></button>}
-      <div><h1>{s.name}</h1><p>{[s.course, s.city, s.language, s.ref].filter(Boolean).join(' · ')}</p></div>
+      <div><h1>{s.name}</h1><p>{[s.course, s.city, s.language, s.ref].filter(Boolean).join(' · ')} <button className="link" onClick={() => setAsk('edit')}>Correct</button></p></div>
       <div className="acts">
         <button disabled={!way('call').ok || Boolean(talk)} title={way('call').why || 'The office number rings you, then the student'} onClick={() => void call(false)}><Icon name="call" />Call</button>
         <button disabled={!way('video').ok || Boolean(talk)} title={way('video').why} onClick={() => void call(true)}><Icon name="video" />Video</button>
@@ -33,13 +34,14 @@ export function Student({ me, id, next, openNext, back }: { me: Me; id: number; 
     </header>
     <div className={`two ${side ? 'side' : ''}`}>
       <div className="middle">
-        {s.needsParent && <div className="notice"><p><b>{s.name.split(' ')[0]} is under 18.</b> A parent has to agree before you write or call.</p>{s.contacts.some((c) => c.whose === 'parent') ? <button onClick={() => void act1('parent', {}, 'The parent was asked on WhatsApp')}>Ask the parent</button> : <span>No parent’s number yet. When the student sends one, save it here.</span>}</div>}
+        {!s.ageKnown && s.stage !== 'Closed' && <div className="notice quietly"><p><b>Is {s.name.split(' ')[0]} 18 or older?</b> Ask once. Under 18, a parent has to agree first.</p><button onClick={() => void act1('edit', { under18: false }, 'Noted')}>Yes</button><button onClick={() => void act1('edit', { under18: true }, 'Noted. A parent has to agree now')}>No, under 18</button></div>}
+        {s.needsParent && <div className="notice"><p><b>{s.name.split(' ')[0]} is under 18.</b> A parent has to agree before you write or call.</p>{s.contacts.some((c) => c.whose === 'parent') ? <button onClick={() => void act1('parent', {}, 'The parent was asked on WhatsApp')}>Ask the parent</button> : <><button onClick={() => void act1('parent', { number: true }, 'Asked for a parent’s number')}>Ask for a parent’s number</button><button onClick={() => setAsk('edit')}>I have it</button></>}</div>}
         {s.contacts.filter((c) => !c.checked).map((c) => <div key={c.id} className="notice"><p><b>Is this really {s.name.split(' ')[0]}?</b> A new {c.kind === 'email' ? 'email address' : 'web chat'} gave a phone number that we know. Anyone could type it. Call {s.name.split(' ')[0]} and ask before you answer there.</p><button onClick={() => void act1('check', { contact: c.id, theirs: true }, 'Good, you can answer there now')}>Yes, it is</button><button onClick={() => void act1('check', { contact: c.id, theirs: false }, 'Removed')}>No</button></div>)}
         {s.twins.length > 0 && <div className="notice"><p><b>Same person twice?</b> {s.twins[0]!.name} ({s.twins[0]!.ref}) has the same name, course and city.</p><button onClick={() => void act1('join', { other: s.twins[0]!.id }, 'The two files are one now')}>Join the files</button></div>}
         <Timeline s={s} see={setPhoto} save={(found, whose) => act1('contact', { found, whose }, 'Saved, without showing it')} />
         {talk ? (talk.video ? <VideoCall me={me} s={s} talk={talk} done={async (outcome, note) => { if (await act1('endcall', { event: talk.event, outcome, note, seconds: (Date.now() - talk.from) / 1000 }, 'Video call saved')) setTalk(null) }} />
           : <Talking s={s} from={talk.from} done={async (outcome, note) => { if (await act1('endcall', { event: talk.event, outcome, note, seconds: outcome === 'Talked' ? (Date.now() - talk.from) / 1000 : 0 }, 'Call saved')) setTalk(null) }} />)
-          : <Composer draft={draft} key={s.events.filter((e) => e.direction === 'in').at(-1)?.id ?? 0} s={s} send={async (channel, text) => { try { await post(`/api/students/${id}/send`, { channel, text }); did('answer'); refresh(); return true } catch (e) { if ((e as Stopped).code === 'private') did('poach'); tell((e as Error).message, 'bad'); return false } }} note={(text) => act1('note', { text }, 'Note saved')} next={next} openNext={openNext} />}
+          : <Composer draft={draft} key={s.events.filter((e) => e.direction === 'in').at(-1)?.id ?? 0} s={s} send={async (channel, text, to) => { try { await post(`/api/students/${id}/send`, { channel, text, to }); did('answer'); refresh(); return true } catch (e) { if ((e as Stopped).code === 'private') did('poach'); tell((e as Error).message, 'bad'); return false } }} note={(text) => act1('note', { text }, 'Note saved')} next={next} openNext={openNext} />}
       </div>
       <aside className="file">
         <NextStep s={s} save={(step, at) => act1('next', { step, at }, 'Next step saved')} />
@@ -53,8 +55,20 @@ export function Student({ me, id, next, openNext, back }: { me: Me; id: number; 
     {ask === 'close' && <Dialog title={`Close the file of ${s.name}`} close={() => setAsk('')}><p>Why? This helps the college see what to improve.</p><div className="choose">{me.closedReasons.map((r) => <button key={r} onClick={async () => { if (await act1('stage', { stage: 'Closed', reason: r }, 'File closed')) setAsk('') }}>{r}</button>)}</div></Dialog>}
     {ask === 'privacy' && <Dialog title="What does the student ask for?" close={() => setAsk('')}><p>The manager gets the request. The law gives the office 90 days at most.</p><div className="choose">{([['copy', 'A copy of their data'], ['correct', 'A correction'], ['delete', 'Deletion']] as const).map(([k, t]) => <button key={k} onClick={async () => { if (await act1('privacy', { kind: k }, 'Passed to the manager')) setAsk('') }}>{t}</button>)}</div></Dialog>}
     {photo > 0 && <PhotoDialog s={s} photo={photo} close={() => setPhoto(0)} accept={(kind, p) => act1('paper', { kind, photo: p }, `${kind} is in order`)} />}
+    {ask === 'edit' && <Edit me={me} s={s} close={() => setAsk('')} save={(b) => act1('edit', b, 'Corrected')} />}
     {ask === 'move' && <Move s={s} close={() => setAsk('')} give={async (person) => { if (await act1('assign', { person }, 'Given')) setAsk('') }} />}
   </section>
+}
+
+function Edit({ me, s, close, save }: { me: Me; s: File; close: () => void; save: (b: object) => Promise<boolean> }) {
+  const [f, set] = useState({ name: s.name, course: s.course, city: s.city, language: s.language, under18: s.ageKnown ? s.under18 : null as boolean | null, parentPhone: '' }), put = (x: Partial<typeof f>) => set((o) => ({ ...o, ...x }))
+  const locked = s.under18 && me.person.role === 'counsellor'
+  return <Dialog title="Correct this file" close={close}><form className="grid" onSubmit={async (e) => { e.preventDefault(); const { under18, parentPhone, ...rest } = f; if (await save({ ...rest, ...(under18 === null ? {} : { under18 }), ...(parentPhone ? { parentPhone } : {}) })) close() }}>
+    <label>Name<input required value={f.name} onChange={(e) => put({ name: e.target.value })} /></label><label>Course<select value={f.course} onChange={(e) => put({ course: e.target.value })}>{!me.courses.includes(f.course) && <option value={f.course}>{f.course || 'Not known yet'}</option>}{me.courses.map((c) => <option key={c}>{c}</option>)}</select></label>
+    <label>City<input value={f.city} onChange={(e) => put({ city: e.target.value })} /></label><label>Likes to speak<select value={f.language} onChange={(e) => put({ language: e.target.value })}>{languages.map((l) => <option key={l}>{l}</option>)}</select></label>
+    <label>Age<select disabled={locked} value={f.under18 === null ? '' : f.under18 ? 'minor' : 'adult'} onChange={(e) => put({ under18: e.target.value === '' ? null : e.target.value === 'minor' })}><option value="">Not known yet</option><option value="adult">18 or older</option><option value="minor">Under 18</option></select></label>
+    <label>A parent’s phone<input inputMode="tel" placeholder={s.contacts.some((c) => c.whose === 'parent') ? 'One is saved already' : '10 digits'} value={f.parentPhone} onChange={(e) => put({ parentPhone: e.target.value })} /></label>
+    {locked && <p className="hint">Only your team lead can take back “under 18”.</p>}<button className="main">Save</button></form></Dialog>
 }
 
 function Move({ s, close, give }: { s: File; close: () => void; give: (id: number) => void }) {
@@ -87,27 +101,30 @@ function Timeline({ s, save, see }: { s: File; see: (photo: number) => void; sav
           {e.text && <p className="text"><Marked text={e.text} /></p>}
           {s.photos.filter((p) => p.eventId === e.id).map((p) => { const as = s.papers.find((k) => k.photo === p.id); return <button key={p.id} className="photo" onClick={() => see(p.id)}><Icon name="photo" />{as ? as.kind : 'Photo'}<span>{as ? 'In order' : 'Open and check'}</span></button> })}
           {found.map((f) => <p key={f.id} className="foundone"><Icon name="lock" size={16} />{f.kind === 'phone' ? 'A phone number' : 'An email address'} is in this message. Save it as <button className="link" onClick={() => save(f.id, 'student')}>the student’s</button> or <button className="link" onClick={() => save(f.id, 'parent')}>a parent’s</button>.</p>)}
-          {e.status === 'failed' && <p className="problem">Not sent yet. It is tried again when the provider answers.</p>}</div>}
+          {e.status === 'retry' && <p className="pending">Not delivered yet. It is tried again by itself.</p>}{e.status === 'failed' && <p className="problem">Not delivered, after several tries. {e.kind === 'call' ? 'Please call again.' : 'Please write on another channel.'}</p>}{e.direction === 'in' && e.extra.claims && <p className="pending">Somebody typed a contact of {s.name.split(' ')[0]}. It may be someone else.</p>}</div>}
     </li>
   })}</ol>
 }
 const Marked = ({ text }: { text: string }) => <>{text.split(/(\[[^\]]*hidden\])/).map((p, i) => (/hidden\]$/.test(p) ? <mark key={i}>{p.slice(1, -1)}</mark> : p))}</>
 
-function Composer({ draft, s, send, note, next, openNext }: { draft: { text: string; n: number } | null; s: File; send: (c: Channel, t: string) => Promise<boolean>; note: (t: string) => Promise<boolean>; next?: Brief; openNext?: () => void }) {
-  const usable = s.ways.filter((w) => !['call', 'video'].includes(w.channel))
+function Composer({ draft, s, send, note, next, openNext }: { draft: { text: string; n: number } | null; s: File; send: (c: Channel, t: string, to: 'student' | 'parent') => Promise<boolean>; note: (t: string) => Promise<boolean>; next?: Brief; openNext?: () => void }) {
   const lastIn = s.events.filter((e) => e.direction === 'in').at(-1)
+  // Whoever wrote last gets the answer, unless the counsellor chooses otherwise.
+  const [to, setTo] = useState<'student' | 'parent'>(lastIn?.extra.parent ? 'parent' : 'student')
+  const usable = to === 'parent' ? s.parentWays : s.ways.filter((w) => !['call', 'video'].includes(w.channel)), first = s.name.split(' ')[0]
   const start = usable.find((w) => w.ok && w.channel === lastIn?.channel) ?? usable.find((w) => w.ok)
   const [channel, setChannel] = useState<Channel | 'note'>(start?.channel ?? 'note'), [text, setText] = useState(''), [idea, setIdea] = useState(0), [busy, setBusy] = useState(false)
   const box = useRef<HTMLTextAreaElement>(null)
   useEffect(() => { if (draft) { setText(draft.text); if (channel === 'note' && start) setChannel(start.channel); box.current?.focus() } }, [draft?.n])
+  useEffect(() => { if (channel !== 'note' && !usable.find((w) => w.channel === channel)?.ok) setChannel(usable.find((w) => w.ok)?.channel ?? 'note') }, [to])
   const way = usable.find((w) => w.channel === channel), suggestion = s.suggestions[idea]
   const answered = !s.waitingSince && s.events.filter((e) => e.direction !== 'office').at(-1)?.direction === 'out'
-  const go = async () => { if (!text.trim() || busy) return; setBusy(true); if (await (channel === 'note' ? note(text) : send(channel, text))) setText(''); setBusy(false) }
+  const go = async () => { if (!text.trim() || busy) return; setBusy(true); if (await (channel === 'note' ? note(text) : send(channel, text, to))) setText(''); setBusy(false) }
   return <div className="composer">
     {!text && channel !== 'note' && suggestion && s.waitingSince && <div className="idea"><p><b>Suggested answer</b>{s.suggestions.map((x, i) => <button key={x.topic} className="chip" aria-pressed={i === idea} onClick={() => setIdea(i)}>{x.name}</button>)}</p><p>{suggestion.text}</p><button onClick={() => { setText(suggestion.text); box.current?.focus() }}>Use this answer</button></div>}
     {!text && answered && next && openNext && <button className="main nextone" onClick={openNext}>Next: {next.name}{next.waitingSince ? `, waiting ${howLong(Date.now() - next.waitingSince)}` : ''}<Icon name="next" /></button>}
-    <div className="tabs" role="group" aria-label="Send by">{usable.map((w) => <button key={w.channel} aria-pressed={channel === w.channel} disabled={!w.ok} title={w.why} onClick={() => setChannel(w.channel)}><Icon name={w.channel} size={16} />{w.name}</button>)}<button aria-pressed={channel === 'note'} onClick={() => setChannel('note')}><Icon name="note" size={16} />Note</button></div>
-    <div className="write"><textarea ref={box} rows={3} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void go() }} aria-label="Your message" placeholder={channel === 'note' ? 'A note that only the office can read' : `Write to ${s.name.split(' ')[0]} on ${channelName[channel]}`} />
+    <div className="tabs" role="group" aria-label="Send by">{s.parentWays.length > 0 && <select className="to" aria-label="To" value={to} onChange={(e) => setTo(e.target.value as 'student')}><option value="student">To {first}</option><option value="parent">To the parent</option></select>}{usable.map((w) => <button key={w.channel} aria-pressed={channel === w.channel} disabled={!w.ok} title={w.why} onClick={() => setChannel(w.channel)}><Icon name={w.channel} size={16} />{w.name}</button>)}<button aria-pressed={channel === 'note'} onClick={() => setChannel('note')}><Icon name="note" size={16} />Note</button></div>
+    <div className="write"><textarea ref={box} rows={3} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void go() }} aria-label="Your message" placeholder={channel === 'note' ? 'A note that only the office can read' : `Write to ${to === 'parent' ? `${first}’s parent` : first} on ${channelName[channel]}`} />
       <button className="main" disabled={!text.trim() || busy} onClick={() => void go()}>{channel === 'note' ? 'Save note' : 'Send'}</button></div>
     <small>{channel === 'note' ? 'Numbers in notes are hidden too.' : way?.price ? `Costs about ${Math.round(way.price * 100)} paise to send. Ctrl and Enter sends.` : 'Free to send. Ctrl and Enter sends.'}</small>
   </div>

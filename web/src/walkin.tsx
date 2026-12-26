@@ -3,7 +3,7 @@ import { go, type Me } from './app.tsx'
 import { post } from './door.ts'
 import { Dialog, refresh } from './bits.tsx'
 
-const languages = ['Hindi', 'English', 'Punjabi', 'Bengali', 'Tamil', 'Telugu', 'Kannada', 'Malayalam', 'Marathi', 'Gujarati', 'Urdu']
+export const languages = ['Hindi', 'English', 'Punjabi', 'Bengali', 'Tamil', 'Telugu', 'Kannada', 'Malayalam', 'Marathi', 'Gujarati', 'Urdu']
 export function WalkIn({ me, close }: { me: Me; close: () => void }) {
   const [f, set] = useState({ name: '', phone: '', course: me.courses[0] ?? '', city: '', language: 'Hindi', note: '', under18: false, parentPhone: '', allowed: ['whatsapp', 'call'] }), [problem, setProblem] = useState(''), [done, setDone] = useState<any>(null)
   const put = (x: Partial<typeof f>) => set((o) => ({ ...o, ...x }))

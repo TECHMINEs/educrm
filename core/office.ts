@@ -365,7 +365,7 @@ export class Office {
     if (!now) { if (!e.about?.allowed || e.about.allowed.includes(e.channel)) this.setConsent(id, e.channel, whose, true, at, 'Wrote to us first') } else if (!now.allowed && !e.about?.allowed) this.setConsent(id, e.channel, whose, true, at, 'Wrote again after STOP')
     const s = this.db.get('SELECT under18, parent_ok_at FROM students WHERE id = ?', id)!
     // A yes counts only as an answer to our question.
-    const asked = fromParent && this.db.get("SELECT 1 FROM events WHERE student_id = ? AND kind = 'askparent' AND at <= ?", id, at)
+    const asked = fromParent && this.db.get("SELECT 1 FROM events WHERE student_id = ? AND kind = 'askparent' AND json_extract(extra, '$.parent') = 1 AND at <= ?", id, at)
     if (s.under18 && !s.parent_ok_at && asked && yesWords.test(text)) {
       this.db.run('UPDATE students SET parent_ok_at = ? WHERE id = ?', at, id)
       this.addEvent({ studentId: id, at: at + 1, channel: 'office', direction: 'office', kind: 'consent', body: 'A parent agreed. You can write to the student now.' })
@@ -653,6 +653,19 @@ export class Office {
     const eventId = this.addEvent({ studentId: id, at: this.now(), channel: 'whatsapp', direction: 'out', kind: 'askparent', personId: v.person.id, body: text, extra: { parent: true } })
     this.log.write(this.now(), who(v), 'asked parent', '', id)
     this.queue(eventId, 'whatsapp', id, text, {}, 'parent')
+  }
+  /** The one thing that may go to someone under 18 before a parent agrees: the question for a parent's number. Once a day, in fixed words. */
+  askForParent(v: Visitor, id: number) {
+    const s = this.student(v, id), now = this.now()
+    if (!s.under18 || s.parent_ok_at) throw new Refused(400, 'parent', 'No parent has to agree here.')
+    if (this.db.get("SELECT 1 FROM events WHERE student_id = ? AND kind = 'askparent' AND at > ?", id, now - day)) throw new Refused(429, 'once', 'This was asked today already.')
+    const said = new Map(this.db.all("SELECT channel, allowed FROM consents WHERE student_id = ? AND whose = 'student'", id).map((c) => [c.channel, c.allowed]))
+    const channel = [s.last_channel as Channel, ...writable].find((c) => writable.includes(c) && said.get(c) === 1 && this.contactValue(id, contactFor[c]))
+    if (!channel) throw new Refused(403, 'consent', 'There is no channel for asking. The student has to write first.')
+    const text = `Hello from ${this.settings.college}. You are under 18, so we have to ask a parent before we can guide you. Please send us a parent's phone number.`
+    const eventId = this.addEvent({ studentId: id, at: now, channel, direction: 'out', kind: 'askparent', personId: v.person.id, body: text })
+    this.log.write(now, who(v), 'asked for a parent’s number', channelNames[channel], id)
+    this.queue(eventId, channel, id, text)
   }
   merge(v: Visitor, keep: number, drop: number) {
     if (keep === drop) throw new Refused(400, 'same', 'These are the same file.')

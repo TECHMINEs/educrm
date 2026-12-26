@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { get, isDemo, loadDevice, post, registerDevice, thisDevice, whenStopped } from './door.ts'
-import { Icon, Tells, act, count, setMark, tell, useOffice } from './bits.tsx'
+import { Dialog, Icon, Tells, act, count, setMark, tell, useOffice } from './bits.tsx'
 import { Today } from './today.tsx'
 import { Board, Students } from './lists.tsx'
 import { Team } from './team.tsx'
@@ -8,6 +8,7 @@ import { QuietOffice } from './building.tsx'
 import { TryThese, did } from './try.tsx'
 import { Floor } from './floor.tsx'
 import { Results } from './results.tsx'
+import { Staff } from './staff.tsx'
 import { Security } from './security.tsx'
 import { BreakIn } from './breakin.tsx'
 import { Privacy } from './privacy.tsx'
@@ -26,6 +27,7 @@ const pages = {
   stages: { name: 'Stages', icon: 'board', roles: ['counsellor', 'lead', 'manager'], view: Board },
   students: { name: 'Students', icon: 'students', roles: ['counsellor', 'lead', 'manager'], view: Students },
   results: { name: 'Results', icon: 'results', roles: ['manager'], view: Results },
+  staff: { name: 'Staff', icon: 'staff', roles: ['manager'], view: Staff },
   security: { name: 'Security', icon: 'lock', roles: ['manager'], view: Security },
   breakin: { name: 'Break-in room', icon: 'breakin', roles: ['manager'], view: BreakIn },
   privacy: { name: 'Privacy desk', icon: 'privacy', roles: ['manager'], view: Privacy },
@@ -122,8 +124,12 @@ function Look() {
   return <button className="quiet square" aria-pressed={dark} aria-label={dark ? 'Light look' : 'Dark look'} title={dark ? 'Light look' : 'Dark look'} onClick={() => { setLook(!dark); set(!dark) }}><Icon name={dark ? 'sun' : 'moon'} size={16} /></button>
 }
 
+function NewPassword({ close }: { close: () => void }) {
+  const [old, setOld] = useState(''), [fresh, setFresh] = useState('')
+  return <Dialog title="Choose a new password" close={close}><form onSubmit={async (e) => { e.preventDefault(); if (await act(() => post('/api/password', { old, password: fresh }), 'Your password is changed')) close() }}><label>The old one<input type="password" autoComplete="current-password" value={old} onChange={(e) => setOld(e.target.value)} /></label><label>The new one, ten characters or more<input type="password" autoComplete="new-password" value={fresh} onChange={(e) => setFresh(e.target.value)} /></label><button className="main" disabled={!old || fresh.length < 10}>Change it</button></form></Dialog>
+}
 function Shell({ me, signOut }: { me: Me; signOut: () => void }) {
-  const route = useRoute(), [walkin, setWalkin] = useState(false), [pulse, setPulse] = useState<{ waiting: number; asks: number; code: string } | null>(null)
+  const route = useRoute(), [walkin, setWalkin] = useState(false), [key, setKey] = useState(false), [pulse, setPulse] = useState<{ waiting: number; asks: number; code: string } | null>(null)
   const active = useRef(Date.now())
   const mine = (Object.keys(pages) as Page[]).filter((p) => (pages[p].roles as readonly string[]).includes(me.person.role))
   const page = mine.includes(route.page as Page) ? (route.page as Page) : first[me.person.role]
@@ -144,9 +150,10 @@ function Shell({ me, signOut }: { me: Me; signOut: () => void }) {
     <nav aria-label="Pages">
       <p className="brand"><img src="./icon.svg" alt="" width="26" height="26" /><span>EduCRM</span></p>
       {mine.map((p) => <a key={p} href={`#/${p}`} aria-current={p === page ? 'page' : undefined} title={pages[p].name}><Icon name={pages[p].icon} /><span>{pages[p].name}</span>{p === 'today' && Boolean(pulse?.waiting) && <b aria-label={`${pulse!.waiting} waiting`}>{count(pulse!.waiting)}</b>}{p === 'team' && Boolean(pulse?.asks) && <b aria-label={`${pulse!.asks} requests`}>{pulse!.asks}</b>}</a>)}
-      <div className="self"><p className="where" title="This computer is registered and on the office network"><Icon name="office" size={16} /><span>{me.device}</span></p><p><b>{me.person.name}</b><span>{roleName[me.person.role]}{me.team ? `, ${me.team}` : ''}</span></p><div className="row"><button className="quiet" onClick={signOut}><Icon name="lock" size={16} /><span>Lock</span></button><Look /></div></div>
+      <div className="self"><p className="where" title="This computer is registered and on the office network"><Icon name="office" size={16} /><span>{me.device}</span></p><p><b>{me.person.name}</b><span>{roleName[me.person.role]}{me.team ? `, ${me.team}` : ''}</span></p><div className="row"><button className="quiet" onClick={signOut}><Icon name="lock" size={16} /><span>Lock</span></button><Look />{!me.practice && <button className="quiet square" aria-label="New password" title="New password" onClick={() => setKey(true)}><Icon name="key" size={16} /></button>}</div></div>
     </nav>
     <main id="page"><View me={me} id={route.page === page ? route.id : ''} openWalkIn={() => setWalkin(true)} /></main>
+    {key && <NewPassword close={() => setKey(false)} />}
     {walkin && <WalkIn me={me} close={() => setWalkin(false)} />}
     {pulse && <div className="screencode" aria-hidden="true">{Array.from({ length: 60 }, (_, i) => <span key={i}>{pulse.code}</span>)}</div>}
   </div>

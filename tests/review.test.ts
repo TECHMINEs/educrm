@@ -61,6 +61,7 @@ test('a video link goes only by a channel that the student agreed to, and to the
 })
 test('a parent gets the answer to a parent’s question; a yes counts only after we asked; STOP holds for parents too', () => {
   const { o, asha, out, student } = office(), id = student('9810012345', { about: { name: 'Riya S', under18: true, parentPhone: '9822200000' } }), parent = (text: string) => o.receive({ channel: 'whatsapp', kind: 'message', from: { phone: '9822200000' }, text })
+  o.askForParent(asha, id); assert.match(out.at(-1)!.text, /a parent's phone number/); assert.equal(out.at(-1)!.to, '+919810012345'); assert.throws(() => o.askForParent(asha, id), refused('once'))
   parent('ok'); assert.equal(o.open(asha, id).parentOkAt, null)
   parent('What are the fees?'); o.send(asha, id, 'whatsapp', 'Hello, the fee is ₹1,85,000.', 'parent'); assert.equal(out.at(-1)!.to, '+919822200000'); assert.throws(() => o.send(asha, id, 'whatsapp', 'x'), refused('consent'))
   o.askParent(asha, id); parent('stop'); assert.throws(() => o.askParent(asha, id), refused('consent')); assert.throws(() => o.send(asha, id, 'whatsapp', 'x', 'parent'), refused('consent'))

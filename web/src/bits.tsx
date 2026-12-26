@@ -21,6 +21,7 @@ const paths: Record<string, ReactNode> = {
   privacy: <path d="M10 2.8l6 2.2v4.5c0 3.7-2.3 6.3-6 7.7-3.7-1.4-6-4-6-7.7V5zM7.2 9.8l2 2 3.6-3.8" />,
   search: <path d="M8.7 14.4a5.7 5.7 0 1 0 0-11.4 5.7 5.7 0 0 0 0 11.4zM13 13l4 4" />,
   plus: <path d="M10 4v12M4 10h12" />, x: <path d="M5 5l10 10M15 5L5 15" />, check: <path d="M4 10.5l4 4 8-9" />, next: <path d="M4 10h12M11 5l5 5-5 5" />, back: <path d="M16 10H4M9 5l-5 5 5 5" />,
+  staff: <><circle cx="8" cy="6.5" r="2.7" /><path d="M3 16.5c.2-3.2 2-5 5-5 1 0 1.9.2 2.6.6M14.5 11.500v5M12 14h5" /></>, key: <><circle cx="7" cy="12.5" r="3.5" /><path d="M9.6 10l6.4-6.400M13.5 6l2.2 2.2" /></>,
   moon: <path d="M16.5 12.4A7 7 0 0 1 7.6 3.5a7 7 0 1 0 8.9 8.9z" />, sun: <><circle cx="10" cy="10" r="3.2" /><path d="M10 2.5v2M10 15.500v2M2.5 10h2M15.5 10h2M4.7 4.700l1.4 1.400M13.9 13.900l1.4 1.400M4.7 15.300l1.4-1.400M13.9 6.100l1.4-1.4" /></>,
   photo: <><path d="M3 4h14v12H3z" /><path d="M3 13.5l4-4 3.5 3.5 2.5-2.5 4 4" /><circle cx="12.6" cy="7.4" r="1.2" /></>,
   clock: <><circle cx="10" cy="10" r="7" /><path d="M10 6v4.3l2.8 1.7" /></>, note: <path d="M4 3h12v10l-4 4H4zM12 17v-4h4M7 7h6M7 10h4" />, eye: <><path d="M2.5 10S5.3 5 10 5s7.5 5 7.5 5-2.8 5-7.5 5-7.5-5-7.5-5z" /><circle cx="10" cy="10" r="2.2" /></>, phone: <path d="M6 2.5h8v15H6zM9 15h2" />, down: <path d="M5 8l5 5 5-5" />,

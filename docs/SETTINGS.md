@@ -11,6 +11,7 @@
     "network": ["192.168.1.0/24"],
     "ownNumbers": ["+918047100100", "admissions@yourcollege.example"],
     "opensPerHour": { "counsellor": 60, "lead": 120, "manager": 120 },
+    "namesPerHour": { "counsellor": 150, "lead": 200, "manager": 250 },
     "lastDate": "31 January",
     "courses": [{ "name": "BBA", "fee": "₹1,85,000" }]
   },
@@ -40,7 +41,7 @@
 | WhatsApp | `/in/whatsapp` |
 | Exotel | `/in/exotel/<secret>` |
 | MSG91 | `/in/sms/<secret>` |
-| Email forwarder | `/in/email/<secret>`, as JSON with `from`, `subject`, `text`, `id` |
+| Email forwarder | `/in/email/<secret>`, as JSON with `from`, `subject`, `text`, `id`, and `verified`: true only if SPF or DKIM fits |
 
 The start page of the letterbox is the student's form and chat. Link it from the college's website.
 

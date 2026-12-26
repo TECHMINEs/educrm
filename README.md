@@ -31,17 +31,18 @@ Open http://localhost:4600 and type the code from the terminal to register your 
 
 | Command | What it does |
 |---|---|
-| `npm test` | 36 tests: the gates, the gateway, hiding, the letterbox, the reader |
+| `npm test` | 53 tests: the gates, the gateway, hiding, the letterbox, the reader |
 | `npm run load -- 200 40` | 200 counsellors at work for 40 seconds |
 | `npm run whole-way` | Student's form, letterbox, office, answer and video, in two real browsers (needs Chrome) |
 
 ## Use it in a real office
 
 1. On the computer that stays on: `EDUCRM_PASSWORD="ten characters or more" npm start -- --manager "Your name"`. Stop it once it runs.
-2. Copy the office key it names to a safe place. Without it, no backup can be opened.
-3. Write `data/office/settings.json`. Every setting is in [docs/SETTINGS.md](docs/SETTINGS.md).
-4. Start again with `npm start`, open the address it shows, and register the first computer with the code from the terminal.
-5. Put the letterbox on Cloudflare's free plan: [docs/SETTINGS.md](docs/SETTINGS.md#the-letterbox).
+2. Under *Staff*, make the teams and add people. Under *Security*, make a code for each computer.
+3. Copy the office key it names to a safe place. Without it, no backup can be opened.
+4. Write `data/office/settings.json`. Every setting is in [docs/SETTINGS.md](docs/SETTINGS.md).
+5. Start again with `npm start`, open the address it shows, and register the first computer with the code from the terminal.
+6. Put the letterbox on Cloudflare's free plan: [docs/SETTINGS.md](docs/SETTINGS.md#the-letterbox).
 
 ## How it is built
 
@@ -61,7 +62,7 @@ Open http://localhost:4600 and type the code from the terminal to register your 
 ## What is not done
 
 - The WhatsApp, Exotel, MSG91 and email connections are written from the providers' documents and tested with made-up messages. No paid account has been connected.
-- Photos and voice messages from students are noted in the timeline, not shown.
+- Photos are shown, watermarked. Voice messages and PDFs are only noted in the timeline.
 - Video needs a relay (TURN) when both sides are behind strict networks. None is included.
 - The screens are in English. Suggested answers are in English and Hindi.
 - Nobody outside has audited the security.
