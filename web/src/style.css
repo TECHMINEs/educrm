@@ -2849,3 +2849,8 @@ legend {
   background: var(--green);
   border-radius: 4px;
 }
+/* While the practice office is built, everything already stands where it will be. */
+#root > .door {
+  flex: 1;
+  padding-top: 76px;
+}

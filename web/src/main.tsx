@@ -4,7 +4,7 @@ import '@fontsource-variable/ibm-plex-sans/index.css'
 import '@fontsource/ibm-plex-sans-devanagari/400.css'
 import '@fontsource/ibm-plex-sans-devanagari/600.css'
 import './style.css'
-import { App } from './app.tsx'
+import { App, Front } from './app.tsx'
 declare const __DEMO__: boolean
 
 let tell: (part: number) => void = () => {}
@@ -16,6 +16,7 @@ function Opening() {
   const filed = Math.round(part * 420)
   return (
     <main className="door">
+      <Front />
       <div className="doorcard">
         <p className="mark">
           <img src="./icon.svg" alt="" width="34" height="34" />

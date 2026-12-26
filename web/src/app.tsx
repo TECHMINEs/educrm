@@ -242,6 +242,19 @@ function Practice({
   )
 }
 
+/** What a visitor reads first, also while a practice office is being built. */
+export function Front() {
+  return (
+    <section className="front">
+      <h2>The CRM that never leaves the office</h2>
+      <QuietOffice />
+      <p>
+        Every message is locked into a letterbox. The office collects it and gives it to one counsellor. Nothing on the
+        internet can open a student’s file.
+      </p>
+    </section>
+  )
+}
 function Door({
   ranges,
   gate,
@@ -272,14 +285,7 @@ function Door({
     )
   return (
     <main className="door">
-      <section className="front">
-        <h2>The CRM that never leaves the office</h2>
-        <QuietOffice />
-        <p>
-          Every message is locked into a letterbox. The office collects it and gives it to one counsellor. Nothing on
-          the internet can open a student’s file.
-        </p>
-      </section>
+      <Front />
       <div className="doorcard">
         <Mark />
         {gate === 'gone' && (
