@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { makeOffice, Computer } from './helpers.ts'
 import { Refused, day, hour, minute, type Visitor } from '../core/office.ts'
 import * as manage from '../core/manage.ts'
+import * as law from '../core/law.ts'
 import type { Envelope, Outgoing } from '../core/types.ts'
 
 /** Each of these was a hole that an outside reviewer found and proved. */
@@ -173,9 +174,11 @@ test('a parent gets the answer to a parent’s question; a yes counts only after
   assert.throws(() => o.askParent(asha, id), refused('consent'))
   assert.throws(() => o.send(asha, id, 'whatsapp', 'x', 'parent'), refused('consent'))
   parent('Yes')
+  assert.equal(o.open(asha, id).parentOkAt, null)
+  o.checkParent(asha, id, 'DigiLocker document')
   assert.ok(o.open(asha, id).parentOkAt)
 })
-test('STOP in many forms; writing again opens the channel; a stranger’s STOP changes nothing', () => {
+test('STOP in many forms; after it only their own clear words or a person open the channel; a stranger’s STOP changes nothing', () => {
   for (const t of [
     'STOP',
     'please stop',
@@ -186,14 +189,13 @@ test('STOP in many forms; writing again opens the channel; a stranger’s STOP c
     "don't message me",
     'रोको',
     'message mat karo',
-    'pls dont call',
   ]) {
     const { o, asha, student } = office(),
       id = student()
     o.receive({ channel: 'whatsapp', kind: 'message', from: { phone: '9810012345' }, text: t })
     assert.throws(() => o.send(asha, id, 'whatsapp', 'x'), refused('consent'), t)
   }
-  const { o, asha, student } = office(),
+  const { o, asha, student, clock } = office(),
     id = student()
   for (const t of ['Is there a bus stop near?', 'Dont worry I will come', 'can I stop the course later']) {
     o.receive({ channel: 'whatsapp', kind: 'message', from: { phone: '9810012345' }, text: t })
@@ -202,8 +204,17 @@ test('STOP in many forms; writing again opens the channel; a stranger’s STOP c
   o.receive({ channel: 'whatsapp', kind: 'message', from: { phone: '9810012345' }, text: 'stop' })
   o.receive({ channel: 'whatsapp', kind: 'message', from: { phone: '9810012345' }, text: 'what are the fees?' })
   o.receive({ ...form('t.k', '9810012345'), text: 'STOP' })
-  assert.ok(o.open(asha, id).waitingSince)
+  // They ask again after STOP. A person reads it, and may answer for one day. Nothing goes to them by itself.
+  const s = o.open(asha, id)
+  assert.ok(s.waitingSince && s.events.some((e) => e.extra.afterStop))
+  assert.throws(() => o.send(asha, id, 'whatsapp', 'here you are'), refused('consent'))
+  assert.throws(() => o.permit(asha, id, 'whatsapp', 'phone'), refused('consent'))
+  o.permit(asha, id, 'whatsapp', 'question')
   o.send(asha, id, 'whatsapp', 'here you are')
+  clock.at += day + minute
+  assert.throws(() => o.send(asha, id, 'whatsapp', 'and one more thing'), refused('consent'))
+  o.receive({ channel: 'whatsapp', kind: 'message', from: { phone: '9810012345' }, text: 'START' })
+  o.send(asha, id, 'whatsapp', 'Welcome back')
 })
 test('names can not be collected through search', () => {
   const { o, manager, student, db } = office()
@@ -224,17 +235,16 @@ test('names can not be collected through search', () => {
   assert.equal(db.get("SELECT count(*) AS n FROM log WHERE action = 'alarm'")!.n, 1)
   assert.ok(db.get("SELECT count(DISTINCT detail) AS n FROM log WHERE detail LIKE 'search %'")!.n > 100)
 })
-test('a deletion follows the student into a joined file, and no reason stays in the log', () => {
+test('a deletion follows the student into a joined file, and no number stays in the log', () => {
   const { o, manager, asha, student, db } = office(),
     a = student(),
     b = student('9810012346')
-  manage.askPrivacy(o, manager, b, 'delete')
-  o.askNumber(asha, b, o.open(asha, b).contacts[0]!.id, 'Riya is in hospital')
+  law.askPrivacy(o, manager, b, 'delete')
+  o.newContact(asha, b, { kind: 'phone', value: '98100 99999', whose: 'parent' })
   o.merge(manager, a, b)
-  manage.finishPrivacy(o, manager, manage.privacy(o, manager).list[0]!.id)
+  law.finishPrivacy(o, manager, law.privacy(o, manager).list[0]!.id)
   assert.equal(o.open(manager, a).contacts.length, 0)
-  assert.ok(!JSON.stringify(db.all('SELECT detail FROM log')).includes('hospital'))
-  assert.ok(!JSON.stringify(db.all('SELECT * FROM number_requests')).includes('hospital'))
+  assert.ok(!JSON.stringify(db.all('SELECT detail FROM log')).includes('99999'))
 })
 test('very many forms do not fill the lists, and those who wait get somebody when there is room', () => {
   const { o, db, clock } = office()
@@ -469,17 +479,16 @@ test('the office says what is worth doing: at most three things, each true, each
   assert.deepEqual(manage.advise(o, manager), [])
   const id = student()
   db.run('UPDATE people SET present = 0 WHERE id = ?', asha.person.id)
-  o.askNumber(asha, id, o.open(asha, id).contacts[0]!.id, 'courier needs it')
   o.receive({ channel: 'sms', kind: 'message', from: { phone: '9810012377' }, text: 'hi' })
   clock.at += 3 * hour
-  manage.askPrivacy(o, manager, id, 'delete')
+  law.askPrivacy(o, manager, id, 'delete')
   const all = manage.advise(o, manager)
   assert.deepEqual(
     all.map((a) => a.go.split('/')[0]),
-    ['team', 'team', 'students'],
+    ['team', 'students', 'privacy'],
   )
   assert.match(all[0]!.text, /^Asha is away, and one student waits/)
-  assert.match(all[2]!.text, /^A student of Bala has waited for 3 hours/)
+  assert.match(all[1]!.text, /^A student of Bala has waited for 3 hours/)
   assert.equal(manage.advise(o, { ...lead, person: { ...lead.person, team_id: 2 } }).length, 0)
   assert.ok(bala)
 })
@@ -607,8 +616,8 @@ test('a message that waits does not go out after a STOP, a closed file or a remo
   clock.at += 15 * hour
   o.retry()
   assert.equal(out.length, 1)
-  assert.deepEqual(status(stops!), ['stopped', 'The student said no before it went out'])
-  assert.deepEqual(status(tries!), ['stopped', 'The student said no before it went out'])
+  assert.deepEqual(status(stops!), ['stopped', 'Said no to WhatsApp'])
+  assert.deepEqual(status(tries!), ['stopped', 'Said no to WhatsApp'])
   assert.deepEqual(status(closes!), ['stopped', 'The file was closed before it went out'])
   assert.deepEqual(status(sheet!), ['stopped', 'The file with it was removed'])
   const waits = (id: number) => Boolean(o.open(manager, id).waitingSince)
@@ -763,7 +772,6 @@ test('no field of a file keeps a private number that somebody types into it', ()
     mine = '9811122334'
   o.edit(asha, id, { name: `Call ${mine}`, city: mine, course: mine, language: mine })
   o.next(asha, id, `write to ${mine}`, null)
-  o.askNumber(asha, id, o.open(asha, id).contacts[0]!.id, `call ${mine}`)
   o.move(asha, id, 'Closed', `wrote ${mine}`)
   assert.ok(!JSON.stringify(o.open(asha, id)).includes(mine))
   assert.ok(!JSON.stringify(o.db.all('SELECT * FROM students')).includes(mine))

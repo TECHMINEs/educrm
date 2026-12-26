@@ -36,17 +36,17 @@ CREATE TABLE IF NOT EXISTS device_codes (print TEXT PRIMARY KEY, name TEXT NOT N
 CREATE TABLE IF NOT EXISTS sessions (print TEXT PRIMARY KEY, person_id INTEGER NOT NULL, device_id INTEGER NOT NULL, started_at INTEGER NOT NULL, seen_at INTEGER NOT NULL, ended_at INTEGER);
 CREATE TABLE IF NOT EXISTS students (
   id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, name_enc TEXT NOT NULL, course TEXT NOT NULL DEFAULT '', city TEXT NOT NULL DEFAULT '',
-  language TEXT NOT NULL DEFAULT 'English', source TEXT NOT NULL, stage TEXT NOT NULL DEFAULT 'New', closed_reason TEXT,
+  language TEXT NOT NULL DEFAULT 'English', source TEXT NOT NULL, stage TEXT NOT NULL DEFAULT 'New', closed_reason TEXT, closed_at INTEGER,
   owner_id INTEGER REFERENCES people(id), team_id INTEGER REFERENCES teams(id), given_why TEXT NOT NULL DEFAULT '',
   created_at INTEGER NOT NULL, first_reply_at INTEGER, waiting_since INTEGER, last_at INTEGER NOT NULL, last_channel TEXT,
-  next_step_enc TEXT NOT NULL DEFAULT '', next_at INTEGER, age_known INTEGER NOT NULL DEFAULT 0, under18 INTEGER NOT NULL DEFAULT 0, parent_ok_at INTEGER, topic TEXT, erased_at INTEGER);
+  next_step_enc TEXT NOT NULL DEFAULT '', next_at INTEGER, age_known INTEGER NOT NULL DEFAULT 0, under18 INTEGER NOT NULL DEFAULT 0, parent_said_at INTEGER, parent_ok_at INTEGER, parent_checked TEXT, topic TEXT, erased_at INTEGER);
 CREATE INDEX IF NOT EXISTS students_owner ON students (owner_id, waiting_since);
 CREATE INDEX IF NOT EXISTS students_team ON students (team_id, last_at);
 CREATE INDEX IF NOT EXISTS students_last ON students (last_at);
 CREATE TABLE IF NOT EXISTS contacts (
   id INTEGER PRIMARY KEY, student_id INTEGER NOT NULL REFERENCES students(id), kind TEXT NOT NULL CHECK (kind IN ('phone','email','chat')),
-  whose TEXT NOT NULL DEFAULT 'student', value_enc TEXT NOT NULL, print TEXT NOT NULL UNIQUE, added_at INTEGER NOT NULL, proven INTEGER NOT NULL DEFAULT 0, checked INTEGER NOT NULL DEFAULT 1);
-CREATE INDEX IF NOT EXISTS contacts_student ON contacts (student_id);
+  whose TEXT NOT NULL DEFAULT 'student', value_enc TEXT NOT NULL, print TEXT NOT NULL, added_at INTEGER NOT NULL, proven INTEGER NOT NULL DEFAULT 0, checked INTEGER NOT NULL DEFAULT 1, wrong_at INTEGER, UNIQUE (student_id, print));
+CREATE INDEX IF NOT EXISTS contacts_print ON contacts (print);
 CREATE TABLE IF NOT EXISTS consents (student_id INTEGER NOT NULL, channel TEXT NOT NULL, allowed INTEGER NOT NULL, at INTEGER NOT NULL, how TEXT NOT NULL, whose TEXT NOT NULL DEFAULT 'student', PRIMARY KEY (student_id, channel, whose));
 CREATE TABLE IF NOT EXISTS events (
   id INTEGER PRIMARY KEY, student_id INTEGER NOT NULL REFERENCES students(id), at INTEGER NOT NULL, channel TEXT NOT NULL,
@@ -62,9 +62,7 @@ CREATE INDEX IF NOT EXISTS files_student ON files (student_id);
 CREATE TABLE IF NOT EXISTS sheets (id INTEGER PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL, size INTEGER NOT NULL, data_enc TEXT NOT NULL, added_by INTEGER, at INTEGER NOT NULL, gone_at INTEGER);
 CREATE TABLE IF NOT EXISTS papers (student_id INTEGER NOT NULL, kind TEXT NOT NULL, file_id INTEGER, checked_by INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (student_id, kind));
 CREATE TABLE IF NOT EXISTS outbox (id INTEGER PRIMARY KEY, event_id INTEGER NOT NULL, channel TEXT NOT NULL, whose TEXT NOT NULL DEFAULT 'student', tries INTEGER NOT NULL DEFAULT 0, next_try INTEGER NOT NULL, sent_at INTEGER, problem TEXT);
-CREATE TABLE IF NOT EXISTS number_requests (
-  id INTEGER PRIMARY KEY, student_id INTEGER NOT NULL, contact_id INTEGER NOT NULL, asked_by INTEGER NOT NULL, reason_enc TEXT NOT NULL, asked_at INTEGER NOT NULL,
-  decided_by INTEGER, decided_at INTEGER, allowed INTEGER, opened_at INTEGER);
+CREATE TABLE IF NOT EXISTS put_away (id INTEGER PRIMARY KEY, student_id INTEGER NOT NULL, data_enc TEXT NOT NULL, at INTEGER NOT NULL, erase_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS screen_codes (code TEXT PRIMARY KEY, person_id INTEGER NOT NULL, device_id INTEGER NOT NULL, from_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS privacy_requests (id INTEGER PRIMARY KEY, student_id INTEGER NOT NULL, kind TEXT NOT NULL, asked_at INTEGER NOT NULL, due_at INTEGER NOT NULL, done_at INTEGER, done_by INTEGER);
 CREATE TABLE IF NOT EXISTS log (

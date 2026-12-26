@@ -35,7 +35,7 @@ test('nonsense crashes nothing, and shows a counsellor nobody else’s students'
     '💥',
   ]
   const fields =
-    'text channel to sheet at event outcome note seconds video person reason stage step found whose contact theirs number other name course city language under18 parentPhone allow present kind done id role team_id languages courses capacity password list allowed rows phone email days code what trial missing data network answers hours closed lastDate ownNumbers college blocked photo'.split(
+    'text channel to sheet at event outcome note seconds video person reason stage step found whose contact theirs number other name course city language under18 parentPhone allow present kind done id role team_id languages courses capacity password list allowed rows phone email days code what trial missing data network answers hours closed privacy helpers value instead how channel means lastDate ownNumbers college blocked photo'.split(
       ' ',
     )
   let state = 7

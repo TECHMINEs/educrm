@@ -1,6 +1,6 @@
 import { hidePassword } from './crypto.ts'
 import { practiceTexts } from './sms.ts'
-import { day, hour, minute, startOfToday, type Office, type Visitor } from './office.ts'
+import { day, hour, minute, parentChecks, startOfToday, type Office, type Visitor } from './office.ts'
 import { topics } from './words.ts'
 import { fromB64 } from './crypto.ts'
 import { specimen } from './specimen.ts'
@@ -284,6 +284,8 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
               from: { phone: parentPhone },
               text: pick(['Yes', 'haan ji', 'YES']),
             })
+            // Two answers are left, so that the check itself can be seen.
+            if (chance(0.9)) o.checkParent(owner(), id, pick(parentChecks))
           })
       }
       step(0, () => {
@@ -576,15 +578,6 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
     o.settings.closed = { ...o.settings.closed, on: true }
     o.keepSettings()
     o.db.run("UPDATE people SET present = 0 WHERE name IN ('Imran Khan','Aman Gill')")
-    for (const [person, reason] of [
-      [5, 'Father asked me to call from the car, the bridge number was busy'],
-      [9, 'Courier needs the number for the offer letter'],
-      [13, 'Student changed the phone, checking the last digits'],
-    ] as const) {
-      const id = students(person)[1]
-      const c = id && o.db.get("SELECT id FROM contacts WHERE student_id = ? AND kind = 'phone'", id)
-      if (id && c) o.askNumber(at(person), id, c.id, reason)
-    }
     const add = (id: number | undefined, kind: string, ago: number) => {
       if (id)
         o.db.run(
@@ -595,6 +588,9 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
           end + (90 - ago) * day,
         )
     }
+    // Asha always has something planned for today.
+    const plan5 = students(5, 'AND waiting_since IS NULL')[0]
+    if (plan5) o.next(at(5), plan5, 'Call after coaching', startOfToday(end) + 17 * hour)
     add(students(6)[3], 'copy', 12)
     add(students(10)[2], 'delete', 3)
     add(students(14)[4], 'correct', 31)

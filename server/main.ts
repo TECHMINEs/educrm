@@ -6,6 +6,7 @@ import { networkInterfaces } from 'node:os'
 import { serve } from '@hono/node-server'
 import { generate } from 'selfsigned'
 import { makeApp } from '../core/app.ts'
+import { clearOut, openParcel } from '../core/law.ts'
 import { Office, day, minute, type Settings } from '../core/office.ts'
 import { practicePassword, seed } from '../core/seed.ts'
 import type { Config } from '../core/channels/index.ts'
@@ -130,6 +131,7 @@ setInterval(() => void office.log.checkSlowly(office.now), 60 * minute)
 setInterval(retry, 10_000)
 if (!practice) {
   const daily = () => {
+    clearOut(office)
     try {
       backUp(db, office.keys.backup, join(folder, 'backups'), new Date().toISOString().slice(0, 10))
       office.backedUp()
@@ -140,6 +142,13 @@ if (!practice) {
   }
   setTimeout(daily, 10_000)
   setInterval(daily, 6 * 60 * minute)
+}
+
+// For the Data Protection Board or a court: what was put away for a year after a deletion. Only here, never on a screen of EduCRM.
+if (after('--put-away')) {
+  const parcel = openParcel(office, after('--put-away')!)
+  console.log(parcel ?? 'Nothing is put away under this number.')
+  process.exit()
 }
 
 const app = makeApp(office),

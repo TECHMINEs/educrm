@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { makeOffice } from './helpers.ts'
 import { Refused, day, minute, type Visitor } from '../core/office.ts'
 import * as manage from '../core/manage.ts'
+import * as law from '../core/law.ts'
 import { channels, type Outgoing } from '../core/types.ts'
 
 function office() {
@@ -131,21 +132,38 @@ test('under 18: nothing goes to the student until a parent says yes, and only th
     o.receive({ channel: 'whatsapp', kind: 'message', from: { phone: '9822200000' }, text: 'Haan ji' }).studentId,
     id,
   )
+  // A yes from a phone is not enough: somebody checks that it is an adult and the parent.
+  assert.throws(() => o.send(asha, id, 'whatsapp', 'hello'), refused('consent'))
+  assert.throws(() => o.checkParent(asha, id, 'I think so'), refused('how'))
+  o.checkParent(asha, id, 'Showed an ID on video')
   o.send(asha, id, 'whatsapp', 'hello')
 })
-test('a full number: a reason, a second person, one minute', () => {
-  const { office: o, asha, lead, clock } = office(),
-    { studentId: id } = o.receive({ channel: 'whatsapp', kind: 'message', from: { phone: '9810012345' }, text: 'hi' })
-  const c = o.open(asha, id).contacts[0]!.id
-  assert.throws(() => o.askNumber(asha, id, c, ''), refused('reason'))
-  const r = o.askNumber(asha, id, c, 'bridge is down')
-  assert.throws(() => o.showNumber(asha, r.id), refused('request'))
-  assert.throws(() => o.decideNumber(asha, r.id, true), refused('own'))
-  o.decideNumber(lead, r.id, true)
-  assert.equal(o.showNumber(asha, r.id).value, '+919810012345')
-  assert.throws(() => o.showNumber(lead, r.id), refused('request'))
-  clock.at += minute + 1
-  assert.throws(() => o.showNumber(asha, r.id), refused('over'))
+test('nobody sees a full number: it can be compared ten times an hour, and replaced', () => {
+  const { office: o, asha, clock, out } = office(),
+    { studentId: id } = o.receive({
+      channel: 'webchat',
+      kind: 'form',
+      from: { phone: '9810012345', chat: 'c' },
+      text: 'hi',
+    })
+  const c = o.open(asha, id).contacts.find((x) => x.kind === 'phone')!.id
+  assert.deepEqual(o.compareContact(asha, id, c, '098100 12345'), { same: true })
+  assert.deepEqual(o.compareContact(asha, id, c, '98100 12346'), { same: false })
+  assert.throws(() => o.compareContact(asha, id, c, '98100'), refused('contact'))
+  for (let i = 0; i < 8; i++) o.compareContact(asha, id, c, `98100${20000 + i}`)
+  assert.throws(() => o.compareContact(asha, id, c, '9810012345'), refused('limit'))
+  assert.equal(o.db.get("SELECT count(*) AS n FROM log WHERE action = 'alarm'")!.n, 1)
+  // The student says a new number on the phone. It is typed once, never shown, and checked by a call before anything goes there.
+  o.newContact(asha, id, { kind: 'phone', value: '98100 77777', whose: 'student', instead: c })
+  assert.throws(() => o.send(asha, id, 'whatsapp', 'x'), refused('consent'))
+  o.call(asha, id)
+  assert.equal(out.at(-1)!.to, '+919810077777')
+  assert.throws(
+    () => o.newContact(asha, id, { kind: 'phone', value: '9810077777', whose: 'student' }),
+    refused('contact'),
+  )
+  assert.ok(!JSON.stringify(o.open(asha, id)).includes('9810077777'))
+  clock.at += 2 * minute
 })
 test('allocation: language, then course, then the shortest list; nobody away or full', () => {
   const w = office(),
@@ -200,7 +218,7 @@ test('two files of one student become one; a no stays a no; text can still be re
   )
 })
 test('deletion removes contacts and text, keeps the log, and frees the number', () => {
-  const { office: o, manager } = office(),
+  const { office: o, manager, clock } = office(),
     id = o.receive({
       channel: 'whatsapp',
       kind: 'message',
@@ -208,8 +226,8 @@ test('deletion removes contacts and text, keeps the log, and frees the number', 
       text: 'secret words',
       about: { name: 'Riya S' },
     }).studentId
-  manage.askPrivacy(o, manager, id, 'delete')
-  manage.finishPrivacy(o, manager, manage.privacy(o, manager).list[0]!.id)
+  law.askPrivacy(o, manager, id, 'delete')
+  law.finishPrivacy(o, manager, law.privacy(o, manager).list[0]!.id)
   const s = o.open(manager, id)
   assert.equal(s.contacts.length, 0)
   assert.equal(s.name, 'Deleted')
@@ -219,6 +237,14 @@ test('deletion removes contacts and text, keeps the log, and frees the number', 
     o.receive({ channel: 'whatsapp', kind: 'message', from: { phone: '9810012345' }, text: 'hi' }).studentId,
     id,
   )
+  // Rule 8(3): kept for a year, locked, on no screen. Then it is erased for good.
+  assert.ok(!JSON.stringify(o.db.all('SELECT * FROM put_away')).includes('secret'))
+  assert.match(law.openParcel(o, `S-${id}`)!, /secret words/)
+  clock.at += law.year - day
+  assert.equal(law.clearOut(o), 0)
+  clock.at += 2 * day
+  assert.equal(law.clearOut(o), 1)
+  assert.equal(law.openParcel(o, `S-${id}`), null)
 })
 test('the log notices a changed, a removed and an added entry; a photo leads back to its screen', () => {
   const { office: o, manager, asha, clock } = office(),
@@ -253,7 +279,7 @@ test('someone who types a known number into the form gets no answers and changes
     kind: 'form',
     from: { phone: '9810012345', email: 'thief@example.com', chat: 'thief.key' },
     text: 'what did my counsellor say?',
-    about: { name: 'X', under18: true, parentPhone: '9899999999', allowed: [] },
+    about: { name: 'Riya', under18: true, parentPhone: '9899999999', allowed: [] },
   })
   assert.equal(r.studentId, id)
   const s = o.open(asha, id)
@@ -300,8 +326,8 @@ test('a marksheet photo is kept encrypted, opened only by its counsellor, logged
   o.merge(manager, twin, id)
   assert.equal(o.photo(manager, twin, s.photos[0]!.id).data, photo.data)
   assert.equal(o.open(manager, twin).papers.filter((p) => p.done).length, 1)
-  manage.askPrivacy(o, manager, twin, 'delete')
-  manage.finishPrivacy(o, manager, manage.privacy(o, manager).list[0]!.id)
+  law.askPrivacy(o, manager, twin, 'delete')
+  law.finishPrivacy(o, manager, law.privacy(o, manager).list[0]!.id)
   assert.equal(o.db.get('SELECT count(*) AS n FROM files')!.n, 0)
 })
 

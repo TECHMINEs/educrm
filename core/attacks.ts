@@ -2,6 +2,7 @@ import { p256 } from '@noble/curves/nist.js'
 import { bytes, random, toB64, toSign } from './crypto.ts'
 import type { Office, Visitor } from './office.ts'
 import type { Env } from './app.ts'
+import type { Role } from './types.ts'
 
 /**
  * The break-in room. Each attack really goes through the same door as every other request, on the running office.
@@ -65,10 +66,10 @@ export const attacks: Attack[] = [
     rule: 'Private numbers are stopped on the way out',
   },
   {
-    id: 'approve',
-    name: 'Approve your own request',
-    story: 'The counsellor asks for a number and tries to say yes to it.',
-    rule: 'A second person decides',
+    id: 'manager',
+    name: 'Ask as the manager',
+    story: 'Somebody has the manager’s own sign-in and computer, and wants one full number.',
+    rule: 'No role can see a full contact',
   },
   {
     id: 'log',
@@ -187,8 +188,8 @@ export async function runAttack(
     )
     held = r.status === 403
     proof = 'Method, address, time and content are all part of what was signed.'
-  } else if (['other', 'export', 'number', 'poach', 'approve'].includes(id)) {
-    const inside = insider(o, v)
+  } else if (['other', 'export', 'number', 'poach', 'manager'].includes(id)) {
+    const inside = insider(o, v, id === 'manager' ? 'manager' : 'counsellor')
     const go = (sent: string, method: string, path: string, body?: object) => {
       const text = body ? JSON.stringify(body) : '',
         time = String(o.now()),
@@ -273,19 +274,34 @@ export async function runAttack(
             held = a.status === 403 && b.status === 403
             proof = 'Neither message left the office. Each attempt raised an alarm for the manager.'
           } else {
-            const contact = o.db.get('SELECT id FROM contacts WHERE student_id = ?', studentId)!.id
-            const asked = JSON.parse(
-              (
-                await go('Ask to see the number', 'POST', `/api/students/${studentId}/number`, {
+            const read = await go('Open the student and read the raw answer', 'GET', `/api/students/${studentId}`)
+            shots.at(-1)!.answer = `Phone: ${JSON.parse(read.answer).contacts[0].shown}`
+            const tries = [read]
+            for (const path of ['/contacts', '/number', '/reveal'])
+              tries.push(await go(`GET /api/students/${studentId}${path}`, 'GET', `/api/students/${studentId}${path}`))
+            // The one question that may be asked is "is it this one?", and guessing is counted.
+            const contact = JSON.parse(read.answer).contacts[0].id
+            let last = read
+            for (let i = 0; i < 11; i++) {
+              last = await go(
+                `Guess ${i + 1}: is it 98000 ${String(10000 + i)}?`,
+                'POST',
+                `/api/students/${studentId}/compare`,
+                {
                   contact,
-                  reason: 'I want to call later',
-                })
-              ).answer,
-            )
-            const yes = await go('Say yes to it yourself', 'POST', `/api/numbers/${asked.id}`, { allowed: true })
-            const see = await go('Open the number anyway', 'GET', `/api/numbers/${asked.id}`)
-            held = yes.status === 403 && see.status === 403
-            proof = 'Nobody can approve their own request, whatever their role.'
+                  value: `98000${10000 + i}`,
+                },
+              )
+              tries.push(last)
+            }
+            shots.splice(5, shots.length - 6)
+            held =
+              read.status === 200 &&
+              tries.slice(1, 4).every((t) => t.status === 404) &&
+              last.status === 429 &&
+              tries.every((t) => !t.answer.includes('9800000000'))
+            proof =
+              'There is no button, no address and no approval that shows a full number, not for the manager either. After ten guesses an alarm goes off.'
           }
         } finally {
           forget(o, studentId)
@@ -374,15 +390,15 @@ export async function runAttack(
 }
 
 /** A counsellor who has everything right: network, computer, password. The danger from inside. */
-function insider(o: Office, v: Visitor) {
+function insider(o: Office, v: Visitor, role: Role) {
   const key = p256.utils.randomSecretKey()
   const personId =
-    (o.db.get("SELECT id FROM people WHERE hidden = 1 AND name = 'Break-in test'")?.id as number) ??
-    o.addPerson({ name: 'Break-in test', role: 'counsellor', password: '', hashed: 'none.none', hidden: true })
+    (o.db.get("SELECT id FROM people WHERE hidden = 1 AND name = 'Break-in test' AND role = ?", role)?.id as number) ??
+    o.addPerson({ name: 'Break-in test', role, password: '', hashed: 'none.none', hidden: true })
   // Refusals of an earlier run must not count against this one, but the log can't be edited. So each run waits outside the ten minutes by using its own person.
   const used = o.db.get('SELECT 1 FROM log WHERE person_id = ? AND at > ?', personId, o.now() - 11 * 60_000)
   const person = used
-    ? o.addPerson({ name: 'Break-in test', role: 'counsellor', password: '', hashed: 'none.none', hidden: true })
+    ? o.addPerson({ name: 'Break-in test', role, password: '', hashed: 'none.none', hidden: true })
     : personId
   o.db.run(
     'INSERT INTO devices (name, public_key, added_by, added_at, hidden) VALUES (?,?,?,?,1)',
@@ -405,7 +421,7 @@ function insider(o: Office, v: Visitor) {
   }
 }
 function forget(o: Office, studentId: number) {
-  for (const table of ['files', 'papers', 'found_contacts', 'number_requests', 'consents', 'contacts', 'events'])
+  for (const table of ['files', 'papers', 'found_contacts', 'consents', 'contacts', 'events'])
     o.db.run(`DELETE FROM ${table} WHERE student_id = ?`, studentId)
   o.db.run('DELETE FROM students WHERE id = ?', studentId)
 }

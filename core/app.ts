@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { Refused, canAnswer, type Office, type Visitor } from './office.ts'
 import * as manage from './manage.ts'
+import * as law from './law.ts'
 import { practiceMoment } from './practice-day.ts'
 import { fromB64 } from './crypto.ts'
 import { specimen, specimenVoice } from './specimen.ts'
@@ -148,11 +149,9 @@ export function makeApp(o: Office) {
             `SELECT max(e.id) AS id FROM students s CROSS JOIN events e ON e.student_id = s.id WHERE ${scope.where}`,
             ...scope.values,
           )!.id
-    const asks = v.person.role === 'counsellor' ? 0 : manage.askCount(o, v)
     return c.json({
       waiting,
-      mark: `${last}.${waiting}.${asks}.${o.changesFor(v.person.id)}`,
-      asks,
+      mark: `${last}.${waiting}.${o.changesFor(v.person.id)}`,
       ringing: o.ringing(v),
       due: o.dueNow(v),
       code: o.screenCode(v),
@@ -258,8 +257,19 @@ export function makeApp(o: Office) {
   act('check', (v, id, b) => o.checkContact(v, id, num(b.contact), Boolean(b.theirs)))
   act('parent', (v, id, b) => (b.number ? o.askForParent(v, id) : o.askParent(v, id)))
   act('join', (v, id, b) => o.merge(v, id, num(b.other)))
-  act('number', (v, id, b) => o.askNumber(v, id, num(b.contact), String(b.reason ?? '')))
-  act('privacy', (v, id, b) => manage.askPrivacy(o, v, id, String(b.kind)))
+  act('compare', (v, id, b) => o.compareContact(v, id, num(b.contact), String(b.value ?? '')))
+  act('newcontact', (v, id, b) =>
+    o.newContact(v, id, {
+      kind: b.kind === 'email' ? 'email' : 'phone',
+      value: String(b.value ?? ''),
+      whose: b.whose === 'parent' ? 'parent' : 'student',
+      instead: Number(b.instead) || undefined,
+    }),
+  )
+  act('permit', (v, id, b) => o.permit(v, id, b.channel as Channel, b.how))
+  act('parentcheck', (v, id, b) => o.checkParent(v, id, String(b.how)))
+  act('movemessage', (v, id, b) => o.moveMessage(v, id, num(b.event), num(b.to)))
+  act('privacy', (v, id, b) => law.askPrivacy(o, v, id, String(b.kind)))
   act('assign', (v, id, b) => {
     o.needs(v, 'lead', 'manager')
     o.student(v, id)
@@ -268,12 +278,6 @@ export function makeApp(o: Office) {
       throw new Refused(403, 'team', 'Choose a counsellor of your team.')
     o.assign(id, p.id, `moved by ${v.person.name}`, o.now(), v)
   })
-  app.post('/api/numbers/:id', (c) => {
-    o.decideNumber(c.get('visitor'), num(c.req.param('id')), Boolean(c.get('body').allowed))
-    return c.json({ ok: true })
-  })
-  app.get('/api/numbers/:id', (c) => c.json(o.showNumber(c.get('visitor'), num(c.req.param('id')))))
-
   const only =
     (...roles: ('lead' | 'manager')[]) =>
     async (c: any, next: () => Promise<void>) => {
@@ -347,6 +351,8 @@ export function makeApp(o: Office) {
       hours: o.settings.hours,
       closed: o.settings.closed,
       smsTexts: o.settings.smsTexts,
+      privacy: o.settings.privacy,
+      helpers: o.settings.helpers,
       address: c.get('visitor').address,
     }),
   )
@@ -397,15 +403,15 @@ export function makeApp(o: Office) {
   app.post('/api/trace', only('manager'), (c) =>
     c.json(manage.trace(o, c.get('visitor'), String(c.get('body').code ?? ''))),
   )
-  app.get('/api/privacy', only('manager'), (c) => c.json(manage.privacy(o, c.get('visitor'))))
+  app.get('/api/privacy', only('manager'), (c) => c.json(law.privacy(o, c.get('visitor'))))
   app.post('/api/privacy/:id/done', only('manager'), (c) => {
-    manage.finishPrivacy(o, c.get('visitor'), num(c.req.param('id')))
+    law.finishPrivacy(o, c.get('visitor'), num(c.req.param('id')))
     return c.json({ ok: true })
   })
   app.post('/api/breach', only('manager'), (c) => {
     const b = c.get('body')
     return c.json(
-      manage.breach(o, c.get('visitor'), {
+      law.breach(o, c.get('visitor'), {
         person: Number(b.person) || undefined,
         device: Number(b.device) || undefined,
         from: Number(b.from),
@@ -413,6 +419,26 @@ export function makeApp(o: Office) {
       }),
     )
   })
+  app.post('/api/breach/tell', only('manager'), (c) => {
+    const b = c.get('body')
+    return c.json(
+      law.tellAffected(
+        o,
+        c.get('visitor'),
+        {
+          person: Number(b.person) || undefined,
+          device: Number(b.device) || undefined,
+          from: Number(b.from),
+          to: Number(b.to),
+          what: String(b.what ?? ''),
+          means: String(b.means ?? ''),
+          done: String(b.done ?? ''),
+        },
+        b.trial !== false,
+      ),
+    )
+  })
+  app.post('/api/privacy/old', only('manager'), (c) => c.json(law.eraseOld(o, c.get('visitor'))))
   app.get('/api/attacks', only('manager'), (c) => c.json({ attacks }))
   app.post('/api/attacks/:id', only('manager'), async (c) => {
     if (!attacks.some((a) => a.id === c.req.param('id')))

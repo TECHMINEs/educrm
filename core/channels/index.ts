@@ -206,8 +206,12 @@ export const readers: Record<string, (m: Incoming, c: Config) => Read> = {
                 parentPhone: s(f.parentPhone, 20),
                 allowed: Array.isArray(f.allowed) ? f.allowed : [],
                 source: 'Website form',
+                notice: Number.isInteger(f.notice) ? f.notice : undefined,
               }
-            : { source: 'Web chat' },
+            : {
+                source: 'Web chat',
+                ...(['copy', 'correct', 'delete', 'complaint'].includes(f.asks) ? { asks: f.asks } : {}),
+              },
         },
       ],
     }
@@ -230,7 +234,7 @@ export async function fetchPhoto(id: string, c: Config): Promise<Uint8Array | nu
 }
 type File = NonNullable<Outgoing['file']>
 export const fileName = (f: File) =>
-  `${f.name}.${f.type === 'application/pdf' ? 'pdf' : f.type === 'image/png' ? 'png' : 'jpg'}`
+  `${f.name}.${{ 'application/pdf': 'pdf', 'image/png': 'png', 'text/plain': 'txt' }[f.type] ?? 'jpg'}`
 /** WhatsApp takes a file in two steps: first the file, then a message that names it. */
 export async function sendFile(o: Outgoing, file: File, c: NonNullable<Config['whatsapp']>): Promise<unknown> {
   const base = `https://graph.facebook.com/v23.0/${c.phoneId}`,

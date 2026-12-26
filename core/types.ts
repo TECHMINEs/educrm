@@ -63,7 +63,10 @@ export type Envelope = {
     /** The phone rings right now. How the call went comes later, with the same number. */
     ringing?: boolean
     source?: string
-    chatKey?: string
+    /** Which version of the notice they read before they sent the form. */
+    notice?: number
+    /** A wish about their own data, pressed on the student's page. */
+    asks?: 'copy' | 'correct' | 'delete' | 'complaint'
   }
 }
 /** What goes out. The contact is filled in on the server, at the last moment. */

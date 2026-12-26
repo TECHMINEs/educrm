@@ -90,7 +90,10 @@ test('gate 5: own students only, with the same answer for a student that does no
     y = await a.ask('GET', '/api/students/99999')
   assert.equal(x.status, 404)
   assert.equal(x.raw, y.raw)
-  for (const act of ['send', 'call', 'note', 'stage', 'next', 'number', 'privacy'])
+  // Ten refusals in ten minutes sign a person out, so the clock moves on between them.
+  const acts = 'send call note stage next compare newcontact permit parentcheck movemessage privacy'.split(' ')
+  for (const act of acts) {
+    w.clock.at += 2 * minute
     assert.notEqual(
       (
         await a.ask('POST', `/api/students/${other}/${act}`, {
@@ -105,6 +108,7 @@ test('gate 5: own students only, with the same answer for a student that does no
       200,
       act,
     )
+  }
   assert.equal((await a.ask('GET', '/api/me')).status, 200)
 })
 test('every way in without a sign-in is closed, except those that name nobody', async () => {
@@ -167,7 +171,7 @@ test('all twelve break-ins are held, and leave nothing behind but the log', asyn
 test('the break-in room also works in an empty office', async () => {
   const w = await office(),
     m = await w.desk(w.ids.manager)
-  for (const id of ['other', 'export', 'number', 'poach', 'approve', 'log', 'file']) {
+  for (const id of ['other', 'export', 'number', 'poach', 'manager', 'log', 'file']) {
     const r = await m.ask('POST', `/api/attacks/${id}`, {})
     assert.ok(r.data.held, `${id}: ${r.raw}`)
   }
