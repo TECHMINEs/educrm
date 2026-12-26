@@ -209,3 +209,23 @@ test('leads come from portals, Google and Meta; without a yes nobody may write',
     w.end()
   }
 })
+test('the letterbox keeps no junk, answers broken input clearly, and counts a whole IPv6 range as one', async () => {
+  const w = world(),
+    web = async (body: string, from = '203.0.113.5') =>
+      (await w.ask('/web', { method: 'POST', body, headers: { 'cf-connecting-ip': from } })).status
+  try {
+    assert.equal((await w.ask('/in/whatsapp', { method: 'POST', body: meta('unsigned') })).status, 403)
+    assert.equal((await w.ask('/in/sms', { method: 'POST', body: '{}' })).status, 403)
+    assert.equal((await w.ask('/in/unknown/x', { method: 'POST', body: '{}' })).status, 404)
+    for (const body of ['', 'null', '[]', '7', '{"key":1}', 'not json', '{"key":{},"nonce":"a","data":"b"}'])
+      assert.equal(await web(body), 400, body)
+    assert.equal(await web('x'.repeat(70_000)), 413)
+    const letter = JSON.stringify({ key: 'x', nonce: 'y', data: 'z' }),
+      answers: number[] = []
+    for (let i = 0; i < 32; i++) answers.push(await web(letter, `2001:db8:1:2:${i.toString(16)}::1`))
+    assert.deepEqual([answers[29], answers[30]], [200, 429])
+    assert.equal(await web(letter, '2001:db8:1:3::1'), 200)
+  } finally {
+    w.end()
+  }
+})

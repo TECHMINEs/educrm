@@ -51,6 +51,8 @@ letterbox.on(['GET', 'POST'], '/in/:provider/:secret?', async (c) => {
     secret = c.req.param('secret')
   if (signature) headers['x-hub-signature-256'] = signature
   if (secret) headers['x-path-secret'] = secret
+  // Without a signature or a secret the office would refuse it anyway, so it isn't kept.
+  if (provider === 'whatsapp' ? !signature : !secret) return c.text('No', 403)
   await c.env.box.put(
     `in/${stamp()}`,
     JSON.stringify({ sealed: seal(c.env.officeKey, { provider, headers, raw }) } satisfies Letter),
@@ -59,8 +61,10 @@ letterbox.on(['GET', 'POST'], '/in/:provider/:secret?', async (c) => {
 })
 /** Thirty letters in ten minutes are plenty for one student. The address is only counted, in memory, and never kept. */
 const lately = new Map<string, { n: number; until: number }>()
-function tooMany(address: string | undefined) {
-  if (!address) return false
+function tooMany(from: string | undefined) {
+  if (!from) return false
+  // One home or phone has a whole range of the long addresses, so its first half counts.
+  const address = from.includes(':') ? from.split(':').slice(0, 4).join(':') : from
   const now = Date.now(),
     seen = lately.get(address)
   if (lately.size > 5000) for (const [a, x] of lately) if (x.until < now) lately.delete(a)
@@ -75,12 +79,14 @@ letterbox.post('/web', async (c) => {
   if (tooMany(c.req.header('cf-connecting-ip'))) return c.text('Please wait a few minutes', 429)
   const text = await c.req.text()
   if (text.length > maximum) return c.text('Too long', 413)
-  const s = JSON.parse(text) as Sealed
-  if (![s.key, s.nonce, s.data].every((x) => typeof x === 'string')) return c.text('Not locked', 400)
-  await c.env.box.put(
-    `in/${stamp()}`,
-    JSON.stringify({ sealed: { key: s.key, nonce: s.nonce, data: s.data } } satisfies Letter),
-  )
+  let s: Partial<Sealed> | null = null
+  try {
+    s = JSON.parse(text)
+  } catch {
+    /* answered below */
+  }
+  if (!s || ![s.key, s.nonce, s.data].every((x) => typeof x === 'string')) return c.text('Not locked', 400)
+  await c.env.box.put(`in/${stamp()}`, JSON.stringify({ sealed: { key: s.key, nonce: s.nonce, data: s.data } }))
   return c.text('ok')
 })
 /** Answers for one web chat, locked for that student's browser. */
