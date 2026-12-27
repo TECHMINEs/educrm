@@ -83,7 +83,7 @@ const cpu = () => {
   return Number(days) * 86400 + clock.split(':').reduce((sum, part) => sum * 60 + Number(part), 0)
 }
 const times: Record<string, number[]> = { news: [], list: [], open: [], send: [] }
-/** What a rule refuses, such as writing to somebody who didn't agree, is right and no failure. It is counted apart. */
+/** What a rule refuses, such as writing to somebody who didn't agree or into a closed file, is right and no failure. It is counted apart. */
 let failed = 0,
   refused = 0,
   accepted = 0
@@ -98,11 +98,14 @@ async function ask(d: (typeof desks)[number], kind: string, method: string, path
     headers: { cookie: d.cookie, 'x-device': String(d.id), 'x-time': time, 'x-once': once, 'x-signature': sign },
     ...(body ? { body } : {}),
   })
-  await res.arrayBuffer()
+  const answer = await res.text()
   times[kind]!.push(performance.now() - t)
   if (kind === 'send' && res.ok) accepted++
-  else if (kind === 'send' && res.status === 403) refused++
-  else if (!res.ok) failed++
+  else if (kind === 'send' && (res.status === 403 || answer.includes('"closedfile"'))) refused++
+  else if (!res.ok) {
+    failed++
+    if (failed <= 3) console.error(kind, res.status, answer.slice(0, 200))
+  }
 }
 const end = Date.now() + seconds * 1000,
   wait = (ms: number) => new Promise((r) => setTimeout(r, ms)),
