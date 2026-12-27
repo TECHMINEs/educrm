@@ -28,6 +28,7 @@ npm run format       # before you commit
 | add a reason why a photo can't be used | `core/again.ts` |
 | teach the reader a topic | `core/words.ts` |
 | add a page | a file in `web/src/`, then a line in `pages` in `web/src/app.tsx` |
+| change the look | `web/src/css/`: colours and plain parts in `base.css`, the frame in `shell.css`, the counsellor's desk in `desk.css`, all other pages in `pages.css`, the drawn parts in `scenes.css` |
 | add Hindi words | `web/src/lang/hindi.ts`. In Hindi, type `untranslated` in the browser console to see what is missing |
 
 ## Rules that keep it safe

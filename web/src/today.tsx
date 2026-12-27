@@ -34,6 +34,13 @@ type Queue = {
 }
 export const about = (s: Brief) => [s.course, s.city].filter(Boolean).join(', ') || s.ref
 
+/** Practice: a thing to try opens the student that it is about. */
+let wanted = ''
+export const pick = (name: string) => {
+  wanted = name
+  dispatchEvent(new Event('educrm-pick'))
+}
+
 /** The counsellor's whole day: who waits longest is on top, and after each answer the next one is a click away. */
 export function Today({ me, id, openWalkIn }: { me: Me; id: string; openWalkIn: () => void }) {
   const { data, problem } = useOffice<Queue>('/api/queue')
@@ -51,15 +58,27 @@ export function Today({ me, id, openWalkIn }: { me: Me; id: string; openWalkIn: 
       }
     }
   }, [data, chosen])
+  const [, looked] = useState(0)
+  useEffect(() => {
+    const f = () => looked((n) => n + 1)
+    addEventListener('educrm-pick', f)
+    return () => removeEventListener('educrm-pick', f)
+  }, [])
+  useEffect(() => {
+    if (!wanted || !data) return
+    const s = data.waiting.find((x) => x.name === wanted)
+    wanted = ''
+    if (s) open(s.id)
+  })
+  const open = (n: number | null) => {
+    setChosen(n)
+    go(n ? `today/${n}` : 'today')
+  }
   if (!data) return <Loading problem={problem} />
   const next =
     data.waiting.find((s) => s.id !== chosen) ??
     data.due.find((s) => s.id !== chosen) ??
     data.quiet.list.find((s) => s.id !== chosen)
-  const open = (n: number | null) => {
-    setChosen(n)
-    go(n ? `today/${n}` : 'today')
-  }
   type Row = Brief & { quickUntil?: number | null; open?: string[]; goesAt?: number }
   const row = (s: Row, kind: 'waits' | 'due' | 'later' | 'quiet' = 'waits') => {
     const asks = kind === 'waits' && !s.needsParent ? (s.open ?? []).map((t) => topicName[t] ?? 'Another question') : []

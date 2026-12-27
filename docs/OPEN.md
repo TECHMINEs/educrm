@@ -15,6 +15,26 @@ A second code review of an earlier revision, not a professional audit, reported 
 | "Answered", "done" and the 72 hours could be wrong | An answer counts when a provider has taken it, a copy is done when it has left, the 72 hours never move |
 | A message that the office failed to save was thrown away | It stays in the letterbox and is tried again. After five times it is kept in the office, locked |
 
+## Corrected on 27 December 2026
+
+The last review named fourteen points. Each one was reproduced first. Then it was corrected and got a test in [tests/final.test.ts](../tests/final.test.ts).
+
+| Fault | Now |
+|---|---|
+| Two screens could get the same six-character code, and then one couldn't sign in | Seven characters, given out once, with a new try if one is taken |
+| Lists and hints showed students without a note of who was in them | Every list, every hint at a second file and every comparison of two files is written down with the students in it. A report says so if such a note is damaged |
+| "Remind me in 15 minutes" moved the appointment itself | Only the reminder moves |
+| An appointment could be planned from a question that was never sent, or without a yes | An offer has a state: written, on its way, offered, agreed, declined, unclear. Planning needs a yes in the conversation or somebody who heard it on the phone, with their name |
+| "Yes, 11 is fine" and half sentences closed questions that nobody had answered | A question closes when the reply holds the answer and a provider has taken it. Until then it says "on its way". The counsellor can overrule it, question by question |
+| Fees of a past year were still offered. A cost that somebody had rewritten still counted as approved | Fees have a year and a last day. After that EduCRM offers to ask, and names no figure. A changed cost is marked before it goes out |
+| Sent, arrived and waiting were one figure | Three figures. A message that a provider refused costs nothing |
+| A message could go out twice when the server stopped at the wrong moment | It is never repeated by itself. It says that nobody knows whether it arrived |
+| A form could ask for an answer by email without an address | Refused in the page and in the office |
+| A timeline ended at 200 entries | "Earlier messages" goes back to the first |
+| A copy that was put back sent its old messages at once | Nothing goes out until a manager has compared the copy with the providers and says so |
+| The price of a seat differed from the sheet for other sizes than 100 | The same formula, to the paisa, at 10, 25, 50, 100 and 200 seats |
+| A computer that lost the office showed the last file for half a minute | Covered after about three seconds, and after twelve when the server hangs. What was being written is still there afterwards |
+
 ## Channels: what was really tried
 
 | Channel | Tried | Not tried |
@@ -34,14 +54,15 @@ In the public demo, everything except the rules and screens is simulated.
 **Security and law**
 - Nobody outside has tested the security of the running system, and no lawyer has read the consent texts.
 - A registered computer is a browser with its own key. The key doesn't prove that nobody has tampered with the computer.
-- If a computer loses the office, its screen is covered after half a minute, not at once.
+- If a computer loses the office, its screen is covered after about three seconds, not at once.
 - Photos and voice messages can't be masked. Opening one is logged.
 - An age is what somebody said. It isn't proven.
-- After a backup is restored, a STOP or a deletion that came later has to be entered again by hand.
+- After a backup is restored, a STOP or a deletion that came later has to be entered again by hand. EduCRM holds all messages back until a manager confirms that this was done, but it can't check it.
 - Counts of "listed" students in a breach report begin with this version. Older entries say only that a list was seen.
 
 **Sending**
-- If the server stops between handing over a message and noting it, that message can go out twice.
+- If the server stops between handing over a message and noting it, nobody knows whether it arrived. EduCRM says so and doesn't send it again.
+- The letterbox on Cloudflare's free plan takes 100,000 requests a day. Many open chats can use that up. Then messages wait until the next day, or the college takes the paid plan.
 - When a provider doesn't answer in time, EduCRM doesn't try again by itself. A person has to look whether it arrived.
 - Messages to many leave in groups of at most 60 every ten seconds, not evenly spread.
 - Late WhatsApp messages use one template in one language.
@@ -50,9 +71,8 @@ In the public demo, everything except the rules and screens is simulated.
 - Which questions a reply answers is a proposal of the reader. It can be wrong; the counsellor sees it above the box and changes it with a click.
 - Questions are followed from this version on. In an older office only what is unanswered at the update is taken over.
 - Every call and visit is taken to last equally long, 15 minutes unless the manager changes it. Breaks and holidays are not known.
-- The cost of a year has tuition and one kind of room. Other charges, scholarships and other years are not in it.
+- The cost of a year has tuition and one kind of room, for one year of study. Other charges and scholarships are not in it.
 - A document is asked for again for one of five fixed reasons. The first photo stays in the timeline.
-- A timeline shows the last 200 entries. There is no button for older ones.
 - Possible double files are searched among 50 with the same course and city.
 - "Patterns in applications" shows what goes together, not what causes what.
 - In an office that used an earlier version, how far a student got is read from the timeline once.

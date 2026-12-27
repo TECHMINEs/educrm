@@ -11,7 +11,7 @@ import {
   type Stopped,
 } from './door.ts'
 import { Dialog, Icon, Tells, act, count, setMark, tell, useOffice, useOutside, clockTime, some } from './bits.tsx'
-import { Today } from './today.tsx'
+import { Today, pick } from './today.tsx'
 import { Board, Students } from './lists.tsx'
 import { Team } from './team.tsx'
 import { QuietOffice, useLight } from './building.tsx'
@@ -278,6 +278,7 @@ function Practice({
           },
           go,
           phone: () => setPhone(true),
+          pick,
           home: demo ? () => move('home') : undefined,
         }}
       >

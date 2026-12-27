@@ -23,6 +23,8 @@ export type Show = {
   signIn: (id: number) => Promise<void>
   go: (path: string) => void
   phone: () => void
+  /** Opens the student with this name in the list of today. */
+  pick: (name: string) => void
   home?: () => void | Promise<void>
   story?: () => void
 }
@@ -49,6 +51,7 @@ export function TryThese({ ready, show, children }: { ready: boolean; show: Show
     if (['answer', 'poach', 'promise', 'hour', 'several', 'cost'].includes(k)) {
       await show.signIn(5)
       show.go('today')
+      show.pick({ hour: 'Ananya Agarwal', several: 'Ira Kapoor', cost: 'Ira Kapoor' }[k as string] ?? 'Riya Sharma')
     }
     if (k === 'student') {
       await show.signIn(5)

@@ -47,4 +47,8 @@ The start page of the letterbox is the student's form and chat. Link it from the
 
 ## Backups
 
-One locked copy a day in `data/office/backups`, on the same disk as the data. **Set `secondBackup` to a folder on another drive**, such as an external one: without it, one broken disk takes the data and the backups together. If that drive isn't plugged in, the manager is told on the page *Security*. Keep a copy of the office key in a third place. To open one: `npm start -- --restore <file>` into an empty data folder, with the same office key.
+One locked copy a day in `data/office/backups`, on the same disk as the data. **Set `secondBackup` to a folder on another drive**, such as an external one: without it, one broken disk takes the data and the backups together. If that drive isn't plugged in, the manager is told on the page *Security*. Keep a copy of the office key in a third place. To open one: `npm start -- --restore <file>` into an empty data folder, with the same office key. **The office then opens, and nothing goes out.** Messages of that day may have left already, and a STOP or a deletion that came later is missing in the copy. Compare it with your providers, enter what is missing, then a manager confirms it on the page *Security*, and messages go out again.
+
+## Fees
+
+The page *Settings* asks for which year the fees are and until when they are valid. After that day EduCRM offers no figure any more, also not in an answer by itself. It offers to ask instead.

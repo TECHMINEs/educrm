@@ -539,6 +539,39 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
       asks(42 * minute, 'email', 'What is the last date for applications?')
       asks(36 * minute, 'whatsapp', 'Is there a hostel for girls?')
     }
+    // One student who wants the hour that Riya wants. She has the same name on every day.
+    let ananya = 0
+    for (const [ago, does] of [
+      [
+        27 * hour,
+        () => {
+          ananya = o.receive({
+            channel: 'webchat',
+            kind: 'form',
+            from: { phone: '+919800299003', email: 'ananya.agarwal@example.com', chat: 'chat-ananya' },
+            text: 'Can I apply for B.Com with 62 percent?',
+            about: {
+              name: 'Ananya Agarwal',
+              course: 'B.Com',
+              city: 'Faridabad',
+              language: 'Hindi',
+              source: 'Website form',
+              under18: false,
+              allowed: ['whatsapp', 'call', 'sms', 'email', 'webchat', 'video'],
+            },
+          }).studentId
+          if (o.db.get('SELECT owner_id FROM students WHERE id = ?', ananya)!.owner_id !== 5)
+            o.assign(ananya, 5, 'speaks Hindi, handles B.Com', clock.at, null)
+        },
+      ],
+      [
+        26.8 * hour,
+        () =>
+          write(at(5), ananya, 'whatsapp', 'नमस्ते Ananya, जी हाँ। B.Com के लिए 12वीं में 50% चाहिए। क्या हम फ़ॉर्म साथ में भरें?'),
+      ],
+      [26.7 * hour, () => o.move(at(5), ananya, 'Contacted')],
+    ] as [number, () => void][])
+      plan.push({ at: Math.floor(end - ago), do: does })
     // Before Riya writes, Asha has answered everybody. After that, new questions come in for the whole office.
     const waiting = (more: string, ...values: unknown[]) =>
       o.db.all(
@@ -585,7 +618,7 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
             [channel, text] = asks[i % asks.length]!
           const list = waiting("owner_id = ? AND waiting_since IS NULL AND stage NOT IN ('Closed','Enrolled')", owner),
             kind = channel === 'email' ? 'email' : channel === 'webchat' ? 'chat' : 'phone'
-          const c = [...list.slice(i % 5), ...list]
+          const c = (i === 3 ? [{ id: ananya }] : [...list.slice(i % 5), ...list].filter((s) => s.id !== ananya))
             .map((s) =>
               o.db.get('SELECT * FROM contacts WHERE student_id = ? AND kind = ? AND whose = ?', s.id, kind, 'student'),
             )
