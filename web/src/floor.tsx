@@ -22,6 +22,7 @@ type Data = {
   lastRefused: { id: number; at: number; detail: string } | null
   advice: { text: string; button: string; go: string }[]
   questions: { answered: number; open: number }
+  nobody: { waiting: number; late: number }
   log: { ok: boolean; entries: number; full: number } | null
   entries: number
   computers: number
@@ -108,8 +109,8 @@ export function Floor({ me }: { me: Me }) {
   if (!d) return <Loading problem={problem} />
   const desks = d.teams.flatMap((t) => t.desks),
     pick = chosen && desks.find((x) => x.id === chosen.id),
-    waiting = desks.reduce((n, x) => n + x.waiting, 0),
-    late = desks.reduce((n, x) => n + x.late, 0)
+    waiting = desks.reduce((n, x) => n + x.waiting, d.nobody.waiting),
+    late = desks.reduce((n, x) => n + x.late, d.nobody.late)
   return (
     <div className="page floorpage">
       <header className="title">
@@ -129,14 +130,20 @@ export function Floor({ me }: { me: Me }) {
         </p>
       </header>
       <dl className="kpis">
-        <div className={late ? 'warn' : ''}>
+        <div className={late || d.nobody.waiting ? 'warn' : ''}>
           <dt>
             <a href="#/students?only=waiting">Students waiting</a>
             <Icon name="clock" />
           </dt>
           <dd>
             {count(waiting)}
-            <small>{late ? `${count(late)} of them for more than an hour` : 'None for more than an hour'}</small>
+            <small>
+              {d.nobody.waiting
+                ? `${count(d.nobody.waiting)} of them without a counsellor`
+                : late
+                  ? `${count(late)} of them for more than an hour`
+                  : 'None for more than an hour'}
+            </small>
           </dd>
         </div>
         <div>

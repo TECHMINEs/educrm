@@ -732,3 +732,19 @@ test('the filter “No way to write to them” finds exactly those whom no rule 
     none.sort((a, b) => a - b),
   )
 })
+test('whoever waits without a counsellor is in the sum of the office page, and links to the same number', () => {
+  const w = office(),
+    one = w.student('What is the fee for BBA?')
+  const two = w.says('Is there a hostel?', '9810012399').studentId
+  w.db.run('UPDATE students SET owner_id = NULL, team_id = NULL WHERE id = ?', two)
+  const f = manage.floor(w.o, w.manager, 0),
+    desks = f.teams.flatMap((t) => t.desks).reduce((n, d) => n + d.waiting, 0)
+  assert.deepEqual([desks, f.nobody.waiting], [1, 1])
+  assert.deepEqual(
+    manage
+      .search(w.o, w.manager, { only: 'waiting' })
+      .students.map((s) => s.id)
+      .sort((a, b) => a - b),
+    [one, two].sort((a, b) => a - b),
+  )
+})

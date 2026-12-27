@@ -601,6 +601,12 @@ export function floor(o: Office, v: Visitor, since: number) {
       answered: asked('q.done_at >= ?', startOfDay(o.now())),
       open: asked("q.done_at IS NULL AND s.stage <> 'Closed'"),
     },
+    /** Waiting, and on nobody's desk, because nobody had room. They belong to the sum. */
+    nobody: o.db.get(
+      `SELECT count(*) AS waiting, coalesce(sum(s.waiting_since < ?), 0) AS late FROM students s WHERE ${scope.where} AND s.owner_id IS NULL AND s.waiting_since IS NOT NULL AND s.erased_at IS NULL AND ${canAnswer}`,
+      now - hour,
+      ...scope.values,
+    ) as { waiting: number; late: number },
     log:
       v.person.role === 'manager'
         ? (({ ok, entries, full }) => ({ ok, entries, full }))(o.log.quickCheck(o.now()))
