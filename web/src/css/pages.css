@@ -322,6 +322,15 @@ td.person {
 }
 .students td {
   vertical-align: middle;
+  white-space: nowrap;
+}
+.students :is(th, td):not(:first-child) {
+  padding-inline: 10px;
+}
+.has .face {
+  display: inline-block;
+  margin-right: 8px;
+  vertical-align: middle;
 }
 .students tbody tr {
   cursor: pointer;

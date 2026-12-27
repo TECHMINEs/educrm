@@ -19,7 +19,7 @@ import {
 import { about } from './today.tsx'
 import { Many } from './many.tsx'
 import { BringIn } from './bringin.tsx'
-import { Letters } from './people.tsx'
+import { Face, Letters } from './people.tsx'
 import { Student } from './student.tsx'
 
 /** Every stage beside the next. Drag a student on, or open the file and press the stage. */
@@ -121,6 +121,8 @@ export function Students({ me, id }: { me: Me; id: string }) {
     [owner, setOwner] = useState(/^owner=(\d+)$/.exec(start)?.[1] ?? ''),
     [only, setOnly] = useState(''),
     [page, setPage] = useState(0),
+    /** Who works here, for the column that says who has a student. */
+    [people, setPeople] = useState<Map<number, string>>(new Map()),
     [bring, setBring] = useState(false),
     [many, setMany] = useState(id === 'many')
   useEffect(() => {
@@ -239,6 +241,7 @@ export function Students({ me, id }: { me: Me; id: string }) {
         {me.person.role !== 'counsellor' && (
           <Owner
             value={owner}
+            known={setPeople}
             set={(o) => {
               setOwner(o)
               setPage(0)
@@ -260,6 +263,7 @@ export function Students({ me, id }: { me: Me; id: string }) {
                   <th>Course</th>
                   <th>City</th>
                   <th>Stage</th>
+                  {people.size > 0 && <th>Counsellor</th>}
                   <th>Asked about</th>
                   <th>Last contact</th>
                 </tr>
@@ -277,6 +281,18 @@ export function Students({ me, id }: { me: Me; id: string }) {
                     <td>
                       <span className={`stagetag ${stageLook(s.stage)}`}>{s.stage}</span>
                     </td>
+                    {people.size > 0 && (
+                      <td className="has">
+                        {s.ownerId && people.has(s.ownerId) ? (
+                          <>
+                            <Face id={s.ownerId} size={24} />
+                            <span translate="no">{people.get(s.ownerId)}</span>
+                          </>
+                        ) : (
+                          <small>Nobody yet</small>
+                        )}
+                      </td>
+                    )}
                     <td>{s.topic ? topicName[s.topic] : ''}</td>
                     <td>
                       {s.needsParent ? (
@@ -313,8 +329,20 @@ export function Students({ me, id }: { me: Me; id: string }) {
   )
 }
 
-function Owner({ value, set }: { value: string; set: (id: string) => void }) {
-  const { data } = useOffice<{ people: { id: number; name: string }[] }>('/api/team')
+function Owner({
+  value,
+  set,
+  known,
+}: {
+  value: string
+  set: (id: string) => void
+  known: (people: Map<number, string>) => void
+}) {
+  const { data } = useOffice<{ people: { id: number; name: string }[] }>('/api/team'),
+    names = data?.people.map((p) => p.name).join()
+  useEffect(() => {
+    if (data) known(new Map(data.people.map((p) => [p.id, p.name])))
+  }, [names])
   return (
     <select value={value} aria-label="Counsellor" onChange={(e) => set(e.target.value)}>
       <option value="">Every counsellor</option>
