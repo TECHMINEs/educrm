@@ -716,6 +716,7 @@ export const words: Record<string, string> = {
   'parent asking': 'अभिभावक का सवाल',
   'payment problem': 'भुगतान की दिक़्क़त',
   'not interested': 'रुचि नहीं',
+  'Next step, documents, contact, permissions': 'अगला कदम, दस्तावेज़, संपर्क, अनुमतियाँ',
 }
 /** For words with something changing in them. $1 is translated too, where hindi.ts knows it. */
 export const patterns: [RegExp, string][] = [

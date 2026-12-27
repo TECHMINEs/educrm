@@ -141,6 +141,15 @@ export function Student({
     [lit, light] = useState<number[]>([]),
     [older, setOlder] = useState<{ events: Event[]; more: boolean } | null>(null),
     [all, setAll] = useState(false)
+  // In a small window the file lies over the conversation. Escape puts it away.
+  useEffect(() => {
+    if (!side) return
+    const away = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) setSide(false)
+    }
+    addEventListener('keydown', away)
+    return () => removeEventListener('keydown', away)
+  }, [side])
   // A call that was left open, by looking at another student or by a reload, comes back where it was.
   const left = s?.events.find(
     (e) => e.extra.open && e.direction === 'out' && e.person === me.person.name && Date.now() - e.at < 3 * 36e5,
@@ -488,7 +497,12 @@ export function Student({
           >
             <Icon name="video" />
           </button>
-          <button className="onlymedium" aria-pressed={side} onClick={() => setSide(!side)}>
+          <button
+            className="onlymedium"
+            aria-pressed={side}
+            title="Next step, documents, contact, permissions"
+            onClick={() => setSide(!side)}
+          >
             File
           </button>
         </div>
