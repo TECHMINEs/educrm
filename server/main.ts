@@ -29,7 +29,10 @@ const after = (flag: string) => {
 const practice = has('--practice')
 const folder = resolve(process.env.EDUCRM_DATA ?? (practice ? 'data/practice' : 'data/office'))
 const keyPath = resolve(process.env.EDUCRM_KEY ?? join(folder, '..', `${practice ? 'practice' : 'office'}.key`))
+// Other accounts on this computer read nothing: no file that is made from here on, and not this folder, also if it is older.
+process.umask(0o077)
 mkdirSync(folder, { recursive: true, mode: 0o700 })
+chmodSync(folder, 0o700)
 
 type File = {
   port?: number
