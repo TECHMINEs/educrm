@@ -274,7 +274,7 @@
 }
 .apps {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: 1.3fr 0.85fr 0.9fr 1.2fr 0.8fr 1.05fr;
   border-block: 1px solid var(--line);
 }
 .apps button {
