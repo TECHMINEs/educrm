@@ -662,8 +662,8 @@
   background: var(--green);
   border-radius: 4px;
 }
-#root > .door {
-  padding-top: 76px;
+#root > .frame {
+  flex: 1;
 }
 @media (min-width: 881px) {
   .front .words {

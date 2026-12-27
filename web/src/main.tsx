@@ -5,7 +5,7 @@ import '@fontsource/ibm-plex-serif/500.css'
 import '@fontsource/ibm-plex-sans-devanagari/400.css'
 import '@fontsource/ibm-plex-sans-devanagari/600.css'
 import './style.css'
-import { App, Front } from './app.tsx'
+import { App, Bar, Front } from './app.tsx'
 import { get, keepNothing, post, registerDevice, useDoor } from './door.ts'
 import type { DemoTools } from '../../demo/office.ts'
 declare const __DEMO__: boolean
@@ -28,26 +28,26 @@ function Opening() {
   }, [part])
   const filed = Math.round(part * count)
   return (
-    <main className="door">
-      <Front />
-      <div className="doorcard">
-        <p className="mark">
-          <img src="./icon.svg" alt="" width="34" height="34" />
-          EduCRM
-        </p>
-        <h1>Opening a practice office in this tab</h1>
-        <p>{`${count} made-up students are being filed, encrypted and logged, here in your browser.`}</p>
-        <progress className="opening" value={part} aria-label="Opening" />
-        <p className="hint" role="status">
-          {stuck ? 'Nothing has moved for ten seconds.' : part ? `${filed} of ${count} filed` : 'Loading'}
-        </p>
-        {stuck && (
-          <button className="main" onClick={() => location.reload()}>
-            Open it again
-          </button>
-        )}
-      </div>
-    </main>
+    // The same frame as the page that follows, so that nothing jumps when the office is ready.
+    <div className="frame">
+      <Bar />
+      <main className="door">
+        <Front />
+        <div className="doorcard">
+          <h1>Opening a practice office in this tab</h1>
+          <p>{`${count} made-up students are being filed, encrypted and logged, here in your browser.`}</p>
+          <progress className="opening" value={part} aria-label="Opening" />
+          <p className="hint" role="status">
+            {stuck ? 'Nothing has moved for ten seconds.' : part ? `${filed} of ${count} filed` : 'Loading'}
+          </p>
+          {stuck && (
+            <button className="main" onClick={() => location.reload()}>
+              Open it again
+            </button>
+          )}
+        </div>
+      </main>
+    </div>
   )
 }
 const root = createRoot(document.getElementById('root')!)

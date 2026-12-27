@@ -338,7 +338,7 @@ function Practice({
   )
 }
 /** The bar over everything. Before somebody signs in it holds only the name. */
-const Bar = ({ children, tools }: { children?: ReactNode; tools?: ReactNode }) => (
+export const Bar = ({ children, tools }: { children?: ReactNode; tools?: ReactNode }) => (
   <header className="topbar">
     <p className="brand" translate="no">
       <img src="./icon.svg" alt="" width="28" height="28" />
