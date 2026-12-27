@@ -15,7 +15,7 @@ const thing = w(
   ),
   short = /^\W*(?:apply|admissions?|admission (?:open|details?)|seats?(?: available)?|एडमिशन|दाखिला)\W*$/iu,
   against = w(
-    String.raw`not|no|never|nah?i+n?|nhi|don'?t|dont|cancel|withdraw|already|taken|elsewhere|another|other college|dusr\w+|kahin aur|kahi aur|le liya|le li|ho gaya|ho gayi|done|joined|नहीं|नही|मत|ले लिया|हो गया|दूसरे|कहीं और`,
+    String.raw`video|meeting|zoom|complaint|shikayat|filled|submitted|bhar diya|bhar di|sent|paid|not|no|never|nah?i+n?|nhi|don'?t|dont|cancel|withdraw|already|taken|elsewhere|another|other college|dusr\w+|kahin aur|kahi aur|le liya|le li|ho gaya|ho gayi|done|joined|नहीं|नही|मत|भर दिया|शिकायत|ले लिया|हो गया|दूसरे|कहीं और`,
   )
 export const wantsToApply = (text: string) =>
   text.length < 400 &&

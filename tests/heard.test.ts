@@ -109,7 +109,16 @@ test('whoever wants to apply is heard, and nobody else is taken for one', () => 
     assert.ok(r.asks(text).includes(want), `${text}: ${r.asks(text)}`)
     assert.ok(!r.asks(text).includes('apply'), text)
   }
-  for (const text of ['ok sir', 'Good morning', 'I do not want to apply', 'admission ho gaya'])
+  for (const text of [
+    'ok sir',
+    'Good morning',
+    'I do not want to apply',
+    'admission ho gaya',
+    'How do I join the video call?',
+    'I have filled the form',
+    'I want to register a complaint',
+    'form bhar diya hai',
+  ])
     assert.ok(!r.asks(text).includes('apply'), text)
 })
 test('every topic has a name on the screens too', () => {
