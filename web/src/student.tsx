@@ -313,11 +313,15 @@ export function Student({
             title="Your name and the time are written down with it"
             onClick={() => {
               did('hour')
+              const unsent = s.offer!.proposed!.state === 'draft'
               void act1(
                 'plan',
                 { event: s.offer!.event, take: true, agreed: 'call', at: s.offer!.proposed!.at },
                 'It is in your plan. You will be reminded',
-              )
+              ).then((ok) => {
+                // The question has its answer already, so it needn't go out any more.
+                if (ok && unsent) setDraft({ text: '', n: Date.now() })
+              })
             }}
           >
             Agreed on the phone

@@ -866,16 +866,27 @@ function useOfficeThere(ask: () => Promise<void>) {
   }
   useEffect(() => {
     let on = true,
-      timer = 0
+      timer = 0,
+      busy = false
     const beat = async () => {
+      if (busy) return
+      busy = true
+      clearTimeout(timer)
       if (!(await look()) && on) {
         setAway(true)
-        await new Promise((r) => setTimeout(r, 1200))
+        await new Promise((r) => setTimeout(r, 700))
         if (on && !(await look()) && on) setCut('gone')
       }
+      busy = false
       if (on) timer = window.setTimeout(beat, isDemo ? 1200 : 3000)
     }
     void beat()
+    // Any other request that finds nobody there is reason enough to ask now, and so is a pulled cable.
+    const alone = (e: Event) => {
+      if (e.type === 'offline' || !(e as CustomEvent).detail) void beat()
+    }
+    addEventListener('educrm-online', alone)
+    addEventListener('offline', alone)
     // A request that hangs is no answer either.
     const watch = setInterval(() => {
       if (Date.now() - fresh.current > 12_000) setCut((c) => c || 'check')
@@ -892,6 +903,8 @@ function useOfficeThere(ask: () => Promise<void>) {
       clearTimeout(timer)
       clearInterval(watch)
       document.removeEventListener('visibilitychange', back)
+      removeEventListener('educrm-online', alone)
+      removeEventListener('offline', alone)
     }
   }, [])
   return { away, cut }

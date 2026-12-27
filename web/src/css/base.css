@@ -734,7 +734,7 @@ dialog h2 {
 }
 .tells {
   position: fixed;
-  top: 64px;
+  top: 8px;
   left: 50%;
   z-index: 50;
   transform: translateX(-50%);
@@ -749,13 +749,21 @@ dialog h2 {
   display: flex;
   gap: 8px;
   align-items: center;
-  padding: 10px 16px;
+  min-height: 40px;
+  padding: 8px 16px;
   border-radius: 10px;
-  background: var(--tag);
-  color: var(--tagink);
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 500;
   box-shadow: var(--float);
 }
-.tell.bad {
+.tell .icon {
+  color: var(--link);
+}
+.tell.bad .icon {
+  color: inherit;
+}
+.tells .tell.bad {
   background: var(--red);
   color: #fff;
 }

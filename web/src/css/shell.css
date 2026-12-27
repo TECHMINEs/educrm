@@ -889,9 +889,6 @@
   .withphone .topbar nav {
     display: none;
   }
-  .tells {
-    top: 58px;
-  }
 }
 /* While somebody types on a phone, the keyboard gets the room. */
 @media (max-width: 720px) and (max-height: 520px) {

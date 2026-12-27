@@ -917,6 +917,9 @@ button.inenglish {
   color: var(--soft);
   font-size: 13px;
 }
+.consents .link {
+  white-space: nowrap;
+}
 .consents .yes span {
   color: var(--link);
   font-weight: 600;
