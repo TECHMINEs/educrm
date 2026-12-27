@@ -84,6 +84,7 @@ export function Finder({
         role="combobox"
         aria-expanded
         aria-controls="hits"
+        aria-activedescendant={hits.length ? `hit-${at}` : undefined}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') {
             e.preventDefault()
@@ -101,12 +102,17 @@ export function Finder({
       />
       <ul className="findlist" id="hits" role="listbox">
         {hits.map((h, i) => (
-          <li key={h.key} role="option" aria-selected={i === at} onMouseMove={() => setAt(i)}>
-            <button tabIndex={-1} onClick={() => take(h)}>
-              <Icon name={h.icon} />
-              {h.person ? <b translate="no">{h.name}</b> : <span>{h.name}</span>}
-              {h.more && <small>{h.more}</small>}
-            </button>
+          <li
+            key={h.key}
+            id={`hit-${i}`}
+            role="option"
+            aria-selected={i === at}
+            onMouseMove={() => setAt(i)}
+            onClick={() => take(h)}
+          >
+            <Icon name={h.icon} />
+            {h.person ? <b translate="no">{h.name}</b> : <span>{h.name}</span>}
+            {h.more && <small>{h.more}</small>}
           </li>
         ))}
         {!hits.length && <li className="hint">Nothing fits.</li>}

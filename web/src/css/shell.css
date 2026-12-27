@@ -455,19 +455,19 @@
   overflow: auto;
   margin: 0 -10px;
 }
-.findlist button {
-  width: 100%;
-  justify-content: flex-start;
-  border: 0;
-  padding: 8px 12px;
+.findlist [role='option'] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   min-height: 44px;
-  font-weight: 400;
-  background: none;
+  padding: 8px 12px;
+  border-radius: 8px;
+  cursor: pointer;
 }
-.findlist button small {
+.findlist small {
   margin-left: auto;
 }
-.findlist [aria-selected='true'] button {
+.findlist [aria-selected='true'] {
   background: var(--greentint);
 }
 .findlist .icon {
