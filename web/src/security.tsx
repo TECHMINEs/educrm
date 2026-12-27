@@ -283,7 +283,7 @@ function Resume({ since, copy }: { since: number; copy: string }) {
         <span>{`${copy} was put back ${dayIn(since)} at ${clockTime(since)}. Messages of that day may have gone out already, STOPs and closed files may be missing. Compare with the providers first.`}</span>
         <label className="tick">
           <input type="checkbox" checked={seen} onChange={(e) => setSeen(e.target.checked)} />
-          We compared the copy with what the providers sent
+          Every STOP and deletion since then is entered, and we compared with the providers
         </label>
       </p>
       <button

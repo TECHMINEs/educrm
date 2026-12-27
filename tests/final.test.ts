@@ -662,6 +662,6 @@ test('a word after a question hides no answer to it, and nothing is written into
 test('an office that runs from a copy says so before anything else', () => {
   const w = office()
   w.o.restored('educrm-2026-12-27.locked')
-  assert.match(manage.floor(w.o, w.manager).advice[0]!.text, /Nothing goes out/)
-  assert.ok(!manage.floor(w.o, w.lead).advice.some((a) => /Nothing goes out/.test(a.text)))
+  assert.match(manage.floor(w.o, w.manager, 0).advice[0]!.text, /Nothing goes out/)
+  assert.ok(!manage.floor(w.o, w.lead, 0).advice.some((a) => /Nothing goes out/.test(a.text)))
 })
