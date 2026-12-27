@@ -368,6 +368,7 @@ export function Composer({
         setHeard(null)
         setPriced(null)
         setIdea(0)
+        setOther(null)
         setMessage(newer)
         setSheet(0)
         setLater(0)
