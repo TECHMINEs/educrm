@@ -1,3 +1,4 @@
+import { ownWords } from '../thread.ts'
 import { fromB64, hmacHex, same } from '../crypto.ts'
 import { routeProblem } from '../form.ts'
 import { Refused } from '../office.ts'
@@ -153,9 +154,7 @@ export const readers: Record<string, (m: Incoming, c: Config) => Read> = {
     secretFits(m.headers['x-path-secret'], c.email?.secret)
     const f = JSON.parse(m.raw),
       address = /<([^>]+)>/.exec(f.from)?.[1] ?? f.from
-    const text = String(f.text ?? '')
-      .split(/\n(?:On .+ wrote:|-{2,}\s*Original|>)/)[0]!
-      .trim()
+    const text = ownWords(String(f.text ?? ''))
     return {
       statuses: [],
       envelopes: [
@@ -164,7 +163,9 @@ export const readers: Record<string, (m: Incoming, c: Config) => Read> = {
           kind: 'message',
           from: { email: address },
           providerId: f.id,
-          text: [f.subject && !/^re:/i.test(f.subject) ? f.subject : '', text].filter(Boolean).join('\n'),
+          text: [f.subject && !/^(?:re|aw|sv|antw) ?:/i.test(f.subject) ? f.subject : '', text]
+            .filter(Boolean)
+            .join('\n'),
           about: { name: /^"?([^"<]+?)"?\s*</.exec(f.from)?.[1], verified: f.verified === true },
         },
       ],
