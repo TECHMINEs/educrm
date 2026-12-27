@@ -1254,6 +1254,11 @@ td.person > .letters {
     font-size: 29px;
   }
 }
+@media (max-width: 1040px) {
+  .students:has(.has) :is(th, td):nth-child(3) {
+    display: none;
+  }
+}
 @media (max-width: 900px) {
   .settings section {
     grid-template-columns: minmax(0, 1fr);
