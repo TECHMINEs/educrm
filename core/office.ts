@@ -1092,7 +1092,7 @@ export class Office {
       for (const c of known)
         if (!c.holders.some((h) => h.student_id === studentId))
           this.addContact(studentId, c.kind, c.value, fromParent ? 'parent' : 'student', at, !claims, c.proven)
-      if (e.about?.parentPhone && !claims) {
+      if (e.about?.parentPhone && e.about.under18 !== false && !claims) {
         const p = cleanPhone(e.about.parentPhone)
         if (p) this.addContact(studentId, 'phone', p, 'parent', at)
       }

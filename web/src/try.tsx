@@ -3,19 +3,19 @@ import { Icon, useOutside } from './bits.tsx'
 
 /** Practice only: the things worth trying, ticked off as they really happen. */
 const things = [
-  ['story', 'Follow one student for a minute'],
-  ['answer', 'Answer Riya as her counsellor'],
-  ['promise', 'Plan the call that Riya asks for in Hindi'],
-  ['hour', 'Give Ananya another time: Riya has that hour'],
-  ['several', 'Answer one of Ira’s three questions'],
-  ['cost', 'Work out a first year, and switch it to Hindi'],
-  ['student', 'Be a student and write your phone number'],
-  ['poach', 'As a counsellor, send a student your own number'],
-  ['home', 'Take the laptop home'],
-  ['breakin', 'Break in as the manager'],
-  ['share', 'Share out the work of someone who is away'],
-  ['office', 'Watch the whole office at work'],
-  ['seat', 'Change what a seat costs'],
+  ['story', 'Run the one-minute walkthrough'],
+  ['answer', 'Reply to Riya as her counsellor'],
+  ['promise', 'Schedule the call Riya asks for in Hindi'],
+  ['hour', 'Offer Ananya another slot (Riya holds 11 AM)'],
+  ['several', 'Answer one of Ira’s three open questions'],
+  ['cost', 'Estimate annual fees and switch to Hindi'],
+  ['student', 'Message as a student with a phone number'],
+  ['poach', 'Try sending a personal number as a counsellor'],
+  ['home', 'Simulate logging in from home'],
+  ['breakin', 'Run the simulated attacks as manager'],
+  ['share', 'Reassign work from an absent counsellor'],
+  ['office', 'View the live office floor'],
+  ['seat', 'Adjust the cost-per-seat calculator'],
 ] as const
 type Thing = (typeof things)[number][0] | 'paper'
 export const did = (what: Thing) => dispatchEvent(new CustomEvent('educrm-did', { detail: what }))
@@ -112,7 +112,7 @@ export function TryThese({ ready, show }: { ready: boolean; show: Show }) {
               Show me how this page works
             </button>
           )}
-          <p className="hint">Press one and you are there. It gets a tick when it has really happened.</p>
+          <p className="hint">Click any task to jump straight there. Each one checks off automatically once completed.</p>
           <ol>
             {list.map(([k, text]) => (
               <li key={k} className={done.has(k) ? 'done' : ''}>

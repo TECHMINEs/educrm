@@ -198,7 +198,7 @@ export function Student({
   if (!s && gone && had.current)
     return (
       <section className="student handed" role="status" tabIndex={-1} ref={(e) => void e?.focus()}>
-        <h2>This file is with somebody else now</h2>
+        <h2>This file has been reassigned</h2>
         <p>
           {unsent.current
             ? 'What you had begun to write was cleared from this desk. Whoever has the file now sees everything that was said.'
@@ -364,7 +364,7 @@ export function Student({
         )}
         {!s.offer.busy && s.offer.proposed.state !== 'agreed' && (
           <button
-            title="Your name and the time are written down with it"
+            title="Your name and timestamp are recorded in the audit log"
             onClick={() => {
               did('hour')
               const unsent = s.offer!.proposed!.state === 'draft'
@@ -431,7 +431,7 @@ export function Student({
           <b>{`Is ${first} 18 or older?`}</b>{' '}
           <span>
             {s.ageAsked
-              ? `Asked on ${s.ageAsked.channel} at ${clockTime(s.ageAsked.at)}. A clear answer there is noted by itself.`
+              ? `Asked on ${s.ageAsked.channel} at ${clockTime(s.ageAsked.at)}. A clear reply there is recorded automatically.`
               : s.ageAskedBefore
                 ? `No clear answer since ${dayOf(s.ageAskedBefore)}. You can ask again.`
                 : 'Under 18, a parent has to agree first.'}
@@ -463,7 +463,7 @@ export function Student({
       <div className="notice quietly">
         <p>
           <b>{`${promised.person} promised a message.`}</b>{' '}
-          <span>{`It goes out ${dayIn(promised.goesAt!)} at ${clockTime(promised.goesAt!)}, unless you take it back.`}</span>
+          <span>{`Scheduled to send ${dayIn(promised.goesAt!)} at ${clockTime(promised.goesAt!)}. You can still cancel it.`}</span>
         </p>
         <button
           onClick={() =>
@@ -1210,7 +1210,7 @@ function Timeline({
                             ? e.extra.parent && 'from the parent'
                             : channelName[e.channel]}
                         {e.extra.parent && e.direction === 'out' ? ', to a parent' : ''}
-                        {e.extra.auto !== undefined && <i className="auto">, by itself, the office was closed</i>}
+                        {e.extra.auto !== undefined && <i className="auto">, auto-reply (office closed)</i>}
                       </span>
                       <time>{clockTime(e.at)}</time>
                       {asks.has(e.id) && (
@@ -1296,7 +1296,7 @@ function Timeline({
                   )}
                   {e.status === 'stopped' && <p className="problem">{`Not sent. ${e.problem}.`}</p>}
                   {e.status === 'queued' && <p className="pending">On its way.</p>}
-                  {e.status === 'retry' && <p className="pending">Not delivered yet. It is tried again by itself.</p>}
+                  {e.status === 'retry' && <p className="pending">Not delivered yet — retrying automatically.</p>}
                   {e.direction === 'out' && ['delivered', 'read'].includes(e.status) && (
                     <p className="arrived">{e.status === 'read' ? 'Read' : 'Delivered'}</p>
                   )}
@@ -1328,7 +1328,7 @@ function Timeline({
                     </p>
                   )}
                   {e.direction === 'in' && e.extra.claims && e.channel === 'webchat' && (
-                    <p className="pending">{`Somebody typed a contact of ${s.name.split(' ')[0]}. It may be someone else.`}</p>
+                    <p className="pending">{`Someone entered ${s.name.split(' ')[0]}’s contact details on a web form — verify before sharing private info.`}</p>
                   )}
                 </div>
               </div>

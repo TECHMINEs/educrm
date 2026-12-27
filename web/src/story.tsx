@@ -115,9 +115,9 @@ export function Story({ demo, end }: { demo: DemoTools; end: (then?: 'student' |
 
   const steps: { title: string; text: () => string; look: Look; wait: number; go: () => Promise<unknown> }[] = [
     {
-      title: 'A student writes on WhatsApp',
+      title: 'A student messages on WhatsApp',
       text: () =>
-        `EduCRM gives ${first} to ${short(run.ownerName)} by rules that anybody can read: language, course, shortest list. ${first} wrote a number in words and an email address. Both are hidden before anyone sees the message.${run.closed ? ' The office is closed at this hour, so she has one reply by itself already.' : ''}`,
+        `EduCRM assigns ${first} to ${short(run.ownerName)} based on language, course, and current workload. ${first} included a phone number written in words and an email address — both are automatically masked before anyone opens the message.${run.closed ? ' Because the office is currently closed, an automated reply has already been sent.' : ''}`,
       look: 'left',
       wait: 8500,
       go: async () => {
@@ -140,9 +140,9 @@ export function Story({ demo, end }: { demo: DemoTools; end: (then?: 'student' |
       },
     },
     {
-      title: 'The counsellor answers without the number',
+      title: 'Replying without exposing contact details',
       text: () =>
-        `${short(run.ownerName)} saves her father’s number and her email address without seeing either, takes the approved answer and sends it. The office number stands in between, for calls too. There is no button that shows a contact, not even for the manager.`,
+        `${short(run.ownerName)} saves the parent’s phone number and the student’s email without ever seeing them, then sends an approved reply. Calls and messages are routed through the office number — no role, not even a manager, can reveal raw contact details.`,
       look: 'left',
       wait: 7500,
       go: async () => {
@@ -168,8 +168,9 @@ export function Story({ demo, end }: { demo: DemoTools; end: (then?: 'student' |
       },
     },
     {
-      title: 'The same student by email, SMS, phone and at the desk',
-      text: () => `Four more ways in, and still one timeline for ${first}, with one counsellor.`,
+      title: 'Email, SMS, phone, and walk-ins on one timeline',
+      text: () =>
+        `Four more interactions arrive from different channels, and all of them land on ${first}’s single timeline with the same counsellor.`,
       look: 'left',
       wait: 7000,
       go: async () => {
@@ -188,9 +189,9 @@ export function Story({ demo, end }: { demo: DemoTools; end: (then?: 'student' |
       },
     },
     {
-      title: 'She names a time, and nobody has to remember it',
+      title: 'Scheduling detected from the message',
       text: () =>
-        `${first} asks for a call tomorrow at 11. EduCRM reads the time in Hindi, Hinglish or English and offers the plan. It does the same with every promise that a counsellor writes. Then ${short(run.ownerName)} goes on leave.`,
+        `${first} asks for a call tomorrow at 11 AM. EduCRM detects dates and times in English, Hindi, and Hinglish and prompts the counsellor to schedule it. Now imagine ${short(run.ownerName)} steps away.`,
       look: 'left',
       wait: 7000,
       go: async () => {
@@ -201,9 +202,9 @@ export function Story({ demo, end }: { demo: DemoTools; end: (then?: 'student' |
       },
     },
     {
-      title: 'The team lead gives her to somebody else',
+      title: 'Reassigning to an available colleague',
       text: () =>
-        `${who.right.split(',')[0] || 'The team lead'} opens ${first}’s file and chooses a colleague who is here and speaks Hindi.`,
+        `${who.right.split(',')[0] || 'The team lead'} opens ${first}’s file and reassigns it to an available Hindi-speaking counsellor.`,
       look: 'right',
       wait: 2500,
       go: async () => {
@@ -224,9 +225,9 @@ export function Story({ demo, end }: { demo: DemoTools; end: (then?: 'student' |
       },
     },
     {
-      title: 'The first screen lets go',
+      title: 'Instant handoff across screens',
       text: () =>
-        `${short(run.ownerName)}’s screen was still open. A moment later the file was gone from it. ${short(run.nextName)} has the whole history, and on top the case in short: what is open, what was promised. It is put together in the office, from the file alone.`,
+        `Even with ${short(run.ownerName)}’s screen still open, the file is cleared immediately. ${short(run.nextName)} receives the full history along with a brief summary of open questions and promised follow-ups — generated locally with no external AI.`,
       look: 'left',
       wait: 8500,
       go: async () => {
@@ -237,9 +238,9 @@ export function Story({ demo, end }: { demo: DemoTools; end: (then?: 'student' |
       },
     },
     {
-      title: 'A reload doesn’t bring it back',
+      title: 'Access stays revoked after reload',
       text: () =>
-        `${short(run.ownerName)} tries the old address again. The office answers as if the student didn’t exist, and writes the try down.`,
+        `If ${short(run.ownerName)} reloads the old link, access is denied and the attempt is recorded in the audit log. The response gives no clue whether the student exists.`,
       look: 'left',
       wait: 6500,
       go: async () => {
@@ -250,9 +251,9 @@ export function Story({ demo, end }: { demo: DemoTools; end: (then?: 'student' |
       },
     },
     {
-      title: 'And everything is in the log',
+      title: 'Every action is in the audit log',
       text: () =>
-        `Who opened ${first}’s file, on which computer, who sent what, who gave her away and who was refused. Each entry is sealed to the one before, so nobody can change it quietly.`,
+        `Every view, message, reassignment, and blocked attempt on ${first}’s file is logged with the staff member and device. Each entry is hash-chained to the previous one so tampering is immediately detectable.`,
       look: 'right',
       wait: 0,
       go: async () => {
@@ -421,7 +422,7 @@ export function Story({ demo, end }: { demo: DemoTools; end: (then?: 'student' |
           {!who[side] && (
             <p className="locked">
               <Icon name="lock" />
-              Locked until somebody signs in
+              Locked until signed in
             </p>
           )}
           {side === 'right' && last && (
@@ -445,21 +446,20 @@ export function Story({ demo, end }: { demo: DemoTools; end: (then?: 'student' |
       ))}
       <section className="storytext" aria-live="polite">
         <div>
-          <h1>{at < 0 ? 'Three computers are being registered' : step.title}</h1>
+          <h1>{at < 0 ? 'Setting up three office devices' : step.title}</h1>
           <p>
             {stuck && at === turn.current
-              ? 'The story stopped here. Everything on the screens is real, so go on by yourself.'
+              ? 'The walkthrough paused here. Both screens are live, so you can continue exploring directly.'
               : at < 0
-                ? 'Each makes its own key, as in a real office.'
+                ? 'Each browser generates its own non-exportable device key, just like in a real office.'
                 : busy && at === 0
-                  ? `${first} is writing.`
+                  ? `${first} is sending a message…`
                   : step.text()}
           </p>
           {last && (
             <p className="real">
-              These were the real screens and the real rules, in an office that runs in this browser tab with made-up
-              students. In a college the same program runs on one office computer, and only registered computers on its
-              network get in.
+              Every screen and rule above ran live in your browser with synthetic data. In production, the same app runs
+              on a single office server and restricts access to registered devices on the office network.
             </p>
           )}
         </div>
@@ -481,7 +481,7 @@ export function Story({ demo, end }: { demo: DemoTools; end: (then?: 'student' |
                 Be the student
               </button>
               <button disabled={!settled} onClick={() => end('counsellor')}>
-                Sit down as a counsellor
+                Open counsellor view
               </button>
             </Fragment>
           ) : (

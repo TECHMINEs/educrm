@@ -73,7 +73,7 @@ export function Week({ me, id }: { me: Me; id: string }) {
         </span>
         <span>{calls === 1 ? '1 call' : `${calls} calls`}</span>
         <span>{visits === 1 ? '1 visit' : `${visits} visits`}</span>
-        {waits > 0 && <span>{waits === 1 ? '1 time waits for a yes' : `${waits} times wait for a yes`}</span>}
+        {waits > 0 && <span>{waits === 1 ? '1 unconfirmed time' : `${waits} unconfirmed times`}</span>}
         {data.before > 0 && (
           <button className="link" onClick={() => setAway(away - 1)}>
             {data.before === 1 ? '1 plan from before' : `${data.before} plans from before`}
@@ -117,7 +117,7 @@ export function Week({ me, id }: { me: Me; id: string }) {
                       </small>
                     )}
                     {x.clash && <small className="state bad">Two at the same time</small>}
-                    {x.closed && !x.asked && <small className="state">Office closed then</small>}
+                    {x.closed && <small className="state">Office closed then</small>}
                   </button>
                 </li>
               ))}

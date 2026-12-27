@@ -1,6 +1,30 @@
 /** The screens of counsellors and team leads in Hindi. Left is exactly what the screen says in English. */
 export const words: Record<string, string> = {
   // pages
+  'Seven channels.': 'सात माध्यम।',
+  'One student timeline.': 'एक ही जगह पूरी बातचीत।',
+  'Manage admissions from a registered office computer. Keep every conversation with the student’s file.':
+    'कार्यालय के पंजीकृत कंप्यूटर से दाख़िले संभालें। हर बातचीत छात्र की फ़ाइल में रखें।',
+  'Fictional students · Reload to reset the demo': 'काल्पनिक छात्र · डेमो फिर से शुरू करने के लिए पन्ना दोबारा खोलें',
+  'Explore EduCRM': 'EduCRM देखें',
+  'Choose a role': 'भूमिका चुनें',
+  'Answer questions and plan calls': 'छात्रों को जवाब दें और अगली बातचीत तय करें',
+  'Assign students and track deadlines': 'काम बाँटें और आख़िरी तारीख़ें देखें',
+  'Review results, access and privacy': 'नतीजे, पहुँच और गोपनीयता देखें',
+  'Jump to stage': 'चरण पर जाएँ',
+  'Choose a stage': 'चरण चुनें',
+  'No student names': 'छात्रों के नाम नहीं दिखते',
+  '1 unconfirmed time': '1 समय की पुष्टि बाकी है',
+  'Choose at least one channel.': 'कम से कम एक माध्यम चुनें।',
+  'Your details': 'आपकी जानकारी',
+  'Only your name and question are always required here. Add contact details for the channels you select.':
+    'यहाँ सिर्फ़ नाम और सवाल हमेशा ज़रूरी हैं। चुने हुए माध्यम के लिए संपर्क की जानकारी दें।',
+  'Your permission': 'आपकी सहमति',
+  'Stop all admissions messages': 'दाख़िले के सभी संदेश बंद करें',
+  'Stop chat replies': 'चैट के जवाब बंद करें',
+  'Request sent. The office still needs to confirm it.': 'अनुरोध भेज दिया गया। कार्यालय से पुष्टि अभी बाकी है।',
+  'Read suggestion': 'सुझाव पढ़ें',
+  'Collapse suggestion': 'सुझाव छोटा करें',
   Today: 'आज',
   Team: 'टीम',
   Stages: 'चरण',
@@ -520,6 +544,14 @@ export const words: Record<string, string> = {
   'A promise.': 'एक वादा।',
   'It is in your plan. You will be reminded': 'आपकी योजना में है। याद दिलाया जाएगा',
   'Not needed': 'ज़रूरत नहीं',
+  Scheduled: 'निर्धारित',
+  'Needs follow-up': 'फ़ॉलो-अप ज़रूरी',
+  ', auto-reply (office closed)': ', अपने आप जवाब (ऑफ़िस बंद)',
+  'Not delivered yet — retrying automatically.': 'अभी पहुँचा नहीं — अपने आप फिर भेजा जाएगा।',
+  'New enquiries from WhatsApp, calls, SMS, email, web chat, video, or walk-ins appear here automatically.':
+    'WhatsApp, कॉल, SMS, ईमेल, वेब चैट, वीडियो या वॉक-इन से नई पूछताछ अपने आप यहाँ दिखेगी।',
+  'This gap could easily happen by chance — avoid changing process based on it alone.':
+    'ऐसा फ़र्क संयोग से भी हो सकता है — सिर्फ़ इसके आधार पर नियम न बदलें।',
   'Gone quiet': 'चुप हो गए',
   'Usually writes': 'अक्सर लिखते हैं',
   'They asked, got an answer, and then stopped writing. Nothing is planned.':
@@ -873,6 +905,9 @@ export const patterns: [RegExp, string][] = [
   [/^Move (.+) on to (.+)$/, '$1 को $2 में बढ़ाएँ'],
   [/^On to (.+)$/, 'आगे: $1'],
   [/^(\d+) of them for more than an hour$/, 'इनमें $1 एक घंटे से ज़्यादा से'],
+  [/^([\d,]+) open, tracked individually$/, '$1 खुले, हर एक पर अलग नज़र'],
+  [/^Asked on (.+) at (.+)\. A clear reply there is recorded automatically\.$/, '$1 पर $2 बजे पूछा गया। साफ़ जवाब अपने आप दर्ज हो जाएगा।'],
+  [/^Someone entered (.+)’s contact details on a web form — verify before sharing private info\.$/, 'किसी ने वेब फ़ॉर्म पर $1 का संपर्क दिया है — निजी जानकारी भेजने से पहले जाँच लें।'],
   [/^([\d,]+) still open, each followed by itself$/, '$1 अभी बाकी, हर एक पर अलग नज़र'],
   [/^Offered to (.+)\. Kept free for a day, no answer yet\.$/, '$1 से पूछा है। एक दिन तक रखा है, अभी जवाब नहीं।'],
   [/^(.+) can’t then\.$/, '$1 तब नहीं आ सकते।'],
@@ -980,6 +1015,7 @@ export const patterns: [RegExp, string][] = [
   [/^(\d+) calls$/, '$1 फ़ोन'],
   [/^(\d+) visits$/, '$1 मुलाक़ातें'],
   [/^(\d+) times wait for a yes$/, '$1 समय पर हाँ का इंतज़ार'],
+  [/^(\d+) unconfirmed times$/, '$1 समय की पुष्टि बाकी है'],
   [/^(\d+) plans from before$/, 'पहले की $1 योजनाएँ'],
   [/^(\d+ \S+) to (\d+ \S+)$/, '$1 से $2'],
   [/^(\d+) questions open$/, '$1 सवाल बाकी'],

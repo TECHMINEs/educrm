@@ -184,7 +184,7 @@ export function SettingsPage({ id }: { me: Me; id: string }) {
             {open(keys) ? (
               <i title="Not saved yet" />
             ) : (
-              k === 'answers' && !f.answersChecked && <i title="Still the examples of a made-up college" />
+              k === 'answers' && !f.answersChecked && <i title="Still using sample answers" />
             )}
           </a>
         ))}
@@ -223,14 +223,14 @@ export function SettingsPage({ id }: { me: Me; id: string }) {
           <li className="heads" aria-hidden="true">
             <span>Course</span>
             <span>Fee for a year</span>
-            <span>What somebody needs to apply</span>
+            <span>Eligibility</span>
           </li>
           {f.courses.map((c, i) => (
             <li key={i}>
               <input aria-label="Course" value={c.name} onChange={(e) => course(i, { name: e.target.value })} />
               <input aria-label="Fee for a year" value={c.fee} onChange={(e) => course(i, { fee: e.target.value })} />
               <input
-                aria-label="What somebody needs to apply"
+                aria-label="Eligibility"
                 placeholder="Needs, like 50% in Class 12"
                 value={c.needs ?? ''}
                 onChange={(e) => course(i, { needs: e.target.value })}
@@ -350,10 +350,10 @@ export function SettingsPage({ id }: { me: Me; id: string }) {
         <header>
           <h2>Hours and holidays</h2>
           <p className="hint">
-            No call is planned outside these hours. Whoever writes then can learn at once when somebody is back.
+            No calls are scheduled outside these hours. Students who message after hours can receive an automated reply with the next opening time.
           </p>
         </header>
-        <div className="week" role="group" aria-label="Days on which somebody is here">
+        <div className="week" role="group" aria-label="Working days">
           {week.map(([d, name]) => (
             <button
               key={d}
@@ -434,14 +434,14 @@ export function SettingsPage({ id }: { me: Me; id: string }) {
             </button>
           )}
         </div>
-        <h3>While nobody is here</h3>
+        <h3>After-hours auto-reply</h3>
         <label className="tick">
           <input
             type="checkbox"
             checked={f.closed.on}
             onChange={(e) => put({ closed: { ...f.closed, on: e.target.checked } })}
           />
-          Answer once by itself when a student writes and nobody is here
+          Send one automated reply when a student messages while the office is closed
         </label>
         <p className="hint">
           On WhatsApp, email and web chat. The student stays in the list and is answered by a person as well.
@@ -481,7 +481,7 @@ export function SettingsPage({ id }: { me: Me; id: string }) {
               </li>
             </ul>
             <p className="hint">
-              {'{when} becomes “tomorrow from 9:30 AM”, or the next day on which somebody is here.'}
+              {'{when} expands to “tomorrow from 9:30 AM” or the next open day.'}
             </p>
           </>
         )}

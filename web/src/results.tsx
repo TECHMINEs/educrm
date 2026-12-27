@@ -79,7 +79,7 @@ function Numbers({ me }: { me: Me }) {
   const head = (
     <header className="title">
       <h1>Results</h1>
-      <p>Counts only, no names</p>
+      <p>No student names</p>
       {me.person.role !== 'manager' && <Tabs now="" />}
       <div className="choices" role="group" aria-label="Time">
         {spans.map(([n, text]) => (

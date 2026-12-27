@@ -134,7 +134,7 @@ export function WalkIn({ me, close }: { me: Me; close: () => void }) {
           Age
           <select
             value={f.under18 === null ? '' : f.under18 ? 'under' : 'adult'}
-            onChange={(e) => put({ under18: e.target.value ? e.target.value === 'under' : null })}
+            onChange={(e) => put({ under18: e.target.value ? e.target.value === 'under' : null, parentPhone: '' })}
           >
             <option value="">Not asked yet</option>
             <option value="adult">18 or older</option>

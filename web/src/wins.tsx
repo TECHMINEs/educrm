@@ -9,7 +9,7 @@ const said: Record<Verdict, string> = {
 }
 const why: Record<Verdict, string> = {
   clear: 'Chance alone would rarely show such a difference. It still doesn’t say why.',
-  chance: 'Such a difference comes up by itself often enough. Don’t change anything because of it.',
+  chance: 'This gap could easily happen by chance — avoid changing process based on it alone.',
   few: 'At least 20 students are needed in each group.',
 }
 const percent = (won: number, n: number) => (n ? Math.round((won / n) * 100) : 0)

@@ -124,6 +124,13 @@ export function Papers({
       <h2>
         Documents <small>{`${s.papers.length - missing.length} of ${s.papers.length}`}</small>
       </h2>
+      {s.papers.length > 0 && (
+        <div className="paper-count" aria-hidden="true">
+          {s.papers.map((p) => (
+            <i key={p.kind} data-received={p.done || undefined} />
+          ))}
+        </div>
+      )}
       <ul>
         {s.papers.map((p) => (
           <li key={p.kind}>

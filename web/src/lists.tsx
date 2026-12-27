@@ -58,12 +58,39 @@ export function Board({ me, id }: { me: Me; id: string }) {
             : 'Drag a student, or press the arrow to move one stage on'}
         </p>
       </header>
+      <label className="stage-jump">
+        <span>Jump to stage</span>
+        <select
+          defaultValue=""
+          onChange={(e) => {
+            const choice = e.currentTarget
+            const target = choice.closest('.page')?.querySelectorAll<HTMLElement>('.board > section')[
+              Number(choice.value)
+            ]
+            if (!target || !choice.value) return
+            target.scrollIntoView({ block: 'nearest', inline: 'start' })
+            target.focus({ preventScroll: true })
+            choice.value = ''
+          }}
+        >
+          <option value="" disabled>
+            Choose a stage
+          </option>
+          {data.map((c, i) => (
+            <option key={c.stage} value={i}>
+              {`${c.stage} (${count(c.count)})`}
+            </option>
+          ))}
+        </select>
+      </label>
       <div className="board">
         {data.map((c) => (
           <section
             key={c.stage}
             className={`${over === c.stage ? 'over' : ''} ${c.students.length ? '' : 'nobody'}`}
             data-stage={c.stage}
+            tabIndex={-1}
+            aria-label={c.stage}
             onDragOver={(e) => {
               e.preventDefault()
               setOver(c.stage)
@@ -306,7 +333,7 @@ export function Students({ me, id }: { me: Me; id: string }) {
         ) : (
           <div className="firstday">
             <h2>No students yet</h2>
-            <p>Whoever writes, calls or fills in the form appears here by itself.</p>
+            <p>New enquiries from WhatsApp, calls, SMS, email, web chat, video, or walk-ins appear here automatically.</p>
           </div>
         )
       ) : (

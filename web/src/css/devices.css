@@ -43,7 +43,7 @@
     padding-inline: 14px;
   }
   .timeline::before {
-    margin-right: -14px;
+    margin-right: -10px;
     font-size: 10px;
     line-height: 12px;
   }

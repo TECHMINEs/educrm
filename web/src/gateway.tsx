@@ -23,8 +23,8 @@ export function Gateway() {
       {practice && (
         <p className="notice quietly">
           <span>
-            <b>In this practice office nothing is connected.</b> The messages are made up. The connections are written
-            from the providers’ documents and wait for the college’s own accounts.
+            <b>Live providers are disconnected in this demo.</b> All messages are synthetic. The adapters follow each
+            provider’s API spec and are ready for real credentials.
           </span>
         </p>
       )}
@@ -34,16 +34,16 @@ export function Gateway() {
           <p>
             <b>
               {!d.letterbox.on
-                ? 'The letterbox is not connected yet'
+                ? 'Encrypted relay not connected yet'
                 : d.letterbox.problem
-                  ? 'The letterbox doesn’t answer'
-                  : `The letterbox was emptied ${d.letterbox.at ? `${dayIn(d.letterbox.at)}, ${clockTime(d.letterbox.at)}` : 'never so far'}`}
+                  ? 'Encrypted relay unreachable'
+                  : `Last collected ${d.letterbox.at ? `${dayIn(d.letterbox.at)}, ${clockTime(d.letterbox.at)}` : 'never'}`}
             </b>
             <span>
               {d.letterbox.problem ||
                 (d.letterbox.on
-                  ? 'The office asks for new messages by itself, every few seconds.'
-                  : 'Without it, nothing arrives from outside. docs/SETTINGS.md says how, in four steps.')}
+                  ? 'The office server polls for new encrypted messages automatically every few seconds.'
+                  : 'Connect the relay to receive external messages. See docs/SETTINGS.md for the four-step setup.')}
             </span>
           </p>
         </div>
@@ -110,7 +110,7 @@ export function Gateway() {
           : 'Nothing is waiting to go out.'}
         {d.waits.stuck > 0 && ` ${count(d.waits.stuck)} came in and could not be saved. They are kept, locked.`}
         {
-          ' Video goes straight between two browsers, walk-ins are written down here. A closed company network can block video.'
+          ' Video connects directly between browsers; walk-ins are recorded at the desk. Strict corporate networks may need a TURN relay.'
         }
       </p>
       <section>

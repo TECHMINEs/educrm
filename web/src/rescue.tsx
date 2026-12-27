@@ -39,8 +39,8 @@ function why(x: Case) {
         return 'An answer is on its way'
       case 'scheduled':
         return r.late
-          ? `The answer goes out ${dayIn(r.goesAt)}, ${clockTime(r.goesAt)}. That is after the deadline`
-          : `The answer goes out ${dayIn(r.goesAt)}, ${clockTime(r.goesAt)}`
+          ? `Scheduled for ${dayIn(r.goesAt)}, ${clockTime(r.goesAt)} — after the deadline`
+          : `Scheduled for ${dayIn(r.goesAt)}, ${clockTime(r.goesAt)}`
       case 'review':
         return `To look at: ${r.papers.join(', ')}`
       case 'unsent':

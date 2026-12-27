@@ -49,8 +49,8 @@ const chapters: Chapter[] = [
     page: 'today',
     steps: [
       {
-        say: () => (taken ? `Open ${taken.name}` : 'Looking who is waiting'),
-        why: () => 'You are Asha, a counsellor. These students wait for an answer, the longest wait first.',
+        say: () => (taken ? `Open ${taken.name}` : 'Checking the queue'),
+        why: () => 'You are Asha, a counsellor. Students are sorted with the longest wait at the top.',
         at: () => (taken ?? take()) && withText('.queue li button', taken!.name),
         done: () => Boolean(taken && withText('.head h1', taken.name)),
       },
@@ -58,33 +58,37 @@ const chapters: Chapter[] = [
         say: () => `Choose “${taken?.topic}”`,
         why: () =>
           (taken?.many ?? 1) > 1
-            ? `${first()} asked ${taken!.many} things. They are all here, whichever way they came. Answer one of them.`
-            : `This is what ${first()} asked.`,
+            ? `${first()} asked ${taken!.many} questions across channels. They are all tracked here so you can answer them one by one.`
+            : `This is the question ${first()} asked.`,
         at: () => withText('.asks .chip', taken!.topic),
         done: () => withText('.asks .chip', taken!.topic)?.getAttribute('aria-pressed') === 'true',
       },
       {
         say: () => 'Press “Insert reply”',
-        why: () => 'An answer that the college has approved is ready. You could also write your own.',
+        why: () => 'An approved reply is ready to insert. You can edit it or write your own before sending.',
         at: () => withText('button', 'Insert reply'),
         done: () => (written = Boolean(box()?.value.trim())),
       },
       {
-        say: () => 'Press “Send”',
-        why: () => `It goes to ${first()}. You never see a phone number.`,
+        say: () =>
+          written && !box()?.value.trim() && all('.told:not(.lost)').length ? 'Reply queued' : 'Press “Send”',
+        why: () =>
+          written && !box()?.value.trim() && all('.told:not(.lost)').length
+            ? 'You can take it back while it waits. Status updates as soon as it leaves.'
+            : `The reply is sent to ${first()}. Contact numbers stay masked the whole time.`,
         at: () => all('button.main').find((b) => b.textContent?.trim() === 'Send'),
-        // Sent is what was written and is gone from the box, with the line that says so.
-        done: () => written && !box()?.value.trim() && all('.told').length > 0,
+        // Advance only after the server/provider marks the message accepted, sent, delivered, or read.
+        done: () => written && !box()?.value.trim() && all('.told[data-accepted]').length > 0,
       },
     ],
-    end: () => (taken ? `${first()} has an answer` : 'Everybody has an answer'),
+    end: () => (taken ? `Reply sent to ${first()}` : 'Queue is clear'),
     endWhy: () =>
       !taken
-        ? 'Nobody is waiting for something that can be answered at once. Press “Be the student” above and write a question yourself.'
+        ? 'No student is waiting for a quick reply right now. Click “Be the student” above to send a new question.'
         : taken.many > 1
-          ? `Watch: ${first()} writes back in a few seconds. What was not answered yet stays open, so nobody forgets it.`
-          : `Watch: ${first()} writes back in a few seconds. That is a counsellor’s whole day.`,
-    next: 'Next: the team lead',
+          ? `Watch for a moment — ${first()} will reply shortly. Any unanswered questions stay open so nothing slips through.`
+          : `Watch for a moment — ${first()} will reply shortly. That is the core counsellor workflow.`,
+    next: 'Next: Team lead view',
   },
   {
     person: 2,
@@ -92,14 +96,14 @@ const chapters: Chapter[] = [
     steps: [
       {
         say: () => 'Press “Show the files”',
-        why: () => 'You are Rohit, who leads the team. Some families may miss a deadline, although they were answered.',
+        why: () => 'You are Rohit, the team lead. Some families still have open items ahead of an upcoming deadline.',
         at: () => document.querySelector('.rescueline') ?? withText('button', 'Show the files'),
         done: () => all('.rescued li').length > 0,
       },
     ],
-    end: () => 'Nobody is missed',
-    endWhy: () => 'Each line says who is stuck, why, and the one thing to do about it.',
-    next: 'Next: the manager',
+    end: () => 'Every at-risk file surfaced',
+    endWhy: () => 'Each row shows who is waiting, what is missing, and the next recommended action.',
+    next: 'Next: Manager view',
   },
   {
     person: 1,
@@ -107,14 +111,14 @@ const chapters: Chapter[] = [
     steps: [
       {
         say: () => 'Press “Run all twelve”',
-        why: () => 'You are Meera, the manager. Attack your own office and see whether anybody gets in.',
+        why: () => 'You are Meera, the manager. Run twelve simulated attacks against the office gateway to verify every safeguard.',
         at: () => withText('button', 'Run all twelve'),
         done: () => Boolean(withText('h1, h2, h3, p, b', 'none got in')),
       },
     ],
-    end: () => 'Nobody got in',
+    end: () => 'All twelve attacks blocked',
     endWhy: () =>
-      'That is all of EduCRM: answer every student, miss nobody, keep the data in the office. Look around now.',
+      'That covers EduCRM end-to-end: fast replies, zero missed deadlines, and student data kept inside the office.',
   },
 ]
 
@@ -125,151 +129,151 @@ const part = (title: string) => withText('#page h2', title)?.closest('section, .
 const tours: Record<string, Stop[]> = {
   today: [
     {
-      say: 'Who waits',
-      why: 'Students who need an answer, the longest wait first. Press one to open the file.',
+      say: 'Waiting queue',
+      why: 'Students waiting for a reply, sorted by longest wait time. Select one to open their file.',
       at: one('.queue'),
     },
     {
-      say: 'The conversation',
-      why: 'WhatsApp, calls, SMS, email, web chat, video and visits, all in one place.',
+      say: 'Unified timeline',
+      why: 'WhatsApp, calls, SMS, email, web chat, video, and walk-ins all appear in one chronological timeline.',
       at: one('.timeline'),
     },
     {
-      say: 'Your answer',
-      why: 'An approved answer is suggested. Press “Insert reply”, or write your own, then “Send”.',
+      say: 'Reply composer',
+      why: 'Approved replies are suggested automatically. Click “Insert reply” or type your own, then press “Send”.',
       at: one('.write'),
     },
     {
-      say: 'Move the student on',
-      why: 'Choose the stage here. Call or video starts beside it.',
+      say: 'Stage & actions',
+      why: 'Update the student’s stage or start an office call or video meeting from here.',
       at: one('.head .acts'),
     },
   ],
   week: [
     {
       say: 'Calls and visits',
-      why: 'What is promised this week. “Everything” also shows the follow-ups.',
+      why: 'Scheduled appointments for the week. Switch to “Everything” to include follow-up tasks.',
       at: one('.weeksum'),
     },
-    { say: 'Open a student', why: 'Press a name to open the file.', at: one('.sevendays') },
+    { say: 'Open a student', why: 'Click any name to open their full file.', at: one('.sevendays') },
   ],
   stages: [
     {
-      say: 'From new to enrolled',
-      why: 'Each column is one stage. Drag a student to the next one, or press the arrow on the card.',
+      say: 'Admissions pipeline',
+      why: 'Each column represents a stage. Drag a card forward or click the arrow to move a student to the next stage.',
       at: one('.board'),
     },
   ],
   students: [
-    { say: 'Pick a stage', why: 'Press a number to see only those students.', at: one('.pipeline') },
-    { say: 'Search', why: 'By name, city, course or number.', at: one('.filters') },
-    { say: 'Open a file', why: 'Press a name. There is no download, for anyone.', at: one('.students') },
+    { say: 'Filter by stage', why: 'Click any stage count to narrow the list.', at: one('.pipeline') },
+    { say: 'Search', why: 'Search by name, city, course, or student reference.', at: one('.filters') },
+    { say: 'Student directory', why: 'Click a name to open their file. Bulk export is disabled for all roles.', at: one('.students') },
   ],
   office: [
-    { say: 'Today in three numbers', why: 'Press a number to see what is behind it.', at: one('.kpis') },
-    { say: 'Start here', why: 'What only you can decide. Each line has one button.', at: one('.decide') },
+    { say: 'Live overview', why: 'Key metrics for today. Click a card to inspect the details behind it.', at: one('.kpis') },
+    { say: 'Action items', why: 'Decisions that need your attention, each with a direct action button.', at: one('.decide') },
     {
-      say: 'The whole office',
-      why: 'Each sheet of paper on a desk is a student who waits. Press a desk to see whose it is.',
+      say: 'Live office floor',
+      why: 'Each sheet on a desk represents a waiting student. Click any desk to view its workload.',
       at: one('.live'),
     },
   ],
   team: [
     {
-      say: 'Somebody is away',
-      why: '“Share them out” gives the waiting students to colleagues who are here.',
+      say: 'Absent team member',
+      why: 'Use “Review handover” to reassign waiting students and due calls to available colleagues.',
       at: one('#page .notice'),
     },
     {
-      say: 'Before a deadline',
-      why: 'Families who still wait for something, with one thing to do for each.',
+      say: 'Upcoming deadline',
+      why: 'Families with open items before the deadline, paired with the next step for each.',
       at: one('.rescue'),
     },
     {
-      say: 'The team',
-      why: 'How full each desk is and who waits longest. Untick “Here” when somebody goes home.',
+      say: 'Team workload',
+      why: 'Check desk capacity and longest wait times. Uncheck “Here” when someone goes on leave.',
       at: () => part('Counsellors'),
     },
   ],
   results: [
     {
-      say: 'Choose the time',
-      why: 'A week, a month, three months or a year.',
+      say: 'Date range',
+      why: 'Switch between 7 days, 30 days, 90 days, or a full year.',
       at: one('.title .choices:last-of-type'),
     },
-    { say: 'The day in words', why: 'The most important things in a few sentences.', at: one('.dayinwords') },
+    { say: 'Daily summary', why: 'Key highlights for the day summarized in plain sentences.', at: one('.dayinwords') },
     {
-      say: 'How far students get',
-      why: 'Where students stop on the way to enrolling.',
+      say: 'Conversion funnel',
+      why: 'See how students progress through each stage to enrolment.',
       at: () => part('How far students get'),
     },
   ],
   'results/wins': [
     {
-      say: 'The main pattern',
-      why: 'Do quick answers go together with applications? Counted in your own office.',
+      say: 'Key correlation',
+      why: 'Compare application rates for fast vs. slower responses using your office’s own data.',
       at: one('.winshead'),
     },
-    { say: 'Four habits compared', why: 'Each bar shows how many applied, with and without it.', at: one('.factors') },
+    { say: 'Habit comparison', why: 'Each bar shows application rates with and without each practice.', at: one('.factors') },
   ],
   security: [
-    { say: 'Worth a look', why: 'What somebody did that they usually don’t.', at: one('.unusual') },
+    { say: 'Unusual activity', why: 'Patterns that differ from a user’s baseline activity. Review context before acting.', at: one('.unusual') },
     {
-      say: 'The log',
-      why: 'Every view and every refusal. If anybody changes an old line, this says so.',
+      say: 'Audit log',
+      why: 'Every file view and blocked request, hash-chained so any tampering is immediately flagged.',
       at: one('.chain'),
     },
     {
       say: 'Registered computers',
-      why: 'Only these open a file. “Block” shuts one out at once.',
+      why: 'Only approved office devices can access student records. Click “Block” to revoke one immediately.',
       at: () => part('Registered computers'),
     },
     {
-      say: 'A photo of a screen?',
-      why: 'Type in the small code from the photo. It says who sat there, and when.',
+      say: 'Screen code lookup',
+      why: 'Enter the code shown in a screen photo to trace which user and device viewed it and when.',
       at: () => part('Someone photographed'),
     },
   ],
   breakin: [
     {
-      say: 'Attack your own office',
-      why: 'Twelve real tries. See at which door each one ends.',
+      say: 'Test your defences',
+      why: 'Run twelve simulated attacks and see which security gate blocks each one.',
       at: () => withText('button', 'Run all twelve'),
     },
-    { say: 'Or one at a time', why: '“Try it”, then “Show what happened”.', at: one('.breakin > ul li') },
+    { say: 'Run individually', why: 'Click “Try it”, then inspect what happened in the log.', at: one('.breakin > ul li') },
   ],
   privacy: [
     {
-      say: 'Requests from students',
-      why: 'To correct, copy or delete their data, with the last day to answer.',
+      say: 'Data rights requests',
+      why: 'Manage copy, correction, and deletion requests with their legal deadlines.',
       at: () => part('Requests from students'),
     },
     {
-      say: 'If something goes wrong',
-      why: 'Choose the computer and the time. The report is written from the log.',
+      say: 'Incident reporting',
+      why: 'Select a device and time window to generate a breach report directly from the audit log.',
       at: () => part('If something goes wrong'),
     },
   ],
   settings: [
     {
-      say: 'Eight areas',
-      why: 'Fees, office hours, suggested answers and more. Change words here and they change everywhere.',
+      say: 'Configuration sections',
+      why: 'Manage fees, office hours, approved replies, SMS templates, and network rules in one place.',
       at: one('.areas'),
     },
   ],
   channels: [
-    { say: 'Seven ways in and out', why: 'What came, what went, and what it cost.', at: one('.gateway') },
-    { say: 'What a seat costs', why: 'Move the slider to your number of counsellors.', at: one('.costs.seat') },
+    { say: 'Seven-channel gateway', why: 'Inspect connection health, message volume, and costs across all channels.', at: one('.gateway') },
+    { say: 'Cost per seat', why: 'Adjust team size and assumptions to estimate monthly operating cost per counsellor.', at: one('.costs.seat') },
   ],
   staff: [
     {
-      say: 'Who works here',
-      why: 'New students go to somebody who speaks their language and handles their course.',
+      say: 'Team roster',
+      why: 'Incoming leads are routed automatically by language, course, and open capacity.',
       at: () => document.querySelectorAll('.teamcard')[1],
     },
     {
-      say: 'Somebody new',
-      why: 'Add a person here and give them a team.',
+      say: 'Add staff',
+      why: 'Create a new account and assign it to a team.',
       at: () => withText('.title button', 'Person'),
     },
   ],
@@ -280,13 +284,23 @@ const pageNow = () => {
 }
 
 /** Follows one thing on the page, however the page moves. */
-function useBox(find: (() => Element | null | undefined) | undefined, key: unknown, before?: () => boolean) {
+function useBox(
+  find: (() => Element | null | undefined) | undefined,
+  key: unknown,
+  before?: () => boolean,
+  watch?: () => string,
+) {
   const [box, setBox] = useState<DOMRect | null>(null)
+  const [, setSeen] = useState('')
   const shown = useRef<Element | null>(null)
   useEffect(() => {
     if (!find) return setBox(null)
     shown.current = null
     const look = () => {
+      if (watch) {
+        const now = watch()
+        setSeen((prev) => (prev === now ? prev : now))
+      }
       if (before?.()) return
       const to = find()
       if (!to) return setBox(null)
@@ -411,11 +425,16 @@ export function Guide({
   })
   // Whoever is ahead of the guide isn't sent back.
   const [round, again] = useState(0)
-  const box = useBox(s?.at, `${chapter}.${step}.${round}`, () => {
-    if (!s!.done()) return false
-    setStep((n) => n + 1)
-    return true
-  })
+  const box = useBox(
+    s?.at,
+    `${chapter}.${step}.${round}`,
+    () => {
+      if (!s!.done()) return false
+      setStep((n) => n + 1)
+      return true
+    },
+    s ? () => `${s.say()}|${s.why()}` : undefined,
+  )
   // What it wants to show may not be there: everybody is answered, or nothing is due. Then it says so instead of standing still.
   useEffect(() => {
     if (!s || box) return
@@ -455,7 +474,7 @@ export function Guide({
           </button>
         )}
         <button className={s || c.next ? 'light' : 'main'} onClick={close}>
-          {s || c.next ? 'Look around by myself' : 'Look around'}
+          {s || c.next ? 'Explore on my own' : 'Explore'}
         </button>
       </span>
     </Tip>

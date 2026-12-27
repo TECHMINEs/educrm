@@ -421,6 +421,7 @@ export const Bar = ({ children, tools }: { children?: ReactNode; tools?: ReactNo
     <p className="brand" translate="no">
       <img src="./icon.svg" alt="" width="28" height="28" />
       <span>EduCRM</span>
+      {isDemo && !children && <small className="demo-mark">Demo</small>}
     </p>
     {children}
     {!children && <span className="gap" />}
@@ -434,9 +435,13 @@ export function Front({ film }: { film?: ReactNode }) {
   return (
     <section className="front" data-light={light}>
       <div className="words">
-        <h2>The CRM that never leaves the office</h2>
-        <p>Seven ways to write to a college, one list of students to answer. Their data stays in the building.</p>
-        {isDemo && <p className="rev">Demo with made-up students. Reload to start afresh.</p>}
+        <h2>
+          Seven channels.
+          <br />
+          <span>One student timeline.</span>
+        </h2>
+        <p>Manage admissions from a registered office computer. Keep every conversation with the student’s file.</p>
+        {isDemo && <p className="rev">Fictional students · Reload to reset the demo</p>}
       </div>
       <OfficeFilm light={light} />
       {film}
@@ -498,10 +503,10 @@ function Door({
         <div className="doorcard">
           {gate === 'gone' && (
             <>
-              <h1>The office server doesn’t answer</h1>
+              <h1>Can’t reach the office server</h1>
               <p>
-                Check that this computer is on the office network. If others have the same problem, the server may be
-                off.
+                Make sure this computer is connected to the office network. If others are seeing this too, check that
+                the office server is running.
               </p>
               <button className="main" onClick={() => location.reload()}>
                 Try again
@@ -511,14 +516,14 @@ function Door({
           {gate === 'outside' && (
             <>
               <Stamp>Outside the office</Stamp>
-              <h1>EduCRM opens only at the office</h1>
+              <h1>EduCRM is only available inside the office</h1>
               <p>
-                This is not the office network, so nothing was loaded: no names, no lists, no sign-in form. The try was
-                written down.
+                This connection is outside the office network, so no records, lists, or sign-in screens were loaded.
+                This attempt has been logged.
               </p>
               {demo && (
                 <button className="main" onClick={back}>
-                  Go back to the office
+                  Return to the office
                 </button>
               )}
             </>
@@ -619,11 +624,11 @@ function Register({ why, registered, demo }: { why: string; registered: () => vo
   return (
     <>
       <Stamp>Not registered</Stamp>
-      <h1>{demo ? 'This phone is not an office computer' : 'Register this computer'}</h1>
+      <h1>{demo ? 'Unregistered personal phone' : 'Register this computer'}</h1>
       <p>
         {demo
-          ? 'It is on the office Wi-Fi, and you know a password. It still gets nothing, because it has no key that the manager approved.'
-          : why || 'The manager makes a code under Security. It works once, for ten minutes.'}
+          ? 'Even on office Wi-Fi with a valid password, an unregistered device is blocked because it lacks an approved device key.'
+          : why || 'Ask your manager for a one-time setup code under Security. Codes expire after ten minutes.'}
       </p>
       <form onSubmit={submit}>
         <label>
@@ -637,7 +642,7 @@ function Register({ why, registered, demo }: { why: string; registered: () => vo
             className="code"
           />
         </label>
-        {demo && <p className="hint">The manager makes it under Security, Registered computers, Add one.</p>}
+        {demo && <p className="hint">Managers generate codes under Security → Registered computers → Add one.</p>}
         {problem && <p className="problem">{problem}</p>}
         <button className={demo ? '' : 'main'} disabled={code.length < 8}>
           Register
@@ -675,16 +680,17 @@ export function Choices({
   return (
     <>
       {filing && <progress className="opening" value={filing.part} aria-label="Opening" />}
-      <h1>{guide ? 'Try it yourself' : 'Whose work do you want to see?'}</h1>
+      <h1>{guide ? 'Explore EduCRM' : 'Whose work do you want to see?'}</h1>
       {why && <p className="problem">{why}</p>}
       {guide && (
         <>
           <button className={`main startguide ${early === 'guide' ? 'early' : ''}`} onClick={guide}>
             <b>Show me how it works</b>
+            <Icon name="next" size={21} />
             <small>{early === 'guide' ? soon : 'Answer your first student in four clicks'}</small>
           </button>
           <p className="orwho">
-            <span>Or look around as:</span>
+            <span>Choose a role</span>
             {filing && <span role="status">{filing.words}</span>}
           </p>
         </>
@@ -692,15 +698,16 @@ export function Choices({
       <div className="who" data-early={filing ? '' : undefined}>
         {(
           [
-            [5, 'Asha Verma', 'Counsellor', 'Answers the students'],
-            [2, 'Rohit Bansal', 'Team lead', 'Makes sure nobody is missed'],
-            [1, 'Meera Kulkarni', 'Manager', 'Sees results and guards the data'],
+            [5, 'Asha Verma', 'Counsellor', 'Answer questions and plan calls'],
+            [2, 'Rohit Bansal', 'Team lead', 'Assign students and track deadlines'],
+            [1, 'Meera Kulkarni', 'Manager', 'Review results, access and privacy'],
           ] as const
         ).map(([id, , role, what]) => (
           <button key={id} className={early === id ? 'early' : ''} onClick={() => pick(id)}>
             <Face id={id} size={44} />
             <b>{role}</b>
             <small>{early === id ? soon : what}</small>
+            <Icon name="next" size={17} />
           </button>
         ))}
       </div>
@@ -1083,7 +1090,7 @@ function Shell({ me, signOut, tools }: { me: Me; signOut: () => void; tools?: Re
     // Windows tells the page about its screenshot key only after the picture is taken. No page can prevent it, so it is written down, with the screen code in the picture.
     const shot = (e: KeyboardEvent) => {
       if (e.key === 'PrintScreen') {
-        tell('A screenshot was written down in the log. The code of this screen is in the picture.', 'bad')
+        tell('Screenshot attempt logged. This screen’s trace code is embedded in the image.', 'bad')
         void post('/api/tried', { what: 'screenshot' }).catch(() => {})
       }
     }
@@ -1169,7 +1176,7 @@ function Shell({ me, signOut, tools }: { me: Me; signOut: () => void; tools?: Re
         )}
         {away && !cut && (
           <p className="offline" role="alert">
-            The office server doesn’t answer. What you wrote stays here until it is back.
+            Can’t reach the office server. Your draft is safe here until it reconnects.
           </p>
         )}
         {cut && (

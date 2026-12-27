@@ -68,7 +68,7 @@ export function OfficeFilm({ light }: { light: Light }) {
         src={dark ? nightStill : dayStill}
         width="1600"
         height="1120"
-        alt="An office seen from above. Messages from seven channels fly into a locked letterbox, through a guarded door and on to a counsellor’s desk."
+        alt="Top-down view of an admissions office. Messages from seven channels arrive via an encrypted relay, pass the office gateway, and land on a counsellor’s desk."
       />
       {address && (
         <video ref={film} src={address} data-runs={runs || undefined} loop muted playsInline aria-hidden="true" />
@@ -99,7 +99,7 @@ export function StoryButton({ go, soon }: { go: () => void; soon?: string }) {
       </i>
       <span>
         <b>Follow one student</b>
-        <small>{soon ?? 'Watch the whole idea in one minute'}</small>
+        <small>{soon ?? 'One-minute interactive walkthrough'}</small>
       </span>
     </button>
   )

@@ -194,8 +194,8 @@ export function Today({ me, id, openWalkIn }: { me: Me; id: string; openWalkIn: 
         )}
         {data.scheduled.length > 0 && (
           <>
-            <h2 title="Written, and not sent yet. It can still be taken back.">
-              Goes out later <small>{data.scheduled.length}</small>
+            <h2 title="Written and scheduled. You can still cancel before it sends.">
+              Scheduled <small>{data.scheduled.length}</small>
             </h2>
             <ul>{data.scheduled.map((s) => row(s, 'later'))}</ul>
           </>
@@ -210,8 +210,8 @@ export function Today({ me, id, openWalkIn }: { me: Me; id: string; openWalkIn: 
         )}
         {data.quiet.list.length > 0 && (
           <>
-            <h2 title="They asked, got an answer, and then stopped writing. Nothing is planned.">
-              Gone quiet <small>{data.quiet.count}</small>
+            <h2 title="Replied earlier, with no response or follow-up scheduled since.">
+              Needs follow-up <small>{data.quiet.count}</small>
             </h2>
             <ul>{data.quiet.list.map((s) => row(s, 'quiet'))}</ul>
           </>
@@ -246,7 +246,7 @@ export function Today({ me, id, openWalkIn }: { me: Me; id: string; openWalkIn: 
                 ))}
               </p>
               <h2>No students yet</h2>
-              <p>Whoever writes, calls or fills in the form appears here by itself.</p>
+              <p>New enquiries from WhatsApp, calls, SMS, email, web chat, video, or walk-ins appear here automatically.</p>
               <button className="main" onClick={openWalkIn}>
                 <Icon name="plus" size={16} />
                 Someone is at the desk

@@ -75,10 +75,10 @@ export function Security() {
       {d.paused && <Resume since={d.paused.at} copy={d.paused.copy} />}
       {d.unusual.length > 0 && (
         <section className="unusual">
-          <h2>Worth a look</h2>
+          <h2>Unusual activity</h2>
           <p className="hint">
-            What somebody did in the last day and doesn’t usually do. It accuses nobody. Often there is a good reason,
-            so ask first.
+            Activity from the last 24 hours that differs from a user’s usual pattern. Not an accusation — check context
+            first.
           </p>
           <ul className="plainlist">
             {[...new Set(d.unusual.map((u) => u.person))].map((id) => {
@@ -153,12 +153,12 @@ export function Security() {
         <p>
           <b>
             {d.log.ok
-              ? `The log is whole: ${count(d.log.entries)} entries, all checked at ${clockTime(d.log.full)}`
-              : `The log was changed at entry ${d.log.brokenAt}`}
+              ? `Log integrity verified: ${count(d.log.entries)} entries checked at ${clockTime(d.log.full)}`
+              : `Log tampering detected at entry ${d.log.brokenAt}`}
           </b>
           <span>
-            Today’s seal is <code>{d.log.seal.slice(0, 12)}</code>. Write it down outside this computer once a day. Then
-            even someone who takes over the server can’t rewrite the past unseen.
+            Today’s seal is <code>{d.log.seal.slice(0, 12)}</code>. Record it off this machine daily so even someone with
+            server access cannot alter history undetected.
           </span>
         </p>
       </div>
@@ -279,7 +279,7 @@ function Resume({ since, copy }: { since: number; copy: string }) {
     <div className="chain hold" role="alert">
       <Icon name="lock" />
       <p>
-        <b>Nothing goes out: this office runs from a copy</b>
+        <b>Outgoing messages paused: restored from backup</b>
         <span>{`${copy} was put back ${dayIn(since)} at ${clockTime(since)}. Messages of that day may have gone out already, STOPs and closed files may be missing. Compare with the providers first.`}</span>
         <label className="tick">
           <input type="checkbox" checked={seen} onChange={(e) => setSeen(e.target.checked)} />

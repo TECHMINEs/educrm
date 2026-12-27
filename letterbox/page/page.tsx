@@ -5,6 +5,7 @@ import '@fontsource/ibm-plex-serif/500.css'
 import '@fontsource/ibm-plex-sans-devanagari/400.css'
 import '../../web/src/style.css'
 import './page.css'
+import './finish.css'
 import { fromB64, random, toB64 } from '../../core/crypto.ts'
 import { newPair, publicOf, seal, unseal } from '../../core/seal.ts'
 import { keptLang, setLang, useLang } from '../../web/src/lang/lang.ts'
@@ -14,7 +15,7 @@ import { StandingCard, small } from '../../web/src/standing.tsx'
 import { lightNow, Street } from '../../web/src/scenery.tsx'
 import type { Standing } from '../../core/standing.ts'
 import { version, type About } from '../../core/notice.ts'
-import { MAX_TEXT, formProblem, textProblem } from '../../core/form.ts'
+import { MAX_TEXT, formProblem, needsPhone, phoneFits, textProblem } from '../../core/form.ts'
 
 /** What a student sees on the college's website. Everything is locked here, in this browser, before it leaves. */
 const base = location.origin
@@ -87,13 +88,48 @@ function Enquiry({ courses, about }: { courses: string[]; about: About }) {
   // Until somebody chooses, the language of this page is the best guess.
   const lang = useLang(),
     speaks = f.language || (lang === 'hi' ? 'Hindi' : 'English')
-  const put = (x: Partial<typeof f>) => set((o) => ({ ...o, ...x }))
+  const put = (x: Partial<typeof f>) => {
+    const next = { ...f, ...x }
+    if (next.under18 !== true) next.parentPhone = ''
+    set(next)
+    if (problem && formProblem(next) !== problem) setProblem('')
+  }
+  const fieldFor = (message: string) => {
+    if (!f.allowed.length) return 'routes'
+    if (needsPhone(f.allowed) && !phoneFits(f.phone)) return 'phone'
+    if (message.includes('email')) return 'email'
+    if (message.includes('video')) return 'routes'
+    if (f.phone.trim() && !phoneFits(f.phone)) return 'phone'
+    if (textProblem(f.text)) return 'text'
+    if (f.under18 === null) return 'age'
+    if (f.under18 && !phoneFits(f.parentPhone)) return 'parent'
+    return 'general'
+  }
+  const issue = problem && fieldFor(problem)
+  const feedback = (key: string) =>
+    issue === key ? (
+      <p role="alert" id="enquiry-error" className="problem">
+        {problem}
+      </p>
+    ) : null
+  const field = (key: string) => ({
+    'data-field': key,
+    'aria-invalid': issue === key || undefined,
+    'aria-describedby': issue === key ? 'enquiry-error' : undefined,
+  })
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (busy) return
     const wrong = formProblem(f)
     setProblem(wrong)
-    if (wrong) return
+    if (wrong) {
+      const focus = e.currentTarget.querySelector<HTMLElement>(`[data-field="${fieldFor(wrong)}"]`)
+      requestAnimationFrame(() => {
+        focus?.focus({ preventScroll: true })
+        focus?.scrollIntoView({ block: 'center' })
+      })
+      return
+    }
     setBusy(true)
     try {
       const form = { form: true, chat: address, ...f, text: f.text.trim(), language: speaks, notice: version }
@@ -114,8 +150,42 @@ function Enquiry({ courses, about }: { courses: string[]; about: About }) {
       <h1>Ask us about admission</h1>
       <p className="lead">Choose how you want the answer. A counsellor writes or calls back.</p>
       <form className="grid paper" onSubmit={submit}>
-        <fieldset>
+        <fieldset className="age-choice">
+          <legend>How old are you?</legend>
+          {(
+            [
+              [false, '18 or older'],
+              [true, 'Under 18'],
+            ] as const
+          ).map(([k, t]) => (
+            <label key={t} className="tick">
+              <input
+                type="radio"
+                name="age"
+                {...field('age')}
+                checked={f.under18 === k}
+                onChange={() => put({ under18: k })}
+              />
+              {t}
+            </label>
+          ))}
+          {feedback('age')}
+        </fieldset>
+        {f.under18 && (
+          <label className="all">
+            A parent’s phone. We ask them first.
+            <input
+              inputMode="tel"
+              {...field('parent')}
+              value={f.parentPhone}
+              onChange={(e) => put({ parentPhone: e.target.value })}
+            />
+            {feedback('parent')}
+          </label>
+        )}
+        <fieldset className="route-choice">
           <legend>You may answer me by</legend>
+          <span className="enquiry-hint">Choose at least one channel.</span>
           {(
             [
               ['webchat', 'Chat on this page'],
@@ -129,6 +199,7 @@ function Enquiry({ courses, about }: { courses: string[]; about: About }) {
             <label key={k} className="tick">
               <input
                 type="checkbox"
+                {...field('routes')}
                 checked={f.allowed.includes(k)}
                 onChange={(e) =>
                   put({ allowed: e.target.checked ? [...f.allowed, k] : f.allowed.filter((x) => x !== k) })
@@ -137,18 +208,37 @@ function Enquiry({ courses, about }: { courses: string[]; about: About }) {
               {t}
             </label>
           ))}
+          {feedback('routes')}
         </fieldset>
+        <h2 className="form-part">Your details</h2>
+        <p className="enquiry-hint all">
+          Only your name and question are always required here. Add contact details for the channels you select.
+        </p>
         <label>
           Your name
           <input required autoComplete="name" value={f.name} onChange={(e) => put({ name: e.target.value })} />
         </label>
         <label>
           Phone
-          <input inputMode="tel" autoComplete="tel" value={f.phone} onChange={(e) => put({ phone: e.target.value })} />
+          <input
+            inputMode="tel"
+            autoComplete="tel"
+            {...field('phone')}
+            value={f.phone}
+            onChange={(e) => put({ phone: e.target.value })}
+          />
+          {feedback('phone')}
         </label>
         <label>
           Email
-          <input type="email" autoComplete="email" value={f.email} onChange={(e) => put({ email: e.target.value })} />
+          <input
+            type="email"
+            autoComplete="email"
+            {...field('email')}
+            value={f.email}
+            onChange={(e) => put({ email: e.target.value })}
+          />
+          {feedback('email')}
         </label>
         <label>
           City
@@ -180,41 +270,20 @@ function Enquiry({ courses, about }: { courses: string[]; about: About }) {
           <textarea
             required
             rows={3}
+            {...field('text')}
             value={f.text}
             onChange={(e) => put({ text: e.target.value })}
-            aria-invalid={f.text.trim().length > MAX_TEXT || undefined}
+            aria-invalid={issue === 'text' || f.text.trim().length > MAX_TEXT || undefined}
           />
+          {feedback('text')}
           {f.text.length >= 1500 && (
             <small className={f.text.trim().length > MAX_TEXT ? 'problem' : 'hint'}>
               {`${f.text.trim().length.toLocaleString('en-IN')} / ${MAX_TEXT.toLocaleString('en-IN')} characters`}
             </small>
           )}
         </label>
-        <fieldset>
-          <legend>How old are you?</legend>
-          {(
-            [
-              [false, '18 or older'],
-              [true, 'Under 18'],
-            ] as const
-          ).map(([k, t]) => (
-            <label key={t} className="tick">
-              <input type="radio" name="age" checked={f.under18 === k} onChange={() => put({ under18: k })} />
-              {t}
-            </label>
-          ))}
-        </fieldset>
-        {f.under18 && (
-          <label className="all">
-            A parent’s phone. We ask them first.
-            <input inputMode="tel" value={f.parentPhone} onChange={(e) => put({ parentPhone: e.target.value })} />
-          </label>
-        )}
-        {problem && (
-          <p className="problem" role="alert">
-            {problem}
-          </p>
-        )}
+        {feedback('general')}
+        <h2 className="form-part">Your permission</h2>
         <NoticeText about={about} lang={lang} />
         <button className="main" disabled={busy}>
           I agree, send my question
@@ -445,13 +514,21 @@ function Thread({
             {chatError}
           </p>
         )}
-        <MyData address={address} said={(text) => setMine(write(text))} />
+        <MyData chatAllowed={chatAllowed} address={address} said={(text) => setMine(write(text))} />
       </div>
     </>
   )
 }
 /** Stopping has to be as easy as beginning, and so has asking (Act, section 6(4); Rules, rule 14). */
-function MyData({ address, said }: { address: string; said: (text: string) => void }) {
+function MyData({
+  address,
+  said,
+  chatAllowed,
+}: {
+  chatAllowed: boolean
+  address: string
+  said: (text: string) => void
+}) {
   const [done, setDone] = useState(''),
     [busy, setBusy] = useState(false),
     [problem, setProblem] = useState('')
@@ -465,9 +542,7 @@ function MyData({ address, said }: { address: string; said: (text: string) => vo
       numbers.delete(JSON.stringify(wish))
       said(text)
       setProblem('')
-      setDone(
-        asks ? 'Passed to the office. You get an answer within 90 days.' : 'Nobody will write to you here any more.',
-      )
+      setDone('Request sent. The office still needs to confirm it.')
     } catch (x) {
       setProblem((x as Error).message)
     }
@@ -479,7 +554,8 @@ function MyData({ address, said }: { address: string; said: (text: string) => vo
       <div>
         {(
           [
-            ['', 'STOP', 'Stop writing to me here'],
+            ...(chatAllowed ? ([['', 'STOP', 'Stop chat replies']] as const) : []),
+            ['', 'STOP ALL', 'Stop all admissions messages'],
             ['copy', 'Please send me a copy of my data.', 'Send me a copy'],
             ['correct', 'Something about me is wrong. Please correct it.', 'Something is wrong'],
             ['delete', 'Please delete my data.', 'Delete my data'],

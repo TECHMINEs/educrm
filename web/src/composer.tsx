@@ -426,12 +426,17 @@ export function Composer({
     !isNote &&
     (ideas.filter((x) => x.topic !== 'again').length > 0 || going.length > 0) &&
     (offers || Boolean(message.trim()) || going.length > 0)
+  const [expandedReply, expandReply] = useState('')
   const sentOne = told?.event ? s.events.find((e) => e.id === told.event) : undefined,
     lostOne = Boolean(sentOne && ['failed', 'stopped'].includes(sentOne.status))
   return (
     <div className={`composer ${isNote ? 'noting' : ''}`}>
       {told && (told.byHand.length > 0 || sentOne) && (
-        <p className={`told ${lostOne ? 'lost' : ''}`} role="status">
+        <p
+          className={`told ${lostOne ? 'lost' : ''}`}
+          role="status"
+          data-accepted={sentOne && ['sent', 'delivered', 'read'].includes(sentOne.status) ? '' : undefined}
+        >
           <Icon name={lostOne ? 'x' : 'check'} size={16} />
           <span>{tellsOf(told, sentOne?.status ?? '')}</span>
           {told.byHand.length > 0 && (
@@ -696,6 +701,15 @@ export function Composer({
                   </p>
                 ))}
               </div>
+            )}
+            {shown && (
+              <button
+                className="link reveal-reply"
+                aria-expanded={expandedReply === shown}
+                onClick={() => expandReply(expandedReply === shown ? '' : shown)}
+              >
+                {expandedReply === shown ? 'Collapse suggestion' : 'Read suggestion'}
+              </button>
             )}
             <p className="says" translate={shown ? 'no' : undefined}>
               {shown || 'There is no approved answer for this. Please write it yourself.'}
