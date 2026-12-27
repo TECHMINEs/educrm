@@ -540,7 +540,7 @@ export function Student({
             title="Next step, documents, contact, permissions"
             onClick={() => setSide(!side)}
           >
-            File
+            Details
           </button>
         </div>
       </header>
@@ -1067,6 +1067,7 @@ function Timeline({
   takeBack: (event: number) => void
   save: (found: number, whose: 'student' | 'parent') => void
 }) {
+  const [unfolded, unfold] = useState(false)
   const list = useRef<HTMLOListElement>(null),
     atEnd = useRef(true),
     /** The next movement is this program's own and not the reader's. */
@@ -1107,6 +1108,18 @@ function Timeline({
   for (const q of s.questions) if (asks.get(q.event) !== 'open') asks.set(q.event, q.pending ? 'going' : 'open')
   let day = '',
     before: File['events'][number] | null = null
+  // What the office itself wrote down stands between the messages. Of several lines in a row the newest is enough; the others are one press away.
+  const everything = [...older, ...s.events],
+    ofOffice = (e?: Event) => Boolean(e && e.direction === 'office' && e.kind !== 'note'),
+    folded = (i: number) =>
+      ofOffice(everything[i]) &&
+      ofOffice(everything[i + 1]) &&
+      dayOf(everything[i]!.at) === dayOf(everything[i + 1]!.at),
+    foldedBefore = (i: number) => {
+      let n = 0
+      while (folded(i - 1 - n)) n++
+      return n
+    }
   return (
     <ol
       ref={list}
@@ -1129,7 +1142,8 @@ function Timeline({
           </button>
         </li>
       )}
-      {[...older, ...s.events].map((e) => {
+      {everything.map((e, i) => {
+        if (!unfolded && folded(i)) return null
         const d = dayOf(e.at),
           newDay = d !== day
         day = d
@@ -1162,6 +1176,11 @@ function Timeline({
                 <i>{e.text}</i>
                 {e.person && <span>, {e.person}</span>}
                 <time>{clockTime(e.at)}</time>
+                {!unfolded && foldedBefore(i) > 0 && (
+                  <button className="link" onClick={() => unfold(true)}>
+                    {`${foldedBefore(i)} more`}
+                  </button>
+                )}
               </p>
             ) : (
               <div className="entry">

@@ -43,6 +43,7 @@ function Opening() {
         <div className="doorcard">
           <Choices
             story={() => choose('story')}
+            guide={() => choose('guide')}
             pick={choose}
             early={pressed}
             filing={{

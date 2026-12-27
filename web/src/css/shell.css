@@ -936,3 +936,141 @@
     display: none;
   }
 }
+/* The start page has one thing to press. The three people and the film stand quietly below it. */
+.doorcard button.main.startguide {
+  justify-self: stretch;
+  justify-content: start;
+  width: 100%;
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  padding: 18px 20px;
+  border-radius: 12px;
+  text-align: left;
+  white-space: normal;
+}
+.startguide b {
+  font-size: 19px;
+}
+.startguide small {
+  font-weight: 400;
+  font-size: 15px;
+  color: inherit;
+}
+.doorcard .link.playstory {
+  width: auto;
+  justify-self: start;
+  padding: 0;
+}
+.showme {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  background: var(--marigold);
+  color: #2b1a00;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.showme:hover:not(:disabled) {
+  background: #ffc15c;
+}
+/* The guide points at one thing, and that thing can be pressed. */
+.guidering {
+  position: fixed;
+  z-index: 40;
+  border: 3px solid var(--marigold);
+  border-radius: 12px;
+  pointer-events: none;
+  box-shadow: 0 0 0 6px rgb(242 169 59 / 0.28);
+}
+.guide {
+  position: fixed;
+  z-index: 41;
+  width: 300px;
+  display: grid;
+  gap: 6px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: #15352f;
+  color: #fff;
+  box-shadow: var(--float);
+}
+.guide > small {
+  color: #ffd48a;
+}
+.guide > b {
+  font-size: 18px;
+}
+.guide > p {
+  font-size: 15px;
+  line-height: 1.45;
+}
+.guide .row {
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.guide button.main {
+  background: var(--marigold);
+  border-color: var(--marigold);
+  color: #2b1a00;
+}
+.guide button.light {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #cfe9df;
+  text-decoration: underline;
+}
+.guide.low {
+  right: 16px;
+  bottom: 16px;
+}
+@media (max-width: 720px) {
+  .guide {
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
+  .guide.low {
+    bottom: 12px;
+  }
+  .guide.low.high {
+    top: 64px;
+    bottom: auto;
+  }
+}
+.showme i {
+  display: none;
+  font: 700 17px/1 var(--sans);
+}
+/* Where the bar is full, a question mark is enough. */
+@media (max-width: 1360px) {
+  .showme {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    min-height: 0;
+    min-width: 0;
+    padding: 0;
+    border-radius: 50%;
+  }
+  .showme i {
+    display: block;
+  }
+  .showme span {
+    display: none;
+  }
+}
+/* The one thing to press next is the green one. As soon as something is written, that is Send. */
+.does button.light.nextpress.nextpress,
+.does button.light.nextpress.nextpress:hover:not(:disabled) {
+  border-color: var(--green);
+  background: var(--green);
+  color: #fff;
+}
+
+.timeline .line .link {
+  margin-left: 8px;
+}

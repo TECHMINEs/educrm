@@ -18,6 +18,7 @@ import { Team } from './team.tsx'
 import { QuietOffice, useLight } from './building.tsx'
 import { Letter } from './gates.tsx'
 import { Face } from './people.tsx'
+import { Guide } from './guide.tsx'
 import { TryThese, did } from './try.tsx'
 import { Floor } from './floor.tsx'
 import { Results } from './results.tsx'
@@ -97,7 +98,8 @@ export const go = (path: string) => {
 
 export function App({ demo, seat, early }: { demo?: DemoTools; seat?: boolean; early?: Early }) {
   const [story, setStory] = useState(early === 'story'),
-    [wanted, setWanted] = useState(early)
+    [wanted, setWanted] = useState(early),
+    [guide, setGuide] = useState(false)
   const [gate, setGate] = useState<Gate>('loading'),
     [me, setMe] = useState<Me | null>(null),
     [why, setWhy] = useState(''),
@@ -150,7 +152,16 @@ export function App({ demo, seat, early }: { demo?: DemoTools; seat?: boolean; e
     setGate('in')
     go(first[m.person.role])
   }
+  /** The first minute, pointed out step by step. */
+  const startGuide = async () => {
+    setPhone('')
+    if (place !== 'office') await move('office')
+    await signIn(5, 'practice')
+    go('today')
+    setGuide(true)
+  }
   const signOut = async () => {
+    setGuide(false)
     document.title = 'EduCRM'
     dispatchEvent(new Event('educrm-locked'))
     // The screen is empty at once, also when the office doesn't answer.
@@ -167,6 +178,7 @@ export function App({ demo, seat, early }: { demo?: DemoTools; seat?: boolean; e
     if (gate !== 'signin' || !wanted) return
     setWanted(undefined)
     if (wanted === 'story') setStory(true)
+    else if (wanted === 'guide') void startGuide()
     else void signIn(wanted, 'practice')
   }, [gate, wanted])
   // Managers' pages are in English. Counsellors and team leads choose.
@@ -216,6 +228,7 @@ export function App({ demo, seat, early }: { demo?: DemoTools; seat?: boolean; e
         phone={phone}
         setPhone={setPhone}
         story={demo ? () => setStory(true) : undefined}
+        guide={() => void act(startGuide)}
       />
     ) : undefined
   return (
@@ -237,6 +250,15 @@ export function App({ demo, seat, early }: { demo?: DemoTools; seat?: boolean; e
             back={() => move('office')}
             early={wanted}
             press={setWanted}
+          />
+        )}
+        {guide && gate === 'in' && me && (
+          <Guide
+            sit={async (id, page) => {
+              await signIn(id, 'practice')
+              go(page)
+            }}
+            close={() => setGuide(false)}
           />
         )}
         {phone && me && <Phone me={me} close={() => setPhone('')} seen={() => setPhone('behind')} />}
@@ -268,8 +290,10 @@ function Practice({
   phone,
   setPhone,
   story,
+  guide,
 }: {
   story?: () => void
+  guide: () => void
   demo?: DemoTools
   me: Me | null
   place: string
@@ -281,6 +305,12 @@ function Practice({
   const sit = (id: number) => void act(() => signIn(id, 'practice'))
   return (
     <div className="tools">
+      {me && (
+        <button className="showme" title="Show me how" aria-label="Show me how" onClick={guide}>
+          <i aria-hidden="true">?</i>
+          <span>Show me how</span>
+        </button>
+      )}
       <TryThese
         ready={Boolean(me)}
         show={{
@@ -373,13 +403,8 @@ export function Front({ letters }: { letters?: boolean }) {
     <section className="front" data-light={useLight()}>
       <div className="words">
         <h2>The CRM that never leaves the office</h2>
-        <p>
-          Every message is locked into a letterbox. The office collects it and gives it to one counsellor. Nothing on
-          the internet can open a student’s file.
-        </p>
-        {isDemo && (
-          <p className="rev">{`Demo with made-up data. No real student is in it, and reloading starts it afresh. Version ${revision}`}</p>
-        )}
+        <p>Seven ways to write to a college, one list of students to answer. Their data stays in the building.</p>
+        {isDemo && <p className="rev">{`Demo with made-up students. Reload to start afresh. Version ${revision}`}</p>}
       </div>
       <QuietOffice letters={letters} />
     </section>
@@ -420,7 +445,13 @@ function Door({
           {story && place === 'office' && <Front />}
           <div className="doorcard">
             {story && place === 'office' ? (
-              <Choices story={() => press('story')} pick={press} early={early} filing={{ part: 1, words: '' }} />
+              <Choices
+                story={() => press('story')}
+                guide={() => press('guide')}
+                pick={press}
+                early={early}
+                filing={{ part: 1, words: '' }}
+              />
             ) : (
               <p>Opening the office…</p>
             )}
@@ -465,7 +496,9 @@ function Door({
           {gate === 'register' && (
             <Register why={why} registered={registered} demo={demo && place !== 'office' ? back : undefined} />
           )}
-          {gate === 'signin' && <SignIn why={why} signIn={signIn} story={story} />}
+          {gate === 'signin' && (
+            <SignIn why={why} signIn={signIn} story={story} guide={story && (() => press('guide'))} />
+          )}
         </div>
       </main>
     </div>
@@ -587,10 +620,11 @@ function Register({ why, registered, demo }: { why: string; registered: () => vo
   )
 }
 /** What somebody pressed before the practice office was ready: the story, or one of the three people. */
-export type Early = 'story' | number
+export type Early = 'story' | 'guide' | number
 /** The ways into the practice office. They stand there from the first moment; whoever presses early goes in as soon as everything is filed. */
 export function Choices({
   story,
+  guide,
   pick,
   why,
   problem,
@@ -598,6 +632,7 @@ export function Choices({
   filing,
 }: {
   story?: () => void
+  guide?: () => void
   pick: (id: number) => void
   why?: string
   problem?: string
@@ -609,23 +644,16 @@ export function Choices({
   return (
     <>
       {filing && <progress className="opening" value={filing.part} aria-label="Opening" />}
-      <h1>{story ? 'See it in one minute' : 'Whose work do you want to see?'}</h1>
+      <h1>{guide ? 'Try it yourself' : 'Whose work do you want to see?'}</h1>
       {why && <p className="problem">{why}</p>}
-      {story && (
+      {guide && (
         <>
-          <button className={`main playstory ${early === 'story' ? 'early' : ''}`} onClick={story}>
-            <Letter />
-            <span>
-              <b>Follow one student</b>
-              <small>
-                {early === 'story'
-                  ? soon
-                  : 'She writes, her counsellor changes, nothing gets lost and nobody sees her number'}
-              </small>
-            </span>
+          <button className={`main startguide ${early === 'guide' ? 'early' : ''}`} onClick={guide}>
+            <b>Show me how it works</b>
+            <small>{early === 'guide' ? soon : 'Answer your first student in four clicks'}</small>
           </button>
           <p className="orwho">
-            <span>Or sit down yourself:</span>
+            <span>Or look around as:</span>
             {filing && <span role="status">{filing.words}</span>}
           </p>
         </>
@@ -633,19 +661,23 @@ export function Choices({
       <div className="who" data-early={filing ? '' : undefined}>
         {(
           [
-            [5, 'Asha Verma', 'Counsellor', 'Answers students, one after another'],
-            [2, 'Rohit Bansal', 'Team lead', 'Shares the work and helps out'],
+            [5, 'Asha Verma', 'Counsellor', 'Answers the students'],
+            [2, 'Rohit Bansal', 'Team lead', 'Makes sure nobody is missed'],
             [1, 'Meera Kulkarni', 'Manager', 'Sees results and guards the data'],
           ] as const
-        ).map(([id, name, role, what]) => (
+        ).map(([id, , role, what]) => (
           <button key={id} className={early === id ? 'early' : ''} onClick={() => pick(id)}>
             <Face id={id} size={44} />
             <b>{role}</b>
-            <span>{name}</span>
             <small>{early === id ? soon : what}</small>
           </button>
         ))}
       </div>
+      {story && (
+        <button className="link playstory" onClick={story}>
+          {early === 'story' ? soon : 'Follow one student: a story of one minute'}
+        </button>
+      )}
       {problem && <p className="problem">{problem}</p>}
     </>
   )
@@ -654,10 +686,12 @@ function SignIn({
   why,
   signIn,
   story,
+  guide,
 }: {
   why: string
   signIn: (id: number, p: string) => Promise<void>
   story?: () => void
+  guide?: () => void
 }) {
   const { data } = useOffice<{
     people: { id: number; name: string; role: keyof typeof roleName; team: string | null }[]
@@ -675,7 +709,7 @@ function SignIn({
     }
   }
   if (story || data?.practice)
-    return <Choices story={story} pick={(id) => void enter(id, 'practice')} why={why} problem={problem} />
+    return <Choices story={story} guide={guide} pick={(id) => void enter(id, 'practice')} why={why} problem={problem} />
   if (!data) return <p>Opening the office…</p>
   return (
     <>

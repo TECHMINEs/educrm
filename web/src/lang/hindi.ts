@@ -476,6 +476,8 @@ export const words: Record<string, string> = {
   'I am under 18': 'मैं 18 से कम का/की हूँ',
   'A parent’s phone. We ask them first.': 'अभिभावक का फ़ोन। हम पहले उनसे पूछेंगे।',
   'In short': 'संक्षेप में',
+  'Show me how': 'मुझे दिखाएँ',
+  Details: 'विवरण',
   'What went together with an application, counted in your own office':
     'आवेदन के साथ क्या जुड़ा रहा, आपके अपने कार्यालय की गिनती',
   Numbers: 'आँकड़े',

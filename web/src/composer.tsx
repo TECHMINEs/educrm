@@ -680,7 +680,7 @@ export function Composer({
             </p>
             <span className="does">
               {shown && (
-                <button className="light" onClick={take}>
+                <button className="light nextpress" onClick={take}>
                   Insert reply
                 </button>
               )}
