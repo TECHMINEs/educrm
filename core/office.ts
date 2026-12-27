@@ -168,6 +168,17 @@ const fineWords =
   /^\W*(?:(?:actually|sorry|wait|then|so|well|achha|accha|अच्छा|yes|ok(?:ay)?|haa?n|ji|हाँ|हां|जी)\W+){0,3}(?:(?:that|this|it|the time|\d{1,2}[:.]\d\d(?: ?[ap]m)?)\W+(?:is |will be |works?|suits?)?\W*)?(?:fine|perfect|good|great|works?|suits?|done|confirmed|chalega|chalegi|theek|thik|चलेगा|ठीक|पक्का)(?:\W+(?:for|with) (?:me|us)|\W+(?:hai|rahega|है|रहेगा))?[\s.!👍🙏]*$/iu
 /** A photo that says it is something else than a document of the application. */
 const somethingElse = /receipt|payment|paid|transaction|screenshot|challan|fees?\b|rasee?d|रसीद|भुगतान|फ़ीस|फीस/iu
+/** Words that say outright what a reply is about. */
+const plainWords: Record<string, RegExp> = {
+  scholarship: /scholarship|discount|concession|waiver|छात्रवृत्ति|स्कॉलरशिप/iu,
+  hostel: /hostel|\brooms?\b|\bmess\b|हॉस्टल|कमर[ाे]/iu,
+  visit: /\btour\b|visit|मुलाक़ात|घूम/iu,
+  eligibility: /class 1[02]|1[02]th|\bmarks\b|percent|eligib|stream|अंक|प्रतिशत/iu,
+  fees: /\bfees?\b|tuition|फ़ीस|फीस|शुल्क/iu,
+  deadline: /last date|deadline|आख़िरी तारीख|अंतिम तिथि/iu,
+  documents: /marksheet|documents?\b|मार्कशीट|दस्तावेज़/iu,
+  placement: /placement|\bpackage\b|\bjobs?\b|\blpa\b|प्लेसमेंट/iu,
+}
 /** Questions whose answer differs from course to course. */
 const byCourse = new Set(['fees', 'eligibility'])
 const confirmFee = (hindi: boolean) =>
@@ -1281,8 +1292,9 @@ export class Office {
     }
     // Short answers that name no topic: a sum, a date, or "Yes" to the only question there is.
     const only = new Set(open.map((q) => q.topic)).size === 1 ? open[0]! : null,
-      // "You can get a 40% scholarship" holds a figure and is about something else.
-      elsewhere = only && this.reader.names(said.replace(/[\d₹,%]+/g, ' ')).some((t) => t !== only.topic)
+      // "You can get a 40% scholarship" holds a figure and is about something else. Only plain words count here: a guess about three words is none.
+      speaksOf = only ? Object.keys(plainWords).filter((t) => plainWords[t]!.test(said)) : [],
+      elsewhere = only && speaksOf.length > 0 && !speaksOf.includes(only.topic)
     if (only) {
       if (
         !elsewhere &&
@@ -1295,7 +1307,7 @@ export class Office {
       if (
         !elsewhere &&
         only.topic === 'deadline' &&
-        !/tour|visit|holiday|exam|class(?:es)? (?:start|begin)|fair|seminar|open day|घूम|परीक्षा|छुट्टी/iu.test(said) &&
+        !/holiday|\bexams?\b|class(?:es)? (?:start|begin)|\bfair\b|seminar|open day|परीक्षा|छुट्टी/iu.test(said) &&
         // A day with its month. "Talk to you tomorrow" and "open until 6 pm" are no last date.
         /\b\d{1,2}(?:st|nd|rd|th)?(?: of)? ?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d{1,2}\b|\d{1,2} ?(?:जनवरी|फ़रवरी|फरवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितंबर|अक्टूबर|नवंबर|दिसंबर)/iu.test(
           said,

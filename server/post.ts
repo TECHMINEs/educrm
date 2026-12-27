@@ -266,7 +266,7 @@ export class Post {
       if (this.practice) return this.office.sent(eventId, `practice-${eventId}`)
       throw new Error(`${out.channel} is not connected yet`)
     } catch (error) {
-      const e = error as Error & { code?: string; command?: string; cause?: { code?: string } }
+      const e = error as Error
       // No answer in time doesn't mean that it wasn't sent. It isn't sent twice by itself: a person decides.
       if (!neverLeft(e)) this.office.notSent(eventId, unknownDelivery, true)
       else this.office.notSent(eventId, e.message)
@@ -282,7 +282,8 @@ export class Post {
  * Did it certainly not go out? Then it may be tried again. An error of our own, a refusal, or a connection that never stood: yes.
  * A line that broke after the message was handed over: nobody knows.
  */
-export function neverLeft(e: Error & { code?: string; command?: string; cause?: { code?: string } }) {
+export function neverLeft(error: Error) {
+  const e = error as Error & { code?: string; command?: string; cause?: { code?: string } }
   if (e.name === 'TimeoutError' || e.name === 'AbortError') return false
   const code = e.cause?.code ?? e.code ?? ''
   if (
