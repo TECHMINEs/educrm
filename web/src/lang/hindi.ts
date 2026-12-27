@@ -957,6 +957,7 @@ export const patterns: [RegExp, string][] = [
   [/^(\d+) plans from before$/, 'पहले की $1 योजनाएँ'],
   [/^(\d+ \S+) to (\d+ \S+)$/, '$1 से $2'],
   [/^(\d+) questions open$/, '$1 सवाल बाकी'],
+  [/^(\d+) more with a later deadline$/, 'बाद के समय वाली $1 और'],
   [/^(\d+) files? needs? attention before (.+)$/, '$2 से पहले $1 फ़ाइलें देखनी हैं'],
   [/^(\d+) files are still open after their deadline$/, '$1 फ़ाइलें समय निकलने के बाद भी खुली हैं'],
   [/^(.+) left$/, '$1 बाकी'],

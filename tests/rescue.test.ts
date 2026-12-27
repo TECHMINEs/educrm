@@ -258,7 +258,7 @@ for (const [name, group, open, action, make, cutoff] of cases)
       [group, open, action, group === 'hidden' ? 0 : 1],
     )
     // The line above the list counts the same files, and gives no name away.
-    assert.equal(closed.files + closed.passed, r.cases?.length ?? 0)
+    assert.equal(closed.files + closed.later + closed.passed, r.cases?.length ?? 0)
     assert.ok(!('cases' in closed) && !JSON.stringify(closed).includes('Ira'))
     // Nothing goes out, whoever looks.
     w.o.retry()
@@ -345,4 +345,26 @@ test('on a day when nobody is here any more, it says so', () => {
   assert.equal(rescueOf(w.o, w.boss).next!.sessions, 1)
   w.clock.at = at('2026-12-28', '12:30')
   assert.equal(rescueOf(w.o, w.boss).next!.sessions, 2)
+})
+test('with two deadlines, the headline counts the nearer one, and nothing that is due later', () => {
+  const w = world(null)
+  w.o.set(w.boss, {
+    cutoffs: [
+      { course: 'BBA', intake: '2027', at: six },
+      { course: 'BCA', intake: '2027', at: six - 60 * minute },
+    ],
+  })
+  for (const [phone, course] of [
+    ['9810070002', 'BCA'],
+    ['9810070003', 'BBA'],
+  ])
+    w.say('What is the last date?', { from: { phone }, about: { name: 'X Y', course, allowed: ['whatsapp'] } })
+  w.clock.at = at('2026-12-28', '16:00')
+  const r = rescueOf(w.o, w.boss, true)
+  assert.deepEqual([r.next!.course, r.files, r.later, r.cases!.length], ['BCA', 1, 2, 3])
+  assert.equal(r.groups.office, 3)
+  // An hour later the first has passed, and the other leads.
+  w.clock.at = at('2026-12-28', '17:15')
+  const s = rescueOf(w.o, w.boss)
+  assert.deepEqual([s.next!.course, s.files, s.later, s.passed], ['BBA', 2, 0, 1])
 })

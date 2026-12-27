@@ -161,6 +161,7 @@ export function Rescue({ place }: { place: 'team' | 'today' }) {
         <span>{`${howLong(n.at - now)} left`}</span>
         {n.sessions < 2 && <span>{n.sessions ? 'Last open session' : 'The office doesn’t open again before it'}</span>}
         {n.madeUp && <span>Made-up deadline</span>}
+        {data.later > 0 && <span>{`${data.later} more with a later deadline`}</span>}
       </>
     )
   if (place === 'today')

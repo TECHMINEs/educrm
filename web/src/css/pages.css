@@ -797,6 +797,15 @@ td.person > .letters {
   .cutoff {
     grid-template-columns: 1fr 1fr;
   }
+  .cutoff small {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  .cutoff > button {
+    grid-column: 2;
+    grid-row: 3;
+    justify-self: end;
+  }
 }
 .turn {
   display: flex;

@@ -56,7 +56,9 @@ export type Rescue = {
   } | null
   /** How many files stand in each group. Counts only, no names. */
   groups: Record<Group, number>
+  /** Files with something to do before the next deadline, and those with a later one. */
   files: number
+  later: number
   passed: number
   /** Only when somebody opens the list. Each name in it is written into the log. */
   cases?: Case[]
@@ -71,7 +73,7 @@ export function rescueOf(o: Office, v: Visitor, open = false, page = 0): Rescue 
   const now = o.now(),
     near = (o.settings.cutoffs ?? []).filter((c) => c.at <= now + ahead)
   if (!near.length)
-    return { now, next: null, groups: { office: 0, receipt: 0, family: 0, passed: 0 }, files: 0, passed: 0 }
+    return { now, next: null, groups: { office: 0, receipt: 0, family: 0, passed: 0 }, files: 0, later: 0, passed: 0 }
   const scope = o.scope(v.person),
     found: Case[] = []
   for (const c of near)
@@ -103,7 +105,8 @@ export function rescueOf(o: Office, v: Visitor, open = false, page = 0): Rescue 
         Group,
         number
       >,
-      files: todo.length,
+      files: todo.filter((x) => x.at === first?.at).length,
+      later: todo.filter((x) => x.at !== first?.at).length,
       passed: found.length - todo.length,
     }
   if (!open) return out
