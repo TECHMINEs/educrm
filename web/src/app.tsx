@@ -944,7 +944,6 @@ function Shell({ me, signOut, tools }: { me: Me; signOut: () => void; tools?: Re
   useEffect(() => {
     if (!cut) return
     setFind(false)
-    setWalkin(false)
     setKey(false)
   }, [cut])
   useEffect(() => {
@@ -1046,8 +1045,8 @@ function Shell({ me, signOut, tools }: { me: Me; signOut: () => void; tools?: Re
         </nav>
       )}
       <main id="page">
-        {pulse?.ringing && <Ringing r={pulse.ringing} />}
-        {pulse?.due && !pulse.ringing && seen !== `${pulse.due.id}.${pulse.due.due}` && (
+        {!cut && pulse?.ringing && <Ringing r={pulse.ringing} />}
+        {!cut && pulse?.due && !pulse.ringing && seen !== `${pulse.due.id}.${pulse.due.due}` && (
           <DueNow d={pulse.due} gone={() => setSeen(`${pulse.due!.id}.${pulse.due!.due}`)} />
         )}
         {away && !cut && (
@@ -1079,7 +1078,12 @@ function Shell({ me, signOut, tools }: { me: Me; signOut: () => void; tools?: Re
         />
       )}
       {key && <NewPassword close={() => setKey(false)} />}
-      {walkin && <WalkIn me={me} close={() => setWalkin(false)} />}
+      {walkin && (
+        // What was typed at the desk stays, and is hidden with everything else.
+        <div hidden={Boolean(cut)}>
+          <WalkIn me={me} close={() => setWalkin(false)} />
+        </div>
+      )}
     </div>
   )
 }

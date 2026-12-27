@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Channel } from '../../core/types.ts'
-import { stillSays, estimate } from '../../core/estimate.ts'
+import { stillSays, estimate, rupees } from '../../core/estimate.ts'
 import type { Question } from '../../core/questions.ts'
 import { post } from './door.ts'
 import { Icon, Tile, act, channelName, clockTime, dayOf, howLong, tell, type Brief } from './bits.tsx'
@@ -34,6 +34,7 @@ addEventListener('pointerdown', () => (byKeys = false))
  */
 export function Composer({
   draft,
+  used,
   s,
   send,
   note,
@@ -43,6 +44,8 @@ export function Composer({
   showMessage,
 }: {
   draft: Drafted | null
+  /** The words are in the box now, or thrown away. They must not come back with the next message. */
+  used: () => void
   s: File
   send: (
     c: Channel,
@@ -148,6 +151,7 @@ export function Composer({
         setChannel(start && start.channel !== 'sms' ? start.channel : free.channel)
     }
     box.current?.focus()
+    used()
   }, [draft?.n])
   const choosePerson = (who: 'student' | 'parent') => {
     setTo(who)
@@ -206,6 +210,10 @@ export function Composer({
       : undefined
   // A cost that was rewritten is no longer the office's figure, and the counsellor should know it before it goes out.
   const cost = priced ? estimate(s.fees, priced.course, priced.room, Date.now()) : null,
+    /** The office approves other figures now than when this was worked out. */
+    outdated = Boolean(
+      cost && ('why' in cost || cost.total !== priced!.total) && message.includes(rupees(priced!.total)),
+    ),
     approved = Boolean(cost && !('why' in cost) && cost.total === priced!.total && stillSays(message, cost))
   const take = () => {
     write(shown)
@@ -229,7 +237,8 @@ export function Composer({
             yes: changed.filter(([, yes]) => yes).map(([id]) => id),
             no: changed.filter(([, yes]) => !yes).map(([id]) => id),
           },
-          ...(priced && approved ? { estimate: priced } : {}),
+          // As long as the sum stands in the words, the office compares it with the figures of this moment.
+          ...(priced && message.includes(rupees(priced.total)) ? { estimate: priced } : {}),
         })
       if (r) {
         const done = [...new Set(open.filter((q) => r.covers.includes(q.id)).map((q) => q.name))],
@@ -263,7 +272,9 @@ export function Composer({
   const effect = isNote
     ? 'Only the office reads this. Numbers in it are hidden too.'
     : priced && message && !approved
-      ? 'The cost was changed by hand. It is no longer the approved figure.'
+      ? outdated
+        ? 'The approved fee has changed. Please work the cost out again.'
+        : 'The cost was changed by hand. It is no longer the approved figure.'
       : open.length && message.trim()
         ? settles.length
           ? `Answers ${listed([...new Set(settles.map((q) => q.name))])}${left ? `, ${left} left open` : ''}`

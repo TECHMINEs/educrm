@@ -585,6 +585,7 @@ export function Student({
           ) : (
             <Composer
               draft={draft}
+              used={() => setDraft(null)}
               key={s.events.filter((e) => e.direction === 'in').at(-1)?.id ?? 0}
               s={s}
               send={async (channel, text, to, sheet, at, more) => {

@@ -212,7 +212,7 @@ function touched(o: Office, q: Span) {
   const opened = new Set(
       o.db
         .all(
-          `SELECT DISTINCT student_id AS id FROM log WHERE ${where} AND student_id IS NOT NULL AND action IN ('opened student','opened photo','heard message','saw name','compared files','read earlier')`,
+          `SELECT DISTINCT student_id AS id FROM log WHERE ${where} AND student_id IS NOT NULL AND action IN ('opened student','opened photo','played voice message','saw name','compared files','read earlier')`,
           ...values,
         )
         .map((s) => s.id as number),

@@ -681,6 +681,7 @@ export const words: Record<string, string> = {
   Staff: 'कर्मचारी',
   Channels: 'चैनल',
   'Doesn’t answer the open question': 'बाकी सवाल का जवाब नहीं है',
+  'The approved fee has changed. Please work the cost out again.': 'मंज़ूर फ़ीस बदल गई है। कृपया खर्च फिर से निकालें।',
 }
 /** For words with something changing in them. $1 is translated too, where hindi.ts knows it. */
 export const patterns: [RegExp, string][] = [

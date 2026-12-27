@@ -502,3 +502,150 @@ test('08: the price of a seat is the sum of the sheet for every size of office',
   )
   assert.deepEqual([r(100, 'free'), r(25, 'free'), r(1, 'charged')], [838.44, 847.9, 1150.79])
 })
+
+/** A second pair of eyes read these corrections and tried to break them. What it broke stays here. */
+const offered = (at: string, held = 0) => {
+  const w = office(),
+    id = w.student('Can you call me tomorrow at 11 am please?'),
+    event = w.o.open(w.asha, id).offer!.event,
+    { text } = w.o.propose(w.asha, id, event, Date.parse(at)),
+    state = () => w.o.open(w.asha, id).offer?.proposed?.state,
+    book = () => w.o.settlePlan(w.asha, id, event, true, { how: 'reply' })
+  return { ...w, id, event, text, state, book, held }
+}
+test('a yes belongs to the offered time, and to nothing else', () => {
+  const other = offered('2026-12-29T11:15:00+05:30')
+  other.o.send(other.asha, other.id, 'whatsapp', other.text)
+  other.says('4:30 pm is fine')
+  assert.equal(other.state(), 'check')
+  assert.throws(other.book, refused('check'))
+  other.says('11:15 am is fine')
+  assert.equal(other.state(), 'agreed')
+
+  const early = offered('2026-12-29T11:15:00+05:30'),
+    morning = Date.parse('2026-12-29T09:45:00+05:30')
+  early.o.send(early.asha, early.id, 'whatsapp', early.text, 'student', { hold: morning - early.clock.at })
+  early.says('Ok')
+  early.clock.at = morning + 1000
+  early.o.retry()
+  assert.equal(early.state(), 'offered')
+  early.says('Ok')
+  assert.equal(early.state(), 'agreed')
+
+  const later = offered('2026-12-29T11:15:00+05:30')
+  later.o.send(later.asha, later.id, 'whatsapp', later.text)
+  later.clock.at += minute
+  later.o.send(later.asha, later.id, 'whatsapp', 'Do you also need a room in the hostel?')
+  later.says('Yes')
+  assert.equal(later.state(), 'check')
+  later.says('Yes, 11:15 is fine')
+  assert.equal(later.state(), 'agreed')
+
+  const digits = offered('2026-12-29T13:15:00+05:30')
+  digits.o.send(digits.asha, digits.id, 'whatsapp', 'Hi Riya, would 11:15 AM on Tuesday work for you?')
+  digits.says('Yes')
+  assert.equal(digits.state(), 'draft')
+})
+test('a time that was only kept for ten minutes is not offered twice', () => {
+  const w = office(),
+    at = Date.parse('2026-12-29T11:15:00+05:30'),
+    [a, b] = ['9810012345', '9810012399'].map((p) => w.student('Can you call me tomorrow at 11 am please?', p)),
+    words = (id: number) => w.o.propose(w.asha, id, w.o.open(w.asha, id).offer!.event, at).text,
+    first = words(a!)
+  w.clock.at += 11 * minute
+  w.o.send(w.asha, b!, 'whatsapp', words(b!))
+  assert.throws(() => w.o.send(w.asha, a!, 'whatsapp', first), refused('busy'))
+})
+test('reading further back counts to the hourly limit', () => {
+  const w = office()
+  w.o.settings.opensPerHour = { ...w.o.settings.opensPerHour, counsellor: 3 }
+  const ids = Array.from({ length: 6 }, (_, i) => w.student('What is the fee?', `98100200${10 + i}`))
+  let read = 0
+  for (const id of ids)
+    try {
+      w.o.earlier(w.asha, id, w.db.get('SELECT max(id) AS id FROM events WHERE student_id = ?', id)!.id as number)
+      read++
+    } catch (e) {
+      assert.ok(refused('limit')(e))
+    }
+  assert.equal(read, 3)
+})
+test('a changed fee is noticed in a comparison, and in an SMS that waits', () => {
+  const w = office(),
+    id = w.student('What is the fee for BBA?'),
+    cost = (c: string) => estimate(w.o.fees(), c, false, w.clock.at) as Estimate,
+    dearer = (name: string, fee: string) =>
+      (w.o.settings.courses = w.o.settings.courses.map((c) => (c.name === name ? { ...c, fee } : c))),
+    text = inText(cost('BBA'), 'Riya', false, cost('BCA')),
+    priced = { course: 'BBA', room: false, total: cost('BBA').total, other: 'BCA' }
+  dearer('BCA', '₹1,95,000')
+  assert.throws(() => w.o.send(w.asha, id, 'whatsapp', text, 'student', { estimate: priced }), refused('price'))
+  // Without the line about the other course, the rest is still right.
+  const alone = text
+    .split('\n')
+    .filter((l) => !l.includes('BCA'))
+    .join('\n')
+  w.o.send(w.asha, id, 'whatsapp', alone, 'student', { estimate: priced })
+  assert.equal(w.o.open(w.asha, id).events.at(-1)!.extra.estimate?.total, priced.total)
+
+  w.o.settings.smsTexts = [
+    { topic: 'fees', text: 'Dear {name}, the fee for {course} is {fee} a year. Aravalli', id: '1107160000000000001' },
+  ]
+  w.o.permit(w.asha, id, 'sms', 'phone')
+  const sms = w.o.smsFor(w.db.get('SELECT * FROM students WHERE id = ?', id))![0]!.text
+  w.o.send(w.asha, id, 'sms', sms, 'student', { hold: 20 * hour })
+  dearer('BBA', '₹2,05,000')
+  w.clock.at += 20 * hour + 1000
+  const before = w.out.length
+  w.o.retry()
+  assert.equal(w.out.length, before)
+})
+test('small talk with a number or a day in it closes no question', () => {
+  for (const [asked, said] of [
+    ['What is the fee for BBA?', 'Hi Riya, thank you for writing. Admissions for 2027 are open now.'],
+    ['What is the last date to apply?', 'Hi Riya, I am out today. Talk to you tomorrow!'],
+    ['What is the last date to apply?', 'Hi Riya, our office is open until 6 pm.'],
+    ['Is there a hostel?', 'Hi Riya, we are at Sector 45, 122003 Gurgaon.'],
+  ] as const) {
+    const w = office(),
+      id = w.student(asked)
+    w.o.send(w.asha, id, 'whatsapp', said)
+    assert.equal(w.open(id).length, 1, said)
+    assert.ok(w.waits(id), said)
+  }
+  for (const [asked, said] of [
+    ['What is the fee for BBA?', 'Hi Riya, it is ₹1,85,000.'],
+    ['What is the last date to apply?', 'Hi Riya, 31 January.'],
+  ] as const) {
+    const w = office(),
+      id = w.student(asked)
+    w.o.send(w.asha, id, 'whatsapp', said)
+    assert.equal(w.open(id).length, 0, said)
+  }
+})
+test('a message without an answer in time says so on the screen; the reply by itself waits for its provider', () => {
+  const w = office(),
+    id = w.student('What is the fee for BBA?')
+  w.o.deliver = (_x, event) => w.o.notSent(event, unknownDelivery, true)
+  w.o.send(w.asha, id, 'whatsapp', 'Hi Riya, the BBA fee is ₹1,85,000 a year.')
+  assert.equal(w.o.open(w.asha, id).events.at(-1)!.problem, unknownDelivery)
+
+  const night = office('2026-12-28T22:00:00+05:30')
+  night.o.settings.closed = { ...night.o.settings.closed, on: true, answer: true }
+  night.o.deliver = (_x, event) => night.o.notSent(event, 'provider refused')
+  const late = night.says('What is the fee for BBA?').studentId
+  const q = () => night.db.get('SELECT done_at, done_event FROM questions WHERE student_id = ?', late)!
+  assert.ok(q().done_event)
+  assert.equal(q().done_at, null)
+})
+test('a report counts whoever listened to a voice message, and a strange filter is no filter', () => {
+  const w = office(),
+    id = w.student('hi, what is the fee?'),
+    event = w.db.get("SELECT max(id) AS id FROM events WHERE student_id = ? AND direction = 'in'", id)!.id as number,
+    voice = w.o.addPhoto(id, event, new Uint8Array([0x4f, 0x67, 0x67, 0x53, 1, 2, 3, 4]))!
+  w.clock.at += 2 * hour
+  const from = w.clock.at
+  w.o.photo(w.asha, id, voice)
+  assert.equal(law.breach(w.o, w.manager, { from, to: w.clock.at + 1 }).opened, 1)
+  assert.equal(manage.search(w.o, w.asha, { only: 'constructor' }).total, 1)
+})

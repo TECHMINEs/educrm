@@ -10,7 +10,7 @@ import {
   type Config,
   type Incoming,
 } from '../core/channels/index.ts'
-import { Refused, type Office } from '../core/office.ts'
+import { Refused, unknownDelivery, type Office } from '../core/office.ts'
 import { seal, signFor, unseal, type Sealed } from '../core/seal.ts'
 import type { Outgoing } from '../core/types.ts'
 import type { letterKeys } from './keys.ts'
@@ -258,8 +258,7 @@ export class Post {
     } catch (error) {
       const e = error as Error
       // No answer in time doesn't mean that it wasn't sent. It isn't sent twice by itself: a person decides.
-      if (e.name === 'TimeoutError')
-        this.office.notSent(eventId, `${out.channel}: no answer in time. It may have arrived`, true)
+      if (e.name === 'TimeoutError') this.office.notSent(eventId, unknownDelivery, true)
       else this.office.notSent(eventId, e.message)
     }
   }

@@ -98,3 +98,8 @@ export const sameQuote = (a: Quote, b: Quote) =>
 /** Every figure of the quote still stands in the words. If one was changed by hand, it is no longer the office's figure. */
 export const stillSays = (text: string, q: { lines: Line[]; total: number }) =>
   [...q.lines.map((l) => l.amount), q.total].every((n) => text.includes(rupees(n)))
+/** And so does the difference to the course that it was compared with. */
+export const saysDifference = (text: string, q: { otherLines: Line[]; total: number }) => {
+  const d = Math.abs(q.otherLines.reduce((n, l) => n + l.amount, 0) - q.total)
+  return !q.otherLines.length || !d || text.includes(rupees(d))
+}

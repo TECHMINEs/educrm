@@ -33,7 +33,7 @@ export function Board({ me, id }: { me: Me; id: string }) {
           <Icon name="back" />
           All stages
         </button>
-        <Student me={me} id={Number(id)} />
+        <Student key={id} me={me} id={Number(id)} />
       </div>
     )
   if (!data) return <Loading problem={problem} />
@@ -143,7 +143,7 @@ export function Students({ me, id }: { me: Me; id: string }) {
           <Icon name="back" />
           All students
         </button>
-        <Student me={me} id={Number(id)} />
+        <Student key={id} me={me} id={Number(id)} />
       </div>
     )
   return (

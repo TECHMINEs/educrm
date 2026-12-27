@@ -12,7 +12,7 @@ import { isQuiet, threadAgain, usualHours } from './quiet.ts'
 import { Reader } from './reader.ts'
 import { accepted, hear, nameOf, openIds, openOnes, reopen, settle, type Question } from './questions.ts'
 import { askForTime, clockIn, draftFor, fits, heldFor, nearest, taken } from './slots.ts'
-import { endOf, inForce, quote, sameQuote, stillSays, type Prices, type Quote } from './estimate.ts'
+import { endOf, inForce, quote, sameQuote, saysDifference, stillSays, type Prices, type Quote } from './estimate.ts'
 import { askAgain, isReason } from './again.ts'
 import { closedText, standsAlone, topics } from './words.ts'
 import { fillSms, gaps, readSms, type SmsText } from './sms.ts'
@@ -142,6 +142,16 @@ const clockOnly = (at: number) => {
   const m = Math.round(((at + 5.5 * hour) % day) / minute)
   return `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, '0')}`
 }
+/** Is the time in these words the one that was offered? null: there is none in them. "4:30 pm is fine" is no yes to 11:15. */
+const sameTime = (text: string, at: number) => {
+  const m = /(\d{1,2})[:.](\d\d)(?: ?([ap])\.?m)?|(\d{1,2}) ?([ap])\.?m/iu.exec(text)
+  if (!m) return null
+  const half = (m[3] ?? m[5])?.toLowerCase(),
+    h = Math.floor(((at + 5.5 * hour) % day) / hour)
+  return `${Number(m[1] ?? m[4]) % 12 || 12}:${m[2] ?? '00'}` === clockOnly(at) && (!half || (half === 'p') === h >= 12)
+}
+/** Does this time stand in the words? "1:15" isn't in "11:15". */
+const namesTime = (text: string, at: number) => new RegExp(`(?<!\\d)${clockOnly(at)}(?!\\d)`).test(text)
 export const unknownDelivery = 'Nobody knows whether this arrived. Check it before you send it again'
 const yesWords = /^\s*(?:(?:ok|okay|yes|y|haan?|han|ji|theek hai|agreed?|i agree|हाँ|हां|जी|ठीक है)[\s,.!]*)+$/i
 
@@ -1079,13 +1089,13 @@ export class Office {
     if (only) {
       if (
         ['fees', 'hostel', 'scholarship', 'payment'].includes(only.topic) &&
-        /(?:₹|\brs\.?) ?\d|\d,\d{2,3}|\b\d{4,}\b|\d ?%/iu.test(said)
+        /(?:₹|\brs\.?) ?\d|\d,\d{2,3}|\d ?%/iu.test(said)
       )
         about.add(only.topic)
-      if (only.topic === 'deadline' && whenIn(said, this.now())) about.add(only.topic)
       if (
         only.topic === 'deadline' &&
-        /\b\d{1,2}(?:st|nd|rd|th)? ?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|\b(?:january|february|march|april|june|july|august|september|october|november|december)\b|जनवरी|फ़रवरी|मार्च|अप्रैल|जून|जुलाई/iu.test(
+        // A day with its month. "Talk to you tomorrow" and "open until 6 pm" are no last date.
+        /\b\d{1,2}(?:st|nd|rd|th)?(?: of)? ?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d{1,2}\b|\d{1,2} ?(?:जनवरी|फ़रवरी|फरवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितंबर|अक्टूबर|नवंबर|दिसंबर)/iu.test(
           said,
         )
       )
@@ -1205,6 +1215,7 @@ export class Office {
           .map((q) => q.id),
         eventId,
         null,
+        true,
       )
     this.log.write(now, { address: 'gateway' }, 'sent message', `${channelNames[channel]}, office closed`, studentId)
     this.queue(eventId, channel, studentId, body, {}, parent ? 'parent' : 'student')
@@ -2142,11 +2153,11 @@ export class Office {
       needsParent: Boolean(row.under18 && !row.parent_ok_at),
     }
   }
-  /** So many different files in an hour, and no more. Comparing two files counts like opening them. */
+  /** So many different files in an hour, and no more. Comparing two files or reading further back counts like opening them. */
   private mayOpen(v: Visitor, ...ids: number[]) {
     const now = this.now(),
       opened = this.db.all(
-        "SELECT DISTINCT student_id AS id FROM log WHERE person_id = ? AND action IN ('opened student','compared files') AND at > ?",
+        "SELECT DISTINCT student_id AS id FROM log WHERE person_id = ? AND action IN ('opened student','compared files','read earlier') AND at > ?",
         v.person.id,
         now - hour,
       ),
@@ -2389,7 +2400,19 @@ export class Office {
     if (!out || ['stopped', 'failed'].includes(out.status))
       return !out && p.made_at < this.now() - draftFor ? 'lapsed' : 'draft'
     if (!['sent', 'delivered', 'read'].includes(out.status)) return 'going'
-    const toParent = Boolean(JSON.parse(out.extra).parent)
+    const toParent = Boolean(JSON.parse(out.extra).parent),
+      // Written in the evening and sent in the morning: what the student wrote in between is no answer to it.
+      sent = (this.db.get('SELECT sent_at FROM outbox WHERE event_id = ?', out.id)?.sent_at ?? out.at) as number
+    /** "Yes" answers whatever was asked last. After another message of ours, only the time itself is clear. */
+    const askedSince = (at: number) =>
+      this.db
+        .all(
+          "SELECT extra FROM events WHERE student_id = ? AND direction = 'out' AND kind = 'message' AND id > ? AND at <= ? AND status IN ('sent','delivered','read') AND json_extract(extra, '$.auto') IS NULL",
+          p.student_id,
+          out.id,
+          at,
+        )
+        .some((x) => Boolean(JSON.parse(x.extra).parent) === toParent)
     let state: 'offered' | 'agreed' | 'declined' | 'check' = 'offered'
     for (const e of this.db.all(
       "SELECT * FROM events WHERE student_id = ? AND id > ? AND direction = 'in' AND kind IN ('message','form') ORDER BY at, id",
@@ -2397,10 +2420,13 @@ export class Office {
       out.id,
     )) {
       const extra = JSON.parse(e.extra)
-      if (Boolean(extra.parent) !== toParent || extra.claims) continue
+      if (Boolean(extra.parent) !== toParent || extra.claims || e.at < sent) continue
       const text = this.readable(e.body_enc, `event:${p.student_id}`, '')
       if (noWords.test(text)) state = 'declined'
-      else if (yesWords.test(text) || fineWords.test(text)) state = e.channel === out.channel ? 'agreed' : 'check'
+      else if (yesWords.test(text) || fineWords.test(text)) {
+        const same = sameTime(text, p.at)
+        state = e.channel === out.channel && same !== false && (same || !askedSince(e.at)) ? 'agreed' : 'check'
+      }
       // Another time in the reply is another wish.
       else if (whenIn(text, e.at)) state = 'check'
     }
@@ -3084,7 +3110,13 @@ export class Office {
     e: { course: string; room: boolean; total: number; other?: string },
     text: string,
   ): Quote | null {
-    const now = quote(this.fees(), e.course, e.room, e.other ?? '', this.now())
+    const names = (course: string) =>
+        new RegExp(`(?<![\\p{L}\\p{N}])${course.replace(/[^\p{L}\p{N} ]/gu, '\\$&')}(?![\\p{L}\\p{N}])`, 'u').test(
+          text,
+        ),
+      // Whoever took the comparison out of the text promises nothing about the other course.
+      other = e.other && names(e.other) ? e.other : '',
+      now = quote(this.fees(), e.course, e.room, other, this.now())
     if ('why' in now) throw new Refused(409, 'price', now.why)
     if (now.total !== e.total)
       throw new Refused(
@@ -3092,17 +3124,14 @@ export class Office {
         'price',
         'The approved fee has changed since you worked this out. Please look at it again.',
       )
+    if (other && !saysDifference(text, now))
+      throw new Refused(409, 'price', `The comparison with ${other} is no longer right. Please work it out again.`)
     // Without being told, the comparison is found in the words themselves.
-    if (!e.other)
+    if (!other)
       for (const c of this.settings.courses)
-        if (
-          c.name !== e.course &&
-          new RegExp(`(?<![\\p{L}\\p{N}])${c.name.replace(/[^\p{L}\p{N} ]/gu, '\\$&')}(?![\\p{L}\\p{N}])`, 'u').test(
-            text,
-          )
-        ) {
+        if (c.name !== e.course && names(c.name)) {
           const both = quote(this.fees(), e.course, e.room, c.name, this.now())
-          if (!('why' in both)) return stillSays(text, both) ? both : null
+          if (!('why' in both) && saysDifference(text, both)) return stillSays(text, both) ? both : null
         }
     // Whoever changes a figure by hand sends their own words, and no longer the office's figure.
     return stillSays(text, now) ? now : null
@@ -3261,7 +3290,10 @@ export class Office {
       // A message to a parent answers a question of the student only if somebody says so.
       read = whose === 'student' ? this.covers(id, sheet ? `${text}\n${sheet.name}` : text) : [],
       covers = more.covers ?? [...read.filter((q) => !more.choice?.no.includes(q)), ...(more.choice?.yes ?? [])],
-      offer = this.db.get('SELECT * FROM proposals WHERE student_id = ? AND out_event IS NULL', id)
+      draft = this.db.get('SELECT * FROM proposals WHERE student_id = ? AND out_event IS NULL', id),
+      offer = draft && namesTime(text, draft.at) ? draft : null
+    // The time was only kept for ten minutes. Somebody else may have been offered it since.
+    if (offer) this.mustBeFree(this.db.get('SELECT * FROM students WHERE id = ?', id), offer.at)
     return together(this.db, () => {
       const at = this.now()
       const eventId = this.addEvent({
@@ -3278,13 +3310,16 @@ export class Office {
           ...(more.hold ? { before: [s.waiting_since] } : {}),
           ...(promise ? { estimate: promise } : {}),
           ...(whose === 'student' ? this.usedAnswer(id, text) : {}),
+          // A registered text is filled in with a fee or a date, and both can change before it goes out.
+          ...(texts && this.settings.smsTexts?.some((t) => /\{(?:fee|date)\}/.test(t.text))
+            ? { rates: this.rates() }
+            : {}),
         },
         status: more.hold ? 'held' : '',
       })
       settle(this, id, covers, eventId, v.person.id, true)
       // The offered time stands in these words, so this is the message that offers it.
-      if (offer && text.includes(clockOnly(offer.at)))
-        this.db.run('UPDATE proposals SET out_event = ? WHERE student_id = ?', eventId, id)
+      if (offer) this.db.run('UPDATE proposals SET out_event = ? WHERE student_id = ?', eventId, id)
       this.answered(id, at)
       const later = (more.hold ?? 0) > minute,
         about = [

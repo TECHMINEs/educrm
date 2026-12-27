@@ -148,19 +148,15 @@ export function search(
     noway: `s.stage NOT IN ('Enrolled','Closed') AND NOT EXISTS (SELECT 1 FROM consents c JOIN contacts k ON k.student_id = c.student_id AND k.whose = 'student' AND k.checked = 1 AND k.wrong_at IS NULL
       AND k.kind = CASE c.channel WHEN 'email' THEN 'email' WHEN 'webchat' THEN 'chat' ELSE 'phone' END WHERE c.student_id = s.id AND c.whose = 'student' AND c.allowed <> 0 AND c.channel IN ('whatsapp','sms','email','webchat'))`,
   }
-  if (q.only && only[q.only]) wheres.push(only[q.only]!)
+  const wanted = q.only && Object.hasOwn(only, q.only) ? q.only : ''
+  if (wanted) wheres.push(only[wanted]!)
   const page = Math.max(0, Math.min(200, q.page ?? 0)),
     text = (q.text ?? '').trim().toLowerCase()
   const saw = (students: ReturnType<Office['brief']>[]) =>
     sawList(
       o,
       v,
-      [
-        q.stage,
-        q.only && only[q.only] && q.only,
-        text && `search ${o.keys.fingerprint('search', text).slice(0, 6)}`,
-        page && `page ${page + 1}`,
-      ]
+      [q.stage, wanted, text && `search ${o.keys.fingerprint('search', text).slice(0, 6)}`, page && `page ${page + 1}`]
         .filter(Boolean)
         .join(', ') || 'All',
       page,
