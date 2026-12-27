@@ -23,7 +23,7 @@ import {
   useCallNote,
 } from './bits.tsx'
 import { drafts } from './drafts.ts'
-import { Composer, type Drafted } from './composer.tsx'
+import { Composer, place, type Drafted } from './composer.tsx'
 import { Face } from './people.tsx'
 import { languages } from './walkin.tsx'
 import { did } from './try.tsx'
@@ -463,7 +463,8 @@ export function Student({
         <div className="whoisit">
           <h1 translate="no">{s.name}</h1>
           <p>
-            {[s.course, s.city, s.language].filter(Boolean).join(', ')} <span className="ref">{s.ref}</span>{' '}
+            <span className="facts">{[s.course, s.city, s.language].filter(Boolean).join(', ')}</span>{' '}
+            <span className="ref">{s.ref}</span>{' '}
             <button className="link" onClick={() => setAsk('edit')}>
               Edit details
             </button>
@@ -1035,23 +1036,34 @@ function Timeline({
 }) {
   const list = useRef<HTMLOListElement>(null),
     atEnd = useRef(true),
+    /** The next movement is this program's own and not the reader's. */
+    own = useRef(false),
     last = s.events.at(-1)?.id
   const down = () => {
     const l = list.current
+    own.current = true
     if (l) l.scrollTop = l.scrollHeight
     // On a low screen the timeline doesn't scroll by itself: it scrolls together with the rest of the middle.
     const middle = l?.closest('.middle')
     // Whoever has just got this student reads the case in short first.
-    if (middle && !middle.querySelector('.inshort')) middle.scrollTop = middle.scrollHeight
+    if (!middle || middle.querySelector('.inshort')) return
+    middle.scrollTop = middle.scrollHeight
+    // The question that is being answered is seen whole or not at all.
+    if (lit[0]) place(lit[0], !l || l.clientHeight > 220)
   }
   useEffect(() => {
     atEnd.current = true
     down()
   }, [last])
+  useEffect(() => {
+    if (atEnd.current) down()
+  }, [lit[0]])
+  const latest = useRef(down)
+  latest.current = down
   // The answer box below grows and shrinks. The newest message stays in view, unless the reader has scrolled up.
   useEffect(() => {
     const watch = new ResizeObserver(() => {
-      if (atEnd.current) down()
+      if (atEnd.current) latest.current()
     })
     watch.observe(list.current!)
     return () => watch.disconnect()
@@ -1069,6 +1081,10 @@ function Timeline({
       tabIndex={0}
       onScroll={(e) => {
         const l = e.currentTarget
+        if (own.current) {
+          own.current = false
+          return
+        }
         atEnd.current = l.scrollHeight - l.scrollTop - l.clientHeight < 40
       }}
     >

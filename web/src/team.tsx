@@ -71,7 +71,7 @@ export function Team({ me }: { me: Me }) {
       )}
       <section hidden={!people.length}>
         <h2>Counsellors</h2>
-        <div className="tablebox">
+        <div className="tablebox cards">
           <table className="loads">
             <thead>
               <tr>
@@ -104,9 +104,9 @@ export function Team({ me }: { me: Me }) {
                     </span>
                     {`${p.open} of ${p.capacity}`}
                   </td>
-                  <td>{p.waiting}</td>
-                  <td>{p.oldest ? <Waiting since={p.oldest} /> : ''}</td>
-                  <td>{p.answeredToday}</td>
+                  <td data-l="Waiting">{p.waiting}</td>
+                  <td data-l="Longest wait">{p.oldest ? <Waiting since={p.oldest} /> : '–'}</td>
+                  <td data-l="Sent today">{p.answeredToday}</td>
                   <td>
                     <label className="switch">
                       <input

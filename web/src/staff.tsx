@@ -82,7 +82,7 @@ export function Staff({ me }: { me: Me }) {
           <section key={g.id ?? 0}>
             <h2>{g.name}</h2>
             {people.length ? (
-              <div className="tablebox">
+              <div className="tablebox cards">
                 <table className="even">
                   <thead>
                     <tr>

@@ -51,7 +51,7 @@ type Gate = 'loading' | 'setup' | 'outside' | 'register' | 'signin' | 'in' | 'go
 export const roleName = { counsellor: 'Counsellor', lead: 'Team lead', manager: 'Manager' }
 
 const pages = {
-  office: { name: 'The office', icon: 'office', roles: ['lead', 'manager'], view: Floor },
+  office: { name: 'Office', icon: 'office', roles: ['lead', 'manager'], view: Floor },
   today: { name: 'Today', icon: 'today', roles: ['counsellor', 'lead', 'manager'], view: Today },
   team: { name: 'Team', icon: 'team', roles: ['lead', 'manager'], view: Team },
   stages: { name: 'Stages', icon: 'board', roles: ['counsellor', 'lead', 'manager'], view: Board },
@@ -98,7 +98,8 @@ export function App({ demo, seat }: { demo?: DemoTools; seat?: boolean }) {
   const [gate, setGate] = useState<Gate>('loading'),
     [me, setMe] = useState<Me | null>(null),
     [why, setWhy] = useState(''),
-    [phone, setPhone] = useState(false),
+    /** The student's phone. On a small screen it takes turns with the CRM, so it can also be open behind it. */
+    [phone, setPhone] = useState<'' | 'front' | 'behind'>(''),
     [place, setPlace] = useState('office'),
     [ranges, setRanges] = useState<string[]>([])
   const enter = async () => {
@@ -183,7 +184,7 @@ export function App({ demo, seat }: { demo?: DemoTools; seat?: boolean }) {
             if (place !== 'office') await move('office')
             if (then === 'student') {
               await signIn(5, 'practice')
-              setPhone(true)
+              setPhone('front')
             }
             if (then === 'counsellor') await signIn(5, 'practice')
             if (then === 'breakin') {
@@ -209,7 +210,7 @@ export function App({ demo, seat }: { demo?: DemoTools; seat?: boolean }) {
     ) : undefined
   return (
     <>
-      <div className={`below ${phone ? 'withphone' : ''}`}>
+      <div className={`below ${phone ? 'withphone' : ''}`} data-phone={phone || undefined}>
         {gate === 'in' && me ? (
           <Shell key={me.person.id} me={me} signOut={signOut} tools={tools} />
         ) : (
@@ -226,7 +227,7 @@ export function App({ demo, seat }: { demo?: DemoTools; seat?: boolean }) {
             back={() => move('office')}
           />
         )}
-        {phone && me && <Phone me={me} close={() => setPhone(false)} />}
+        {phone && me && <Phone me={me} close={() => setPhone('')} seen={() => setPhone('behind')} />}
       </div>
       <Tells />
     </>
@@ -262,8 +263,8 @@ function Practice({
   place: string
   move: (p: string) => void | Promise<void>
   signIn: (id: number, p: string) => Promise<void>
-  phone: boolean
-  setPhone: (b: boolean) => void
+  phone: '' | 'front' | 'behind'
+  setPhone: (to: '' | 'front' | 'behind') => void
 }) {
   const sit = (id: number) => void act(() => signIn(id, 'practice'))
   return (
@@ -277,7 +278,7 @@ function Practice({
             if (me?.person.id !== id) await signIn(id, 'practice')
           },
           go,
-          phone: () => setPhone(true),
+          phone: () => setPhone('front'),
           pick,
           home: demo ? () => move('home') : undefined,
         }}
@@ -325,9 +326,13 @@ function Practice({
           <button
             className={`bestudent ${phone ? 'on' : ''}`}
             disabled={!me}
-            aria-pressed={phone}
+            aria-pressed={phone === 'front' || (phone === 'behind' && innerWidth > 720)}
             title={phone ? 'Put the phone away' : 'Be the student'}
-            onClick={() => setPhone(!phone)}
+            onClick={() =>
+              setPhone(
+                !phone || (phone === 'behind' && innerWidth <= 720) ? 'front' : innerWidth <= 720 ? 'behind' : '',
+              )
+            }
           >
             <Icon name="phone" />
             <span>{phone ? 'Put the phone away' : 'Be the student'}</span>

@@ -41,7 +41,7 @@ const tryThese: Partial<Record<Channel, string[]>> = {
   email: ['Please share the list of documents. My mail is tara@example.com'],
   webchat: ['12वीं में 92% हैं, छात्रवृत्ति मिलेगी?'],
 }
-export function Phone({ me, close }: { me: Me; close: () => void }) {
+export function Phone({ me, close, seen }: { me: Me; close: () => void; seen: () => void }) {
   const route = useRoute(),
     openId = Number(route.id) || 0
   const [who, setWho] = useState<{ id: number; name: string } | null>(null),
@@ -169,6 +169,7 @@ export function Phone({ me, close }: { me: Me; close: () => void }) {
     video = [...lines].reverse().find((l) => l.kind === 'video' && !l.mine && Date.now() - l.at < 10 * 6e4)
   const see = async () => {
     if (!went) return
+    seen()
     if (me.person.role === 'counsellor' && went.ownerId && went.ownerId !== me.person.id) {
       await post('/api/login', { person: went.ownerId, password: 'practice' })
       go(`today/${went.id}`)

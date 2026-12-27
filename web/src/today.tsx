@@ -18,6 +18,7 @@ import {
 } from './bits.tsx'
 import { Letters } from './people.tsx'
 import { Student } from './student.tsx'
+import { oneAtATime } from './touch.ts'
 
 type Queue = {
   waiting: (Brief & { quickUntil?: number | null; open?: string[] })[]
@@ -52,7 +53,7 @@ export function Today({ me, id, openWalkIn }: { me: Me; id: string; openWalkIn: 
   useEffect(() => {
     if (data && !chosen) {
       const s = data.waiting[0] ?? data.due[0]
-      if (s && innerWidth > 720) {
+      if (s && !oneAtATime()) {
         setChosen(s.id)
         history.replaceState(null, '', `#/today/${s.id}`)
         dispatchEvent(new Event('hashchange'))

@@ -250,7 +250,7 @@ export function Building({
   go,
   air,
   quiet,
-  narrow,
+  wide = 1960,
 }: {
   teams: Team[]
   channels: Record<string, number>
@@ -263,7 +263,8 @@ export function Building({
   go: (p: string) => void
   air?: RefObject<SVGGElement | null>
   quiet?: boolean
-  narrow?: boolean
+  /** How much of the street the picture shows beside the office. */
+  wide?: number
 }) {
   const light = useLight(),
     floors = order(teams),
@@ -292,8 +293,8 @@ export function Building({
     <svg
       className="building"
       data-light={light}
-      viewBox={quiet ? '0 -480 1960 1096' : `0 ${sky} 1180 ${616 - sky}`}
-      preserveAspectRatio={quiet ? (narrow ? 'xMinYMax slice' : 'xMinYMax meet') : undefined}
+      viewBox={quiet ? `0 -480 ${wide} 1096` : `0 ${sky} 1180 ${616 - sky}`}
+      preserveAspectRatio={quiet ? 'xMinYMax meet' : undefined}
       style={floors.length > 4 ? { maxHeight: 'none' } : undefined}
       role="group"
       aria-label="The office"
@@ -564,12 +565,14 @@ let shown = false
  * The one thing that moves by itself on the start page, and only once: three letters go from their channel into the letterbox, are sealed, and
  * land on three desks as one more sheet each. That is the whole product in five seconds.
  */
+/** The whole office stays in sight: below the card on a narrow screen, left of it on a wide one. */
+const street = () => (innerWidth <= 880 ? 1180 : Math.max(1960, Math.round((1180 * innerWidth) / (innerWidth - 480))))
 export function QuietOffice({ letters }: { letters?: boolean }) {
   const air = useRef<SVGGElement>(null),
     [teams, setTeams] = useState(nobody),
-    [narrow, setNarrow] = useState(innerWidth <= 880)
+    [wide, setWide] = useState(street)
   useEffect(() => {
-    const f = () => setNarrow(innerWidth <= 880)
+    const f = () => setWide(street())
     addEventListener('resize', f)
     return () => removeEventListener('resize', f)
   }, [])
@@ -600,7 +603,7 @@ export function QuietOffice({ letters }: { letters?: boolean }) {
   return (
     <Building
       quiet
-      narrow={narrow}
+      wide={wide}
       teams={teams}
       channels={{}}
       refused={0}

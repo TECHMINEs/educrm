@@ -7,6 +7,7 @@ import '@fontsource/ibm-plex-sans-devanagari/600.css'
 import './style.css'
 import { App, Bar, Front } from './app.tsx'
 import { get, keepNothing, post, registerDevice, useDoor } from './door.ts'
+import { steadyPresses } from './touch.ts'
 import type { DemoTools } from '../../demo/office.ts'
 declare const __DEMO__: boolean
 
@@ -50,6 +51,7 @@ function Opening() {
     </div>
   )
 }
+steadyPresses()
 const root = createRoot(document.getElementById('root')!)
 /** A frame of the guided story: a whole computer of its own, in the office that the page around it runs. */
 const seat = new URLSearchParams(location.search).get('seat'),

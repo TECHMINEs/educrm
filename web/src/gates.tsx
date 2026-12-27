@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react'
+
 /** The way to the data, drawn: five gates in a row, and the safe behind them. An attack runs up to the gate that stops it. */
 const gates = ['Office network', 'Registered computer', 'The person', 'The role', 'Own students']
 /** Which gate stops which attack. 5 is the safe: the data itself is masked, encrypted and sealed. */
@@ -33,8 +35,17 @@ export function Gates({
     result = results[now],
     in_ = Boolean(result && !result.held),
     x = !now || busy ? 62 : in_ ? 1118 : gateX(at) - 66
+  const picture = useRef<SVGSVGElement>(null)
+  // On a phone only a part of the picture fits: it follows whoever tries to get in.
+  useEffect(() => {
+    const frame = picture.current?.parentElement
+    if (!frame || !now || frame.scrollWidth <= frame.clientWidth) return
+    const at = (x / 1180) * frame.scrollWidth
+    frame.scrollTo({ left: at - frame.clientWidth / 2, behavior: 'smooth' })
+  }, [x, now])
   return (
     <svg
+      ref={picture}
       className="gates"
       viewBox="0 0 1180 236"
       role="img"
@@ -95,8 +106,8 @@ export function Gates({
             <circle cx="22" cy="139" r="3" fill="#3b2706" />
             <path d="M22 140v8" stroke="#3b2706" strokeWidth="2.4" />
             <circle cx="0" cy="58" r="6" className={`lamp ${shut ? 'shut' : passed ? 'passed' : ''}`} />
-            <rect x="-66" y="16" width="132" height="28" rx="7" fill="#0f4d39" />
-            <rect x="-63" y="19" width="126" height="22" rx="5" fill="none" stroke="#e3bf6c" strokeOpacity=".8" />
+            <rect x="-74" y="16" width="148" height="28" rx="7" fill="#0f4d39" />
+            <rect x="-71" y="19" width="142" height="22" rx="5" fill="none" stroke="#e3bf6c" strokeOpacity=".8" />
             <text y="35" textAnchor="middle">
               {g}
             </text>

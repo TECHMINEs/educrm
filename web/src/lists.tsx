@@ -21,6 +21,7 @@ import { Many } from './many.tsx'
 import { BringIn } from './bringin.tsx'
 import { Face, Letters } from './people.tsx'
 import { Student } from './student.tsx'
+import { finger } from './touch.ts'
 
 /** Every stage beside the next. Drag a student on, or open the file and press the stage. */
 export function Board({ me, id }: { me: Me; id: string }) {
@@ -41,7 +42,11 @@ export function Board({ me, id }: { me: Me; id: string }) {
     <div className="page">
       <header className="title">
         <h1>Stages</h1>
-        <p>Drag a student, or press the arrow to move one stage on</p>
+        <p>
+          {finger
+            ? 'The arrow moves a student one stage on'
+            : 'Drag a student, or press the arrow to move one stage on'}
+        </p>
       </header>
       <div className="board">
         {data.map((c) => (
@@ -262,7 +267,7 @@ export function Students({ me, id }: { me: Me; id: string }) {
         )
       ) : (
         <>
-          <div className="tablebox students">
+          <div className="tablebox cards students">
             <table>
               <thead>
                 <tr>
@@ -270,7 +275,7 @@ export function Students({ me, id }: { me: Me; id: string }) {
                   <th>Course</th>
                   <th>City</th>
                   <th>Stage</th>
-                  {people.size > 0 && <th>Counsellor</th>}
+                  {me.person.role !== 'counsellor' && <th>Counsellor</th>}
                   <th>Asked about</th>
                   <th>Last contact</th>
                 </tr>
@@ -283,14 +288,21 @@ export function Students({ me, id }: { me: Me; id: string }) {
                       <a href={`#/students/${s.id}`}>{s.name}</a>
                       <small>{s.ref}</small>
                     </td>
-                    <td>{s.course}</td>
-                    <td>{s.city}</td>
-                    <td>
+                    <td className="c-what">
+                      {s.course}
+                      {s.city && (
+                        <i>
+                          , <span>{s.city}</span>
+                        </i>
+                      )}
+                    </td>
+                    <td className="c-city">{s.city}</td>
+                    <td className="c-stage">
                       <span className={`stagetag ${stageLook(s.stage)}`}>{s.stage}</span>
                     </td>
-                    {people.size > 0 && (
+                    {me.person.role !== 'counsellor' && (
                       <td className="has">
-                        {s.ownerId && people.has(s.ownerId) ? (
+                        {s.ownerId ? (
                           <>
                             <Face id={s.ownerId} size={24} />
                             <span translate="no">{people.get(s.ownerId)}</span>
@@ -300,8 +312,8 @@ export function Students({ me, id }: { me: Me; id: string }) {
                         )}
                       </td>
                     )}
-                    <td>{s.topic ? topicName[s.topic] : ''}</td>
-                    <td>
+                    <td className="c-topic">{s.topic ? topicName[s.topic] : ''}</td>
+                    <td className="c-when">
                       {s.needsParent ? (
                         'Waiting for a parent'
                       ) : s.waitingSince ? (

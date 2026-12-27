@@ -333,8 +333,14 @@ td.person {
   vertical-align: middle;
   white-space: nowrap;
 }
+.students .c-what i {
+  display: none;
+}
 .students :is(th, td):not(:first-child) {
   padding-inline: 10px;
+}
+.has {
+  min-width: 156px;
 }
 .has .face {
   display: inline-block;
@@ -615,6 +621,14 @@ td.person > .letters {
 .plainlist .due.late {
   color: var(--marigoldink);
 }
+/* An empty list stands on paper like a full one. */
+.page > section > .empty {
+  padding: 14px 20px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  box-shadow: var(--lift);
+}
 .devices {
   max-height: 300px;
   overflow: auto;
@@ -661,7 +675,12 @@ td.person > .letters {
 .dayinwords p {
   grid-column: 1 / -1;
   max-width: 78ch;
+  min-height: 112px;
   font: 500 18px/1.55 var(--serif);
+}
+/* The words keep their place while they are being counted. */
+.dayinwords p:empty {
+  background: repeating-linear-gradient(transparent 0 9px, var(--lane) 9px 20px, transparent 20px 28px);
 }
 .bars {
   display: grid;
@@ -1286,6 +1305,39 @@ td.person > .letters {
 .grid > p,
 .grid > fieldset {
   grid-column: 1 / -1;
+}
+/* A page appears instead of jumping in, and its charts grow to their size once. */
+@media (prefers-reduced-motion: no-preference) {
+  .page {
+    animation: appear 0.2s var(--ease);
+  }
+  .bars i b {
+    transform-origin: left;
+    animation: growright 0.6s var(--ease);
+  }
+  .days i {
+    transform-origin: bottom;
+    animation: growup 0.6s var(--ease);
+  }
+  .load i {
+    transform-origin: left;
+    animation: growright 0.6s var(--ease);
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0.2;
+  }
+}
+@keyframes growright {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes growup {
+  from {
+    transform: scaleY(0);
+  }
 }
 /* Less room */
 @media (max-width: 1180px) {

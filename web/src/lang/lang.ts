@@ -41,7 +41,10 @@ export const useLang = () =>
     () => state.lang,
   )
 
-export function say(text: string): string {
+/** The key beside the space bar has another name on a Mac. */
+const mac = /Mac/.test(globalThis.navigator?.platform ?? '')
+export const say = (text: string) => (mac ? inWords(text).replace(/^Ctrl(?= )|(?<= )Ctrl(?= )/, '⌘') : inWords(text))
+function inWords(text: string): string {
   if (state.lang === 'en' || !/[A-Za-z]{2}/.test(text)) return text
   const bare = text.trim(),
     found = words[bare]
@@ -49,7 +52,7 @@ export function say(text: string): string {
   for (const [from, to] of patterns)
     if (from.test(bare))
       return text.replace(bare, () =>
-        bare.replace(from, (...m) => to.replace(/\$(\d)/g, (_, n) => say(m[Number(n)] ?? ''))),
+        bare.replace(from, (...m) => to.replace(/\$(\d)/g, (_, n) => inWords(m[Number(n)] ?? ''))),
       )
   state.missing.add(bare)
   return text

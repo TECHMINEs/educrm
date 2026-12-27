@@ -349,7 +349,7 @@ function Log({ who, everybody }: { who: { id: number; name: string } | null; eve
       ) : !data.entries.length ? (
         <Empty>Nothing fits.</Empty>
       ) : (
-        <div className="tablebox log" tabIndex={0}>
+        <div className="tablebox cards log" tabIndex={0}>
           <table>
             <thead>
               <tr>

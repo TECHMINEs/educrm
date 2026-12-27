@@ -8,6 +8,7 @@ import { drafts, mayResume, type Priced } from './drafts.ts'
 import { CostOfAYear } from './slip.tsx'
 import { did } from './try.tsx'
 import { say } from './lang/lang.ts'
+import { finger } from './touch.ts'
 import type { File } from './student.tsx'
 
 /** Put into the box by something else on this page. A message that was taken back brings its receiver, its way and its file with it. */
@@ -28,18 +29,22 @@ const listed = (all: string[]) => {
 let byKeys = false
 addEventListener('pointerdown', () => (byKeys = false))
 
-/** The question that was just chosen comes into view, where the conversation scrolls by itself. The box below has to find its new height first. */
-const reveal = (event: number) =>
-  requestAnimationFrame(() =>
-    requestAnimationFrame(() => {
-      const li = document.querySelector(`.timeline [data-event="${event}"]`),
-        list = li?.closest('.timeline')
-      if (!li || !list || list.scrollHeight <= list.clientHeight + 4) return
-      const at = li.getBoundingClientRect(),
-        room = list.getBoundingClientRect()
-      if (at.top < room.top + 12 || at.bottom > room.bottom - 12) list.scrollTop += at.top - room.top - 20
-    }),
-  )
+/** Moves the conversation, or on a small screen everything around it, so that a question stands below the head. With `cut`, only one that is half hidden there. */
+export function place(event: number, cut = false) {
+  const li = document.querySelector(`.timeline [data-event="${event}"]`),
+    list = li?.closest('.timeline'),
+    middle = li?.closest('.middle')
+  if (!li || !list || !middle) return
+  const box = list.scrollHeight > list.clientHeight + 4 ? list : middle
+  if (box.scrollHeight <= box.clientHeight + 4) return
+  const at = (li.querySelector('.entry') ?? li).getBoundingClientRect(),
+    room = box.getBoundingClientRect(),
+    floor = Math.min(room.bottom, middle.querySelector('.composer')?.getBoundingClientRect().top ?? room.bottom)
+  if (cut ? at.top < room.top + 12 && at.bottom > room.top - 8 : at.top < room.top + 12 || at.bottom > floor - 12)
+    box.scrollTop += at.top - room.top - 16
+}
+/** The question that was just chosen comes into view. The box below has to find its new height first. */
+const reveal = (event: number) => requestAnimationFrame(() => requestAnimationFrame(() => place(event)))
 /** Where the cursor stood when a new message of the same student rebuilt the box in the middle of a sentence. */
 let writing: { student: number; from: number; to: number } | null = null
 
@@ -161,7 +166,11 @@ export function Composer({
   useEffect(() => {
     if (!isNote && (message || sheet) && !usable.find((w) => w.channel === channel)?.ok) setPaused(true)
   }, [s])
-  const box = useRef<HTMLTextAreaElement>(null)
+  const box = useRef<HTMLTextAreaElement>(null),
+    /** On a phone the keyboard would cover what was just put in, so the cursor goes there only beside a real keyboard. */
+    toBox = () => {
+      if (!finger) box.current?.focus()
+    }
   useEffect(() => {
     if (!draft) return
     setMessage(draft.text)
@@ -257,7 +266,7 @@ export function Composer({
   const take = () => {
     write(shown)
     setPriced(null)
-    box.current?.focus()
+    toBox()
   }
   const go = async () => {
     if ((!text.trim() && (isNote || !sheet)) || busy || (paused && !isNote)) return
@@ -316,13 +325,15 @@ export function Composer({
         ? 'The approved fee has changed. Please work the cost out again.'
         : 'The cost was changed by hand. It is no longer the approved figure.'
       : open.length && message.trim()
-        ? settles.length
-          ? `Answers ${listed([...new Set(settles.map((q) => q.name))])}${left ? `, ${left} left open` : ''}`
-          : to === 'parent'
-            ? 'For the parent. The student’s questions stay open'
-            : open.length === 1
-              ? 'Doesn’t answer the open question'
-              : `Answers none of the ${open.length} questions: they stay open`
+        ? !settles.length && to !== 'parent' && heard?.text !== message
+          ? '…'
+          : settles.length
+            ? `Answers ${listed([...new Set(settles.map((q) => q.name))])}${left ? `, ${left} left open` : ''}`
+            : to === 'parent'
+              ? 'For the parent. The student’s questions stay open'
+              : open.length === 1
+                ? 'Doesn’t answer the open question'
+                : `Answers none of the ${open.length} questions: they stay open`
         : priced && message
           ? `Approved figures for ${s.fees.year}`
           : offers && shown
@@ -377,14 +388,14 @@ export function Composer({
           first={first.startsWith('New') ? '' : first}
           close={() => {
             setCosts(false)
-            box.current?.focus()
+            toBox()
           }}
           put={(t, p) => {
             setTold('')
             setMessage((old) => (old.trim() ? `${old.trim()}\n\n${t.replace(/^[^,\n]{0,40}, /, '')}` : t))
             setPriced(p)
             setCosts(false)
-            box.current?.focus()
+            toBox()
           }}
         />
       ) : (
@@ -438,7 +449,7 @@ export function Composer({
                   write(
                     `${message.trim()}\n\n${more.text.replace(/^[^,]{0,40}, /, '').replace(/^./u, (x) => x.toUpperCase())}`,
                   )
-                  box.current?.focus()
+                  toBox()
                 }}
               >
                 {`Add the answer to ${more.name}`}
@@ -600,7 +611,7 @@ export function Composer({
                 if (e.target.value === 'cost') return setCosts(true)
                 write(choices[Number(e.target.value)]?.text ?? '')
                 setPriced(null)
-                box.current?.focus()
+                toBox()
               }}
             >
               <option value="" disabled>

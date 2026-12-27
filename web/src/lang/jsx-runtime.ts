@@ -5,7 +5,7 @@ import { say } from './lang.ts'
  * Every fixed word of a screen passes through here on its way to React, and comes out in the chosen language.
  * So the screens are written in plain English, and hindi.ts holds the rest. What people wrote is marked translate="no" and stays as it is.
  */
-const spoken = ['title', 'placeholder', 'aria-label'] as const
+const spoken = ['title', 'placeholder', 'aria-label', 'data-l'] as const
 function turn(type: unknown, props: any) {
   if (!props || props.translate === 'no') return props
   let next = props

@@ -617,6 +617,7 @@ export const words: Record<string, string> = {
   'Only the office reads this. Numbers in it are hidden too.': 'इसे सिर्फ़ दफ़्तर पढ़ता है। नंबर इसमें भी छिपते हैं।',
   'Send later': 'बाद में भेजें',
   'Registered, and on the office network': 'दर्ज है, और दफ़्तर के नेटवर्क पर',
+  'The arrow moves a student one stage on': 'तीर से छात्र एक चरण आगे बढ़ता है',
   'Drag a student, or press the arrow to move one stage on': 'छात्र को खींचें, या तीर दबाकर एक चरण आगे बढ़ाएँ',
   'What is open': 'क्या बाकी है',
   'Open or not': 'बाकी हो या न हो',

@@ -48,7 +48,7 @@ export function Gateway() {
           </p>
         </div>
       )}
-      <div className="tablebox gateway">
+      <div className="tablebox cards gateway">
         <table>
           <thead>
             <tr>
