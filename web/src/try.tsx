@@ -69,6 +69,10 @@ export function TryThese({ ready, show, children }: { ready: boolean; show: Show
     if (k === 'seat') {
       await show.signIn(1)
       show.go('channels')
+      // It stands below the seven channels, and the page has to be there first.
+      for (let i = 0; i < 20 && !document.querySelector('.costs.seat'); i++)
+        await new Promise((r) => setTimeout(r, 100))
+      document.querySelector('.costs.seat')?.scrollIntoView({ block: 'center' })
     }
     if (k === 'office') {
       await show.signIn(1)
