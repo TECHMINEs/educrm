@@ -497,6 +497,8 @@ export function strays(text: string, own: (value: string) => boolean, ours: stri
         continue
       // The number of one of the office's own lines, or the address inside a longer one.
       if (kind === 'number' && own(`+${digits}`)) continue
+      // "App ID 2026122701" says what it is.
+      if (kind === 'number' && labelled.test(t.slice(Math.max(0, m.index - 45), m.index))) continue
       if (!found.some((f) => f.shown.includes(m[0]) || m[0].includes(f.shown)))
         found.push({ kind, shown: m[0].slice(0, 60) })
     }

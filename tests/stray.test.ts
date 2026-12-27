@@ -39,6 +39,7 @@ test('what an office writes every day goes out', () => {
     'The form is on https://www.aravalli.example/apply?x=1, also on apply.aravalli.example.',
     'Pay into account 5010 0234 5678 91, IFSC HDFC0001234.',
     'The way to us: https://maps.app.goo.gl/abcdef',
+    'App ID 2026122701 shows submitted',
     'Total 2,81,000: tuition 1,85,000 and room 96,000.',
     'You can pay on account of your father, in July and December.',
   ])
