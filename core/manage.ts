@@ -144,9 +144,9 @@ export function search(
   const only: Record<string, string> = {
     waiting: `s.waiting_since IS NOT NULL AND ${canAnswer}`,
     overdue: `s.next_at < ${Math.floor(o.now())} AND s.stage NOT IN ('Enrolled','Closed')`,
-    // No channel is left that they allow and for which there is a checked contact. A call or a visit has to open one.
-    noway: `s.stage NOT IN ('Enrolled','Closed') AND NOT EXISTS (SELECT 1 FROM consents c JOIN contacts k ON k.student_id = c.student_id AND k.whose = 'student' AND k.checked = 1 AND k.wrong_at IS NULL
-      AND k.kind = CASE c.channel WHEN 'email' THEN 'email' WHEN 'webchat' THEN 'chat' ELSE 'phone' END WHERE c.student_id = s.id AND c.whose = 'student' AND c.allowed <> 0 AND c.channel IN ('whatsapp','sms','email','webchat'))`,
+    // No channel is left that they allow and for which there is a checked contact, or a parent has to agree first. A call or a visit has to open a way.
+    noway: `s.stage NOT IN ('Enrolled','Closed') AND (s.under18 = 1 AND s.parent_ok_at IS NULL OR NOT EXISTS (SELECT 1 FROM consents c JOIN contacts k ON k.student_id = c.student_id AND k.whose = 'student' AND k.checked = 1 AND k.wrong_at IS NULL
+      AND k.kind = CASE c.channel WHEN 'email' THEN 'email' WHEN 'webchat' THEN 'chat' ELSE 'phone' END WHERE c.student_id = s.id AND c.whose = 'student' AND c.allowed <> 0 AND c.channel IN ('whatsapp','sms','email','webchat')))`,
   }
   const wanted = q.only && Object.hasOwn(only, q.only) ? q.only : ''
   if (wanted) wheres.push(only[wanted]!)

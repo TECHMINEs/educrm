@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { makeOffice } from './helpers.ts'
 import { Office, Refused, day, hour, minute, unknownDelivery, type Visitor } from '../core/office.ts'
 import * as manage from '../core/manage.ts'
+import { seed } from '../core/seed.ts'
 import * as law from '../core/law.ts'
 import { gateway } from '../core/gateway.ts'
 import { standingOf } from '../core/standing.ts'
@@ -709,4 +710,25 @@ test('a changed fee brings waiting messages back at once, and saving the same ag
   w.clock.at += 21 * hour
   w.o.retry()
   assert.equal(w.out.length, 0)
+})
+test('the filter “No way to write to them” finds exactly those whom no rule lets anybody write to', () => {
+  const w = makeOffice()
+  w.clock.at = Date.parse('2026-12-28T11:20:00+05:30')
+  seed(w.office, w.clock, 170)
+  const o = w.office,
+    v: Visitor = { person: o.person(1)!, deviceId: 1, address: '192.168.1.2', sessionPrint: '' },
+    found = new Set<number>()
+  o.settings.namesPerHour = { ...o.settings.namesPerHour, manager: 100_000 }
+  for (let page = 0; page < 20; page++)
+    for (const s of manage.search(o, v, { only: 'noway', page }).students) found.add(s.id)
+  o.settings.opensPerHour = { ...o.settings.opensPerHour, manager: 100_000 }
+  const none = w.db
+    .all("SELECT id FROM students WHERE stage NOT IN ('Enrolled','Closed') AND erased_at IS NULL")
+    .map((s) => s.id as number)
+    .filter((id) => !o.open(v, id).ways.some((x) => x.ok && !['call', 'video'].includes(x.channel)))
+  assert.ok(none.length > 0)
+  assert.deepEqual(
+    [...found].sort((a, b) => a - b),
+    none.sort((a, b) => a - b),
+  )
 })
