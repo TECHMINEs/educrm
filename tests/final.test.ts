@@ -691,3 +691,22 @@ test('the plan before sharing out is what then happens, and nobody sees the plan
   )!
   assert.throws(() => manage.planShare(w.o, { ...w.lead, person: other }, w.asha.person.id), refused('team'))
 })
+test('a changed fee brings waiting messages back at once, and saving the same again brings back nothing', () => {
+  const w = office(),
+    id = w.student('What is the fee for BBA?'),
+    text = w.o.open(w.asha, id).suggestions[0]!.text
+  w.o.send(w.asha, id, 'whatsapp', text, 'student', { hold: 20 * hour })
+  assert.equal(w.waits(id), false)
+  const courses = w.o.settings.courses,
+    answers = Object.fromEntries(w.o.answers().map((a) => [a.key, { english: a.english, hindi: a.hindi }]))
+  assert.equal(w.o.set(w.manager, { courses, answers }).back, 0)
+  assert.equal(w.waits(id), false)
+  const dearer = courses.map((c) => (c.name === 'BBA' ? { ...c, fee: '₹2,05,000' } : c))
+  assert.equal(w.o.set(w.manager, { courses: dearer }).back, 1)
+  assert.ok(w.waits(id))
+  const e = w.o.open(w.asha, id).events.at(-1)!
+  assert.deepEqual([e.status, e.problem], ['stopped', 'The approved fee has changed since it was written'])
+  w.clock.at += 21 * hour
+  w.o.retry()
+  assert.equal(w.out.length, 0)
+})

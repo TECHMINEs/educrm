@@ -425,8 +425,7 @@ export function makeApp(o: Office) {
     }),
   )
   app.post('/api/settings', only('manager'), (c) => {
-    o.set(c.get('visitor'), c.get('body'))
-    return c.json({ ok: true })
+    return c.json(o.set(c.get('visitor'), c.get('body')))
   })
   app.get('/api/staff', only('manager'), (c) => c.json(manage.staff(o)))
   app.post('/api/staff', only('manager'), (c) => c.json(manage.savePerson(o, c.get('visitor'), c.get('body'))))

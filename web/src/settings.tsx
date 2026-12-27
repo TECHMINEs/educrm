@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { toB64 } from '../../core/crypto.ts'
 import { post } from './door.ts'
-import { Icon, Loading, act, useOffice } from './bits.tsx'
+import { Icon, Loading, act, some, tell, useOffice } from './bits.tsx'
 import { NoticeText } from './notice.tsx'
 
 type Answer = { key: string; name: string; english: string; hindi: string; changed: boolean }
@@ -58,29 +58,32 @@ export function SettingsPage() {
     }
   const save = async () => {
     if (
-      await act(
-        () =>
-          post('/api/settings', {
-            college: f.college,
-            network: f.network,
-            courses: f.courses,
-            lastDate: f.lastDate,
-            room: f.room,
-            feeYear: f.feeYear,
-            feesUntil: f.feesUntil,
-            callMinutes: f.callMinutes,
-            ownNumbers: f.ownNumbers,
-            hours: f.hours,
-            closed: f.closed,
-            smsTexts: f.smsTexts,
-            privacy: f.privacy,
-            helpers: f.helpers,
-            ...(answered || f.answersChecked
-              ? { answers: Object.fromEntries(f.answers.map((a) => [a.key, { english: a.english, hindi: a.hindi }])) }
-              : {}),
-          }),
-        'Saved',
-      )
+      await act(async () => {
+        const { back } = await post<{ back: number }>('/api/settings', {
+          college: f.college,
+          network: f.network,
+          courses: f.courses,
+          lastDate: f.lastDate,
+          room: f.room,
+          feeYear: f.feeYear,
+          feesUntil: f.feesUntil,
+          callMinutes: f.callMinutes,
+          ownNumbers: f.ownNumbers,
+          hours: f.hours,
+          closed: f.closed,
+          smsTexts: f.smsTexts,
+          privacy: f.privacy,
+          helpers: f.helpers,
+          ...(answered || f.answersChecked
+            ? { answers: Object.fromEntries(f.answers.map((a) => [a.key, { english: a.english, hindi: a.hindi }])) }
+            : {}),
+        })
+        tell(
+          back
+            ? `Saved. ${some(back, 'message that waited', 'messages that waited')} with the old figures ${back === 1 ? 'is' : 'are'} back with the counsellors`
+            : 'Saved',
+        )
+      })
     )
       setTouched(false)
   }

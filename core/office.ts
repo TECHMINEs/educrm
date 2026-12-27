@@ -673,6 +673,19 @@ export class Office {
     }
     this.keep(next)
     this.log.write(this.now(), who(v), 'changed settings', Object.keys(next).join(', '))
+    return { back: this.comeBack() }
+  }
+  /** Messages that wait with a figure or an answer that the office has just changed. They come back to their counsellors now, and not only when their hour has come. */
+  private comeBack(): number {
+    let n = 0
+    for (const r of this.db.all(
+      "SELECT o.event_id, e.student_id, e.at, e.extra FROM outbox o JOIN events e ON e.id = o.event_id WHERE o.sent_at IS NULL AND o.next_try > 0 AND e.kind = 'message' AND e.status IN ('held','queued','retry') AND (json_extract(e.extra, '$.rates') IS NOT NULL OR json_extract(e.extra, '$.estimate') IS NOT NULL)",
+    ))
+      if (!this.stillApproved(JSON.parse(r.extra))) {
+        this.stop(r, 'The approved fee has changed since it was written')
+        n++
+      }
+    return n
   }
   /** The first start: nobody is known yet, so the code from the server's own window stands for the manager. */
   setUp(address: string, b: { college: string; name: string; password: string; network: string }) {
@@ -3170,7 +3183,9 @@ export class Office {
   }
   /** One mark for everything that the approved answers are filled in with. If anything in it changes, an answer that waits is looked at again. */
   private rates() {
-    const { feeYear, feesUntil, room, lastDate, courses, answers } = this.settings
+    // The answers as they are used, so that saving them unchanged changes nothing.
+    const { feeYear, feesUntil, room, lastDate, courses } = this.settings,
+      answers = this.answers()
     return this.keys
       .fingerprint(
         'rates',

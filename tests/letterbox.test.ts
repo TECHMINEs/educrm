@@ -338,7 +338,7 @@ test('in India only registered SMS texts go out, filled in, with the number the 
   o.retry()
   assert.equal(out.at(-1).text, fee!.text)
   // WhatsApp stays free.
-  assert.equal(o.set(manager, { smsTexts: null }), undefined)
+  assert.deepEqual(o.set(manager, { smsTexts: null }), { back: 0 })
   o.send(asha, id, 'sms', 'Any words')
 })
 
