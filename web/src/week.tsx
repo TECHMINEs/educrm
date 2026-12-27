@@ -14,7 +14,7 @@ export function Week({ me, id }: { me: Me; id: string }) {
   const [away, setAway] = useState(0),
     // A counsellor has a handful of plans. In a whole office, the calls and visits are what has an hour of its own.
     [every, setEvery] = useState(me.person.role === 'counsellor'),
-    { data, problem } = useOffice<Plan>(`/api/week?away=${away}`)
+    { data, problem } = useOffice<Plan>(`/api/week?away=${away}&every=${every ? 1 : 0}`)
   if (id)
     return (
       <div className="single">
@@ -27,10 +27,7 @@ export function Week({ me, id }: { me: Me; id: string }) {
     )
   if (!data) return <Loading problem={problem} />
   const today = data.days.find((d) => data.now >= d.at && data.now < d.at + 864e5),
-    all = data.days.flatMap((d) => d.list),
-    calls = all.filter((x) => x.what === 'call' && !x.asked).length,
-    visits = all.filter((x) => x.what === 'visit').length,
-    waits = all.filter((x) => x.asked).length
+    { calls, visits, asked: waits } = data
   return (
     <div className="page">
       <header className="title">
@@ -75,41 +72,40 @@ export function Week({ me, id }: { me: Me; id: string }) {
         )}
       </div>
       <div className="sevendays">
-        {data.days
-          .map((d) => ({ ...d, list: d.list.filter((x) => every || x.what !== 'step') }))
-          .map((d) => (
-            <section
-              key={d.date}
-              className={`${d.at === today?.at ? 'isnow' : ''} ${d.open ? '' : 'shut'} ${d.list.length ? '' : 'none'}`}
-              aria-label={`${weekday(d.at)}, ${dateOf(d.at)}`}
-            >
-              <h2>
-                <span>{weekday(d.at)}</span> <b>{dateOf(d.at)}</b>
-              </h2>
-              {!d.open && <p className="off">{d.off ? <span translate="no">{d.off}</span> : 'Closed'}</p>}
-              <ul>
-                {d.list.map((x) => (
-                  <li key={`${x.id}.${x.asked}`} className={x.at < data.now ? 'gone' : ''}>
-                    <button className={x.asked ? 'waits' : ''} onClick={() => go(`week/${x.id}`)}>
-                      <span className="when">
-                        <span className="tint" data-channel={signs[x.what]} title={names[x.what]}>
-                          <Icon name={signs[x.what]} size={13} />
-                        </span>
-                        <time>{clockTime(x.at)}</time>
+        {data.days.map((d) => (
+          <section
+            key={d.date}
+            className={`${d.at === today?.at ? 'isnow' : ''} ${d.open ? '' : 'shut'} ${d.list.length ? '' : 'none'}`}
+            aria-label={`${weekday(d.at)}, ${dateOf(d.at)}`}
+          >
+            <h2>
+              <span>{weekday(d.at)}</span> <b>{dateOf(d.at)}</b>
+            </h2>
+            {!d.open && <p className="off">{d.off ? <span translate="no">{d.off}</span> : 'Closed'}</p>}
+            <ul>
+              {d.list.map((x) => (
+                <li key={`${x.id}.${x.asked}`} className={x.at < data.now ? 'gone' : ''}>
+                  <button className={x.asked ? 'waits' : ''} onClick={() => go(`week/${x.id}`)}>
+                    <span className="when">
+                      <span className="tint" data-channel={signs[x.what]} title={names[x.what]}>
+                        <Icon name={signs[x.what]} size={13} />
                       </span>
-                      <b translate="no">{x.name}</b>
-                      {x.step ? <small translate="no">{x.step}</small> : <small>{x.course}</small>}
-                      {me.person.role !== 'counsellor' && x.owner && <small translate="no">{x.owner}</small>}
-                      {x.asked && <small className="state">Waits for a yes</small>}
-                      {x.clash && <small className="state bad">Two at the same time</small>}
-                      {x.closed && !x.asked && <small className="state">Office closed then</small>}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              {d.open && !d.list.length && <p className="off">Nothing planned</p>}
-            </section>
-          ))}
+                      <time>{clockTime(x.at)}</time>
+                    </span>
+                    <b translate="no">{x.name}</b>
+                    {x.step ? <small translate="no">{x.step}</small> : <small>{x.course}</small>}
+                    {me.person.role !== 'counsellor' && x.owner && <small translate="no">{x.owner}</small>}
+                    {x.asked && <small className="state">Waits for a yes</small>}
+                    {x.clash && <small className="state bad">Two at the same time</small>}
+                    {x.closed && !x.asked && <small className="state">Office closed then</small>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {d.more > 0 && <p className="off">{`${d.more} more`}</p>}
+            {d.open && !d.list.length && <p className="off">Nothing planned</p>}
+          </section>
+        ))}
       </div>
     </div>
   )

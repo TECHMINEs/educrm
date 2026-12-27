@@ -180,3 +180,25 @@ test('a messy list still gives the right course, language, city and number', () 
     ],
   )
 })
+test('one look at the week of a whole office doesn’t use up the names of an hour', () => {
+  const w = makeOffice({ practice: true })
+  w.clock.at = at('2026-12-28', '11:20')
+  seed(w.office, w.clock, 1200)
+  const boss: Visitor = { person: w.office.person(1)!, deviceId: 1, address: 'x', sessionPrint: '' },
+    week = weekOf(w.office, boss),
+    names = week.days.flatMap((d) => d.list)
+  assert.ok(names.length <= 70 && week.days.some((d) => d.more > 0))
+  // Today, what is still to come is shown before what has been.
+  const today = week.days[0]!
+  assert.ok(today.list.some((x) => x.at > week.now))
+  // Only the names that were shown stand in the log.
+  const listed = w.db.get(
+    "SELECT x.ids FROM listed x JOIN log l ON l.id = x.log_id WHERE l.detail = 'Week' ORDER BY l.id DESC",
+  )!
+  assert.deepEqual(
+    JSON.parse(listed.ids as string),
+    [...new Set(names.map((x) => x.id))].sort((a, b) => a - b),
+  )
+  weekOf(w.office, boss, 0, false)
+  weekOf(w.office, boss, 1)
+})

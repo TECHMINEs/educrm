@@ -165,7 +165,9 @@ export function makeApp(o: Office) {
   })
   app.get('/api/queue', (c) => c.json(manage.queue(o, c.get('visitor'))))
   app.get('/api/board', (c) => c.json(manage.board(o, c.get('visitor'))))
-  app.get('/api/week', (c) => c.json(weekOf(o, c.get('visitor'), Number(c.req.query('away')))))
+  app.get('/api/week', (c) =>
+    c.json(weekOf(o, c.get('visitor'), Number(c.req.query('away')), c.req.query('every') !== '0')),
+  )
   app.get('/api/students', (c) =>
     c.json(
       manage.search(o, c.get('visitor'), {

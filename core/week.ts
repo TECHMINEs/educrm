@@ -22,10 +22,21 @@ export type Planned = {
   /** Nobody is in the office then. */
   closed: boolean
 }
-export type Day = { at: number; date: string; open: boolean; off: string; list: Planned[] }
-export type Week = { from: number; days: Day[]; before: number; now: number }
+export type Day = { at: number; date: string; open: boolean; off: string; list: Planned[]; more: number }
+export type Week = {
+  from: number
+  days: Day[]
+  before: number
+  now: number
+  calls: number
+  visits: number
+  asked: number
+}
 
-export function weekOf(o: Office, v: Visitor, away = 0): Week {
+/** So many names stand in one day. Whoever sees a whole office would otherwise use up the names of an hour with one look. */
+const inOneDay = 10
+
+export function weekOf(o: Office, v: Visitor, away = 0, every = true): Week {
   const now = o.now(),
     today = startOfToday(now),
     // Monday comes first.
@@ -71,12 +82,25 @@ export function weekOf(o: Office, v: Visitor, away = 0): Week {
       if (b.at - a.at >= o.settings.callMinutes * minute) break
       if (a.id !== b.id && owner.get(a.id) && owner.get(a.id) === owner.get(b.id)) a.clash = b.clash = true
     }
+  const wanted = every ? all : talks,
+    days = Array.from({ length: 7 }, (_, i) => {
+      const at = from + i * day,
+        // What is still to come today goes before what has been.
+        list = wanted.filter((x) => x.at >= at && x.at < at + day),
+        shown = [
+          ...list.filter((x) => x.at >= now || at !== today),
+          ...list.filter((x) => x.at < now && at === today).reverse(),
+        ]
+          .slice(0, inOneDay)
+          .sort((a, b) => a.at - b.at || a.id - b.id)
+      return { at, list: shown, more: list.length - shown.length }
+    })
   sawList(
     o,
     v,
     'Week',
     0,
-    all.map((x) => x.id),
+    days.flatMap((d) => d.list.map((x) => x.id)),
   )
   const { hours } = o.settings
   return {
@@ -88,15 +112,16 @@ export function weekOf(o: Office, v: Visitor, away = 0): Week {
       from,
       today,
     )!.n as number,
-    days: Array.from({ length: 7 }, (_, i) => {
-      const at = from + i * day,
-        date = dateIn(at)
+    calls: talks.filter((x) => x.what === 'call' && !x.asked).length,
+    visits: talks.filter((x) => x.what === 'visit').length,
+    asked: talks.filter((x) => x.asked).length,
+    days: days.map((d) => {
+      const date = dateIn(d.at)
       return {
-        at,
+        ...d,
         date,
-        open: isOpen(hours, at + hours.from * minute),
+        open: isOpen(hours, d.at + hours.from * minute),
         off: hours.off?.find((x) => x.day === date)?.name ?? '',
-        list: all.filter((x) => x.at >= at && x.at < at + day),
       }
     }),
   }
