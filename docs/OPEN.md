@@ -76,6 +76,25 @@ Written as a counsellor who wants to cheat, as families who write the way they s
 | In a list, the parent's number could be taken for the student's when its column came first | Columns about the family are left out. The first lines are shown before anything is brought in |
 | "sharma riya", "btech gurgaon" and "1024" found nobody | Words in any order, courses, old and new names of cities, and the number of the file. A phone number still finds nobody, on purpose |
 
+## The last review before the release
+
+Ten points, reproduced first. Tests: [tests/release.test.ts](../tests/release.test.ts).
+
+| Fault | Now |
+|---|---|
+| While the office was on hold after a backup, a student's own page could still change | Nothing changes there. Afterwards only the newest state goes, and only to those who still agree |
+| An offered time that was taken back could be confirmed by a yes to the next message | An offer belongs to one message. It goes out only while the time is free, the office is open then, and nobody has changed it |
+| A line that broke after sending could lead to a second message. An unreadable receipt counted as sent | Only what certainly never left is tried again. Otherwise it says that nobody knows |
+| A delivery that was reported after a failure left the question open | It closes what it answered, and nothing newer |
+| In a cost of a year, two amounts could be swapped or the year changed, and it still counted as approved | Each amount has to stand beside its own name, with the right year |
+| Whoever came back after their counsellor had left had nobody, and no place in the queue | They get somebody who works here, and what was open waits again. A counsellor who becomes a lead hands on their students |
+| Sharing out could give two families the same hour | A colleague who is free then comes first. Where nobody is, the reason says so |
+| When a file was given to a colleague, the old desk still showed the name and the unsent words | Everything of it goes from that desk |
+| "Yes" closed a question about a sum or a day | A sum needs a sum, a day needs a day, and each course its own figure |
+| An old window could undo a newer decision about a document. A receipt could count as the marksheet that was asked for | A decision belongs to the photo that was seen. A newer photo asks to be looked at |
+
+New with it: **Deadline rescue** shows which families still wait for something before a deadline that a manager has set. It sends nothing, closes nothing and guesses no deadline ([tests/rescue.test.ts](../tests/rescue.test.ts)). In the practice office the deadline is made up, and it says so.
+
 ## Channels: what was really tried
 
 | Channel | Tried | Not tried |
@@ -104,12 +123,15 @@ In the public demo, everything except the rules and screens is simulated.
 
 **Sending**
 - If the server stops between handing over a message and noting it, nobody knows whether it arrived. EduCRM says so and doesn't send it again.
-- The letterbox on Cloudflare's free plan takes 100,000 requests a day. By calculation, not measured: with nine open hours the office asks at most about 18,000 times a day, and an open chat about 240 times an hour. That leaves room for roughly 340 hours of open chat windows a day. More of them use it up. Then messages wait until the next day, or the college takes the paid plan.
+- The letterbox on Cloudflare's free plan takes 100,000 requests a day. By calculation, not measured: an office with nine open hours and quiet nights asks about 18,000 times a day, and with news around the clock 43,200 times. An open, quiet chat asks about 240 times an hour. Thirty chats open for eight hours are about 58,000, so a very busy day can go over the limit. Then messages wait until the next day, or the college takes the paid plan.
 - When a provider doesn't answer in time, EduCRM doesn't try again by itself. A person has to look whether it arrived.
 - Messages to many leave in groups of at most 60 every ten seconds, not evenly spread.
 - Late WhatsApp messages use one template in one language.
 
 **Work and figures**
+- A student can be enrolled with documents missing. EduCRM says how many, and leaves the decision to the college.
+- On Results, the first answer of a file is counted for whoever has the file now. The page says so.
+- Whether *Deadline rescue* leads to more applications was not measured.
 - Which questions a message asks and which of them a reply answers is a proposal of the reader. It can be wrong, above all in long or unusual sentences; the counsellor sees it above the box and changes it with a click.
 - A course is known by its name in the price list and its usual spellings. "The computer one" is not recognised.
 - Questions are followed from this version on. In an older office only what is unanswered at the update is taken over.
