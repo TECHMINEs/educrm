@@ -653,6 +653,8 @@ export const words: Record<string, string> = {
   'The approved fee has changed. Please work the cost out again.': 'मंज़ूर फ़ीस बदल गई है। कृपया खर्च फिर से निकालें।',
   'None is open': 'कोई बाकी नहीं',
   ', by itself, the office was closed': ', अपने आप, दफ़्तर बंद था',
+  'Everybody who waits or was promised something for today goes to a colleague who is here: same language first, then the same course, then whoever has the shortest list. The whole history goes along.':
+    'जो इंतज़ार में हैं या जिनसे आज का वादा है, वे सब यहाँ मौजूद सहकर्मी को मिलेंगे: पहले वही भाषा, फिर वही कोर्स, फिर सबसे छोटी सूची। पूरी बातचीत साथ जाती है।',
 }
 /** For words with something changing in them. $1 is translated too, where hindi.ts knows it. */
 export const patterns: [RegExp, string][] = [

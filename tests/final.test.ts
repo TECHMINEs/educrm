@@ -665,3 +665,29 @@ test('an office that runs from a copy says so before anything else', () => {
   assert.match(manage.floor(w.o, w.manager, 0).advice[0]!.text, /Nothing goes out/)
   assert.ok(!manage.floor(w.o, w.lead, 0).advice.some((a) => /Nothing goes out/.test(a.text)))
 })
+test('the plan before sharing out is what then happens, and nobody sees the plan of another team', () => {
+  const w = office()
+  for (const [name, courses, capacity] of [
+    ['Bala', ['BBA'], 3],
+    ['Chitra', ['BCA'], 40],
+  ] as const)
+    w.o.addPerson({ name, role: 'counsellor', team_id: 1, password: 'correct horse', courses: [...courses], capacity })
+  for (let i = 0; i < 6; i++) w.student('What is the fee?', `98100300${10 + i}`)
+  // Two of one family stay together, also in the plan.
+  w.student('And for my sister?', '9810030010')
+  const before = w.db.get('SELECT count(*) AS n FROM events')!.n,
+    plan = manage.planShare(w.o, w.lead, w.asha.person.id)
+  assert.equal(w.db.get('SELECT count(*) AS n FROM events')!.n, before)
+  assert.ok(new Set(plan.map((m) => m.to?.name)).size > 1)
+  manage.shareOut(w.o, w.lead, w.asha.person.id)
+  for (const m of plan)
+    assert.equal(
+      w.db.get('SELECT owner_id FROM students WHERE id = ?', m.student.id)!.owner_id,
+      m.to?.id ?? w.asha.person.id,
+    )
+  w.db.run("INSERT INTO teams (id, name) VALUES (2, 'Two')")
+  const other = w.o.person(
+    w.o.addPerson({ name: 'Zoya', role: 'lead', team_id: 2, password: 'correct horse', courses: [] }),
+  )!
+  assert.throws(() => manage.planShare(w.o, { ...w.lead, person: other }, w.asha.person.id), refused('team'))
+})

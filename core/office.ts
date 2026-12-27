@@ -2098,19 +2098,22 @@ export class Office {
     ))
       if (!this.give(s.id)) return
   }
-  /** Finds a counsellor for a new student and writes down why. */
-  give(id: number, at = this.now(), teamId: number | null = null) {
-    const s = this.db.get('SELECT language, course FROM students WHERE id = ?', id)!
-    const people = loads(this.db, teamId),
+  /** Who would get this student, and why? Nothing is changed, so a team lead can see it before it happens. */
+  pickFor(id: number, people: ReturnType<typeof loads>, moved = new Map<number, number>()) {
+    const s = this.db.get('SELECT language, course FROM students WHERE id = ?', id)!,
       // A family gets one counsellor, who then knows who writes from the shared phone.
       kin = this.db.get(
-        "SELECT o.owner_id AS id FROM contacts c JOIN contacts d ON d.print = c.print AND d.student_id <> c.student_id AND d.wrong_at IS NULL JOIN students o ON o.id = d.student_id WHERE c.student_id = ? AND c.kind <> 'chat' AND o.owner_id IS NOT NULL AND o.erased_at IS NULL ORDER BY o.last_at DESC LIMIT 1",
+        "SELECT o.owner_id AS id, o.id AS student FROM contacts c JOIN contacts d ON d.print = c.print AND d.student_id <> c.student_id AND d.wrong_at IS NULL JOIN students o ON o.id = d.student_id WHERE c.student_id = ? AND c.kind <> 'chat' AND o.owner_id IS NOT NULL AND o.erased_at IS NULL ORDER BY o.last_at DESC LIMIT 1",
         id,
       ),
-      same = kin && people.find((p) => p.id === kin.id && p.present && p.open < p.capacity)
-    const pick = same
+      same = kin && people.find((p) => p.id === (moved.get(kin.student) ?? kin.id) && p.present && p.open < p.capacity)
+    return same
       ? { person: same, why: 'looks after someone with the same phone' }
       : choose(people, { language: s.language, course: s.course })
+  }
+  /** Finds a counsellor for a new student and writes down why. */
+  give(id: number, at = this.now(), teamId: number | null = null) {
+    const pick = this.pickFor(id, loads(this.db, teamId))
     if (!pick && teamId) return null
     if (!pick) {
       this.db.run("UPDATE students SET owner_id = NULL, team_id = NULL, given_why = 'Nobody has room' WHERE id = ?", id)

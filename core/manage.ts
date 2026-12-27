@@ -283,20 +283,48 @@ export function setPresent(o: Office, v: Visitor, personId: number, present: boo
   if (present) o.giveWaiting()
 }
 /** Shares the waiting students of one person among the others, by the same rules as new ones. */
-export function shareOut(o: Office, v: Visitor, personId: number) {
+/** The students of somebody who is away. Whoever waits, and whoever was promised something for today: both would be forgotten. */
+function leftBehind(o: Office, v: Visitor, personId: number) {
   const p = o.person(personId)
   if (!p || (v.person.role === 'lead' && p.team_id !== v.person.team_id))
     throw new Refused(403, 'team', 'This person is not in your team.')
+  const students = o.db.all(
+    `SELECT * FROM students s WHERE owner_id = ? AND erased_at IS NULL AND stage NOT IN ('Enrolled','Closed') AND ((waiting_since IS NOT NULL AND ${canAnswer}) OR next_at < ?)`,
+    personId,
+    startOfDay(o.now()) + day,
+  )
+  return { p, students }
+}
+/** Who would get whom, by the same rule that shares them out, one after the other. */
+export function planShare(o: Office, v: Visitor, personId: number) {
+  const { p, students } = leftBehind(o, v, personId),
+    people = loads(o.db, p.team_id).map((x) => (x.id === personId ? { ...x, present: 0 } : { ...x }))
+  o.noteList(
+    v,
+    'Before sharing out',
+    students.map((s) => s.id),
+  )
+  const moved = new Map<number, number>()
+  return students.map((s) => {
+    const pick = o.pickFor(s.id, people, moved)
+    if (pick) {
+      moved.set(s.id, pick.person.id)
+      pick.person.open++
+      if (s.waiting_since && !(s.under18 && !s.parent_ok_at)) pick.person.waiting++
+    }
+    return {
+      student: o.brief(s),
+      to: pick ? { id: pick.person.id, name: o.person(pick.person.id)!.name } : null,
+      why: pick?.why ?? 'Nobody has room',
+    }
+  })
+}
+export function shareOut(o: Office, v: Visitor, personId: number) {
+  const { p, students } = leftBehind(o, v, personId)
   if (p.present) setPresent(o, v, personId, false)
-  // Whoever waits, and whoever was promised something for today: both would be forgotten.
-  const end = startOfDay(o.now()) + day
   let moved = 0,
     left = 0
-  for (const s of o.db.all(
-    `SELECT id FROM students s WHERE owner_id = ? AND erased_at IS NULL AND stage NOT IN ('Enrolled','Closed') AND ((waiting_since IS NOT NULL AND ${canAnswer}) OR next_at < ?)`,
-    personId,
-    end,
-  ))
+  for (const s of students)
     if (o.give(s.id, o.now(), p.team_id)) moved++
     else left++
   o.log.write(o.now(), who(v), 'shared out', `${moved} students of ${p.name}${left ? `, ${left} found nobody` : ''}`)

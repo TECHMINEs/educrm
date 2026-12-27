@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { go, type Me } from './app.tsx'
 import { post } from './door.ts'
 import { Dialog, Empty, Icon, Loading, Waiting, act, howLong, some, tell, useOffice, type Brief } from './bits.tsx'
-import { Face } from './people.tsx'
+import { Face, Letters } from './people.tsx'
 import { did } from './try.tsx'
 import { about } from './today.tsx'
 
@@ -134,35 +134,63 @@ export function Team({ me }: { me: Me }) {
           <Empty>Nobody.</Empty>
         )}
       </section>
-      {share && (
-        <Dialog title={`Share out the students of ${share.name}`} close={() => setShare(null)}>
-          <p>
-            {some(share.waiting, 'waiting student goes', 'waiting students go')}, with everybody who was promised
-            something for today, to colleagues who are here: same language first, then the same course, then whoever has
-            the shortest list. Each file says why.
-          </p>
-          <button
-            className="main"
-            onClick={async () => {
-              try {
-                const r = await post(`/api/team/${share.id}/share`)
-                did('share')
-                tell(
-                  `${some(r.moved, 'student')} shared out${r.left ? `. ${r.left} found nobody with room` : ''}`,
-                  r.left ? 'bad' : 'good',
-                )
-                setShare(null)
-                void act(async () => {})
-              } catch (e) {
-                tell((e as Error).message, 'bad')
-              }
-            }}
-          >
-            <Icon name="check" />
-            Share them out
-          </button>
-        </Dialog>
-      )}
+      {share && <ShareOut who={share} close={() => setShare(null)} />}
     </div>
+  )
+}
+
+type Move = { student: Brief; to: { id: number; name: string } | null; why: string }
+/** Before anything moves, the team lead sees who would get whom, and why. */
+function ShareOut({ who, close }: { who: Person; close: () => void }) {
+  const { data, problem } = useOffice<Move[]>(`/api/team/${who.id}/share`)
+  return (
+    <Dialog title={`Share out the students of ${who.name}`} close={close} wide>
+      <p>
+        Everybody who waits or was promised something for today goes to a colleague who is here: same language first,
+        then the same course, then whoever has the shortest list. The whole history goes along.
+      </p>
+      {!data ? (
+        <Loading problem={problem} />
+      ) : (
+        <ul className="moves">
+          {data.map((m) => (
+            <li key={m.student.id}>
+              <Letters name={m.student.name} id={m.student.id} size={32} />
+              <span>
+                <b translate="no">{m.student.name}</b>
+                <small>{about(m.student)}</small>
+              </span>
+              <Icon name="next" size={16} />
+              {m.to ? <Face id={m.to.id} size={32} /> : <i />}
+              <span>
+                <b translate="no">{m.to?.name ?? '–'}</b>
+                <small>{m.why}</small>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <button
+        className="main"
+        disabled={!data?.length}
+        onClick={async () => {
+          try {
+            const r = await post(`/api/team/${who.id}/share`)
+            did('share')
+            tell(
+              `${some(r.moved, 'student')} shared out${r.left ? `. ${r.left} found nobody with room` : ''}`,
+              r.left ? 'bad' : 'good',
+            )
+            close()
+            void act(async () => {})
+          } catch (e) {
+            tell((e as Error).message, 'bad')
+          }
+        }}
+      >
+        <Icon name="check" />
+        Share them out
+      </button>
+    </Dialog>
   )
 }

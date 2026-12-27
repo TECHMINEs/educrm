@@ -366,6 +366,9 @@ export function makeApp(o: Office) {
     manage.setPresent(o, c.get('visitor'), num(c.req.param('id')), Boolean(c.get('body').present))
     return c.json({ ok: true })
   })
+  app.get('/api/team/:id/share', only('lead', 'manager'), (c) =>
+    c.json(manage.planShare(o, c.get('visitor'), num(c.req.param('id')))),
+  )
   app.post('/api/team/:id/share', only('lead', 'manager'), (c) =>
     c.json(manage.shareOut(o, c.get('visitor'), num(c.req.param('id')))),
   )
