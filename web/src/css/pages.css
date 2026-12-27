@@ -1313,6 +1313,30 @@ td.person > .letters {
     font-size: 29px;
   }
 }
+/* The whole pipeline at one look, also on a small laptop. */
+@media (min-width: 900px) and (max-width: 1180px) {
+  .page:has(.board) {
+    padding-inline: 14px;
+  }
+  .board {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .board section {
+    padding: 10px 5px 6px;
+  }
+  .board h2 {
+    gap: 4px;
+    font-size: 13px;
+  }
+  .board li > button:first-child {
+    padding: 8px 9px;
+    font-size: 14px;
+  }
+  .board li small {
+    font-size: 12.5px;
+  }
+}
 @media (max-width: 1040px) {
   .students:has(.has) :is(th, td):nth-child(3) {
     display: none;
