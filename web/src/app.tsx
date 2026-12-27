@@ -622,6 +622,7 @@ function Register({ why, registered, demo }: { why: string; registered: () => vo
             className="code"
           />
         </label>
+        <p className="hint">The manager makes it under Security, Registered computers, Add one.</p>
         {problem && <p className="problem">{problem}</p>}
         <button className={demo ? '' : 'main'} disabled={code.length < 8}>
           Register
