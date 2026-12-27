@@ -13,6 +13,8 @@ export type Begun = {
   sheet: number
   later: number
   priced?: Priced | null
+  /** Which questions it answers, where the counsellor said so by hand. */
+  mine?: Record<number, boolean>
 }
 const messages = new Map<number, Begun>(),
   notes = new Map<number, string>(),

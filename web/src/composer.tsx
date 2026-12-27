@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Channel } from '../../core/types.ts'
 import { stillSays, estimate, rupees } from '../../core/estimate.ts'
 import type { Question } from '../../core/questions.ts'
@@ -27,6 +27,9 @@ const listed = (all: string[]) => {
 /** Whoever answers with the keyboard finds the next student's box ready to write in. */
 let byKeys = false
 addEventListener('pointerdown', () => (byKeys = false))
+
+/** Where the cursor stood when a new message of the same student rebuilt the box in the middle of a sentence. */
+let writing: { student: number; from: number; to: number } | null = null
 
 /**
  * Where an answer is written. From top to bottom: which questions are open, to whom and how it goes, the approved answer, the words, and what they settle.
@@ -91,7 +94,7 @@ export function Composer({
     [costs, setCosts] = useState(false),
     /** What the office reads out of these words, and what the counsellor says instead, question by question. */
     [heard, setHeard] = useState<{ text: string; ids: number[] } | null>(null),
-    [mine, setMine] = useState<Record<number, boolean>>({}),
+    [mine, setMine] = useState<Record<number, boolean>>(kept?.mine ?? {}),
     [told, setTold] = useState('')
   const isNote = channel === 'note',
     text = isNote ? remark : message
@@ -111,8 +114,11 @@ export function Composer({
     setTold('')
     if (isNote) return setRemark(t)
     setMessage(t)
-    // With the words goes the cost that stood in them.
-    if (!t.trim()) setPriced(null)
+    // With the words go the cost that stood in them and what was said about them.
+    if (!t.trim()) {
+      setPriced(null)
+      setMine({})
+    }
   }
   useEffect(() => {
     drafts.keepNote(s.id, remark)
@@ -120,8 +126,9 @@ export function Composer({
   const wayOf = useRef<Channel | null>(kept?.channel ?? null)
   if (channel !== 'note') wayOf.current = channel
   useEffect(() => {
-    if (wayOf.current) drafts.keepMessage(s.id, { text: message, to, channel: wayOf.current, sheet, later, priced })
-  }, [message, to, channel, sheet, later, priced])
+    if (wayOf.current)
+      drafts.keepMessage(s.id, { text: message, to, channel: wayOf.current, sheet, later, priced, mine })
+  }, [message, to, channel, sheet, later, priced, mine])
   // While somebody writes, the office says which questions the words are about. It is only ever a proposal, and when it is sent the words are read once more.
   const asked = open.map((q) => q.id).join()
   useEffect(() => {
@@ -202,6 +209,17 @@ export function Composer({
     shown = turned && spoken ? spoken.other : (suggestion?.text ?? '')
   useEffect(() => {
     if (byKeys) box.current?.focus()
+  }, [])
+  useLayoutEffect(() => {
+    const el = box.current!
+    if (writing?.student === s.id) {
+      el.focus()
+      el.setSelectionRange(writing.from, writing.to)
+    }
+    writing = null
+    return () => {
+      if (document.activeElement === el) writing = { student: s.id, from: el.selectionStart, to: el.selectionEnd }
+    }
   }, [])
   // The words that a question came from are marked in the conversation: the chosen one, or those that this reply settles.
   const marked = isNote ? [] : (message.trim() ? settles : (source ?? [])).map((q) => q.event)
