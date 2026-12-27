@@ -264,23 +264,24 @@ export function Composer({
   useEffect(() => {
     const before = prevChannel.current
     prevChannel.current = channel
+    if (channel === 'note') return
     if (channel === 'sms' && fixed) {
       if (message && !paused && !fixed.some((t) => t.text === message)) {
         const keep = {
           text: message,
-          channel: before !== 'note' && before !== 'sms' ? before : (usable.find((w) => w.ok && w.channel !== 'sms')?.channel ?? 'whatsapp'),
+          channel:
+            before !== 'note' && before !== 'sms'
+              ? before
+              : (usable.find((w) => w.ok && w.channel !== 'sms')?.channel ?? 'whatsapp'),
         }
         savedFree.current = keep
         setSmsSaved(keep)
-        setMessage(slotSms && s.offer?.proposed ? slotSms.text : '')
-      } else if (!message && slotSms && s.offer?.proposed) {
+        setMessage(slotSms && s.offer?.proposed?.state === 'draft' ? slotSms.text : '')
+      } else if (!message && slotSms && s.offer?.proposed?.state === 'draft') {
         setMessage(slotSms.text)
       }
-    } else if (before === 'sms' && channel !== 'note' && channel !== 'sms' && savedFree.current) {
+    } else if (channel !== 'sms' && savedFree.current) {
       if (!message.trim() || s.smsTexts?.some((t) => t.text === message)) setMessage(savedFree.current.text)
-      savedFree.current = null
-      setSmsSaved(null)
-    } else if (channel !== 'sms') {
       savedFree.current = null
       setSmsSaved(null)
     }

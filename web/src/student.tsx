@@ -1259,7 +1259,8 @@ function Timeline({
                         e.kind === 'call' && e.extra.recorded
                           ? 'Recorded'
                           : e.kind === 'call' &&
-                              (e.extra.recordingConsent === 'opt-out' || e.extra.recordingConsent === 'minor')
+                              (e.extra.recordingConsent === 'opt-out' || e.extra.recordingConsent === 'minor') &&
+                              !['No answer', 'Wrong number'].includes(e.extra.outcome)
                             ? 'Not recorded'
                             : '',
                       ]
@@ -1477,10 +1478,20 @@ function Talking({
   useBusy(from)
   const [note, setNote] = useCallNote(event),
     noteRef = useRef(note),
+    uploadedRef = useRef(false),
+    [hungUp, setHungUp] = useState(false),
     [saving, setSaving] = useState(false),
     [, tick] = useState(0),
     rec = useRef<CallRecorderHandle>(null)
   noteRef.current = note
+  useEffect(() => {
+    const onHungUp = (e: globalThis.Event) => {
+      const detail = (e as CustomEvent<{ studentId?: number }>).detail
+      if (!detail?.studentId || detail.studentId === s.id) setHungUp(true)
+    }
+    addEventListener('educrm-student-hungup', onHungUp)
+    return () => removeEventListener('educrm-student-hungup', onHungUp)
+  }, [s.id])
   useEffect(() => {
     const t = setInterval(() => tick((n) => n + 1), 1000)
     return () => clearInterval(t)
@@ -1491,15 +1502,23 @@ function Talking({
     if (saving) return
     setSaving(true)
     try {
-      const consent = rec.current?.consent()
-      const audio = outcome === 'No answer' || outcome === 'Wrong number' ? null : await rec.current?.flush()
+      const noTalk = outcome === 'No answer' || outcome === 'Wrong number'
+      const rawConsent = rec.current?.consent()
+      const audio = noTalk || uploadedRef.current ? null : await rec.current?.flush()
       if (audio) {
         await post(`/api/students/${s.id}/recording`, {
           event,
           data: audio.data,
           seconds: audio.seconds,
         })
+        uploadedRef.current = true
       }
+      const consent =
+        rawConsent === 'opt-out' || rawConsent === 'minor'
+          ? rawConsent
+          : !noTalk && (uploadedRef.current || audio)
+            ? 'announced'
+            : undefined
       await done(outcome, note, consent)
     } catch (e) {
       tell((e as Error).message, 'bad')
@@ -1519,9 +1538,11 @@ function Talking({
         </time>
       </p>
       <p>
-        {incoming
-          ? 'The student sees only the office number, and you don’t see theirs.'
-          : 'Pick up your desk phone. The student sees only the office number, and you don’t see theirs.'}
+        {hungUp
+          ? 'The student hung up. Finish your note and save.'
+          : incoming
+            ? 'The student sees only the office number, and you don’t see theirs.'
+            : 'Pick up your desk phone. The student sees only the office number, and you don’t see theirs.'}
       </p>
       <CallRecorder
         ref={rec}

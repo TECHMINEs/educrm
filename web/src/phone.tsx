@@ -302,6 +302,7 @@ export function Phone({ me, close, seen }: { me: Me; close: () => void; seen: ()
                 className="main"
                 onClick={() => {
                   clearTimeout(ringTimer.current)
+                  if (connected) dispatchEvent(new CustomEvent('educrm-student-hungup', { detail: { studentId: id } }))
                   setRings(false)
                   setConnected(false)
                 }}

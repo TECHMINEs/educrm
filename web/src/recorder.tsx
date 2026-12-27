@@ -333,6 +333,11 @@ export const CallRecorder = forwardRef<CallRecorderHandle, Props>(function CallR
 
   const optOut = async () => {
     optOutRef.current = true
+    try {
+      window.speechSynthesis?.cancel()
+    } catch {
+      /* ignore */
+    }
     setLiveText(false)
     liveTextRef.current = false
     await stopRecording()

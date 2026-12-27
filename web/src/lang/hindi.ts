@@ -876,6 +876,7 @@ export const words: Record<string, string> = {
   'Call picked up · recording notice started': 'कॉल उठ गई · रिकॉर्डिंग सूचना शुरू',
   'Discard': 'हटाएँ',
   'Starting microphone…': 'माइक्रोफ़ोन शुरू हो रहा है…',
+  'The student hung up. Finish your note and save.': 'छात्र ने कॉल काट दी। अपना नोट पूरा करके सहेजें।',
   'SMS only sends approved DLT texts. Use the registered call-slot text below, or send your custom message on another channel.':
     'SMS सिर्फ़ मंज़ूर DLT संदेश भेजता है। नीचे दिया गया कॉल-समय संदेश चुनें, या अपना संदेश दूसरे माध्यम से भेजें।',
   'SMS only sends approved DLT texts. Your custom message is saved — switch back to send it.':
