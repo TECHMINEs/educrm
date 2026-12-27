@@ -540,6 +540,7 @@
 }
 .front .rev {
   max-width: none;
+  text-wrap: balance;
   font-size: 13px;
   opacity: 0.85;
 }
