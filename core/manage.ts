@@ -735,12 +735,6 @@ export function advise(o: Office, v: Visitor): Advice[] {
       go: `students/${late.id}`,
     })
   if (v.person.role === 'manager') {
-    if (o.paused)
-      out.push({
-        text: 'A backup was brought back. Nothing goes out until you have checked it.',
-        button: 'Check it',
-        go: 'security',
-      })
     if (o.settings.courses.length && !inForce(o.fees(), now))
       out.push({
         text: 'No fee is told to students: the year of your fees is missing or over.',
@@ -801,5 +795,12 @@ export function advise(o: Office, v: Visitor): Advice[] {
   )!.n as number
   if (papersMissing > 2)
     out.push({ text: `${papersMissing} students still owe documents.`, button: 'Write to them', go: 'students/many' })
+  // Before anything else: this office sends nothing at all.
+  if (v.person.role === 'manager' && o.paused)
+    out.unshift({
+      text: 'A backup was brought back. Nothing goes out until you have checked it.',
+      button: 'Check it',
+      go: 'security',
+    })
   return out.slice(0, 3)
 }

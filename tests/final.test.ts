@@ -659,3 +659,9 @@ test('a word after a question hides no answer to it, and nothing is written into
   w.o.move(w.asha, id, 'Contacted')
   w.o.send(w.asha, id, 'whatsapp', 'Hello again')
 })
+test('an office that runs from a copy says so before anything else', () => {
+  const w = office()
+  w.o.restored('educrm-2026-12-27.locked')
+  assert.match(manage.floor(w.o, w.manager).advice[0]!.text, /Nothing goes out/)
+  assert.ok(!manage.floor(w.o, w.lead).advice.some((a) => /Nothing goes out/.test(a.text)))
+})
