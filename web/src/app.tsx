@@ -15,8 +15,8 @@ import { Dialog, Icon, Tells, act, count, setMark, tell, useOffice, useOutside, 
 import { Today, pick } from './today.tsx'
 import { Board, Students } from './lists.tsx'
 import { Team } from './team.tsx'
-import { QuietOffice, useLight } from './building.tsx'
-import { Letter } from './gates.tsx'
+import { useLight } from './building.tsx'
+import { OfficeFilm, StoryButton } from './film.tsx'
 import { Face } from './people.tsx'
 import { Guide, PageTour } from './guide.tsx'
 import { TryThese, did } from './try.tsx'
@@ -301,7 +301,7 @@ const seats = [
   [2, 'Team lead'],
   [1, 'Manager'],
 ] as const
-/** Only with made-up students. The word stands in the bar on every page; the tools for trying things out are behind it, and who you are is one press away. */
+/** Only with made-up students. Who you are, where you are and what is worth trying stand beside each other, each with its own button. */
 function Practice({
   demo,
   me,
@@ -326,10 +326,45 @@ function Practice({
   const sit = (id: number) => void act(() => signIn(id, 'practice'))
   return (
     <div className="tools">
+      <span className="youare">You are</span>
       {me && (
-        <button className="showme" title="Show me how" aria-label="Show me how" onClick={guide}>
-          <i aria-hidden="true">?</i>
-          <span>Show me how</span>
+        <div className="seats" translate="no" role="group" aria-label="Who are you?">
+          {seats.map(([id, name]) => (
+            <button
+              key={id}
+              aria-label={name}
+              title={name}
+              disabled={place !== 'office'}
+              aria-pressed={me?.person.id === id}
+              onClick={() => sit(id)}
+            >
+              <Face id={id} size={24} />
+              <span>{name}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {demo && (
+        <label className="place" title="Where you are">
+          <Icon name={place === 'phone' ? 'phone' : place === 'home' ? 'home' : 'computer'} size={16} />
+          <select aria-label="Where you are" value={place} onChange={(e) => move(e.target.value)}>
+            <option value="office">at an office computer</option>
+            <option value="home">at home, same laptop</option>
+            <option value="phone">on your own phone</option>
+          </select>
+        </label>
+      )}
+      {me && (
+        <button
+          className={`bestudent ${phone ? 'on' : ''}`}
+          aria-pressed={phone === 'front' || (phone === 'behind' && innerWidth > 720)}
+          title={phone ? 'Put the phone away' : 'Be the student'}
+          onClick={() =>
+            setPhone(!phone || (phone === 'behind' && innerWidth <= 720) ? 'front' : innerWidth <= 720 ? 'behind' : '')
+          }
+        >
+          <Icon name="phone" />
+          <span>{phone ? 'Put the phone away' : 'Be the student'}</span>
         </button>
       )}
       <TryThese
@@ -344,62 +379,41 @@ function Practice({
           phone: () => setPhone('front'),
           pick,
           home: demo ? () => move('home') : undefined,
+          guide: me ? guide : undefined,
         }}
-      >
-        <p className="hint">
-          {isDemo
-            ? 'All students are made up, and the whole office runs in this browser tab. Reloading the page starts it afresh.'
-            : 'All students are made up. Nothing goes out.'}
-        </p>
-        {demo && (
-          <label className="place">
-            <span>You are</span>
-            <select aria-label="Where you are" value={place} onChange={(e) => move(e.target.value)}>
-              <option value="office">at an office computer</option>
-              <option value="home">at home, same laptop</option>
-              <option value="phone">on your own phone, office Wi-Fi</option>
-            </select>
-          </label>
-        )}
-        <small className="rev">{`Version ${revision}`}</small>
-      </TryThese>
+      />
       {me && (
-        <>
-          <span className="youare">You are</span>
-          <div className="seats" translate="no" role="group" aria-label="Who are you?">
-            {seats.map(([id, name]) => (
-              <button
-                key={id}
-                aria-label={name}
-                title={name}
-                disabled={place !== 'office'}
-                aria-pressed={me?.person.id === id}
-                onClick={() => sit(id)}
-              >
-                <Face id={id} size={24} />
-                <span>{name}</span>
-              </button>
-            ))}
-          </div>
-          <button
-            className={`bestudent ${phone ? 'on' : ''}`}
-            disabled={!me}
-            aria-pressed={phone === 'front' || (phone === 'behind' && innerWidth > 720)}
-            title={phone ? 'Put the phone away' : 'Be the student'}
-            onClick={() =>
-              setPhone(
-                !phone || (phone === 'behind' && innerWidth <= 720) ? 'front' : innerWidth <= 720 ? 'behind' : '',
-              )
-            }
-          >
-            <Icon name="phone" />
-            <span>{phone ? 'Put the phone away' : 'Be the student'}</span>
-          </button>
-        </>
+        <button className="showme" title="Show me how" aria-label="Show me how" onClick={guide}>
+          <i aria-hidden="true">?</i>
+          <span>Show me how</span>
+        </button>
       )}
     </div>
   )
 }
+/** The strip of the demo, over the CRM. While the office is being filed it already has its place, so that nothing jumps. */
+export const Strip = ({ children }: { children?: ReactNode }) => (
+  <aside className="practicebar" aria-label="Practice office">
+    {children ?? (
+      <div className="tools">
+        <span className="youare">You are</span>
+        <label className="place">
+          <Icon name="computer" size={16} />
+          <select aria-label="Where you are" disabled>
+            <option>at an office computer</option>
+          </select>
+        </label>
+        <div className="trybox">
+          <button className="practising" disabled>
+            <Icon name="check" size={16} />
+            <b>Things to try</b>
+            <Icon name="down" size={14} />
+          </button>
+        </div>
+      </div>
+    )}
+  </aside>
+)
 /** The bar over everything. Before somebody signs in it holds only the name. */
 export const Bar = ({ children, tools }: { children?: ReactNode; tools?: ReactNode }) => (
   <header className="topbar">
@@ -414,15 +428,17 @@ export const Bar = ({ children, tools }: { children?: ReactNode; tools?: ReactNo
 )
 
 /** What a visitor reads first, also while a practice office is being built. */
-export function Front({ letters }: { letters?: boolean }) {
+export function Front({ film }: { film?: ReactNode }) {
+  const light = useLight()
   return (
-    <section className="front" data-light={useLight()}>
+    <section className="front" data-light={light}>
       <div className="words">
         <h2>The CRM that never leaves the office</h2>
         <p>Seven ways to write to a college, one list of students to answer. Their data stays in the building.</p>
-        {isDemo && <p className="rev">{`Demo with made-up students. Reload to start afresh. Version ${revision}`}</p>}
+        {isDemo && <p className="rev">Demo with made-up students. Reload to start afresh.</p>}
       </div>
-      <QuietOffice letters={letters} />
+      <OfficeFilm light={light} />
+      {film}
     </section>
   )
 }
@@ -456,18 +472,15 @@ function Door({
   if (gate === 'loading')
     return (
       <div className="frame">
-        <Bar tools={tools} />
+        {tools && <Strip>{tools}</Strip>}
+        <Bar />
         <main className="door">
-          {story && place === 'office' && <Front />}
+          {story && place === 'office' && (
+            <Front film={<StoryButton go={() => press('story')} soon={early === 'story' ? soonOf('') : undefined} />} />
+          )}
           <div className="doorcard">
             {story && place === 'office' ? (
-              <Choices
-                story={() => press('story')}
-                guide={() => press('guide')}
-                pick={press}
-                early={early}
-                filing={{ part: 1, words: '' }}
-              />
+              <Choices guide={() => press('guide')} pick={press} early={early} filing={{ part: 1, words: '' }} />
             ) : (
               <p>Opening the office…</p>
             )}
@@ -477,9 +490,10 @@ function Door({
     )
   return (
     <div className="frame">
-      <Bar tools={tools} />
+      {tools && <Strip>{tools}</Strip>}
+      <Bar />
       <main className="door">
-        <Front letters />
+        <Front film={story && gate === 'signin' ? <StoryButton go={story} /> : undefined} />
         <div className="doorcard">
           {gate === 'gone' && (
             <>
@@ -638,9 +652,9 @@ function Register({ why, registered, demo }: { why: string; registered: () => vo
 }
 /** What somebody pressed before the practice office was ready: the story, or one of the three people. */
 export type Early = 'story' | 'guide' | number
+export const soonOf = (words = '') => `Opens in a moment${words ? `, ${words}` : ''}`
 /** The ways into the practice office. They stand there from the first moment; whoever presses early goes in as soon as everything is filed. */
 export function Choices({
-  story,
   guide,
   pick,
   why,
@@ -648,7 +662,6 @@ export function Choices({
   early,
   filing,
 }: {
-  story?: () => void
   guide?: () => void
   pick: (id: number) => void
   why?: string
@@ -657,7 +670,7 @@ export function Choices({
   /** Only while it is being filed: how far it is, from 0 to 1, and the same in words. */
   filing?: { part: number; words: string }
 }) {
-  const soon = `Opens in a moment${filing?.words ? `, ${filing.words}` : ''}`
+  const soon = soonOf(filing?.words)
   return (
     <>
       {filing && <progress className="opening" value={filing.part} aria-label="Opening" />}
@@ -690,11 +703,6 @@ export function Choices({
           </button>
         ))}
       </div>
-      {story && (
-        <button className="link playstory" onClick={story}>
-          {early === 'story' ? soon : 'Follow one student: a story of one minute'}
-        </button>
-      )}
       {problem && <p className="problem">{problem}</p>}
     </>
   )
@@ -726,7 +734,7 @@ function SignIn({
     }
   }
   if (story || data?.practice)
-    return <Choices story={story} guide={guide} pick={(id) => void enter(id, 'practice')} why={why} problem={problem} />
+    return <Choices guide={guide} pick={(id) => void enter(id, 'practice')} why={why} problem={problem} />
   if (!data) return <p>Opening the office…</p>
   return (
     <>
@@ -1115,11 +1123,7 @@ function Shell({ me, signOut, tools }: { me: Me; signOut: () => void; tools?: Re
         }
       }}
     >
-      {tools && (
-        <aside className="practicebar" aria-label="Practice office">
-          {tools}
-        </aside>
-      )}
+      {tools && <Strip>{tools}</Strip>}
       <Bar
         tools={
           <>

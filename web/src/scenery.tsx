@@ -239,14 +239,6 @@ export function Paints({ light }: { light: Light }) {
   )
 }
 
-/** Only the outside, for the stage of the story. */
-export const Outside = ({ light }: { light: Light }) => (
-  <svg viewBox="-40 -60 420 690" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-    <Paints light={light} />
-    <Scenery light={light} top={-900} />
-  </svg>
-)
-
 /** The letterbox at the gate, red as every letterbox in India, and locked. */
 export const Postbox = () => (
   <g>

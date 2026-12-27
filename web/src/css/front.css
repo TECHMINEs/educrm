@@ -1,0 +1,221 @@
+/* The first page: the words, the office that is filmed from above, the story on it like a film on its screen, and the card. The ground is the ground of the film. */
+.door {
+  background: #dcede8;
+}
+.door:has([data-light='night']),
+.door:has([data-light='dusk']) {
+  background: #0e2430;
+}
+.front {
+  container: front / size;
+}
+.officefilm {
+  position: absolute;
+  aspect-ratio: 1600 / 1120;
+  /* The film ends softly around what is in it, so that no edge of a picture is ever seen. */
+  mask-image: url('../scene/shape.webp'), linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+  mask-size: 100% 100%;
+  mask-composite: intersect;
+}
+.officefilm :is(img, video) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.officefilm video {
+  opacity: 0;
+  transition: opacity 0.5s var(--ease);
+}
+.officefilm video[data-runs] {
+  opacity: 1;
+}
+.hold {
+  position: absolute;
+  right: 36%;
+  bottom: 9%;
+  width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #0b3f31b8;
+  color: #fff;
+  opacity: 0;
+  transition: opacity 0.15s var(--ease);
+}
+.officefilm:hover .hold,
+.hold:focus-visible {
+  opacity: 1;
+}
+.hold:hover:not(:disabled) {
+  background: #0b3f31;
+  color: #fff;
+}
+/* The story of one student */
+.playstory {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  padding: 8px 24px 8px 8px;
+  border: 0;
+  border-radius: 34px;
+  background: var(--card);
+  color: var(--ink);
+  text-align: left;
+  white-space: normal;
+  box-shadow: 0 10px 30px #06231c33;
+  transition:
+    transform 0.16s var(--ease),
+    box-shadow 0.16s var(--ease);
+}
+.playstory:hover:not(:disabled) {
+  background: var(--card);
+  color: var(--ink);
+  transform: translateY(-2px);
+  box-shadow: 0 16px 36px #06231c4d;
+}
+.playstory i {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--marigold);
+  color: #2b1a00;
+}
+/* The button breathes, so that everybody sees that something can be watched here. */
+.playstory i::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 0 #f2a93b8c;
+  animation: breathe 2.6s infinite var(--ease);
+}
+@keyframes breathe {
+  70%,
+  100% {
+    box-shadow: 0 0 0 16px #f2a93b00;
+  }
+}
+.playstory span {
+  display: grid;
+  gap: 1px;
+}
+.playstory b {
+  font: 500 18px/1.25 var(--serif);
+}
+.playstory small {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--soft);
+}
+@media (min-width: 881px), (max-height: 500px) and (min-width: 600px) {
+  .officefilm {
+    --room: calc(100cqw - 452px);
+    --size: min(var(--room), (100cqh - 130px - 6vw) * 1.4286);
+    width: var(--size);
+    left: calc((var(--room) - var(--size)) / 2);
+    bottom: 0;
+  }
+  .playstory {
+    left: 48px;
+    bottom: 28px;
+  }
+}
+@media (max-height: 780px) and (min-width: 881px) {
+  .officefilm {
+    --size: min(var(--room), (100cqh - 108px - 5vw) * 1.4286);
+  }
+  .playstory {
+    left: 28px;
+    bottom: 16px;
+    min-height: 54px;
+    gap: 11px;
+    padding: 5px 20px 5px 6px;
+  }
+  .playstory i {
+    width: 42px;
+    height: 42px;
+  }
+  .playstory b {
+    font-size: 16px;
+  }
+  .playstory small {
+    font-size: 13px;
+  }
+}
+@media (max-width: 880px) and (min-height: 501px), (max-width: 599px) {
+  .door {
+    padding-bottom: 40px;
+  }
+  .front .words {
+    order: 1;
+  }
+  .officefilm {
+    order: 2;
+    position: relative;
+    width: min(100% + 24px, 620px);
+    margin: -14px -12px -34px;
+    justify-self: center;
+  }
+  .doorcard {
+    order: 3;
+  }
+  .playstory {
+    order: 4;
+    position: relative;
+    justify-self: center;
+  }
+  .hold {
+    display: none;
+  }
+}
+@media (max-height: 500px) and (min-width: 600px) {
+  .front {
+    position: absolute;
+    inset: 0;
+  }
+  .officefilm {
+    --size: min(var(--room), (100cqh - 84px) * 1.4286);
+  }
+  .playstory {
+    left: 20px;
+    bottom: 12px;
+    min-height: 48px;
+    padding: 5px 18px 5px 5px;
+  }
+  .playstory i {
+    width: 38px;
+    height: 38px;
+  }
+  .playstory small {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .playstory i::after {
+    animation: none;
+  }
+}
+
+/* Before anybody has signed in, the bar has room for the name on every screen. */
+.topbar:not(:has(nav)) .brand span {
+  display: inline;
+}
+
+/* Enough width: the office grows beside the words. */
+@media (min-width: 1200px) and (min-height: 600px) {
+  .officefilm {
+    --size: min(var(--room), (100cqh - 148px) * 1.4286);
+    left: auto;
+    right: 452px;
+  }
+}

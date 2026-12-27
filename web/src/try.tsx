@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { Icon, useOutside } from './bits.tsx'
 
 /** Practice only: the things worth trying, ticked off as they really happen. */
@@ -27,9 +27,11 @@ export type Show = {
   pick: (name: string) => void
   home?: () => void | Promise<void>
   story?: () => void
+  /** Explains the page that is open. */
+  guide?: () => void
 }
 
-export function TryThese({ ready, show, children }: { ready: boolean; show: Show; children?: ReactNode }) {
+export function TryThese({ ready, show }: { ready: boolean; show: Show }) {
   const [done, setDone] = useState<Set<string>>(new Set()),
     [open, setOpen] = useState(false)
   useEffect(() => {
@@ -87,19 +89,30 @@ export function TryThese({ ready, show, children }: { ready: boolean; show: Show
         className="practising"
         aria-expanded={open}
         aria-haspopup="true"
-        aria-label={`Practice office with made-up data. Things to try: ${n} of ${list.length}`}
+        aria-label={`Things to try: ${n} of ${list.length}`}
+        title="Things to try"
         onClick={() => setOpen(!open)}
       >
-        <b>Practice</b>
-        <span className="wide">made-up data</span>
+        <Icon name="check" size={16} />
+        <b>Things to try</b>
         {(ready || done.size > 0) && <i>{`${n}/${list.length}`}</i>}
         <Icon name="down" size={14} />
       </button>
       {open && (
         <div className="panel trylist">
-          <h2>Practice office</h2>
-          {children}
-          <h3>{`Things to try: ${n} of ${list.length}`}</h3>
+          <h2>{`Things to try: ${n} of ${list.length}`}</h2>
+          {show.guide && (
+            <button
+              className="main helphere"
+              onClick={() => {
+                setOpen(false)
+                show.guide!()
+              }}
+            >
+              Show me how this page works
+            </button>
+          )}
+          <p className="hint">Press one and you are there. It gets a tick when it has really happened.</p>
           <ol>
             {list.map(([k, text]) => (
               <li key={k} className={done.has(k) ? 'done' : ''}>

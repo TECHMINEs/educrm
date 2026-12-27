@@ -44,7 +44,7 @@ Office computers are the place for it. Still, every page also fits a tablet and 
 | Load test | [docs/LOAD.md](docs/LOAD.md) |
 | What was found and what is open | [docs/OPEN.md](docs/OPEN.md) |
 
-**Which version is this?** The first page of the demo shows the revision that it was built from. It is the newest commit of this repository. Reloading the page starts the practice office afresh.
+**Which version is this?** The page carries the revision that it was built from in `data-revision` on its first element, for whoever looks after the server. Reloading the page starts the practice office afresh.
 
 ## Run it
 

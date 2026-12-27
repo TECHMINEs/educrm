@@ -235,12 +235,6 @@
     opacity: 0;
   }
 }
-.phonebox > svg:first-child {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
 .phonebox > * {
   position: relative;
 }
@@ -250,12 +244,16 @@
   width: 338px;
   flex: none;
   border-left: 1px solid var(--line);
-  background: var(--desk);
+  /* The student is outside: the ground of the first page. */
+  background: #dcede8;
   padding: 16px;
   display: flex;
   flex-direction: column;
   gap: 10px;
   overflow: auto;
+}
+.phonebox:is([data-light='night'], [data-light='dusk']) {
+  background: #0e2430;
 }
 .phone {
   background: var(--card);
@@ -355,77 +353,91 @@
   position: fixed;
   inset: 0;
   display: grid;
-  grid-template-columns: 296px 28px minmax(0, 1fr) minmax(0, 1fr);
+  /* One computer fills the office until the second one is needed. */
+  grid-template-columns: 340px 24px minmax(0, 1fr) minmax(0, 0fr);
   grid-template-rows: minmax(0, 1fr) 34px auto;
   background: var(--card);
+  transition: grid-template-columns 0.7s var(--ease);
   overflow: hidden;
 }
+.story[data-two] {
+  grid-template-columns: 300px 24px minmax(0, 1fr) minmax(0, 1fr);
+}
+/* Outside is the ground of the first page, inside the wall of its office: cream above, pine below, a rail of teak between them. */
 .outdoors {
   grid-area: 1 / 1 / 3 / 2;
-  position: relative;
-  overflow: hidden;
-}
-.outdoors svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  background: #dcede8;
 }
 .indoors {
   grid-area: 1 / 3 / 3 / 5;
-  background: linear-gradient(180deg, #e9d7b4, #fbf0d9 22%, #f6e5c3);
+  background: linear-gradient(#fbf3e4 0 62%, #c98a50 62% calc(62% + 7px), #2c7a62 calc(62% + 7px));
 }
+.story:is([data-light='night'], [data-light='dusk']) .outdoors {
+  background: #0e2430;
+}
+.story:is([data-light='night'], [data-light='dusk']) .indoors {
+  background: linear-gradient(#f3dfbd 0 62%, #a86d3a 62% calc(62% + 7px), #1c5a48 calc(62% + 7px));
+}
+/* The gate: whatever comes in passes the lock. */
 .wall {
   grid-area: 1 / 2 / 3 / 3;
   position: relative;
-  background: linear-gradient(90deg, #cdb38a, #f0dfc2 30%, #e6d2ae 70%, #bfa27a);
+  background: linear-gradient(90deg, #0b3f31, #14664e 45%, #0b3f31);
+}
+.wall::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 4px;
+  margin-left: -2px;
+  background: #59e0b0;
+  box-shadow: 0 0 14px 2px #59e0b0a6;
 }
 .wall i {
   position: absolute;
-  left: -5px;
-  right: -5px;
-  top: 40%;
-  height: 92px;
-  border-radius: 6px;
-  background: linear-gradient(90deg, #a97b22, #f0cf7a 45%, #c9962f);
-  box-shadow: 0 2px 6px #0004;
-  color: #4a3306;
-  display: grid;
-  place-items: end center;
-  padding-bottom: 8px;
-}
-.wall i::before {
-  content: '';
-  position: absolute;
+  z-index: 1;
   left: 50%;
-  top: 10px;
-  width: 7px;
-  height: 46px;
-  margin-left: -4px;
-  border-radius: 4px;
-  background: #2a1c06;
+  top: 42%;
+  width: 56px;
+  height: 56px;
+  margin: -28px;
+  border: 4px solid #0b3f31;
+  border-radius: 50%;
+  background: linear-gradient(#ffd27a, #e9a02c);
+  color: #3a2600;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 0 0 5px #59e0b059;
+}
+.wall i svg {
+  width: 24px;
+  height: 24px;
 }
 .bench {
   grid-area: 2 / 3 / 3 / 5;
   position: relative;
   align-self: end;
   height: 18px;
-  background: linear-gradient(180deg, #b87e4b, #8a5730 40%, #6c4224);
-  box-shadow: inset 0 1px 0 #e0ad78;
+  background: linear-gradient(180deg, #d39457, #a8683a 40%, #87502b);
+  box-shadow: inset 0 1px 0 #f0c391;
 }
 .bench::before,
 .bench::after {
   content: '';
   position: absolute;
   bottom: 100%;
-  left: 25%;
+  left: 50%;
   width: 96px;
   height: 16px;
   margin-left: -48px;
   background: linear-gradient(180deg, #2b3437, #141b1d);
   clip-path: polygon(32% 0, 68% 0, 72% 72%, 100% 100%, 0 100%, 28% 72%);
+  transition: left 0.7s var(--ease);
 }
-.bench::after {
+.story[data-two] .bench::before {
+  left: 25%;
+}
+.story[data-two] .bench::after {
   left: 75%;
 }
 .flying {
@@ -471,10 +483,18 @@
   position: relative;
   z-index: 1;
   box-shadow: 0 18px 36px -18px #3b260f99;
+  transition:
+    opacity 0.5s var(--ease),
+    box-shadow 0.36s var(--ease);
 }
 .storydesk.right {
   grid-column: 4;
   margin: 20px 24px 0 4px;
+}
+.story:not([data-two]) .storydesk.right {
+  opacity: 0;
+  margin-inline: 0;
+  border-width: 0;
 }
 .storydesk > .locked {
   position: absolute;
@@ -520,8 +540,8 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: #1a221f;
-  opacity: 0.22;
+  background: #0b3f31;
+  opacity: 0.1;
   transition: opacity 0.36s var(--ease);
   pointer-events: none;
 }
@@ -531,6 +551,13 @@
 .story[data-last] .phone::after,
 .story[data-last] .storydesk::after {
   opacity: 0;
+}
+.story[data-look='phone'] .phone,
+.story[data-look='left'] .left,
+.story[data-look='right'] .right {
+  box-shadow:
+    0 0 0 4px var(--marigold),
+    0 18px 40px -14px #06231c80;
 }
 .storylog {
   position: absolute;
@@ -611,7 +638,8 @@
   background: var(--marigold);
 }
 @media (max-width: 1080px) {
-  .story {
+  .story,
+  .story[data-two] {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) auto;
   }

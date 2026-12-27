@@ -3,6 +3,16 @@ import { Stopped, get } from './door.ts'
 import type { Channel } from '../../core/types.ts'
 
 const paths: Record<string, ReactNode> = {
+  computer: <path d="M4 5h16v11H4zM9.500 20h5M12 16v4" />,
+  home: <path d="M4 11.500L12 5l8 6.500M6.500 10v9h11v-9M10 19v-5h4v5" />,
+  play: (
+    <path
+      d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l11-6.8a.8.8 0 0 0 0-1.4l-11-6.8a.8.8 0 0 0-1.2.7z"
+      fill="currentColor"
+      stroke="none"
+    />
+  ),
+  hold: <path d="M8.500 6v12M15.500 6v12" strokeWidth="3" />,
   whatsapp: (
     <>
       <path d="M3.2 16.8l1-3.4A7 7 0 1 1 7 16z" />

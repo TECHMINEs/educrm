@@ -1,6 +1,8 @@
 @import './css/base.css';
 @import './css/shell.css';
+@import './css/strip.css';
 @import './css/desk.css';
 @import './css/pages.css';
 @import './css/scenes.css';
 @import './css/devices.css';
+@import './css/front.css';

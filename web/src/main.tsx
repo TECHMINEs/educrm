@@ -5,8 +5,9 @@ import '@fontsource/ibm-plex-serif/500.css'
 import '@fontsource/ibm-plex-sans-devanagari/400.css'
 import '@fontsource/ibm-plex-sans-devanagari/600.css'
 import './style.css'
-import { App, Bar, Choices, Front, type Early } from './app.tsx'
-import { get, keepNothing, post, registerDevice, useDoor } from './door.ts'
+import { App, Bar, Choices, Front, soonOf, Strip, type Early } from './app.tsx'
+import { StoryButton } from './film.tsx'
+import { get, keepNothing, post, registerDevice, revision, useDoor } from './door.ts'
 import { steadyPresses } from './touch.ts'
 import type { DemoTools } from '../../demo/office.ts'
 declare const __DEMO__: boolean
@@ -37,12 +38,23 @@ function Opening() {
   return (
     // The same page as the one that follows, so that nothing jumps when the office is ready.
     <div className="frame">
+      <Strip />
       <Bar />
       <main className="door">
-        <Front />
+        <Front
+          film={
+            <StoryButton
+              go={() => choose('story')}
+              soon={
+                pressed === 'story'
+                  ? soonOf(part ? `${Math.round(part * count)} of ${count} filed` : 'Loading')
+                  : undefined
+              }
+            />
+          }
+        />
         <div className="doorcard">
           <Choices
-            story={() => choose('story')}
             guide={() => choose('guide')}
             pick={choose}
             early={pressed}
@@ -63,6 +75,8 @@ function Opening() {
   )
 }
 steadyPresses()
+// For whoever looks after the server. It stands in no page.
+document.documentElement.dataset.revision = revision
 const root = createRoot(document.getElementById('root')!)
 /** A frame of the guided story: a whole computer of its own, in the office that the page around it runs. */
 const seat = new URLSearchParams(location.search).get('seat'),

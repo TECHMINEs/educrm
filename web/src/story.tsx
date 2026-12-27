@@ -3,7 +3,6 @@ import { registerSeat } from './seat.ts'
 import { Icon, channelName, clockTime } from './bits.tsx'
 import { useLight } from './building.tsx'
 import { Letter } from './gates.tsx'
-import { Outside } from './scenery.tsx'
 import { did } from './try.tsx'
 import type { Channel } from '../../core/types.ts'
 import type { DemoTools } from '../../demo/office.ts'
@@ -353,10 +352,15 @@ export function Story({ demo, end }: { demo: DemoTools; end: (then?: 'student' |
   }, [lines.length])
   const step = steps[Math.max(0, at)]!
   return (
-    <main className="story" ref={stage} data-look={look} data-last={last || undefined}>
-      <div className="outdoors" aria-hidden="true">
-        <Outside light={light} />
-      </div>
+    <main
+      className="story"
+      ref={stage}
+      data-look={look}
+      data-last={last || undefined}
+      data-light={light}
+      data-two={who.right ? '' : undefined}
+    >
+      <div className="outdoors" aria-hidden="true" />
       <div className="indoors" aria-hidden="true" />
       <div className="wall" aria-hidden="true">
         <i>

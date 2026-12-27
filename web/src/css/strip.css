@@ -1,0 +1,285 @@
+/* What belongs to the demo stands in a strip of its own, over the CRM: who you are, where you are, the student's phone, things to try, and help. */
+.practicebar {
+  container: strip / inline-size;
+  flex: none;
+  position: relative;
+  z-index: 25;
+  height: 44px;
+  padding: 0 12px 0 16px;
+  background: #fff1d4;
+  border-bottom: 1px solid #ecd6a4;
+  color: #4a3510;
+  font-size: 14px;
+}
+.practicebar .tools {
+  height: 100%;
+  margin: 0;
+  gap: 8px;
+}
+.practicebar .youare {
+  white-space: nowrap;
+}
+.practicebar .seats {
+  gap: 0;
+  padding: 2px;
+  border-radius: 18px;
+  background: #f6deaa;
+}
+.practicebar :is(.seats button, .bestudent, .practising) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  height: 32px;
+  min-height: 0;
+  padding: 0 12px;
+  border: 1px solid #dcc083;
+  border-radius: 16px;
+  background: #fffaf0;
+  color: #4a3510;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.practicebar .seats button {
+  height: 28px;
+  padding: 0 11px 0 3px;
+  border-color: transparent;
+  background: none;
+}
+.practicebar :is(.seats button, .bestudent, .practising):hover:not(:disabled) {
+  background: #fff;
+  border-color: #c79c43;
+  color: #2b1c00;
+}
+.practicebar .seats button[aria-pressed='true'],
+.practicebar .seats button[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--pine);
+  border-color: var(--pine);
+  color: #fff;
+  box-shadow: none;
+}
+.practicebar .seats button:disabled {
+  opacity: 0.55;
+}
+.practicebar .seats .face {
+  opacity: 1;
+}
+.practicebar .place {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.practicebar .place .icon {
+  position: absolute;
+  left: 11px;
+  pointer-events: none;
+}
+.practicebar .place select {
+  width: auto;
+  height: 32px;
+  min-height: 0;
+  padding: 0 30px 0 34px;
+  border: 1px solid #dcc083;
+  border-radius: 16px;
+  background-color: #fffaf0;
+  color: #4a3510;
+  font-size: 14px;
+  font-weight: 500;
+}
+.practicebar .place select:hover {
+  border-color: #c79c43;
+}
+.practicebar .bestudent[aria-pressed='true'],
+.practicebar .bestudent[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--marigold);
+  border-color: var(--marigold);
+}
+.practicebar .trybox {
+  margin-left: auto;
+}
+.practicebar .practising b {
+  color: inherit;
+  font-weight: 500;
+}
+.practicebar .practising i {
+  padding: 0 7px;
+  border-radius: 9px;
+  background: #f6deaa;
+  color: inherit;
+  font-size: 13px;
+  line-height: 19px;
+}
+.showme {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  height: 32px;
+  min-height: 0;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--marigold);
+  color: #2b1a00;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.showme:hover:not(:disabled) {
+  background: #ffc15c;
+  color: #2b1a00;
+}
+.showme i {
+  display: none;
+  font: 700 17px/1 var(--sans);
+}
+.practicebar .panel {
+  width: 340px;
+}
+/* With less room it first loses words that the picture beside them says too, never a button. */
+@container strip (max-width: 1090px) {
+  .practicebar .tools:has(.seats) .youare {
+    display: none;
+  }
+}
+@container strip (max-width: 1010px) {
+  .practicebar .seats .face {
+    display: none;
+  }
+  .practicebar .seats button {
+    padding: 0 11px;
+  }
+}
+@container strip (max-width: 950px) {
+  .practicebar .bestudent span {
+    display: none;
+  }
+  .practicebar .bestudent {
+    width: 34px;
+    padding: 0;
+    justify-content: center;
+  }
+}
+@container strip (max-width: 880px) {
+  .practicebar .showme {
+    width: 34px;
+    padding: 0;
+  }
+  .practicebar .showme span {
+    display: none;
+  }
+  .practicebar .showme i {
+    display: block;
+  }
+}
+@container strip (max-width: 790px) {
+  .practicebar .tools:has(.seats) .place select {
+    width: 34px;
+    padding: 0;
+    color: transparent;
+    background-image: none;
+  }
+  .practicebar .tools:has(.seats) .place .icon {
+    left: 9px;
+  }
+}
+@container strip (max-width: 600px) {
+  .practicebar .tools {
+    gap: 4px;
+  }
+  .practicebar .tools:has(.seats) .practising {
+    width: 34px;
+    padding: 0;
+    justify-content: center;
+  }
+  .practicebar .tools:has(.seats) .practising > :not(.icon:first-child) {
+    display: none;
+  }
+  .practicebar .seats button {
+    padding: 0 7px;
+    font-size: 13px;
+  }
+}
+/* On a small phone the help stands in the list of things to try. */
+.helphere {
+  display: none;
+}
+@container strip (max-width: 380px) {
+  .practicebar .showme {
+    display: none;
+  }
+  .helphere {
+    display: block;
+    width: 100%;
+    margin-bottom: 10px;
+  }
+}
+@container strip (max-width: 420px) {
+  .practicebar .youare,
+  .practicebar .practising > .icon:last-child {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  .practicebar {
+    padding: 0 8px;
+  }
+  .practicebar .panel {
+    position: fixed;
+    inset: 48px 8px auto;
+    width: auto;
+  }
+}
+@media (pointer: coarse) {
+  .practicebar .tools :is(button, select) {
+    min-height: 0;
+  }
+  .practicebar .tools > :is(button, .trybox, .place),
+  .practicebar .practising,
+  .practicebar .place select {
+    height: 34px;
+  }
+  .practicebar .seats button {
+    height: 30px;
+  }
+  .practicebar .trylist button {
+    min-height: 42px;
+  }
+}
+@media (max-height: 500px) {
+  .practicebar {
+    height: 38px;
+  }
+  .shell:has(textarea:focus) .practicebar {
+    display: none;
+  }
+}
+[data-look='dark'] .practicebar {
+  background: #2f2510;
+  border-color: #4d3d1a;
+  color: #f3dcae;
+}
+[data-look='dark'] .practicebar .seats {
+  background: #463715;
+}
+[data-look='dark'] .practicebar :is(.bestudent, .practising, .place select) {
+  background-color: #3a2e13;
+  border-color: #6b5626;
+  color: #f3dcae;
+}
+[data-look='dark'] .practicebar .seats button {
+  color: #f3dcae;
+}
+[data-look='dark'] .practicebar .practising i {
+  background: #56441b;
+}
+[data-look='dark'] .practicebar .seats button[aria-pressed='true'],
+[data-look='dark'] .practicebar .seats button[aria-pressed='true']:hover:not(:disabled) {
+  background: #f3dcae;
+  color: #2b1c00;
+}
+[data-look='dark'] .practicebar .bestudent[aria-pressed='true'] {
+  background: var(--marigold);
+  color: #2b1c00;
+}
