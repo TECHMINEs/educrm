@@ -473,7 +473,7 @@ export function Student({
           <button
             className="square"
             aria-label="Call"
-            disabled={!way('call').ok || Boolean(talk)}
+            disabled={!way('call').ok || Boolean(talk) || s.stage === 'Closed'}
             title={way('call').why || 'Call. The office number rings you, then the student'}
             onClick={() => void call(false)}
           >
@@ -482,7 +482,7 @@ export function Student({
           <button
             className="square"
             aria-label="Video"
-            disabled={!way('video').ok || Boolean(talk)}
+            disabled={!way('video').ok || Boolean(talk) || s.stage === 'Closed'}
             title={way('video').why || 'Video call'}
             onClick={() => void call(true)}
           >

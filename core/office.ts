@@ -3505,6 +3505,8 @@ export class Office {
     return answer
   }
   call(v: Visitor, id: number, video = false) {
+    if (this.student(v, id).stage === 'Closed')
+      throw new Refused(409, 'closedfile', 'This file is closed. Open it again before you call.')
     const s = this.way(v, id, video ? 'video' : 'call')
     // The link to a video call is a message, so it needs a channel that the student agreed to.
     const open = video

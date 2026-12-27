@@ -692,6 +692,7 @@ button.inenglish {
 }
 .idea {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   margin: 6px 8px 0;
   padding: 10px 12px;
@@ -704,9 +705,21 @@ button.inenglish {
   font-size: 14px;
 }
 .idea .sources p {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  white-space: nowrap;
+}
+.idea .sources p > * {
+  flex: none;
+}
+.idea .sources p > .link:first-child {
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  display: block;
 }
 .idea .sources .link {
   text-decoration: none;
@@ -716,7 +729,6 @@ button.inenglish {
   text-decoration: underline;
 }
 .idea .sources .quietlink {
-  margin-left: 8px;
   font-size: 13px;
   color: var(--link);
 }
@@ -1169,6 +1181,9 @@ button.inenglish {
   }
 }
 @container middle (max-width: 560px) {
+  .idea .sources small {
+    display: none;
+  }
   .timeline {
     padding: 14px 14px 16px;
   }
@@ -1208,6 +1223,17 @@ button.inenglish {
   }
   .costs {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container middle (max-width: 348px) {
+  .idea .sources p {
+    flex-wrap: wrap;
+    gap: 0 8px;
+  }
+}
+@container student (max-width: 348px) {
+  .head .ref {
+    display: none;
   }
 }
 @media (max-width: 1240px) {
