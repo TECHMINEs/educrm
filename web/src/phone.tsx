@@ -3,7 +3,7 @@ import { go, useRoute, type Me } from './app.tsx'
 import { get, post } from './door.ts'
 import { Icon, channelName, refresh, tell } from './bits.tsx'
 import { useLight } from './building.tsx'
-import type { Channel } from '../../core/types.ts'
+import { papers, type Channel } from '../../core/types.ts'
 import { languages } from './walkin.tsx'
 import { did } from './try.tsx'
 import { StudentVideo } from './video.tsx'
@@ -46,6 +46,7 @@ export function Phone({ me, close, seen }: { me: Me; close: () => void; seen: ()
   const [who, setWho] = useState<{ id: number; name: string } | null>(null),
     [person, setPerson] = useState(newcomer),
     [channel, setChannel] = useState<Channel>('whatsapp'),
+    [doc, setDoc] = useState<string>(papers[0]),
     [text, setText] = useState(''),
     [lines, setLines] = useState<Line[]>([]),
     [sent, setSent] = useState(0),
@@ -78,6 +79,14 @@ export function Phone({ me, close, seen }: { me: Me; close: () => void; seen: ()
       clearInterval(t)
     }
   }, [id, me.person.id, sent])
+  useEffect(() => {
+    if (!standing) return
+    const current = standing.papers.find((p) => p.kind === doc)
+    if (current?.done) {
+      const next = standing.papers.find((p) => p.state === 'again') ?? standing.papers.find((p) => !p.done)
+      if (next) setDoc(next.kind)
+    }
+  }, [standing, doc])
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'nearest' })
   }, [lines.length, channel])
@@ -269,11 +278,31 @@ export function Phone({ me, close, seen }: { me: Me; close: () => void; seen: ()
                   {t}
                 </button>
               ))}
-              {channel === 'whatsapp' && (
-                <button onClick={() => void send({ text: 'My marksheet', specimen: true })}>
-                  <Icon name="photo" size={16} />
-                  Send a photo of a marksheet
-                </button>
+              {(channel === 'whatsapp' || channel === 'email') && (
+                <div className="docpick">
+                  <select aria-label="Document to send" value={doc} onChange={(e) => setDoc(e.target.value)}>
+                    {papers.map((kind) => {
+                      const state = standing?.papers.find((p) => p.kind === kind)?.state
+                      const note =
+                        state === 'done'
+                          ? ' · in order'
+                          : state === 'review'
+                            ? ' · sent'
+                            : state === 'again'
+                              ? ' · send again'
+                              : ''
+                      return (
+                        <option key={kind} value={kind}>
+                          {`${kind}${note}`}
+                        </option>
+                      )
+                    })}
+                  </select>
+                  <button type="button" onClick={() => void send({ text: doc, specimen: true })}>
+                    <Icon name="photo" size={16} />
+                    Send photo
+                  </button>
+                </div>
               )}
               {channel === 'whatsapp' && (
                 <button onClick={() => void send({ text: 'Sent a voice message', specimen: 'voice' })}>

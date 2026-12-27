@@ -305,6 +305,24 @@
   text-align: left;
   font-weight: 400;
 }
+.tries .docpick {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+.tries .docpick select {
+  flex: 1;
+  min-width: 0;
+  min-height: 30px;
+  padding: 2px 26px 2px 8px;
+  font-size: 13px;
+}
+.tries .docpick button {
+  flex: none;
+  min-height: 30px;
+  white-space: nowrap;
+}
 .phonewrite {
   display: flex;
   gap: 8px;

@@ -23,6 +23,8 @@ export const words: Record<string, string> = {
   'Stop all admissions messages': 'दाख़िले के सभी संदेश बंद करें',
   'Stop chat replies': 'चैट के जवाब बंद करें',
   'Request sent. The office still needs to confirm it.': 'अनुरोध भेज दिया गया। कार्यालय से पुष्टि अभी बाकी है।',
+  'Document to send': 'भेजने वाला दस्तावेज़',
+  'Send photo': 'फ़ोटो भेजें',
   'Read suggestion': 'सुझाव पढ़ें',
   'Collapse suggestion': 'सुझाव छोटा करें',
   Today: 'आज',
