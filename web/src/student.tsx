@@ -141,6 +141,7 @@ export function Student({
     [lit, light] = useState<number[]>([]),
     [older, setOlder] = useState<{ events: Event[]; more: boolean } | null>(null),
     [all, setAll] = useState(false)
+  const passed = useRef(new Map<number, Event>())
   // In a small window the file lies over the conversation. Escape puts it away.
   useEffect(() => {
     if (!side) return
@@ -192,6 +193,18 @@ export function Student({
         <Loading problem={problem} />
       </section>
     )
+  // The office sends the last entries. When a new one arrives, the first of them drops out, and it must not fall into a gap behind the older ones.
+  const from = s.events[0]
+  if (older) for (const e of s.events) passed.current.set(e.id, e)
+  const further =
+    older && from
+      ? [
+          ...older.events,
+          ...[...passed.current.values()].filter(
+            (e) => (e.at - from.at || e.id - from.id) < 0 && !older.events.some((o) => o.id === e.id),
+          ),
+        ].sort((a, b) => a.at - b.at || a.id - b.id)
+      : []
   const act1 = (path: string, body: object, done?: string) => act(() => post(`/api/students/${id}/${path}`, body), done)
   const call = async (video: boolean) => {
     try {
@@ -532,7 +545,7 @@ export function Student({
           <Timeline
             s={s}
             lit={lit}
-            older={older?.events ?? []}
+            older={further}
             readOn={
               (older ? older.more : s.more)
                 ? () =>
@@ -1071,9 +1084,10 @@ function Timeline({
           newDay = d !== day
         day = d
         const found = s.found.filter((f) => f.event_id === e.id)
-        // Several messages in a row from the same person need only one name.
+        // Several messages in a row from the same person need only one name. A question keeps its own line, because that says whether it is still open.
         const same =
           !newDay &&
+          !asks.has(e.id) &&
           before?.direction === e.direction &&
           before.channel === e.channel &&
           before.person === e.person &&
