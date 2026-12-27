@@ -82,6 +82,6 @@ In the public demo, everything except the rules and screens is simulated.
 
 **Not tried**
 - Windows, real phones, and a small office computer. The load was measured on an Apple M3 Pro.
-- The last changes were tried in Chrome only.
+- The last changes were tried in Chrome, and their main screens in Safari's engine on a Mac. Not in Firefox.
 
 **The two remaining lines of the review's own checks.** They hand the office a form that allows only email but holds no address, and one that allows only video. The office rightly finds no way to answer. The form no longer lets a student send either; it asks for the address, or for a way to receive the link.

@@ -88,7 +88,7 @@ Open http://localhost:4600 and type the code from the terminal to register your 
 The whole list is in [docs/OPEN.md](docs/OPEN.md). The main points:
 
 - The reply by itself is off until a manager switches it on. It uses only approved answers, but nobody reads it before it goes out.
-- Earlier versions of the demo were tried in Chrome, Firefox and Safari's engine on a Mac, the newest one in Chrome. Windows and real phones were not tried.
+- Earlier versions of the demo were tried in Chrome, Firefox and Safari's engine on a Mac. The newest one was tried in Chrome, and its main screens in Safari's engine. Windows and real phones were not tried.
 - The WhatsApp, Exotel, MSG91 and email connections are written from the providers' documents and tested with made-up messages. No paid account has been connected.
 - Photos are shown and voice messages played. PDFs are only noted in the timeline.
 - What is said in a voice message or seen in a photo can't be hidden. Opening either is logged.
