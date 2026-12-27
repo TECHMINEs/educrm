@@ -1274,6 +1274,12 @@ button.inenglish {
     max-height: 96px;
   }
 }
+/* While somebody types on a phone, the keyboard takes half of the screen. */
+@media (max-width: 720px) and (max-height: 520px) {
+  .composer:has(textarea:focus) :is(.idea, .dest) {
+    display: none;
+  }
+}
 /* A low window: the answer and its buttons stand side by side, so that the question stays in sight. */
 @media (max-height: 560px) and (min-width: 721px) {
   .idea {
@@ -1327,6 +1333,13 @@ button.inenglish {
     .idea {
       margin-top: 2px;
       padding-block: 8px;
+    }
+  }
+  @media (max-width: 720px) and (max-height: 480px) {
+    .topbar,
+    .acts,
+    .asks {
+      display: none;
     }
   }
 }

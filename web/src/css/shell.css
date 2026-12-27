@@ -620,7 +620,6 @@
 .playstory small {
   font-weight: 400;
   color: inherit;
-  opacity: 0.88;
 }
 .orwho {
   color: var(--soft);
@@ -733,6 +732,11 @@
     display: none;
   }
 }
+@container bar (max-width: 990px) {
+  .topbar:has(nav a:nth-of-type(5)) .seats {
+    display: none;
+  }
+}
 @container bar (max-width: 860px) {
   .brand span,
   .seats {
@@ -747,7 +751,10 @@
     padding: 0 8px;
     font-size: 14px;
   }
-  .topbar nav:has(a:nth-of-type(5)) a:not([aria-current]) {
+  .topbar nav:has(a:nth-of-type(5)) a .icon {
+    display: block;
+  }
+  .topbar nav:has(a:nth-of-type(5)) a:not([aria-current]) span {
     display: none;
   }
   .tools {

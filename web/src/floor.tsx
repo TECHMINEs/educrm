@@ -126,30 +126,46 @@ export function Floor({ me }: { me: Me }) {
       </header>
       <dl className="kpis">
         <div className={late ? 'warn' : ''}>
-          <dt>Students waiting</dt>
-          <dd>{count(waiting)}</dd>
-          <small>{late ? `${count(late)} of them for more than an hour` : 'None for more than an hour'}</small>
-          <Icon name="clock" />
+          <dt>
+            Students waiting
+            <Icon name="clock" />
+          </dt>
+          <dd>
+            {count(waiting)}
+            <small>{late ? `${count(late)} of them for more than an hour` : 'None for more than an hour'}</small>
+          </dd>
         </div>
         <div>
-          <dt>Questions answered today</dt>
-          <dd>{count(d.questions.answered)}</dd>
-          <small>{`${count(d.questions.open)} still open, each followed by itself`}</small>
-          <Icon name="today" />
+          <dt>
+            Questions answered today
+            <Icon name="today" />
+          </dt>
+          <dd>
+            {count(d.questions.answered)}
+            <small>{`${count(d.questions.open)} still open, each followed by itself`}</small>
+          </dd>
         </div>
         {d.log ? (
           <div className={d.log.ok ? 'good' : 'warn'}>
-            <dt>The log</dt>
-            <dd>{d.log.ok ? 'Whole' : 'Changed'}</dd>
-            <small>{`${count(d.log.entries)} entries, all checked ${dayIn(d.log.full)} at ${clockTime(d.log.full)}`}</small>
-            <Icon name="shield" />
+            <dt>
+              The log
+              <Icon name="shield" />
+            </dt>
+            <dd>
+              {d.log.ok ? 'Whole' : 'Changed'}
+              <small>{`${count(d.log.entries)} entries, all checked ${dayIn(d.log.full)} at ${clockTime(d.log.full)}`}</small>
+            </dd>
           </div>
         ) : (
           <div className={d.refused ? '' : 'good'}>
-            <dt>Turned away today</dt>
-            <dd>{count(d.refused)}</dd>
-            <small>Every refusal is in the log</small>
-            <Icon name="shield" />
+            <dt>
+              Turned away today
+              <Icon name="shield" />
+            </dt>
+            <dd>
+              {count(d.refused)}
+              <small>Every refusal is in the log</small>
+            </dd>
           </div>
         )}
       </dl>

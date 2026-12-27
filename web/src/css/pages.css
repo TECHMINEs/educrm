@@ -138,16 +138,16 @@
 .kpis > * {
   position: relative;
 }
-.kpis > * > .icon {
+.kpis dt .icon {
   position: absolute;
   top: 18px;
   right: 18px;
   color: var(--edge2);
 }
-.kpis > .good > .icon {
+.kpis > .good dt .icon {
   color: var(--green);
 }
-[data-look='dark'] .kpis > .good > .icon {
+[data-look='dark'] .kpis > .good dt .icon {
   color: var(--link);
 }
 .page > section > button {
@@ -553,8 +553,9 @@ td.person > .letters {
 .plainlist em {
   font-variant-numeric: tabular-nums;
 }
-.plainlist .off {
-  opacity: 0.62;
+.plainlist .off b {
+  color: var(--soft);
+  font-weight: 500;
 }
 .plainlist .due {
   color: inherit;
