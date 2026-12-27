@@ -16,6 +16,8 @@ export type Drafted = {
   text: string
   n: number
   back?: { channel: Channel; to: 'student' | 'parent'; sheet: number; estimate?: Priced }
+  /** Chosen here in the box, so person, way, file and time stay. */
+  here?: true
 }
 const tomorrowAtTen = () => {
   const india = 5.5 * 36e5
@@ -194,6 +196,7 @@ export function Composer({
   /** Words that take the place of others bring their own person, way, file and time. What was said about the old ones goes with them. */
   const bring = (draft: Drafted) => {
     setOther(null)
+    if (draft.here) return replace(draft.text)
     setMessage(draft.text)
     setTold('')
     setMine({})
@@ -703,7 +706,11 @@ export function Composer({
               value=""
               onChange={(e) => {
                 if (e.target.value === 'cost') return setCosts(true)
-                replace(choices[Number(e.target.value)]?.text ?? '')
+                const chosen = choices[Number(e.target.value)]?.text ?? ''
+                // An approved answer may be changed for another one at once. Somebody's own words only when they say so.
+                if (text.trim() && text !== chosen && ![...choices, ...ideas].some((x) => x.text === text))
+                  return setOther({ text: chosen, n: 0, here: true })
+                replace(chosen)
                 toBox()
               }}
             >

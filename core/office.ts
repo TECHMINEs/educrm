@@ -207,6 +207,22 @@ export const realAnswer =
 export const canAnswer = '(s.under18 = 0 OR s.parent_ok_at IS NOT NULL)'
 export const who = (v: Visitor): Who => ({ personId: v.person.id, deviceId: v.deviceId, address: v.address })
 
+/** How the letters of a course are written in Hindi: बीसीए is BCA, बी.टेक is B.Tech. Only words that hold nothing else are turned. */
+const letterNames: Record<string, string> = Object.fromEntries(
+  'एक्स:x एच:h एफ:f एल:l एम:m एन:n एस:s आर:r आई:i जी:g जे:j के:k ओ:o पी:p क्यू:q टी:t यू:u वी:v बी:b सी:c डी:d ई:e ए:a टेक:tech कॉम:com कॉम:com काम:com एड:ed डिज़ाइन:design डिज़ाइन:design डिजाइन:design'
+    .split(' ')
+    .map((x) => x.split(':') as [string, string]),
+)
+const letterName = `(?:${Object.keys(letterNames)
+  .sort((a, b) => b.length - a.length)
+  .join('|')})(?!\\p{M})`
+const onlyLetters = new RegExp(`^(?:${letterName})+$`, 'u'),
+  eachLetter = new RegExp(letterName, 'gu')
+const inLatin = (x: string) =>
+  x.replace(/[\p{Script=Devanagari}]+/gu, (w) =>
+    onlyLetters.test(w) ? w.replace(eachLetter, (l) => letterNames[l]!) : w,
+  )
+
 export class Office {
   readonly db: Db
   readonly keys: Keys
@@ -2891,10 +2907,10 @@ export class Office {
         : []
     })
   }
-  /** The courses that a message names: "btech", "B. Com" and "bca ki fees" count. */
+  /** The courses that a message names: "btech", "B. Com", "bca ki fees" and "बीसीए" count. */
   private coursesIn(text: string) {
     const plain = (x: string) =>
-        x
+        inLatin(x)
           .toLowerCase()
           .replace(/\b([bm])[. ]+(?=(tech|com|sc|ed|des|arch|pharm|a|b|c)\b)/g, '$1')
           .replace(/\./g, ''),

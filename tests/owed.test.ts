@@ -123,6 +123,25 @@ test('the fee of one course leaves the question about the other one open', () =>
   assert.deepEqual(open(id), [])
   assert.equal(o.open(asha, id).course, 'BBA')
 })
+test('a course is known however it is written, also in Hindi letters', () => {
+  const { hear, open } = world()
+  for (const [i, [text, want]] of (
+    [
+      ['बीसीए की फीस कितनी है?', 'fees BCA'],
+      ['एमबीए की फीस?', 'fees MBA'],
+      ['बी.कॉम की फीस बताइए', 'fees B.Com'],
+      ['बी टेक की फीस कितनी है', 'fees B.Tech CSE'],
+      ['btech ki fees', 'fees B.Tech CSE'],
+      ['B.C.A. fee please', 'fees BCA'],
+      ['बीए डिज़ाइन की फीस?', 'fees BA Design'],
+      // Words that only begin like letters, and the course of the application.
+      ['एक साल की फीस कितनी है?', 'fees'],
+      ['बीबीए की फीस कितनी है?', 'fees BBA'],
+      ['काम के बाद फीस पूछनी है, कितनी है?', 'fees'],
+    ] as const
+  ).entries())
+    assert.deepEqual(open(hear(text, `98100300${10 + i}`)), [want], text)
+})
 test('one message about two courses is two questions, in every language, also about who may apply', () => {
   const { o, asha, hear, open } = world()
   for (const [i, text] of ['BCA and MBA fees?', 'BCA और MBA की फीस कितनी है?'].entries()) {

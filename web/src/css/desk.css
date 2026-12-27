@@ -327,12 +327,30 @@
 }
 /* A message that was looked for needs room to be read. */
 .middle:has(> .inshort) > .timeline {
-  min-height: 132px;
+  min-height: 118px;
 }
-/* On a low screen it is either reading or writing: the suggested answer waits until the summary is closed. */
+/* On a low screen it is either reading or writing: the suggested answer takes one line until the summary is closed. */
 @media (max-height: 880px) {
-  .middle:has(> .inshort) :is(.idea, .asks) {
+  .middle:has(> .inshort) :is(.asks, .idea .sources, .idea .elsewhere, .idea .does .light + .light) {
     display: none;
+  }
+  .middle:has(> .inshort) .idea {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-block: 6px;
+  }
+  .middle:has(> .inshort) .idea .says {
+    flex: 1;
+    min-width: 0;
+    max-height: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .middle:has(> .inshort) .idea .does {
+    flex: none;
+    margin: 0;
   }
 }
 .inshort .key {

@@ -22,6 +22,7 @@ npm run format       # before you commit
 | change who gets a new student | `choose()` in `core/allocate.ts` |
 | change what a student gets while the office is closed | `whileClosed()` in `core/office.ts`, the hours in `core/hours.ts` |
 | hide something new inside messages | `core/hide.ts`, and first a line in `tests/hide.test.ts` |
+| change which questions a message asks | `asks()` in `core/reader.ts`, and first a line in `tests/owed.test.ts` |
 | change which questions a reply answers | `covers()` in `core/office.ts`, the questions in `core/questions.ts` |
 | change how long a call takes a counsellor, or which times are offered | `core/slots.ts` |
 | add a line to the cost of a year | `core/estimate.ts` |

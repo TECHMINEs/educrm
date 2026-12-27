@@ -1027,7 +1027,7 @@ const showMessage = (event: number) => {
   const li = document.querySelector(`.timeline [data-event="${event}"]`)
   if (!li) return tell('This message is further back. Press “Earlier messages”.')
   li.scrollIntoView({ block: 'center' })
-  li.classList.remove('here')
+  for (const x of document.querySelectorAll('.timeline .here')) x.classList.remove('here')
   requestAnimationFrame(() => li.classList.add('here'))
 }
 function Timeline({
@@ -1551,7 +1551,10 @@ function InShort({ s, short, close }: { s: File; short: Short; close: () => void
   const path = useRef<HTMLOListElement>(null)
   const whole = useRef<HTMLElement>(null)
   // On a phone the whole column scrolls, and somebody who reads the latest message is far below the place where this opens.
-  useEffect(() => whole.current?.scrollIntoView({ block: 'nearest' }), [])
+  useEffect(() => {
+    // In newer browsers this call gives back a promise, and an effect may only give back a way to end it.
+    whole.current?.scrollIntoView({ block: 'nearest' })
+  }, [])
   // The latest day is what somebody looks for first. Earlier ones are to the left.
   useEffect(() => {
     if (path.current) path.current.scrollLeft = path.current.scrollWidth

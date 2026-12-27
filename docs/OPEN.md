@@ -37,6 +37,25 @@ The last review named fourteen points. Each one was reproduced first. Then it wa
 
 A second look at these corrections found fourteen more faults, for example a yes to 4:30 that counted for the offered 11:15, or a draft that stayed in the box when the next student was opened. They are corrected as well. Those in the rules of the office have tests in the same file; those in the screens were tried in a browser.
 
+## Corrected on the evening of 27 December 2026
+
+One more review looked at what the office still owes a student after a reply. Its points were reproduced first. Those in the rules have tests in [tests/owed.test.ts](../tests/owed.test.ts); those in the screens were tried in a browser.
+
+| Fault | Now |
+|---|---|
+| Two questions in one sentence, "Fees kitni hai aur hostel hai kya?", were kept as one | Each is followed by itself. The words that ask are marked in the conversation. "The hostel fee" stays one question, and "no hostel, only the fees" asks for the fees |
+| A question that nobody could sort closed together with the one beside it | It stays open as "Another question" |
+| The fee of the MBA also closed the question about the BCA, by hand and in the reply by night | A question about fees or about who may apply carries its course. One answer can name several. The application stays what it was, and the screen says so |
+| "Yes" and then "please postpone" still counted as a yes. So did a yes to 11:15 at night, or on another day | Only a yes to the very time that was sent, with nothing after it that takes it back |
+| When somebody changed the time in the offered words by hand, the one that was kept free was planned | Such words offer nothing. The kept time is free again, and whoever sent them is told |
+| A comparison of two courses could go out the wrong way round, "₹25,000 more" for less | It is refused. If the direction isn't clear, it counts as the counsellor's own words |
+| "बीसीए की फीस" was answered with the fee of the course in the application, because a course was known only in Latin letters | बीसीए, एमबीए, बी.कॉम and बी टेक are known as well |
+| A suggested or chosen text could take the place of what somebody had begun to write | EduCRM asks first. What is written while a message is still leaving stays as well |
+| On a phone, *In short* opened above the visible part, as if nothing had happened | It comes into view, and on low screens the suggested answer takes one line meanwhile |
+| In a quick search, Enter could open the student of the search before | It waits for the list that belongs to the words, and every line shows the student's number |
+| On a slow line, the chat could send twice or lose the next message | One number for each message, sent in order. If nobody knows whether it arrived, it says so, and the office takes it only once |
+| "Usual wait" didn't say that nights and Sundays are in it | It says how it is counted, and how much of it fell into office hours |
+
 ## Channels: what was really tried
 
 | Channel | Tried | Not tried |
@@ -64,13 +83,14 @@ In the public demo, everything except the rules and screens is simulated.
 
 **Sending**
 - If the server stops between handing over a message and noting it, nobody knows whether it arrived. EduCRM says so and doesn't send it again.
-- The letterbox on Cloudflare's free plan takes 100,000 requests a day. Many open chats can use that up. Then messages wait until the next day, or the college takes the paid plan.
+- The letterbox on Cloudflare's free plan takes 100,000 requests a day. By calculation, not measured: with nine open hours the office asks at most about 18,000 times a day, and an open chat about 240 times an hour. That leaves room for roughly 340 hours of open chat windows a day. More of them use it up. Then messages wait until the next day, or the college takes the paid plan.
 - When a provider doesn't answer in time, EduCRM doesn't try again by itself. A person has to look whether it arrived.
 - Messages to many leave in groups of at most 60 every ten seconds, not evenly spread.
 - Late WhatsApp messages use one template in one language.
 
 **Work and figures**
-- Which questions a reply answers is a proposal of the reader. It can be wrong; the counsellor sees it above the box and changes it with a click.
+- Which questions a message asks and which of them a reply answers is a proposal of the reader. It can be wrong, above all in long or unusual sentences; the counsellor sees it above the box and changes it with a click.
+- A course is known by its name in the price list and its usual spellings. "The computer one" is not recognised.
 - Questions are followed from this version on. In an older office only what is unanswered at the update is taken over.
 - Every call and visit is taken to last equally long, 15 minutes unless the manager changes it. Holidays are known as soon as the manager enters them. Lunch breaks are not known.
 - The cost of a year has tuition and one kind of room, for one year of study. Other charges and scholarships are not in it.
