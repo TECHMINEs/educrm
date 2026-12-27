@@ -507,12 +507,20 @@ export function Composer({
         />
       ) : (
         row && (
-          <div className="asks" role="group" aria-label={message.trim() ? 'This reply answers' : 'Open questions'}>
-            {open.length > 0 && (
-              <b className="howmany">
-                <span>{`${open.length} open`}</span>{' '}
-                <span className="more1">{open.length > 1 ? 'questions' : 'question'}</span>
-              </b>
+          <div
+            className={`asks ${message.trim() ? 'covering' : ''}`}
+            role="group"
+            aria-label={message.trim() ? 'This reply answers' : 'Open questions'}
+          >
+            {message.trim() ? (
+              <b className="howmany coverlabel">This reply answers</b>
+            ) : (
+              open.length > 0 && (
+                <b className="howmany">
+                  <span>{`${open.length} open`}</span>{' '}
+                  <span className="more1">{open.length > 1 ? 'questions' : 'question'}</span>
+                </b>
+              )
             )}
             {(message.trim() ? groups : ideas.filter((x) => x.topic !== 'again')).map((x) => {
               const g = groups.find((y) => y.topic === x.topic),
@@ -631,6 +639,14 @@ export function Composer({
             ) : (
               <span className="to">{`To ${first}`}</span>
             ))}
+          {!isNote && source?.[0] && source[0].channel !== channel && (
+            <span
+              className="route-diff"
+              title={`Asked on ${channelName[source[0].channel]}; replying via ${channelName[channel as Channel]}`}
+            >
+              {`Asked in ${channelName[source[0].channel]} →`}
+            </span>
+          )}
           {!isNote && (
             <select
               className={`pull ${later ? 'chosen' : ''}`}

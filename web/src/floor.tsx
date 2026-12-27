@@ -161,11 +161,11 @@ export function Floor({ me }: { me: Me }) {
         {d.log ? (
           <div className={d.log.ok ? 'good' : 'warn'}>
             <dt>
-              <a href="#/security">The log</a>
+              <a href="#/security">Activity log</a>
               <Icon name="shield" />
             </dt>
             <dd>
-              {d.log.ok ? 'Whole' : 'Changed'}
+              {d.log.ok ? 'Check passed' : 'Check failed'}
               <small>{`${count(d.log.entries)} entries, all checked ${dayIn(d.log.full)} at ${clockTime(d.log.full)}`}</small>
             </dd>
           </div>

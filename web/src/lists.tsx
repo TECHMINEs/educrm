@@ -155,11 +155,22 @@ export function Students({ me, id }: { me: Me; id: string }) {
     students: Brief[]
     stages: { stage: string; count: number }[]
   }
-  const { data: fresh, problem } = useOffice<List>(`/api/students${q.size ? `?${q}` : ''}`)
-  // While the next list is on its way, the last one stays, a little paler. Nothing jumps.
+  const { data: fresh, problem, gone, load } = useOffice<List>(`/api/students${q.size ? `?${q}` : ''}`)
+  // Keep stage pills steady while loading, but never show stale rows as actionable or hide a load error.
   const last = useRef<List | null>(null)
   if (fresh) last.current = fresh
-  const data = fresh ?? last.current
+  if (gone) last.current = null
+  const updating = !fresh && !problem
+  const stagesData = fresh?.stages ?? last.current?.stages
+  const clearFilters = () => {
+    setText('')
+    setAsked('')
+    setStage('')
+    setCourse('')
+    setOwner('')
+    setOnly('')
+    setPage(0)
+  }
   if (id && id !== 'many')
     return (
       <div className="single">
@@ -207,9 +218,9 @@ export function Students({ me, id }: { me: Me; id: string }) {
         />
       )}
       {bring && <BringIn close={() => setBring(false)} />}
-      {data && data.stages.some((x) => x.count) && (
+      {stagesData && stagesData.some((x) => x.count) && (
         <div className="pipeline" role="group" aria-label="Stage">
-          {[{ stage: '', count: data.stages.reduce((n, x) => n + x.count, 0) }, ...data.stages].map((x) => (
+          {[{ stage: '', count: stagesData.reduce((n, x) => n + x.count, 0) }, ...stagesData].map((x) => (
             <button
               key={x.stage}
               className={x.count ? '' : 'none'}
@@ -274,9 +285,22 @@ export function Students({ me, id }: { me: Me; id: string }) {
           />
         )}
       </div>
-      {!data ? (
-        <Loading problem={problem} />
-      ) : !data.students.length ? (
+      {problem ? (
+        <div className="notice" role="alert">
+          <p>
+            <b>{`Couldn’t load${course ? ` ${course}` : ''} students.`}</b> <span>{problem}</span>
+          </p>
+          <button onClick={() => void load()}>Retry</button>
+          {Boolean(q.size) && <button onClick={clearFilters}>Clear filters</button>}
+        </div>
+      ) : updating ? (
+        <div aria-busy="true">
+          <p className="hint" role="status">
+            {`Updating${course ? ` ${course}` : ''} students…`}
+          </p>
+          <Loading />
+        </div>
+      ) : !fresh || !fresh.students.length ? (
         q.size ? (
           <Empty>No student fits.</Empty>
         ) : (
@@ -287,7 +311,7 @@ export function Students({ me, id }: { me: Me; id: string }) {
         )
       ) : (
         <>
-          <div className={`tablebox cards students ${fresh ? '' : 'waits'}`}>
+          <div className="tablebox cards students">
             <table>
               <thead>
                 <tr>
@@ -301,7 +325,7 @@ export function Students({ me, id }: { me: Me; id: string }) {
                 </tr>
               </thead>
               <tbody>
-                {data.students.map((s) => (
+                {fresh.students.map((s) => (
                   <tr key={s.id} onClick={() => go(`students/${s.id}`)}>
                     <td className="person">
                       <Letters name={s.name} id={s.id} size={32} />
@@ -352,11 +376,11 @@ export function Students({ me, id }: { me: Me; id: string }) {
               Earlier page
             </button>
             <span>
-              {`${count(page * data.pageSize + 1)} to ${count(page * data.pageSize + data.students.length)} of ${count(data.total)}`}
+              {`${count(page * fresh.pageSize + 1)} to ${count(page * fresh.pageSize + fresh.students.length)} of ${count(fresh.total)}`}
             </span>
             <button
               className="small"
-              disabled={(page + 1) * data.pageSize >= data.total}
+              disabled={(page + 1) * fresh.pageSize >= fresh.total}
               onClick={() => setPage(page + 1)}
             >
               Next page

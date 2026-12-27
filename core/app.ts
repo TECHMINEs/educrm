@@ -375,12 +375,25 @@ export function makeApp(o: Office) {
     manage.setPresent(o, c.get('visitor'), num(c.req.param('id')), Boolean(c.get('body').present))
     return c.json({ ok: true })
   })
-  app.get('/api/team/:id/share', only('lead', 'manager'), (c) =>
-    c.json(manage.planShare(o, c.get('visitor'), num(c.req.param('id')))),
-  )
-  app.post('/api/team/:id/share', only('lead', 'manager'), (c) =>
-    c.json(manage.shareOut(o, c.get('visitor'), num(c.req.param('id')))),
-  )
+  app.get('/api/team/:id/share', only('lead', 'manager'), (c) => {
+    const id = num(c.req.param('id'))
+    return c.json(
+      c.req.query('review') === '1'
+        ? manage.sharePlan(o, c.get('visitor'), id)
+        : manage.planShare(o, c.get('visitor'), id),
+    )
+  })
+  app.post('/api/team/:id/share', only('lead', 'manager'), (c) => {
+    const expected = c.get('body')?.expected
+    return c.json(
+      manage.shareOut(
+        o,
+        c.get('visitor'),
+        num(c.req.param('id')),
+        typeof expected === 'string' && expected ? expected : undefined,
+      ),
+    )
+  })
   app.get('/api/floor', only('lead', 'manager'), (c) => {
     if (o.settings.practice && c.req.query('since')) practiceMoment(o)
     return c.json(manage.floor(o, c.get('visitor'), Number(c.req.query('since')) || 0))

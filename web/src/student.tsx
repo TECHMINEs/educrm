@@ -17,6 +17,7 @@ import {
   dayOf,
   howLong,
   refresh,
+  some,
   tell,
   topicName,
   useOffice,
@@ -1070,15 +1071,18 @@ function Timeline({
   takeBack: (event: number) => void
   save: (found: number, whose: 'student' | 'parent') => void
 }) {
-  const [unfolded, unfold] = useState(false)
+  const [unfolded, unfold] = useState(false),
+    [unseen, setUnseen] = useState(0)
   const list = useRef<HTMLOListElement>(null),
     atEnd = useRef(true),
     /** The next movement is this program's own and not the reader's. */
     own = useRef(false),
+    seenLast = useRef<number | undefined>(s.events.at(-1)?.id),
     last = s.events.at(-1)?.id
   const down = () => {
     const l = list.current
     own.current = true
+    setUnseen(0)
     if (l) l.scrollTop = l.scrollHeight
     // On a low screen the timeline doesn't scroll by itself: it scrolls together with the rest of the middle.
     const middle = l?.closest('.middle')
@@ -1090,8 +1094,12 @@ function Timeline({
     if (lit[0] && document.documentElement.dataset.seat === undefined) place(lit[0].event, !low)
   }
   useEffect(() => {
-    atEnd.current = true
-    down()
+    if (atEnd.current || seenLast.current === undefined) {
+      down()
+    } else if (last !== undefined && last !== seenLast.current) {
+      setUnseen((n) => n + 1)
+    }
+    seenLast.current = last
   }, [last])
   useEffect(() => {
     if (atEnd.current) down()
@@ -1136,6 +1144,7 @@ function Timeline({
           return
         }
         atEnd.current = l.scrollHeight - l.scrollTop - l.clientHeight < 40
+        if (atEnd.current && unseen) setUnseen(0)
       }}
     >
       {readOn && (
@@ -1326,6 +1335,19 @@ function Timeline({
           </li>
         )
       })}
+      {unseen > 0 && (
+        <li className="office jumpnew">
+          <button
+            className="small main"
+            onClick={() => {
+              atEnd.current = true
+              down()
+            }}
+          >
+            {`${some(unseen, 'new message')} · Jump to latest`}
+          </button>
+        </li>
+      )}
     </ol>
   )
 }

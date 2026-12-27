@@ -215,6 +215,35 @@
     margin-bottom: 10px;
   }
 }
+@media (max-width: 360px) {
+  .practicebar {
+    padding: 0 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .practicebar::-webkit-scrollbar {
+    display: none;
+  }
+  .practicebar .tools {
+    gap: 3px;
+  }
+  .practicebar .seats {
+    padding: 2px;
+  }
+  .practicebar .seats button {
+    padding: 0 5px;
+    font-size: 11.5px;
+  }
+  .practicebar .tools:has(.seats) .place select,
+  .practicebar .bestudent,
+  .practicebar .tools:has(.seats) .practising {
+    width: 30px;
+    flex: none;
+  }
+  .practicebar .tools:has(.seats) .place .icon {
+    left: 7px;
+  }
+}
 @container strip (max-width: 420px) {
   .practicebar .youare,
   .practicebar .practising > .icon:last-child {

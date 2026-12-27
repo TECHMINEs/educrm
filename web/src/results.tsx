@@ -162,7 +162,27 @@ function Numbers({ me }: { me: Me }) {
         </details>
       )}
       {!d.now.arrived ? (
-        <Empty>No student arrived in this time.</Empty>
+        <>
+          <Empty>No new student arrived in this time.</Empty>
+          {d.byChannel.length > 0 && (
+            <section>
+              <h2>Messages and calls by channel</h2>
+              <p className="hint">Activity in this period, including returning students.</p>
+              <ul className="bars">
+                {d.byChannel.map((c) => (
+                  <li key={c.channel}>
+                    <span>{channelName[c.channel]}</span>
+                    <i>
+                      <b style={{ width: `${(c.n / channels) * 100}%` }} />
+                    </i>
+                    <em>{count(c.n)}</em>
+                    <small>{count(c.came)} from students</small>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </>
       ) : (
         <>
           <div className="pair">

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { Rescue } from './rescue.tsx'
 import { go, type Me } from './app.tsx'
 import {
@@ -47,20 +47,36 @@ export const pick = (name: string) => {
 /** The counsellor's whole day: who waits longest is on top, and after each answer the next one is a click away. */
 export function Today({ me, id, openWalkIn }: { me: Me; id: string; openWalkIn: () => void }) {
   const { data, problem } = useOffice<Queue>('/api/queue')
-  const [chosen, setChosen] = useState<number | null>(Number(id) || null)
+  const [chosen, setChosen] = useState<number | null>(Number(id) || null),
+    lastChosen = useRef<number | null>(Number(id) || null)
   useEffect(() => {
-    if (id) setChosen(Number(id))
+    const nextId = Number(id) || null
+    if (nextId) {
+      lastChosen.current = nextId
+      setChosen(nextId)
+      return
+    }
+    // Browser Back to #/today restores the list on narrow screens instead of trapping the old file open.
+    if (oneAtATime()) {
+      setChosen(null)
+      const backTo = lastChosen.current
+      if (backTo)
+        requestAnimationFrame(() =>
+          document.querySelector<HTMLButtonElement>(`.queue li button[data-student="${backTo}"]`)?.focus(),
+        )
+    }
   }, [id])
   useEffect(() => {
-    if (data && !chosen) {
+    if (data && !chosen && !id) {
       const s = data.waiting[0] ?? data.due[0]
       if (s && !oneAtATime()) {
+        lastChosen.current = s.id
         setChosen(s.id)
         history.replaceState(null, '', `#/today/${s.id}`)
         dispatchEvent(new Event('hashchange'))
       }
     }
-  }, [data, chosen])
+  }, [data, chosen, id])
   const [, looked] = useState(0)
   useEffect(() => {
     const f = () => looked((n) => n + 1)
@@ -74,6 +90,7 @@ export function Today({ me, id, openWalkIn }: { me: Me; id: string; openWalkIn: 
     if (s) open(s.id)
   })
   const open = (n: number | null) => {
+    if (n) lastChosen.current = n
     setChosen(n)
     go(n ? `today/${n}` : 'today')
   }
@@ -87,7 +104,7 @@ export function Today({ me, id, openWalkIn }: { me: Me; id: string; openWalkIn: 
     const asks = kind === 'waits' && !s.needsParent ? (s.open ?? []).map((t) => topicName[t] ?? 'Another question') : []
     return (
       <li key={s.id}>
-        <button aria-current={s.id === chosen} onClick={() => open(s.id)}>
+        <button data-student={s.id} aria-current={s.id === chosen} onClick={() => open(s.id)}>
           <Letters name={s.name} id={s.id} size={36} />
           <span className="who2">
             <b translate="no">{s.name}</b>

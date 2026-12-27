@@ -286,6 +286,23 @@ export function team(o: Office, v: Visitor) {
       )
       .map((r) => [r.person_id, r.n]),
   )
+  const end = startOfDay(now) + day
+  const coverMap = new Map(
+    o.db
+      .all(
+        `SELECT owner_id, count(*) AS n FROM students s WHERE owner_id IS NOT NULL AND erased_at IS NULL AND stage NOT IN ('Enrolled','Closed') AND ((waiting_since IS NOT NULL AND ${canAnswer}) OR next_at < ?) GROUP BY owner_id`,
+        end,
+      )
+      .map((r) => [r.owner_id as number, r.n as number]),
+  )
+  const dueMap = new Map(
+    o.db
+      .all(
+        `SELECT owner_id, count(*) AS n FROM students s WHERE owner_id IS NOT NULL AND erased_at IS NULL AND stage NOT IN ('Enrolled','Closed') AND waiting_since IS NULL AND next_at < ? GROUP BY owner_id`,
+        end,
+      )
+      .map((r) => [r.owner_id as number, r.n as number]),
+  )
   const nobody = o.db
     .all(
       `SELECT s.* FROM students s WHERE s.owner_id IS NULL AND s.erased_at IS NULL AND s.stage NOT IN ('Enrolled','Closed') ORDER BY s.waiting_since LIMIT ${pageSize}`,
@@ -316,6 +333,8 @@ export function team(o: Office, v: Visitor) {
       present: Boolean(p.present),
       open: p.open,
       waiting: p.waiting,
+      dueToday: dueMap.get(p.id) ?? 0,
+      cover: coverMap.get(p.id) ?? 0,
       oldest: oldest.get(p.id) ?? null,
       answeredToday: today.get(p.id) ?? 0,
     })),
@@ -345,19 +364,11 @@ function leftBehind(o: Office, v: Visitor, personId: number) {
   return { p, students }
 }
 /** Who would get whom, by the same rule that shares them out, one after the other. */
-export function planShare(o: Office, v: Visitor, personId: number) {
-  const { p, students } = leftBehind(o, v, personId),
-    people = loads(o.db, p.team_id).map((x) => (x.id === personId ? { ...x, present: 0 } : { ...x }))
-  sawList(
-    o,
-    v,
-    'Before sharing out',
-    0,
-    students.map((s) => s.id),
-  )
+function computeShare(o: Office, p: ReturnType<Office['person']> & object, students: any[]) {
+  const people = loads(o.db, p.team_id).map((x) => (x.id === p.id ? { ...x, present: 0 } : { ...x }))
   const moved = new Map<number, number>(),
     slots = new Map<number, number[]>()
-  return students.map((s) => {
+  const moves = students.map((s) => {
     const pick = o.pickFor(s.id, people, moved, slots)
     if (pick) {
       if (s.next_kind) slots.set(pick.person.id, [...(slots.get(pick.person.id) ?? []), s.next_at])
@@ -371,17 +382,56 @@ export function planShare(o: Office, v: Visitor, personId: number) {
       why: pick?.why ?? 'Nobody has room',
     }
   })
+  const digest = JSON.stringify({
+    present: Boolean(p.present),
+    items: moves.map((m, i) => [
+      m.student.id,
+      students[i].waiting_since ?? 0,
+      students[i].next_at ?? 0,
+      m.to?.id ?? null,
+    ]),
+  })
+  return { moves, digest }
 }
-export function shareOut(o: Office, v: Visitor, personId: number) {
+export function planShare(o: Office, v: Visitor, personId: number) {
   const { p, students } = leftBehind(o, v, personId)
-  if (p.present) setPresent(o, v, personId, false)
-  let moved = 0,
-    left = 0
-  for (const s of students)
-    if (o.give(s.id, o.now(), p.team_id)) moved++
-    else left++
-  o.log.write(o.now(), who(v), 'shared out', `${moved} students of ${p.name}${left ? `, ${left} found nobody` : ''}`)
-  return { moved, left }
+  sawList(
+    o,
+    v,
+    'Before sharing out',
+    0,
+    students.map((s) => s.id),
+  )
+  return computeShare(o, p, students).moves
+}
+export function sharePlan(o: Office, v: Visitor, personId: number) {
+  const { p, students } = leftBehind(o, v, personId)
+  sawList(
+    o,
+    v,
+    'Before sharing out',
+    0,
+    students.map((s) => s.id),
+  )
+  return computeShare(o, p, students)
+}
+export function shareOut(o: Office, v: Visitor, personId: number, expected?: string) {
+  return together(o.db, () => {
+    const { p, students } = leftBehind(o, v, personId)
+    if (expected) {
+      const current = computeShare(o, p, students).digest
+      if (current !== expected)
+        throw new Refused(409, 'changed', 'Availability changed. Review again.')
+    }
+    if (p.present) setPresent(o, v, personId, false)
+    let moved = 0,
+      left = 0
+    for (const s of students)
+      if (o.give(s.id, o.now(), p.team_id)) moved++
+      else left++
+    o.log.write(o.now(), who(v), 'shared out', `${moved} students of ${p.name}${left ? `, ${left} found nobody` : ''}`)
+    return { moved, left }
+  })
 }
 
 /** The median. With an even number, it lies between the two in the middle. */
@@ -818,13 +868,29 @@ export function advise(o: Office, v: Visitor): Advice[] {
     scope = o.scope(v.person),
     out: Advice[] = [],
     people = loads(o.db, v.person.role === 'lead' ? v.person.team_id : null)
-  const away = people.filter((p) => !p.present && p.waiting > 0).sort((a, b) => b.waiting - a.waiting)[0]
-  if (away)
+  const end = startOfDay(now) + day
+  const awayCover = new Map(
+    o.db
+      .all(
+        `SELECT owner_id, count(*) AS n FROM students s WHERE owner_id IS NOT NULL AND erased_at IS NULL AND stage NOT IN ('Enrolled','Closed') AND ((waiting_since IS NOT NULL AND ${canAnswer}) OR next_at < ?) GROUP BY owner_id`,
+        end,
+      )
+      .map((r) => [r.owner_id as number, r.n as number]),
+  )
+  const away = people
+    .filter((p) => !p.present && (awayCover.get(p.id) ?? 0) > 0)
+    .sort((a, b) => (awayCover.get(b.id) ?? 0) - (awayCover.get(a.id) ?? 0))[0]
+  if (away) {
+    const need = awayCover.get(away.id) ?? 0
     out.push({
-      text: `${away.name.split(' ')[0]} is away, and ${several(away.waiting, 'student waits', 'students wait').replace('One', 'one')} on that desk.`,
-      button: 'Share them out',
+      text:
+        away.waiting > 0
+          ? `${away.name.split(' ')[0]} is away, and ${several(away.waiting, 'student waits', 'students wait').replace('One', 'one')} on that desk.`
+          : `${away.name.split(' ')[0]} is away, and ${several(need, 'student needs', 'students need').replace('One', 'one')} cover.`,
+      button: 'Review handover',
       go: 'team',
     })
+  }
   const late = o.db.get(
     `SELECT s.id, s.waiting_since AS since, p.name FROM students s JOIN people p ON p.id = s.owner_id WHERE ${scope.where} AND p.present = 1 AND s.waiting_since < ? AND ${canAnswer} ORDER BY s.waiting_since LIMIT 1`,
     ...scope.values,

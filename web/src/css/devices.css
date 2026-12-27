@@ -36,7 +36,7 @@
   padding-inline: 16px;
 }
 .timeline::before {
-  margin-right: calc(2px - max(20px, (100cqw - 1080px) / 2));
+  margin-right: calc(6px - max(20px, (100cqw - 1080px) / 2));
 }
 @container middle (max-width: 560px) {
   .timeline {

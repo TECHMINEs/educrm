@@ -331,7 +331,7 @@
 }
 /* On a low screen it is either reading or writing: the suggested answer takes one line until the summary is closed. */
 @media (max-height: 880px) {
-  .middle:has(> .inshort) :is(.asks, .idea .sources, .idea .elsewhere, .idea .does .light + .light) {
+  .middle:has(> .inshort) :is(.asks, .idea .elsewhere, .idea .does .light + .light) {
     display: none;
   }
   .middle:has(> .inshort) .idea {
@@ -721,6 +721,52 @@ button.inenglish {
   margin-right: 4px;
   color: var(--marigoldink);
 }
+.howmany.coverlabel {
+  color: var(--strong);
+}
+.route-diff {
+  margin-left: 4px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--marigoldtint);
+  color: var(--marigoldink);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+@container middle (max-width: 560px) {
+  .dest {
+    gap: 2px 4px;
+    padding-inline: 10px 6px;
+  }
+  .route-diff {
+    margin-left: 0;
+    font-size: 11px;
+    padding: 1px 6px;
+  }
+}
+.asks.covering .chip {
+  border-style: dashed;
+}
+.asks.covering .chip[aria-pressed='true'],
+.asks.covering .chip[aria-pressed='mixed'] {
+  border-style: solid;
+}
+.timeline li.jumpnew {
+  position: sticky;
+  bottom: 8px;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  margin-top: 8px;
+}
+.timeline li.jumpnew .main {
+  box-shadow: var(--rise);
+}
+.timeline {
+  overflow-x: hidden;
+  scroll-padding-bottom: 16px;
+}
 .chip {
   min-height: 30px;
   padding: 2px 11px;
@@ -772,6 +818,7 @@ button.inenglish {
 }
 .dest {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 2px;
   padding: 7px 8px 0 14px;
@@ -1336,8 +1383,12 @@ button.inenglish {
   }
 }
 @container middle (max-width: 560px) {
+  .idea .sources p {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
   .idea .sources small {
-    display: none;
+    font-size: 12px;
   }
   .timeline {
     padding: 14px 14px 16px;

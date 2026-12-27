@@ -26,7 +26,7 @@
 
 **When somebody loses a file.** Once it is given to a colleague, its name, messages and unsent words disappear from the old desk within seconds. After a backup is brought back, nothing goes out until a manager has entered every STOP since then.
 
-**Tested on 27 December 2026.** 277 automatic tests, among them tests for the faults that several code reviews found (none was a professional audit), twelve simulated break-ins in the break-in room, and a run with two real browsers from the student's form to the counsellor's answer.
+**Tested on 27 December 2026.** 285 automatic tests, among them tests for the faults that several code reviews found (none was a professional audit), twelve simulated break-ins in the break-in room, and a run with two real browsers from the student's form to the counsellor's answer.
 
 **Limits, plainly.**
 - A phone camera can photograph a screen. The photo shows masked contacts and a code that leads to the person, computer and time.

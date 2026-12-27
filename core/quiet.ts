@@ -99,15 +99,18 @@ export function dayInWords(o: Office, v: Visitor, back: number): { at: number; l
     ),
     enrolled =
       n(`SELECT count(*) AS n ${events} AND e.kind = 'stage' `, from, to) &&
-      o.db
-        .all(`SELECT e.student_id, e.body_enc ${events} AND e.kind = 'stage'`, ...scope.values, from, to)
-        .filter((e) => {
-          try {
-            return o.keys.unlock(e.body_enc, `event:${e.student_id}`).endsWith('→ Enrolled')
-          } catch {
-            return false
-          }
-        }).length,
+      new Set(
+        o.db
+          .all(`SELECT e.student_id, e.body_enc ${events} AND e.kind = 'stage'`, ...scope.values, from, to)
+          .filter((e) => {
+            try {
+              return o.keys.unlock(e.body_enc, `event:${e.student_id}`).endsWith('→ Enrolled')
+            } catch {
+              return false
+            }
+          })
+          .map((e) => e.student_id as number),
+      ).size,
     ins = n(`SELECT count(*) AS n ${events} AND e.direction = 'in'`, from, to),
     ways = o.db.all(
       `SELECT e.channel, count(*) AS n ${events} AND e.direction = 'in' GROUP BY e.channel ORDER BY n DESC LIMIT 2`,
@@ -146,9 +149,9 @@ export function dayInWords(o: Office, v: Visitor, back: number): { at: number; l
   if (enrolled) lines.push(`${several(enrolled, 'student')} enrolled.`)
   if (open)
     lines.push(
-      `${several(open, 'student was', 'students were')} still waiting ${back ? 'when the day ended' : 'now'}.`
-        .replace('were still waiting now', 'are waiting now')
-        .replace('was still waiting now', 'is waiting now'),
+      back
+        ? `${several(open, 'student from that day is', 'students from that day are')} still waiting now.`
+        : `${several(open, 'student is', 'students are')} waiting now.`,
     )
   if (quiet)
     lines.push(

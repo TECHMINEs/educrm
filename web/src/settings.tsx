@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toB64 } from '../../core/crypto.ts'
 import { post } from './door.ts'
 import { Icon, Loading, act, some, tell, useOffice } from './bits.tsx'
@@ -71,13 +71,30 @@ export function SettingsPage({ id }: { me: Me; id: string }) {
   const at = areas.some(([k]) => k === id) ? id : 'college'
   const { data, problem } = useOffice<Data>('/api/settings'),
     [f, set] = useState<Data | null>(null),
-    [touched, setTouched] = useState(false),
+    [saving, setSaving] = useState(false),
     [answered, setAnswered] = useState(false),
     [day, setDay] = useState(''),
-    [reason, setReason] = useState('')
+    [reason, setReason] = useState(''),
+    baseRef = useRef<Data | null>(null),
+    draftRef = useRef<Data | null>(null)
+  draftRef.current = f
   useEffect(() => {
-    if (data && !touched) set(data)
-  }, [data, touched])
+    if (!data) return
+    const prevBase = baseRef.current
+    baseRef.current = data
+    if (!prevBase || !draftRef.current) {
+      set(data)
+      return
+    }
+    // Merge refreshed server values only into keys the user has not edited since the previous baseline,
+    // so an edit typed while a save is in flight is never wiped out.
+    const current = draftRef.current
+    const next: Data = { ...current }
+    for (const k of Object.keys(data) as (keyof Data)[]) {
+      if (JSON.stringify(current[k]) === JSON.stringify(prevBase[k])) (next as any)[k] = data[k]
+    }
+    set(next)
+  }, [data])
   // Every area begins at its top, and on a phone its name stands in sight.
   useEffect(() => {
     document.querySelector('#page')?.scrollTo(0, 0)
@@ -87,8 +104,7 @@ export function SettingsPage({ id }: { me: Me; id: string }) {
   }, [at, Boolean(f)])
   if (!f) return <Loading problem={problem} />
   const put = (x: Partial<Data>) => {
-      setTouched(true)
-      set({ ...f, ...x })
+      set((old) => (old ? { ...old, ...x } : old))
     },
     course = (i: number, x: object) => put({ courses: f.courses.map((c, k) => (k === i ? { ...c, ...x } : c)) }),
     answer = (key: string, x: object) => {
@@ -109,38 +125,50 @@ export function SettingsPage({ id }: { me: Me; id: string }) {
       return { day: `${`${year}-${d}` >= today ? year : year + 1}-${d}`, name }
     }),
     open = (keys: readonly (keyof Data)[]) =>
-      touched && data !== null && keys.some((k) => JSON.stringify(f[k]) !== JSON.stringify(data![k]))
+      data !== null && keys.some((k) => JSON.stringify(f[k]) !== JSON.stringify(data![k])),
+    dirtyAreas = areas.filter(([, , , keys]) => open(keys)).map(([, name]) => name),
+    dirty = dirtyAreas.length > 0
   const save = async () => {
-    if (
-      await act(async () => {
-        const { back } = await post<{ back: number }>('/api/settings', {
-          college: f.college,
-          network: f.network,
-          courses: f.courses,
-          lastDate: f.lastDate,
-          room: f.room,
-          feeYear: f.feeYear,
-          feesUntil: f.feesUntil,
-          cutoffs: f.cutoffs,
-          callMinutes: f.callMinutes,
-          ownNumbers: f.ownNumbers,
-          hours: f.hours,
-          closed: f.closed,
-          smsTexts: f.smsTexts,
-          privacy: f.privacy,
-          helpers: f.helpers,
-          ...(answered || f.answersChecked
-            ? { answers: Object.fromEntries(f.answers.map((a) => [a.key, { english: a.english, hindi: a.hindi }])) }
-            : {}),
-        })
-        tell(
-          back
-            ? `Saved. ${some(back, 'message that waited', 'messages that waited')} with the old figures ${back === 1 ? 'is' : 'are'} back with the counsellors`
-            : 'Saved',
-        )
+    if (saving || !dirty) return
+    const snapshot = f
+    const sendAnswers = answered || snapshot.answersChecked
+    setSaving(true)
+    const ok = await act(async () => {
+      const { back } = await post<{ back: number }>('/api/settings', {
+        college: snapshot.college,
+        network: snapshot.network,
+        courses: snapshot.courses,
+        lastDate: snapshot.lastDate,
+        room: snapshot.room,
+        feeYear: snapshot.feeYear,
+        feesUntil: snapshot.feesUntil,
+        cutoffs: snapshot.cutoffs,
+        callMinutes: snapshot.callMinutes,
+        ownNumbers: snapshot.ownNumbers,
+        hours: snapshot.hours,
+        closed: snapshot.closed,
+        smsTexts: snapshot.smsTexts,
+        privacy: snapshot.privacy,
+        helpers: snapshot.helpers,
+        ...(sendAnswers
+          ? { answers: Object.fromEntries(snapshot.answers.map((a) => [a.key, { english: a.english, hindi: a.hindi }])) }
+          : {}),
       })
-    )
-      setTouched(false)
+      tell(
+        back
+          ? `Saved. ${some(back, 'message that waited', 'messages that waited')} with the old figures ${back === 1 ? 'is' : 'are'} back with the counsellors`
+          : 'Saved',
+      )
+    })
+    if (ok) {
+      // Advance baseline to what was submitted, keeping any edits made while saving visibly unsaved.
+      baseRef.current = snapshot
+      if (sendAnswers) {
+        const latestAnswers = draftRef.current?.answers
+        if (JSON.stringify(latestAnswers) === JSON.stringify(snapshot.answers)) setAnswered(false)
+      }
+    }
+    setSaving(false)
   }
   return (
     <div className="page settings">
@@ -628,14 +656,15 @@ export function SettingsPage({ id }: { me: Me; id: string }) {
           />
         </label>
       </section>
-      {touched && (
-        <div className="savebar">
-          <button className="main" onClick={() => void save()}>
-            Save the changes
+      {dirty && (
+        <div className="savebar" role="status" aria-live="polite">
+          <button className="main" disabled={saving} onClick={() => void save()}>
+            {saving ? 'Saving…' : `Save changes in ${dirtyAreas.join(' + ')}`}
           </button>
           <button
+            disabled={saving}
             onClick={() => {
-              setTouched(false)
+              setAnswered(false)
               set(data)
             }}
           >

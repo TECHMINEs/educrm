@@ -16,6 +16,8 @@ type Person = {
   present: boolean
   open: number
   waiting: number
+  dueToday?: number
+  cover?: number
   oldest: number | null
   answeredToday: number
 }
@@ -29,20 +31,32 @@ export function Team({ me }: { me: Me }) {
   const { data, problem } = useOffice<Data>('/api/team')
   const [share, setShare] = useState<Person | null>(null)
   if (!data) return <Loading problem={problem} />
-  const people = [...data.people].sort((a, b) => Number(a.present) - Number(b.present) || b.waiting - a.waiting),
-    away = data.people.filter((p) => !p.present && p.waiting > 0)
+  const people = [...data.people].sort(
+      (a, b) => Number(a.present) - Number(b.present) || (b.cover ?? b.waiting) - (a.cover ?? a.waiting),
+    ),
+    away = data.people.filter((p) => !p.present && (p.cover ?? p.waiting) > 0)
   return (
     <div className="page">
       <header className="title">
         <h1>{me.team ? `Team ${me.team}` : 'All teams'}</h1>
         <p>{`${some(data.people.filter((p) => p.present).length, 'counsellor')} here today.`}</p>
       </header>
-      {away.map((p) => (
-        <div key={p.id} className="notice">
-          <p>{`${p.name} is away and ${some(p.waiting, 'student is', 'students are')} waiting, the longest for ${howLong(Date.now() - (p.oldest ?? Date.now()))}.`}</p>
-          <button onClick={() => setShare(p)}>Share them out</button>
-        </div>
-      ))}
+      {away.map((p) => {
+        const need = p.cover ?? p.waiting,
+          due = p.dueToday ?? 0
+        const detail =
+          p.waiting > 0 && due > 0
+            ? `${some(p.waiting, 'student is', 'students are')} waiting and ${some(due, 'call or step is', 'calls or steps are')} due today`
+            : p.waiting > 0
+              ? `${some(p.waiting, 'student is', 'students are')} waiting, the longest for ${howLong(Date.now() - (p.oldest ?? Date.now()))}`
+              : `${some(need, 'student has', 'students have')} a call or step due today`
+        return (
+          <div key={p.id} className="notice">
+            <p>{`${p.name} is away and ${detail}.`}</p>
+            <button onClick={() => setShare(p)}>Review handover</button>
+          </div>
+        )
+      })}
       {data.nobody.length > 0 && (
         <section>
           <h2>Nobody has these yet</h2>
@@ -153,20 +167,31 @@ export function Team({ me }: { me: Me }) {
 }
 
 type Move = { student: Brief; to: { id: number; name: string } | null; why: string }
+type Plan = { moves: Move[]; digest: string }
 /** Before anything moves, the team lead sees who would get whom, and why. */
 function ShareOut({ who, close }: { who: Person; close: () => void }) {
-  const { data, problem } = useOffice<Move[]>(`/api/team/${who.id}/share`)
+  const { data, problem, load } = useOffice<Plan>(`/api/team/${who.id}/share?review=1`),
+    [busy, setBusy] = useState(false),
+    [changed, setChanged] = useState('')
+  const moves = data?.moves ?? []
   return (
-    <Dialog title={`Share out the students of ${who.name}`} close={close} wide>
+    <Dialog title={`Review handover for ${who.name}`} close={close} wide>
       <p>
         Everybody who waits or was promised something for today goes to a colleague who is here: same language first,
         then the same course, then whoever has the shortest list. The whole history goes along.
       </p>
+      {changed && (
+        <p className="notice" role="alert">
+          <b>{changed}</b>
+        </p>
+      )}
       {!data ? (
         <Loading problem={problem} />
+      ) : !moves.length ? (
+        <Empty>Nothing needs cover right now.</Empty>
       ) : (
         <ul className="moves">
-          {data.map((m) => (
+          {moves.map((m) => (
             <li key={m.student.id}>
               <Letters name={m.student.name} id={m.student.id} size={32} />
               <span>
@@ -185,10 +210,13 @@ function ShareOut({ who, close }: { who: Person; close: () => void }) {
       )}
       <button
         className="main"
-        disabled={!data?.length}
+        disabled={busy || !data || !moves.length}
         onClick={async () => {
+          if (busy || !data) return
+          setBusy(true)
+          setChanged('')
           try {
-            const r = await post(`/api/team/${who.id}/share`)
+            const r = await post(`/api/team/${who.id}/share`, { expected: data.digest })
             did('share')
             tell(
               `${some(r.moved, 'student')} shared out${r.left ? `. ${r.left} found nobody with room` : ''}`,
@@ -197,12 +225,20 @@ function ShareOut({ who, close }: { who: Person; close: () => void }) {
             close()
             void act(async () => {})
           } catch (e) {
-            tell((e as Error).message, 'bad')
+            const msg = (e as Error).message
+            if (/availability changed/i.test(msg)) {
+              setChanged(msg)
+              await load()
+            } else {
+              tell(msg, 'bad')
+            }
+          } finally {
+            setBusy(false)
           }
         }}
       >
         <Icon name="check" />
-        Share them out
+        {busy ? 'Assigning…' : moves.length ? `Assign ${some(moves.length, 'student')}` : 'Share them out'}
       </button>
     </Dialog>
   )

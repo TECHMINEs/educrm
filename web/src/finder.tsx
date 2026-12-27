@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { go, type Me } from './app.tsx'
 import { get } from './door.ts'
 import { Dialog, Icon, type Brief } from './bits.tsx'
@@ -25,9 +25,14 @@ export function Finder({
     /** What was found, and for which words. An answer to earlier words is never offered for the present ones. */
     [found, setFound] = useState<{ q: string; list: Brief[]; failed?: boolean }>({ q: '', list: [] }),
     [at, setAt] = useState(0),
+    listRef = useRef<HTMLUListElement>(null),
     q = text.trim().toLowerCase(),
     looks = q.length > 1 && found.q !== q,
     students = q.length > 1 && !looks ? found.list : []
+  useEffect(() => {
+    const active = listRef.current?.querySelector<HTMLElement>(`#hit-${at}`)
+    active?.scrollIntoView({ block: 'nearest' })
+  }, [at])
   useEffect(() => {
     setAt(0)
     if (q.length < 2) return
@@ -49,10 +54,31 @@ export function Finder({
     const r = await get('/api/queue')
     if (r.waiting[0]) go(`today/${r.waiting[0].id}`)
   }
+  const aliases: Record<string, string> = {
+    office: 'ऑफ़िस home overview dashboard building desks',
+    today: 'आज queue inbox waiting due calls planned',
+    team: 'टीम handover cover away workload share',
+    week: 'हफ़्ता calendar visits calls schedule holidays',
+    stages: 'चरण pipeline board kanban',
+    students: 'छात्र directory roster list bulk write to many import csv',
+    results: 'नतीजे analytics conversion patterns insights reports',
+    channels: 'seat cost pricing calculator gateway letterbox whatsapp sms email',
+    staff: 'employees users capacity teams onboarding',
+    settings: 'college fees courses hours holidays dlt sms templates privacy network',
+    security: 'registered computer device log audit backup restore alerts',
+    breakin: 'break in simulated test attack proof',
+    privacy: 'dpdp data requests deletion retention breach rule 6',
+  }
   const doing: Hit[] = [
     { key: 'walkin', icon: 'walkin', name: 'Enter someone who walked in', take: walkIn },
     { key: 'longest', icon: 'clock', name: 'Go to the student who waits longest', take: () => void longest() },
-    ...pages.map((p) => ({ key: p.path, icon: p.icon, name: p.name, take: () => go(p.path) })),
+    ...pages.map((p) => ({
+      key: p.path,
+      icon: p.icon,
+      name: p.name,
+      more: p.path === 'students' ? 'Directory' : p.path === 'channels' ? 'Gateway & seat cost' : undefined,
+      take: () => go(p.path),
+    })),
     { key: 'look', icon: 'moon', name: 'Switch between light and dark', take: look },
     { key: 'lock', icon: 'lock', name: 'Lock this computer', take: lock },
   ]
@@ -66,7 +92,9 @@ export function Finder({
       person: true,
       take: () => go(`${me.person.role === 'counsellor' ? 'today' : 'students'}/${s.id}`),
     })),
-    ...doing.filter((d) => !q || d.name.toLowerCase().includes(q) || d.key.includes(q)),
+    ...doing.filter(
+      (d) => !q || d.name.toLowerCase().includes(q) || d.key.includes(q) || (aliases[d.key] ?? '').includes(q),
+    ),
   ]
   const take = (h?: Hit) => {
     // While the names are still being looked up, Enter opens nobody: the first line would be about something else in a moment.
@@ -102,7 +130,7 @@ export function Finder({
           }
         }}
       />
-      <ul className="findlist" id="hits" role="listbox">
+      <ul ref={listRef} className="findlist" id="hits" role="listbox">
         {hits.map((h, i) => (
           <li
             key={h.key}

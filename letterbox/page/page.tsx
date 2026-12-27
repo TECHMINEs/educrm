@@ -14,7 +14,7 @@ import { StandingCard, small } from '../../web/src/standing.tsx'
 import { lightNow, Street } from '../../web/src/scenery.tsx'
 import type { Standing } from '../../core/standing.ts'
 import { version, type About } from '../../core/notice.ts'
-import { formProblem } from '../../core/form.ts'
+import { MAX_TEXT, formProblem, textProblem } from '../../core/form.ts'
 
 /** What a student sees on the college's website. Everything is locked here, in this browser, before it leaves. */
 const base = location.origin
@@ -96,9 +96,11 @@ function Enquiry({ courses, about }: { courses: string[]; about: About }) {
     if (wrong) return
     setBusy(true)
     try {
-      const form = { form: true, chat: address, ...f, language: speaks, notice: version }
+      const form = { form: true, chat: address, ...f, text: f.text.trim(), language: speaks, notice: version }
       await letter('web', { ...form, id: numberFor(form) })
-      if (f.text.trim()) write(f.text.trim())
+      write(f.text.trim())
+      // Save only the permitted route names (no contact details) so the receipt matches what the student chose.
+      sessionStorage.setItem('routes', JSON.stringify(f.allowed))
       sessionStorage.setItem('sent', '1')
       setSent(true)
     } catch (x) {
@@ -175,7 +177,18 @@ function Enquiry({ courses, about }: { courses: string[]; about: About }) {
         </label>
         <label className="all">
           Your question
-          <textarea required rows={3} value={f.text} onChange={(e) => put({ text: e.target.value })} />
+          <textarea
+            required
+            rows={3}
+            value={f.text}
+            onChange={(e) => put({ text: e.target.value })}
+            aria-invalid={f.text.trim().length > MAX_TEXT || undefined}
+          />
+          {f.text.length >= 1500 && (
+            <small className={f.text.trim().length > MAX_TEXT ? 'problem' : 'hint'}>
+              {`${f.text.trim().length.toLocaleString('en-IN')} / ${MAX_TEXT.toLocaleString('en-IN')} characters`}
+            </small>
+          )}
         </label>
         <fieldset>
           <legend>How old are you?</legend>
@@ -247,14 +260,34 @@ function Thread({
   address: string
   join: (room: string) => void
 }) {
+  const storedRoutes = (() => {
+    try {
+      const raw = JSON.parse(sessionStorage.getItem('routes') ?? 'null')
+      return Array.isArray(raw) ? raw.map(String) : null
+    } catch {
+      return null
+    }
+  })()
+  // Conservative default: if an older tab has no saved routes, keep polling chat.
+  const chatAllowed = storedRoutes ? storedRoutes.includes('webchat') : true
+  const wayLabels: Record<string, string> = {
+    webchat: 'chat here',
+    whatsapp: 'WhatsApp',
+    email: 'email',
+    sms: 'SMS',
+    call: 'a phone call',
+    video: 'video',
+  }
   const [mine, setMine] = useState(written),
     [theirs, setTheirs] = useState<{ text: string; at: number }[]>([]),
     [standing, setStanding] = useState<{ s: Standing; at: number } | null>(null),
     [text, setText] = useState(''),
+    [chatError, setChatError] = useState(''),
     /** What was sent and hasn't arrived yet. Each keeps its number, and the next words can be written meanwhile. */
     [going, setGoing] = useState<{ id: string; text: string; at: number; failed: boolean }[]>([]),
     line = useRef(Promise.resolve())
   useEffect(() => {
+    if (!chatAllowed) return
     let on = true,
       wait = 3000,
       after = ''
@@ -311,8 +344,14 @@ function Thread({
   const send = (e: FormEvent) => {
     e.preventDefault()
     // The field itself is asked, not the last picture of it: a second press comes before the page is drawn again.
-    const t = box.current!.value.trim()
-    if (!t) return
+    const raw = box.current!.value
+    const problem = textProblem(raw)
+    if (problem) {
+      setChatError(raw.trim() ? problem : '')
+      return
+    }
+    setChatError('')
+    const t = raw.trim()
     box.current!.value = ''
     setText('')
     const m = { id: toB64(random(9)), text: t, at: Date.now(), failed: false }
@@ -320,16 +359,19 @@ function Thread({
     post(m)
   }
   const reached = Boolean(standing || theirs.length)
+  const offChat = storedRoutes ? storedRoutes.filter((r) => r !== 'webchat').map((r) => wayLabels[r] ?? r) : []
   const all = [...mine.map((m) => ({ ...m, mine: true })), ...theirs.map((m) => ({ ...m, mine: false }))].sort(
     (a, b) => a.at - b.at,
   )
   return (
     <>
-      <h1>{reached ? 'The office has your question' : 'Sent securely'}</h1>
+      <h1>{reached ? 'The office has your question' : 'Sent for collection'}</h1>
       <p className="lead">
         {reached
           ? 'Answers in the chat appear here while this page is open. A counsellor also uses the other ways you ticked.'
-          : 'Waiting for the admissions office to confirm receipt. It collects letters while its computer is on.'}
+          : !chatAllowed
+            ? `Check ${offChat.join(' or ') || 'your chosen channel'} for the reply. You can close this tab.`
+            : 'Keep this tab open to see chat replies. The office collects letters while its computer is on.'}
       </p>
       <div className="chat paper">
         {standing && (
@@ -381,18 +423,28 @@ function Thread({
             </div>
           ))}
         </div>
-        <form className="phonewrite" onSubmit={send}>
-          <input
-            ref={box}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            aria-label="Message"
-            placeholder="Write more"
-          />
-          <button className="main" disabled={!text.trim()}>
-            Send
-          </button>
-        </form>
+        {chatAllowed && (
+          <form className="phonewrite" onSubmit={send}>
+            <input
+              ref={box}
+              value={text}
+              onChange={(e) => {
+                setText(e.target.value)
+                if (chatError) setChatError('')
+              }}
+              aria-label="Message"
+              placeholder="Write more"
+            />
+            <button className="main" disabled={!text.trim()}>
+              Send
+            </button>
+          </form>
+        )}
+        {chatError && (
+          <p className="problem" role="alert" style={{ paddingInline: 14 }}>
+            {chatError}
+          </p>
+        )}
         <MyData address={address} said={(text) => setMine(write(text))} />
       </div>
     </>
@@ -445,7 +497,7 @@ function MyData({ address, said }: { address: string; said: (text: string) => vo
           className="link"
           onClick={() => {
             // The key goes too, so nobody at this computer can read the answers, and nobody can bring them back.
-            for (const k of ['chat', 'mine', 'sent']) sessionStorage.removeItem(k)
+            for (const k of ['chat', 'mine', 'sent', 'routes']) sessionStorage.removeItem(k)
             location.reload()
           }}
         >

@@ -23,10 +23,23 @@ export function routeProblem(f: Pick<FormFields, 'phone' | 'email' | 'allowed'>)
     return 'The link to a video call has to reach you. Please choose chat, WhatsApp or email too.'
   return ''
 }
-export function formProblem(f: FormFields): string {
+export const MAX_TEXT = 2000
+/** Check trimmed message length before sending, so nothing is sent blank or cut off silently. */
+export function textProblem(text: string): string {
+  const t = text.trim()
+  if (!t) return 'Please write your question.'
+  if (t.length > MAX_TEXT)
+    return `Please shorten your question to ${MAX_TEXT.toLocaleString('en-IN')} characters or fewer (currently ${t.length.toLocaleString('en-IN')}).`
+  return ''
+}
+export function formProblem(f: FormFields & { text?: string }): string {
   const route = routeProblem(f)
   if (route) return route
   if (f.phone.trim() && !phoneFits(f.phone)) return 'Please check the phone number.'
+  if (f.text !== undefined) {
+    const tp = textProblem(f.text)
+    if (tp) return tp
+  }
   if (f.under18 === null) return 'Please say whether you are 18 or older.'
   if (f.under18 && !phoneFits(f.parentPhone)) return 'We need the phone number of a parent, because we ask them first.'
   return ''

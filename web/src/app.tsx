@@ -68,7 +68,7 @@ const pages = {
   privacy: { name: 'Privacy desk', icon: 'privacy', roles: ['manager'], view: Privacy },
 } as const
 type Page = keyof typeof pages
-/** A manager has twelve pages. They stand in six groups; the pages of a group are tabs under the bar. */
+/** A manager has thirteen pages. They stand in six groups; the pages of a group are tabs under the bar. */
 const groups: { name: string; pages: Page[] }[] = [
   { name: 'Office', pages: ['office'] },
   { name: 'Students', pages: ['today', 'week', 'stages', 'students'] },

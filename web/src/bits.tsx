@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Stopped, get } from './door.ts'
 import type { Channel } from '../../core/types.ts'
 
@@ -271,16 +271,18 @@ export function useOffice<T = any>(path: string | null) {
     data: null,
     problem: '',
   })
-  const latest = useRef(path)
+  const latest = useRef(path),
+    seq = useRef(0)
   latest.current = path
   const load = useCallback(async () => {
     if (!path) return
+    const mineSeq = ++seq.current
     try {
       const data = await get<T>(path)
-      if (latest.current === path) set({ path, data, problem: '' })
+      if (latest.current === path && seq.current === mineSeq) set({ path, data, problem: '' })
     } catch (e) {
       // `gone`: the office answered, and said no. That is something else than an office that doesn't answer.
-      if (latest.current === path)
+      if (latest.current === path && seq.current === mineSeq)
         set({ path, data: null, problem: (e as Error).message, gone: [403, 404].includes((e as Stopped).status) })
     }
   }, [path])
@@ -347,23 +349,33 @@ export function Dialog({
   children: ReactNode
   wide?: boolean | 'top'
 }) {
-  const ref = useRef<HTMLDialogElement>(null)
+  const ref = useRef<HTMLDialogElement>(null),
+    headingId = useId(),
+    before = useRef<HTMLElement | null>(null)
   useEffect(() => {
+    before.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     ref.current?.showModal()
     ref.current?.querySelector<HTMLElement>('input:not([type=checkbox]):not([type=file]), textarea')?.focus()
+    return () => {
+      if (before.current?.isConnected) before.current.focus()
+    }
   }, [])
   return (
     <dialog
       ref={ref}
+      aria-labelledby={headingId}
       className={wide === 'top' ? 'top' : wide ? 'wide' : ''}
-      onClose={close}
+      onClose={() => {
+        close()
+        if (before.current?.isConnected) before.current.focus()
+      }}
       onClick={(e) => {
         if (e.target === ref.current) ref.current.close()
       }}
     >
       <div className="dialog">
         <header>
-          <h2>{title}</h2>
+          <h2 id={headingId}>{title}</h2>
           <button className="plain square" aria-label="Close" onClick={() => ref.current?.close()}>
             <Icon name="x" />
           </button>

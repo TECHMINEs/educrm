@@ -17,26 +17,42 @@ export function Many({ me, close }: { me: Me; close: () => void }) {
       channel: 'whatsapp',
       text: start.Documents!,
     }),
+    [customDraft, setCustomDraft] = useState<string>(start.Documents!),
     [trial, setTrial] = useState<Trial | null>(null),
+    [checking, setChecking] = useState(true),
+    [trialError, setTrialError] = useState(''),
     [busy, setBusy] = useState(false),
     [again, setAgain] = useState(0),
     put = (x: Partial<typeof f>) => set((o) => ({ ...o, ...x }))
   useEffect(() => {
     let on = true
+    // Immediately invalidate the previous audience preview so Send never stays enabled for an outdated cohort.
+    setTrial(null)
+    setTrialError('')
+    setChecking(true)
     void post<Trial>('/api/many', { ...f, trial: true }).then(
       (t) => {
-        if (on) setTrial(t)
+        if (!on) return
+        setTrial(t)
+        setChecking(false)
       },
-      (e) => tell((e as Error).message, 'bad'),
+      (e) => {
+        if (!on) return
+        const msg = (e as Error).message
+        setTrial(null)
+        setTrialError(msg)
+        setChecking(false)
+      },
     )
     return () => {
       on = false
     }
   }, [f.stage, f.course, f.missing, f.channel, f.channel === 'sms' && f.text, again])
   const send = async () => {
+    if (busy || checking || !trial?.approved || !trial.to) return
     setBusy(true)
     try {
-      const r = await post<Trial>('/api/many', { ...f, trial: false, approved: trial?.approved })
+      const r = await post<Trial>('/api/many', { ...f, trial: false, approved: trial.approved })
       tell(`${some(r.to, 'message')} on the way`)
       refresh()
       close()
@@ -49,6 +65,9 @@ export function Many({ me, close }: { me: Me; close: () => void }) {
   }
   return (
     <Dialog title="Write to many" close={close} wide>
+      <p className="hint" style={{ marginBottom: 8 }}>
+        This message uses its own audience below — independent of filters on the Students list.
+      </p>
       <form
         className="grid"
         onSubmit={(e) => {
@@ -60,12 +79,13 @@ export function Many({ me, close }: { me: Me; close: () => void }) {
           Which students?
           <select
             value={f.stage}
-            onChange={(e) =>
-              put({
-                stage: e.target.value,
-                ...(Object.values(start).includes(f.text) || !f.text ? { text: start[e.target.value] ?? '' } : {}),
-              })
-            }
+            onChange={(e) => {
+              const nextStage = e.target.value
+              const replaceText = f.channel !== 'sms' && (Object.values(start).includes(f.text) || !f.text)
+              const nextText = replaceText ? (start[nextStage] ?? '') : f.text
+              if (replaceText) setCustomDraft(nextText)
+              put({ stage: nextStage, text: nextText })
+            }}
           >
             {me.stages
               .filter((s) => !['Enrolled', 'Closed'].includes(s))
@@ -95,14 +115,17 @@ export function Many({ me, close }: { me: Me; close: () => void }) {
           By
           <select
             value={f.channel}
-            onChange={(e) =>
-              put({
-                channel: e.target.value,
-                ...(me.smsTexts && (e.target.value === 'sms' || f.channel === 'sms')
-                  ? { text: e.target.value === 'sms' ? (me.smsTexts[0] ?? '') : (start[f.stage] ?? '') }
-                  : {}),
-              })
-            }
+            onChange={(e) => {
+              const nextCh = e.target.value
+              if (nextCh === 'sms' && f.channel !== 'sms' && me.smsTexts) {
+                setCustomDraft(f.text)
+                put({ channel: nextCh, text: me.smsTexts[0] ?? '' })
+              } else if (f.channel === 'sms' && nextCh !== 'sms' && me.smsTexts) {
+                put({ channel: nextCh, text: customDraft || start[f.stage] || '' })
+              } else {
+                put({ channel: nextCh })
+              }
+            }}
           >
             {(
               [
@@ -130,35 +153,61 @@ export function Many({ me, close }: { me: Me; close: () => void }) {
                 ))}
               </select>
             ) : (
-              <textarea rows={4} value={f.text} onChange={(e) => put({ text: e.target.value })} />
+              <textarea
+                rows={4}
+                value={f.text}
+                onChange={(e) => {
+                  setCustomDraft(e.target.value)
+                  put({ text: e.target.value })
+                }}
+              />
             )}
           </label>
           <p className="hint">{'{name} and {course} are filled in for each student.'}</p>
         </fieldset>
-        {trial && (
-          <fieldset className="trial">
-            <p>
-              <b>{some(trial.to, 'student gets it', 'students get it')}</b>
-              {trial.cost ? `, for about ₹${count(trial.cost)}` : ', free of charge'}
-            </p>
-            {trial.left.length > 0 && (
-              <div>
-                <p>Left out</p>
-                <ul>
-                  {trial.left.map((l) => (
-                    <li key={l.why}>
-                      <em>{l.n}</em>
-                      <span>{l.why}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+        {checking ? (
+          <fieldset className="trial" aria-busy="true">
+            <p role="status">Checking recipients…</p>
           </fieldset>
+        ) : trialError ? (
+          <fieldset className="trial" role="alert">
+            <p className="problem">{`Recipients unavailable: ${trialError}`}</p>
+            <button type="button" className="small" onClick={() => setAgain((n) => n + 1)}>
+              Retry
+            </button>
+          </fieldset>
+        ) : (
+          trial && (
+            <fieldset className="trial">
+              <p>
+                <b>{some(trial.to, 'student gets it', 'students get it')}</b>
+                {trial.cost ? `, for about ₹${count(trial.cost)}` : ', free of charge'}
+              </p>
+              {trial.left.length > 0 && (
+                <div>
+                  <p>Left out</p>
+                  <ul>
+                    {trial.left.map((l) => (
+                      <li key={l.why}>
+                        <em>{l.n}</em>
+                        <span>{l.why}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </fieldset>
+          )
         )}
         <div className="foot">
-          <button className="main" disabled={busy || !trial?.to || !f.text.trim()}>
-            {trial?.to ? `Send ${count(trial.to)}` : 'Nobody to send to'}
+          <button className="main" disabled={busy || checking || !trial?.to || !f.text.trim()}>
+            {checking
+              ? 'Checking recipients…'
+              : trial?.to
+                ? `Send ${count(trial.to)}`
+                : trialError
+                  ? 'Recipients unavailable'
+                  : 'Nobody to send to'}
           </button>
         </div>
       </form>

@@ -400,9 +400,12 @@ input[type='checkbox'] {
   height: 18px;
   padding: 0;
   border-radius: 6px;
-  border-color: var(--edge2);
+  border-color: #758c80;
   background: var(--card) center / 14px no-repeat;
   cursor: pointer;
+}
+[data-look='dark'] input[type='checkbox'] {
+  border-color: #81998e;
 }
 input[type='checkbox']:checked {
   border-color: var(--green);
