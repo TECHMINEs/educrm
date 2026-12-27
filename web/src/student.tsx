@@ -1016,7 +1016,8 @@ function Timeline({
     if (l) l.scrollTop = l.scrollHeight
     // On a low screen the timeline doesn't scroll by itself: it scrolls together with the rest of the middle.
     const middle = l?.closest('.middle')
-    if (middle) middle.scrollTop = middle.scrollHeight
+    // Whoever has just got this student reads the case in short first.
+    if (middle && !middle.querySelector('.inshort')) middle.scrollTop = middle.scrollHeight
   }
   useEffect(() => {
     atEnd.current = true

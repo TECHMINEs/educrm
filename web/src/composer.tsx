@@ -7,6 +7,7 @@ import { Icon, Tile, act, channelName, clockTime, dayOf, howLong, tell, type Bri
 import { drafts, mayResume, type Priced } from './drafts.ts'
 import { CostOfAYear } from './slip.tsx'
 import { did } from './try.tsx'
+import { say } from './lang/lang.ts'
 import type { File } from './student.tsx'
 
 /** Put into the box by something else on this page. A message that was taken back brings its receiver, its way and its file with it. */
@@ -19,8 +20,10 @@ const tomorrowAtTen = () => {
   const india = 5.5 * 36e5
   return Math.floor((Date.now() + india) / 864e5) * 864e5 - india + 864e5 + 10 * 36e5
 }
-const listed = (names: string[]) =>
-  names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? '')
+const listed = (all: string[]) => {
+  const names = all.map(say)
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} ${say('and')} ${names.at(-1)}` : (names[0] ?? '')
+}
 /** Whoever answers with the keyboard finds the next student's box ready to write in. */
 let byKeys = false
 addEventListener('pointerdown', () => (byKeys = false))
@@ -234,8 +237,8 @@ export function Composer({
         if (open.length)
           setTold(
             [
-              done.length && `${listed(done)} ${done.length > 1 ? 'are' : 'is'} answered once this has gone out.`,
-              stay.length && `${listed(stay)} ${stay.length > 1 ? 'stay' : 'stays'} open.`,
+              done.length && say(`${listed(done)} ${done.length > 1 ? 'are' : 'is'} answered once this has gone out.`),
+              stay.length && say(`${listed(stay)} ${stay.length > 1 ? 'stay' : 'stays'} open.`),
             ]
               .filter(Boolean)
               .join(' '),
@@ -264,7 +267,9 @@ export function Composer({
       : open.length && message.trim()
         ? settles.length
           ? `Answers ${listed([...new Set(settles.map((q) => q.name))])}${left ? `, ${left} left open` : ''}`
-          : `Answers none of the ${open.length === 1 ? 'open question' : `${open.length} questions`}: ${open.length === 1 ? 'it stays' : 'they stay'} open`
+          : open.length === 1
+            ? 'Doesn’t answer the open question'
+            : `Answers none of the ${open.length} questions: they stay open`
         : priced && message
           ? `Approved figures for ${s.fees.year}`
           : offers && shown

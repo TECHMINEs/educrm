@@ -642,7 +642,8 @@ button.inenglish {
 .dest .tile {
   border-radius: 7px;
 }
-.dest .to {
+
+.dest span.to {
   padding: 0 6px;
   color: var(--soft);
 }
@@ -1306,7 +1307,23 @@ button.inenglish {
   .write textarea:placeholder-shown {
     height: 38px;
   }
-  .idea .does button:nth-of-type(n + 2) {
+  .idea .does button:nth-of-type(n + 2),
+  .effect.keys {
     display: none;
+  }
+  @media (max-width: 720px) {
+    .topbar nav {
+      display: none;
+    }
+    .shell {
+      padding-bottom: 0;
+    }
+    .dest {
+      padding-top: 3px;
+    }
+    .idea {
+      margin-top: 2px;
+      padding-block: 8px;
+    }
   }
 }
