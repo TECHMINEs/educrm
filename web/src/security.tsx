@@ -1,21 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { go } from './app.tsx'
 import { post } from './door.ts'
-import {
-  Dialog,
-  Empty,
-  Icon,
-  Loading,
-  act,
-  clockTime,
-  count,
-  dayIn,
-  dayOf,
-  howLong,
-  some,
-  tell,
-  useOffice,
-} from './bits.tsx'
+import { Dialog, Empty, Icon, Loading, act, clockTime, count, dayIn, dayOf, howLong, tell, useOffice } from './bits.tsx'
 import { Seal } from './gates.tsx'
 import { Face } from './people.tsx'
 

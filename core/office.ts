@@ -2461,7 +2461,7 @@ export class Office {
       this.log.write(this.now(), who(v), 'proposed time', clockIn(at, false), id)
       const first = this.name(s).split(' ')[0]!,
         hindi = s.language === 'Hindi'
-      return { text: askForTime(first === 'New' ? '' : first, wish.at, at, hindi) }
+      return { text: askForTime(first === 'New' ? '' : first, at, hindi) }
     })
   }
   /** Looked at once more at the moment it is saved. Two people can press the same button. */

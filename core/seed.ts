@@ -150,7 +150,7 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
       return o.send(v, id, channel, texts ? texts[0]!.text : text)
     }
     const deliver = o.deliver
-    o.deliver = (out, eventId) => o.sent(eventId, `made-up-${eventId}`)
+    o.deliver = (_out, eventId) => o.sent(eventId, `made-up-${eventId}`)
 
     for (const [name, line] of [
       ['Fee sheet 2027', 'BBA 1,85,000 a year. BCA 1,60,000 a year. Two parts, July and December.'],

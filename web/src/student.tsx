@@ -24,7 +24,7 @@ import {
 } from './bits.tsx'
 import { drafts } from './drafts.ts'
 import { Composer, type Drafted } from './composer.tsx'
-import { Face, Letters } from './people.tsx'
+import { Face } from './people.tsx'
 import { languages } from './walkin.tsx'
 import { did } from './try.tsx'
 import { Papers, PhotoDialog, Voice } from './papers.tsx'

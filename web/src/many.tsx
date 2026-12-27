@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Me } from './app.tsx'
 import { post } from './door.ts'
-import { Dialog, Icon, count, refresh, some, tell } from './bits.tsx'
+import { Dialog, count, refresh, some, tell } from './bits.tsx'
 
 type Trial = { to: number; left: { why: string; n: number }[]; cost: number; approved?: string }
 const start: Record<string, string> = {

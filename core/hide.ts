@@ -225,8 +225,6 @@ function pieces(text: string): Piece[] {
 
 const between = /^[^\p{L}\p{N}₹$%?!]*$/u
 const phoneShape = /^(?:0|91|0?091)?([6-9]\d{9})$/
-const aboutPhone =
-  /\b(?:call|phone|ph|mob(?:ile)?|whats\s?app|contact|dial|reach|ring|msg|message|text|sms|baat|number|num|no|nambar|nmbr)\b|फ़ोन|फोन|नंबर|नम्बर|कॉल|मोबाइल/iu
 const phoneBehind =
   /\b(?:call|phone|mobile|whats\s?app|contact|dial|reach|ring|msg|message|text|sms|baat)\b|फ़ोन|फोन|कॉल|मोबाइल|मैसेज/iu
 /** A label explains only the figure right behind it: "roll number: 98…", but not "form bhar diya, 98… pe call karo". */

@@ -10,7 +10,7 @@ import {
   revision,
   type Stopped,
 } from './door.ts'
-import { Dialog, Icon, Tells, act, count, setMark, tell, useOffice, useOutside, clockTime, some } from './bits.tsx'
+import { Dialog, Icon, Tells, act, count, setMark, tell, useOffice, useOutside, clockTime } from './bits.tsx'
 import { Today, pick } from './today.tsx'
 import { Board, Students } from './lists.tsx'
 import { Team } from './team.tsx'

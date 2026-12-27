@@ -59,7 +59,7 @@ export const clockIn = (at: number, hindi: boolean) => {
     ? `${f({ weekday: 'long' })}, ${f({ day: 'numeric', month: 'long' })} को ${h < 12 ? 'सुबह' : h < 16 ? 'दोपहर' : 'शाम'} ${clock} बजे`
     : `${clock} ${h < 12 ? 'AM' : 'PM'} on ${f({ weekday: 'long' })}, ${f({ day: 'numeric', month: 'long' })}`
 }
-export const askForTime = (first: string, wish: number, at: number, hindi: boolean) =>
+export const askForTime = (first: string, at: number, hindi: boolean) =>
   hindi
     ? `नमस्ते${first ? ` ${first}` : ''}, जो समय आपने चाहा था वह खाली नहीं है। क्या ${clockIn(at, true)} बात करना ठीक रहेगा?`
     : `Hi${first ? ` ${first}` : ''}, the time you asked for is not free any more. Would ${clockIn(at, false)} work for you?`
