@@ -64,6 +64,10 @@ async function press(w: Frame, selector: string, words = '', ms = 6000, near = '
   b.click()
   return said
 }
+/** A press on a button higher up moves the conversation there. The newest message comes back into sight after it. */
+const newest = (w: Frame) => {
+  for (const e of w.document.querySelectorAll('.timeline, .middle')) e.scrollTop = e.scrollHeight
+}
 const names = ['Tara Menon', 'Naina Sood', 'Mehak Suri', 'Zoya Khan', 'Diya Rao', 'Kavya Nair', 'Meher Gill']
 export function Story({ demo, end }: { demo: DemoTools; end: (then?: 'student' | 'counsellor' | 'breakin') => void }) {
   const left = useRef<HTMLIFrameElement>(null),
@@ -193,6 +197,8 @@ export function Story({ demo, end }: { demo: DemoTools; end: (then?: 'student' |
       go: async () => {
         await student({ channel: 'whatsapp', text: 'Kal subah 11 baje call kijiye please' })
         await press(frame(left), '.promise button', 'Plan it')
+        await pause(400)
+        newest(frame(left))
       },
     },
     {

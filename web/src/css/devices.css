@@ -213,6 +213,11 @@
     min-height: 52px;
   }
 }
+/* Nobody writes on the small desks of the story, so nothing can zoom there. */
+[data-seat] select.pull {
+  min-height: 32px;
+  font-size: 14px;
+}
 /* A finger leaves no pointer behind, so nothing stays lit after a tap. */
 @media (hover: none) {
   .tablebox tbody tr:hover,
@@ -623,102 +628,108 @@
     padding-block: 4px;
   }
 }
-/* The question on top, the answer under it, both in sight. */
+/* The question on top, the answer under it, both in sight. The desks of the story have their own order. */
 @media (max-height: 500px) and (min-width: 721px) {
-  .middle {
-    overflow: hidden;
-  }
-  .middle:has(> .inshort, > .notice, .costs, .composer.talking) {
-    overflow: auto;
-  }
-  .middle > .timeline {
-    flex: 1 1 56px;
-    min-height: 56px;
-    overflow: auto;
-    padding-block: 10px 14px;
-  }
-  .middle:has(> .inshort, > .notice, .costs, .composer.talking) > .timeline {
-    flex: none;
-    overflow: visible;
-  }
-  .composer {
-    gap: 6px;
-    padding-bottom: 8px;
-  }
-  .asks {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .asks > * {
-    flex: none;
-  }
-  .asks .chip {
-    min-height: 34px;
-  }
-  .write {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-  }
-  .write > :not(textarea, .below2) {
-    grid-column: 1 / -1;
-  }
-  .dest {
-    padding-block: 0;
-  }
-  .dest select.pull,
-  .below2 select.pull {
-    min-height: 34px;
-  }
-  .idea {
-    margin-top: 0;
-    padding-block: 5px;
-  }
-  .idea .says {
-    max-height: 44px;
-  }
-  .idea .does button:not(.link) {
-    min-height: 36px;
-  }
-  .write textarea,
-  .write textarea:placeholder-shown {
-    height: 40px;
-  }
-  .write textarea:not(:placeholder-shown) {
-    min-height: 44px;
-    max-height: 72px;
-  }
-  .below2 {
-    padding: 4px 8px 4px 0;
-  }
-  .below2 .effect {
-    max-width: 200px;
-  }
-  .below2 .main {
-    min-height: 38px;
+  :root:not([data-seat]) {
+    .middle {
+      overflow: hidden;
+    }
+    .middle:has(> .inshort, > .notice, .costs, .composer.talking) {
+      overflow: auto;
+    }
+    .middle > .timeline {
+      flex: 1 1 56px;
+      min-height: 56px;
+      overflow: auto;
+      padding-block: 10px 14px;
+    }
+    .middle:has(> .inshort, > .notice, .costs, .composer.talking) > .timeline {
+      flex: none;
+      overflow: visible;
+    }
+    .composer {
+      gap: 6px;
+      padding-bottom: 8px;
+    }
+    .asks {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .asks > * {
+      flex: none;
+    }
+    .asks .chip {
+      min-height: 34px;
+    }
+    .write {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+    }
+    .write > :not(textarea, .below2) {
+      grid-column: 1 / -1;
+    }
+    .dest {
+      padding-block: 0;
+    }
+    .dest select.pull,
+    .below2 select.pull {
+      min-height: 34px;
+    }
+    .idea {
+      margin-top: 0;
+      padding-block: 5px;
+    }
+    .idea .says {
+      max-height: 44px;
+    }
+    .idea .does button:not(.link) {
+      min-height: 36px;
+    }
+    .write textarea,
+    .write textarea:placeholder-shown {
+      height: 40px;
+    }
+    .write textarea:not(:placeholder-shown) {
+      min-height: 44px;
+      max-height: 72px;
+    }
+    .below2 {
+      padding: 4px 8px 4px 0;
+    }
+    .below2 .effect {
+      max-width: 200px;
+    }
+    .below2 .main {
+      min-height: 38px;
+    }
   }
 }
 
 /* A small phone sideways: the list and the conversation take turns, and the conversation has the whole width. */
 @media (max-height: 500px) and (min-width: 721px) and (max-width: 860px) {
-  .today {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .queue {
-    border: 0;
-  }
-  .today.chosen .queue,
-  .today:not(.chosen) .student {
-    display: none;
-  }
-  .onlysmall {
-    display: inline-flex;
+  :root:not([data-seat]) {
+    .today {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .queue {
+      border: 0;
+    }
+    .today.chosen .queue,
+    .today:not(.chosen) .student {
+      display: none;
+    }
+    .onlysmall {
+      display: inline-flex;
+    }
   }
 }
 @media (max-height: 340px) and (max-width: 860px) {
-  .shell:has(.today.chosen) .topbar {
-    display: none;
+  :root:not([data-seat]) {
+    .shell:has(.today.chosen) .topbar {
+      display: none;
+    }
   }
 }
 /* The office in portrait never hides behind the card: it grows only as far as there is room. */
@@ -733,5 +744,40 @@
   .front p,
   .middle:has(.lit) .idea .sources {
     display: none;
+  }
+}
+
+/* The guided story on a phone held sideways: the desk on the left, the words beside it. */
+@media (max-height: 500px) and (min-width: 600px) {
+  .story {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.72fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .storytext {
+    grid-area: 1 / 2;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    gap: 14px;
+    min-height: 0;
+    overflow: auto;
+    padding: 14px 20px;
+  }
+  .storytext h1 {
+    font-size: 20px;
+  }
+  .storytext p {
+    font-size: 14px;
+  }
+  .storytext .real {
+    font-size: 13px;
+  }
+  .storykeys,
+  .storykeys ol {
+    justify-content: flex-start;
+  }
+  .storyphone,
+  .storydesk,
+  .storydesk.right {
+    margin: 8px;
   }
 }

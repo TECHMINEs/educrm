@@ -18,6 +18,10 @@ Ira asked three things. This reply answers one, so the others stay open for whoe
 
 ![The cost of a year, in Hindi, compared with another course](docs/pictures/cost.png)
 
+![The same program on a tablet, on a phone, and on a phone held sideways](docs/pictures/devices.png)
+
+Office computers are the place for it. Still, every page also fits a tablet and a phone.
+
 | For the judges | |
 |---|---|
 | Security note, one page | [docs/SECURITY-NOTE.md](docs/SECURITY-NOTE.md) · [PDF](docs/EduCRM-security-note.pdf) |
@@ -88,7 +92,7 @@ Open http://localhost:4600 and type the code from the terminal to register your 
 The whole list is in [docs/OPEN.md](docs/OPEN.md). The main points:
 
 - The reply by itself is off until a manager switches it on. It uses only approved answers, but nobody reads it before it goes out.
-- Earlier versions of the demo were tried in Chrome, Firefox and Safari's engine on a Mac. The newest one was tried in Chrome, and its main screens in Safari's engine. Windows and real phones were not tried.
+- The demo was tried in Chrome, Firefox and Safari's engine on a Mac, in twelve sizes from a small phone to a very wide screen, and in Safari on a simulated iPhone and iPad. Windows, Android and real phones were not tried.
 - The WhatsApp, Exotel, MSG91 and email connections are written from the providers' documents and tested with made-up messages. No paid account has been connected.
 - Photos are shown and voice messages played. PDFs are only noted in the timeline.
 - What is said in a voice message or seen in a photo can't be hidden. Opening either is logged.

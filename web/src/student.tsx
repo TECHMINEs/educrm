@@ -1048,8 +1048,9 @@ function Timeline({
     // Whoever has just got this student reads the case in short first.
     if (!middle || middle.querySelector('.inshort')) return
     middle.scrollTop = middle.scrollHeight
-    // The question that is being answered is seen whole or not at all.
-    if (lit[0]) place(lit[0], !l || l.clientHeight > 220)
+    // The question that is being answered is seen whole or not at all. On a phone held sideways there is room for one message, and that is the one. The desks of the story show the newest.
+    const low = l && l.clientHeight <= 220 && l.scrollHeight > l.clientHeight + 4
+    if (lit[0] && document.documentElement.dataset.seat === undefined) place(lit[0], !low)
   }
   useEffect(() => {
     atEnd.current = true

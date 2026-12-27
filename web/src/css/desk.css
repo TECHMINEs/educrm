@@ -1407,6 +1407,9 @@ button.inenglish {
   .effect.keys {
     display: none;
   }
+  .below2 .main {
+    margin-left: auto;
+  }
   @media (max-width: 720px) {
     .topbar nav {
       display: none;
@@ -1426,8 +1429,13 @@ button.inenglish {
     /* The story opens the file, so that button stays. */
     .topbar,
     .acts > :not(.onlymedium),
-    .asks {
+    .asks,
+    .idea .sources {
       display: none;
+    }
+    .idea .says {
+      max-height: 24px;
+      overflow: hidden;
     }
   }
 }
