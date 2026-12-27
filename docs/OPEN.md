@@ -35,6 +35,8 @@ The last review named fourteen points. Each one was reproduced first. Then it wa
 | The price of a seat differed from the sheet for other sizes than 100 | The same formula, to the paisa, at 10, 25, 50, 100 and 200 seats |
 | A computer that lost the office showed the last file for half a minute | Covered after about three seconds, and after twelve when the server hangs. What was being written is still there afterwards |
 
+A second look at these corrections found fourteen more faults, for example a yes to 4:30 that counted for the offered 11:15, or a draft that stayed in the box when the next student was opened. They are corrected as well. Those in the rules of the office have tests in the same file; those in the screens were tried in a browser.
+
 ## Channels: what was really tried
 
 | Channel | Tried | Not tried |
