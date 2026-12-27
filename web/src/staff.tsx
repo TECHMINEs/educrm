@@ -76,40 +76,69 @@ export function Staff({ me }: { me: Me }) {
       </header>
       {groups.map((g) => {
         const people = d.people
-          .filter((p) => p.team_id === g.id)
-          .sort((a, b) => (a.role === b.role ? a.name.localeCompare(b.name) : a.role === 'lead' ? -1 : 1))
+            .filter((p) => p.team_id === g.id)
+            .sort((a, b) => (a.role === b.role ? a.name.localeCompare(b.name) : a.role === 'lead' ? -1 : 1)),
+          crew = people.filter((p) => p.role === 'counsellor'),
+          has = crew.reduce((n, p) => n + p.open, 0),
+          room = crew.reduce((n, p) => n + p.capacity, 0)
         return (
-          <section key={g.id ?? 0}>
-            <h2>{g.name}</h2>
+          <section key={g.id ?? 0} className="teamcard">
+            <header>
+              <h2>{g.name}</h2>
+              {crew.length > 0 && (
+                <p>
+                  <Load has={has} room={room} />
+                  {`${some(crew.length, 'counsellor')}, ${has} of ${room} students`}
+                </p>
+              )}
+            </header>
             {people.length ? (
               <div className="tablebox cards">
-                <table className="even">
-                  <thead>
-                    <tr>
-                      <th style={{ width: '24%' }}>Name</th>
-                      <th style={{ width: '13%' }}>Role</th>
-                      <th>Speaks</th>
-                      <th>Courses</th>
-                      <th style={{ width: '12%' }}>Students</th>
-                      <th style={{ width: 118 }}>Leaves</th>
-                    </tr>
-                  </thead>
+                <table className="crew">
+                  {crew.length > 0 && (
+                    <thead>
+                      <tr>
+                        <th>Name</th>
+                        <th className="c-courses">Courses</th>
+                        <th className="c-load">Students</th>
+                        <th className="c-today">Today</th>
+                        <th className="c-go">
+                          <span className="unseen">Leaves</span>
+                        </th>
+                      </tr>
+                    </thead>
+                  )}
                   <tbody>
                     {people.map((p) => (
                       <tr key={p.id}>
                         <td className="person">
-                          <Face id={p.id} size={32} />
+                          <Face id={p.id} away={p.role === 'counsellor' && !p.present} />
                           <button className="link" onClick={() => edit(p)}>
                             {p.name}
                           </button>
+                          <small>{p.role === 'counsellor' ? p.languages.join(', ') : roleName[p.role]}</small>
                         </td>
-                        <td>{roleName[p.role]}</td>
-                        <td>{p.role === 'counsellor' ? p.languages.join(', ') : ''}</td>
-                        <td>{p.role === 'counsellor' ? p.courses.join(', ') || 'All' : ''}</td>
-                        <td>{p.role === 'counsellor' ? `${p.open} of ${p.capacity}` : ''}</td>
-                        <td>
+                        {p.role === 'counsellor' ? (
+                          <>
+                            <td className="c-courses">{p.courses.join(', ') || 'All'}</td>
+                            <td className="c-load">
+                              <Load has={p.open} room={p.capacity} />
+                              {`${p.open} of ${p.capacity}`}
+                            </td>
+                            <td className="c-today">
+                              <span className={`there ${p.present ? '' : 'not'}`}>{p.present ? 'Here' : 'Away'}</span>
+                            </td>
+                          </>
+                        ) : (
+                          <td className="leads" colSpan={3}>
+                            {p.role === 'lead'
+                              ? 'Shares the work out and steps in'
+                              : 'Sees every page, and no full number'}
+                          </td>
+                        )}
+                        <td className="c-go">
                           {p.id !== me.person.id && (
-                            <button className="small" onClick={() => setLeaving(p)}>
+                            <button className="small quiet" onClick={() => setLeaving(p)}>
                               Remove
                             </button>
                           )}
@@ -120,7 +149,7 @@ export function Staff({ me }: { me: Me }) {
                 </table>
               </div>
             ) : (
-              <p className="hint">Nobody yet.</p>
+              <p className="empty">Nobody yet.</p>
             )}
           </section>
         )
@@ -167,6 +196,14 @@ export function Staff({ me }: { me: Me }) {
     </div>
   )
 }
+const Load = ({ has, room }: { has: number; room: number }) => (
+  <span className="load" aria-hidden="true">
+    <i
+      style={{ width: `${Math.min(100, (has / (room || 1)) * 100)}%` }}
+      className={has / (room || 1) > 0.9 ? 'full' : ''}
+    />
+  </span>
+)
 function PersonForm({ me, teams, start, close }: { me: Me; teams: Data['teams']; start: Form; close: () => void }) {
   const [f, set] = useState(start),
     put = (x: Partial<Form>) => set((o) => ({ ...o, ...x }))

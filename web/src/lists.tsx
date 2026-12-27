@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { go, type Me } from './app.tsx'
 import { post } from './door.ts'
 import {
@@ -140,9 +140,18 @@ export function Students({ me, id }: { me: Me; id: string }) {
   const q = new URLSearchParams(
     Object.entries({ text: asked, stage, course, owner, only, page: page ? String(page) : '' }).filter(([, v]) => v),
   )
-  const { data, problem } = useOffice<{ total: number; page: number; pageSize: number; students: Brief[] }>(
-    `/api/students${q.size ? `?${q}` : ''}`,
-  )
+  type List = {
+    total: number
+    page: number
+    pageSize: number
+    students: Brief[]
+    stages: { stage: string; count: number }[]
+  }
+  const { data: fresh, problem } = useOffice<List>(`/api/students${q.size ? `?${q}` : ''}`)
+  // While the next list is on its way, the last one stays, a little paler. Nothing jumps.
+  const last = useRef<List | null>(null)
+  if (fresh) last.current = fresh
+  const data = fresh ?? last.current
   if (id && id !== 'many')
     return (
       <div className="single">
@@ -190,6 +199,24 @@ export function Students({ me, id }: { me: Me; id: string }) {
         />
       )}
       {bring && <BringIn close={() => setBring(false)} />}
+      {data && data.stages.some((x) => x.count) && (
+        <div className="pipeline" role="group" aria-label="Stage">
+          {[{ stage: '', count: data.stages.reduce((n, x) => n + x.count, 0) }, ...data.stages].map((x) => (
+            <button
+              key={x.stage}
+              className={x.count ? '' : 'none'}
+              aria-pressed={stage === x.stage}
+              onClick={() => {
+                setStage(x.stage)
+                setPage(0)
+              }}
+            >
+              <span>{x.stage || 'All'}</span>
+              <b>{count(x.count)}</b>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="filters">
         <label className="find">
           <Icon name="search" />
@@ -200,21 +227,6 @@ export function Students({ me, id }: { me: Me; id: string }) {
             aria-label="Find a student"
           />
         </label>
-        <select
-          value={stage}
-          aria-label="Stage"
-          onChange={(e) => {
-            setStage(e.target.value)
-            setPage(0)
-          }}
-        >
-          <option value="">Every stage</option>
-          {me.stages.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
         <select
           value={course}
           aria-label="Course"
@@ -267,7 +279,7 @@ export function Students({ me, id }: { me: Me; id: string }) {
         )
       ) : (
         <>
-          <div className="tablebox cards students">
+          <div className={`tablebox cards students ${fresh ? '' : 'waits'}`}>
             <table>
               <thead>
                 <tr>

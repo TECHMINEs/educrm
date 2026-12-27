@@ -5,7 +5,7 @@ import '@fontsource/ibm-plex-serif/500.css'
 import '@fontsource/ibm-plex-sans-devanagari/400.css'
 import '@fontsource/ibm-plex-sans-devanagari/600.css'
 import './style.css'
-import { App, Bar, Front } from './app.tsx'
+import { App, Bar, Choices, Front, type Early } from './app.tsx'
 import { get, keepNothing, post, registerDevice, useDoor } from './door.ts'
 import { steadyPresses } from './touch.ts'
 import type { DemoTools } from '../../demo/office.ts'
@@ -13,9 +13,12 @@ declare const __DEMO__: boolean
 
 let tell: (part: number) => void = () => {},
   size: (count: number) => void = () => {}
+/** What was pressed while the office was still being filed. */
+let early: Early | undefined
 function Opening() {
   const [part, set] = useState(0),
     [count, setCount] = useState(420),
+    [pressed, press] = useState<Early>(),
     [stuck, setStuck] = useState(false)
   useEffect(() => {
     tell = set
@@ -27,24 +30,31 @@ function Opening() {
     const t = setTimeout(() => setStuck(true), 10_000)
     return () => clearTimeout(t)
   }, [part])
-  const filed = Math.round(part * count)
+  const choose = (what: Early) => {
+    early = what
+    press(what)
+  }
   return (
-    // The same frame as the page that follows, so that nothing jumps when the office is ready.
+    // The same page as the one that follows, so that nothing jumps when the office is ready.
     <div className="frame">
       <Bar />
       <main className="door">
         <Front />
         <div className="doorcard">
-          <h1>Opening a practice office in this tab</h1>
-          <p>{`${count} made-up students are being filed, encrypted and logged, here in your browser.`}</p>
-          <progress className="opening" value={part} aria-label="Opening" />
-          <p className="hint" role="status">
-            {stuck ? 'Nothing has moved for ten seconds.' : part ? `${filed} of ${count} filed` : 'Loading'}
-          </p>
+          <Choices
+            story={() => choose('story')}
+            pick={choose}
+            early={pressed}
+            filing={{
+              part,
+              words: part ? `${Math.round(part * count)} of ${count} filed` : 'Loading',
+            }}
+          />
           {stuck && (
-            <button className="main" onClick={() => location.reload()}>
-              Open it again
-            </button>
+            <div className="row">
+              <p className="problem">Nothing has moved for ten seconds.</p>
+              <button onClick={() => location.reload()}>Open it again</button>
+            </div>
           )}
         </div>
       </main>
@@ -86,7 +96,7 @@ if (host) {
           (demo) => {
             sessionStorage.removeItem('tries')
             Object.assign(window, { educrm: demo })
-            root.render(<App demo={demo} />)
+            root.render(<App demo={demo} early={early} />)
           },
           (e) => {
             // A file that did not arrive is the usual reason, on a weak connection. Twice it simply tries again.

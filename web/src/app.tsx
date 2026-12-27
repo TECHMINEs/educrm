@@ -93,8 +93,9 @@ export const go = (path: string) => {
   location.hash = `#/${path}`
 }
 
-export function App({ demo, seat }: { demo?: DemoTools; seat?: boolean }) {
-  const [story, setStory] = useState(false)
+export function App({ demo, seat, early }: { demo?: DemoTools; seat?: boolean; early?: Early }) {
+  const [story, setStory] = useState(early === 'story'),
+    [wanted, setWanted] = useState(early)
   const [gate, setGate] = useState<Gate>('loading'),
     [me, setMe] = useState<Me | null>(null),
     [why, setWhy] = useState(''),
@@ -159,6 +160,13 @@ export function App({ demo, seat }: { demo?: DemoTools; seat?: boolean }) {
       /* already out */
     }
   }
+  // Somebody pressed before the practice office was ready.
+  useEffect(() => {
+    if (gate !== 'signin' || !wanted) return
+    setWanted(undefined)
+    if (wanted === 'story') setStory(true)
+    else void signIn(wanted, 'practice')
+  }, [gate, wanted])
   // Managers' pages are in English. Counsellors and team leads choose.
   useLang()
   useEffect(() => {
@@ -225,6 +233,8 @@ export function App({ demo, seat }: { demo?: DemoTools; seat?: boolean }) {
             place={place}
             story={demo ? () => setStory(true) : undefined}
             back={() => move('office')}
+            early={wanted}
+            press={setWanted}
           />
         )}
         {phone && me && <Phone me={me} close={() => setPhone('')} seen={() => setPhone('behind')} />}
@@ -384,6 +394,8 @@ function Door({
   back,
   story,
   tools,
+  early,
+  press,
 }: {
   tools?: ReactNode
   story?: () => void
@@ -395,14 +407,21 @@ function Door({
   demo?: DemoTools
   place: string
   back: () => void
+  early?: Early
+  press: (what: Early) => void
 }) {
   if (gate === 'loading')
     return (
       <div className="frame">
         <Bar tools={tools} />
         <main className="door">
+          {story && place === 'office' && <Front />}
           <div className="doorcard">
-            <p>Opening the office…</p>
+            {story && place === 'office' ? (
+              <Choices story={() => press('story')} pick={press} early={early} filing={{ part: 1, words: '' }} />
+            ) : (
+              <p>Opening the office…</p>
+            )}
           </div>
         </main>
       </div>
@@ -565,6 +584,70 @@ function Register({ why, registered, demo }: { why: string; registered: () => vo
     </>
   )
 }
+/** What somebody pressed before the practice office was ready: the story, or one of the three people. */
+export type Early = 'story' | number
+/** The ways into the practice office. They stand there from the first moment; whoever presses early goes in as soon as everything is filed. */
+export function Choices({
+  story,
+  pick,
+  why,
+  problem,
+  early,
+  filing,
+}: {
+  story?: () => void
+  pick: (id: number) => void
+  why?: string
+  problem?: string
+  early?: Early
+  /** Only while it is being filed: how far it is, from 0 to 1, and the same in words. */
+  filing?: { part: number; words: string }
+}) {
+  const soon = `Opens in a moment${filing?.words ? `, ${filing.words}` : ''}`
+  return (
+    <>
+      {filing && <progress className="opening" value={filing.part} aria-label="Opening" />}
+      <h1>{story ? 'See it in one minute' : 'Whose work do you want to see?'}</h1>
+      {why && <p className="problem">{why}</p>}
+      {story && (
+        <>
+          <button className={`main playstory ${early === 'story' ? 'early' : ''}`} onClick={story}>
+            <Letter />
+            <span>
+              <b>Follow one student</b>
+              <small>
+                {early === 'story'
+                  ? soon
+                  : 'She writes, her counsellor changes, nothing gets lost and nobody sees her number'}
+              </small>
+            </span>
+          </button>
+          <p className="orwho">
+            <span>Or sit down yourself:</span>
+            {filing && <span role="status">{filing.words}</span>}
+          </p>
+        </>
+      )}
+      <div className="who" data-early={filing ? '' : undefined}>
+        {(
+          [
+            [5, 'Asha Verma', 'Counsellor', 'Answers students, one after another'],
+            [2, 'Rohit Bansal', 'Team lead', 'Shares the work and helps out'],
+            [1, 'Meera Kulkarni', 'Manager', 'Sees results and guards the data'],
+          ] as const
+        ).map(([id, name, role, what]) => (
+          <button key={id} className={early === id ? 'early' : ''} onClick={() => pick(id)}>
+            <Face id={id} size={44} />
+            <b>{role}</b>
+            <span>{name}</span>
+            <small>{early === id ? soon : what}</small>
+          </button>
+        ))}
+      </div>
+      {problem && <p className="problem">{problem}</p>}
+    </>
+  )
+}
 function SignIn({
   why,
   signIn,
@@ -581,7 +664,6 @@ function SignIn({
   const [person, setPerson] = useState(0),
     [password, setPassword] = useState(''),
     [problem, setProblem] = useState('')
-  if (!data) return <p>Opening the office…</p>
   const enter = async (id: number, pass: string) => {
     try {
       await signIn(id, pass)
@@ -590,42 +672,9 @@ function SignIn({
       setPassword('')
     }
   }
-  if (data.practice)
-    return (
-      <>
-        <h1>{story ? 'See it in one minute' : 'Whose work do you want to see?'}</h1>
-        {why && <p className="problem">{why}</p>}
-        {story && (
-          <>
-            <button className="main playstory" onClick={story}>
-              <Letter />
-              <span>
-                <b>Follow one student</b>
-                <small>She writes, her counsellor changes, nothing gets lost and nobody sees her number</small>
-              </span>
-            </button>
-            <p className="orwho">Or sit down yourself:</p>
-          </>
-        )}
-        <div className="who">
-          {(
-            [
-              [5, 'Asha Verma', 'Counsellor', 'Answers students, one after another'],
-              [2, 'Rohit Bansal', 'Team lead', 'Shares the work and helps out'],
-              [1, 'Meera Kulkarni', 'Manager', 'Sees results and guards the data'],
-            ] as const
-          ).map(([id, name, role, what]) => (
-            <button key={id} onClick={() => void enter(id, 'practice')}>
-              <Face id={id} size={44} />
-              <b>{role}</b>
-              <span>{name}</span>
-              <small>{what}</small>
-            </button>
-          ))}
-        </div>
-        {problem && <p className="problem">{problem}</p>}
-      </>
-    )
+  if (story || data?.practice)
+    return <Choices story={story} pick={(id) => void enter(id, 'practice')} why={why} problem={problem} />
+  if (!data) return <p>Opening the office…</p>
   return (
     <>
       <h1>Sign in</h1>

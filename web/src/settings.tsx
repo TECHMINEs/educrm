@@ -3,6 +3,8 @@ import { toB64 } from '../../core/crypto.ts'
 import { post } from './door.ts'
 import { Icon, Loading, act, some, tell, useOffice } from './bits.tsx'
 import { NoticeText } from './notice.tsx'
+import type { DayOff } from '../../core/hours.ts'
+import type { Me } from './app.tsx'
 
 type Answer = { key: string; name: string; english: string; hindi: string; changed: boolean }
 type Data = {
@@ -20,7 +22,7 @@ type Data = {
   smsTexts: { id: string; text: string; topic: string }[] | null
   privacy: string
   helpers: string[]
-  hours: { days: number[]; from: number; to: number }
+  hours: { days: number[]; from: number; to: number; off?: DayOff[] }
   closed: { on: boolean; answer: boolean; english: string; hindi: string }
   address: string
 }
@@ -37,15 +39,51 @@ const week = [
 const clock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`,
   minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
 
+/** The areas of this page, one at a time. Beside each stand the values that belong to it, so that the list can show where something is not saved yet. */
+const areas = [
+  ['college', 'College', 'office', ['college', 'lastDate', 'ownNumbers']],
+  ['fees', 'Courses and fees', 'results', ['courses', 'feeYear', 'feesUntil', 'room', 'callMinutes']],
+  ['hours', 'Hours and holidays', 'clock', ['hours', 'closed']],
+  ['answers', 'Suggested answers', 'webchat', ['answers']],
+  ['sms', 'SMS texts', 'sms', ['smsTexts']],
+  ['files', 'Files for students', 'note', []],
+  ['privacy', 'Privacy', 'privacy', ['privacy', 'helpers']],
+  ['network', 'Office network', 'lock', ['network']],
+] as const satisfies readonly (readonly [string, string, string, readonly (keyof Data)[]])[]
+/** The three days on which every office in India is closed by law. All others differ from state to state. */
+const national = [
+  ['01-26', 'Republic Day'],
+  ['08-15', 'Independence Day'],
+  ['10-02', 'Gandhi Jayanti'],
+] as const
+const dayText = (day: string) =>
+  new Date(`${day}T12:00:00+05:30`).toLocaleDateString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
+
 /** What a college changes without a programmer: its courses, its answers, its network. */
-export function SettingsPage() {
+export function SettingsPage({ id }: { me: Me; id: string }) {
+  const at = areas.some(([k]) => k === id) ? id : 'college'
   const { data, problem } = useOffice<Data>('/api/settings'),
     [f, set] = useState<Data | null>(null),
     [touched, setTouched] = useState(false),
-    [answered, setAnswered] = useState(false)
+    [answered, setAnswered] = useState(false),
+    [day, setDay] = useState(''),
+    [reason, setReason] = useState('')
   useEffect(() => {
     if (data && !touched) set(data)
   }, [data, touched])
+  // Every area begins at its top, and on a phone its name stands in sight.
+  useEffect(() => {
+    document.querySelector('#page')?.scrollTo(0, 0)
+    const here = document.querySelector<HTMLElement>('.areas [aria-current]'),
+      row = here?.parentElement
+    if (here && row) row.scrollLeft = here.offsetLeft - (row.clientWidth - here.offsetWidth) / 2
+  }, [at, Boolean(f)])
   if (!f) return <Loading problem={problem} />
   const put = (x: Partial<Data>) => {
       setTouched(true)
@@ -56,6 +94,21 @@ export function SettingsPage() {
       setAnswered(true)
       put({ answers: f.answers.map((a) => (a.key === key ? { ...a, ...x } : a)) })
     }
+  const off = f.hours.off ?? [],
+    setOff = (list: DayOff[]) =>
+      put({
+        hours: {
+          ...f.hours,
+          off: [...new Map(list.map((o) => [o.day, o])).values()].sort((a, b) => a.day.localeCompare(b.day)),
+        },
+      }),
+    today = new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10),
+    upcoming = national.map(([d, name]) => {
+      const year = Number(today.slice(0, 4))
+      return { day: `${`${year}-${d}` >= today ? year : year + 1}-${d}`, name }
+    }),
+    open = (keys: readonly (keyof Data)[]) =>
+      touched && data !== null && keys.some((k) => JSON.stringify(f[k]) !== JSON.stringify(data![k]))
   const save = async () => {
     if (
       await act(async () => {
@@ -93,9 +146,23 @@ export function SettingsPage() {
         <h1>Settings</h1>
         <p>Your college, in your own words</p>
       </header>
-      <section>
+      <nav className="areas" aria-label="Areas">
+        {areas.map(([k, name, icon, keys]) => (
+          <a key={k} href={`#/settings/${k}`} aria-current={k === at ? 'page' : undefined}>
+            <Icon name={icon} />
+            <span>{name}</span>
+            {open(keys) ? (
+              <i title="Not saved yet" />
+            ) : (
+              k === 'answers' && !f.answersChecked && <i title="Still the examples of a made-up college" />
+            )}
+          </a>
+        ))}
+      </nav>
+      <section hidden={at !== 'college'}>
         <header>
           <h2>College</h2>
+          <p className="hint">The name stands in every message and on the page that students see.</p>
         </header>
         <label>
           Name
@@ -114,11 +181,19 @@ export function SettingsPage() {
           />
         </label>
       </section>
-      <section>
+      <section hidden={at !== 'fees'}>
         <header>
           <h2>Courses and fees</h2>
+          <p className="hint">
+            Counsellors work out the cost of a year from these figures. Without a year and a date, they can’t.
+          </p>
         </header>
         <ul className="courses">
+          <li className="heads" aria-hidden="true">
+            <span>Course</span>
+            <span>Fee for a year</span>
+            <span>What somebody needs to apply</span>
+          </li>
           {f.courses.map((c, i) => (
             <li key={i}>
               <input aria-label="Course" value={c.name} onChange={(e) => course(i, { name: e.target.value })} />
@@ -169,13 +244,13 @@ export function SettingsPage() {
             />
           </label>
         </div>
-        <p className="hint">
-          Counsellors work out the cost of a year from these figures. Without a year and a date, they can’t.
-        </p>
       </section>
-      <section>
+      <section hidden={at !== 'hours'}>
         <header>
-          <h2>When the office is closed</h2>
+          <h2>Hours and holidays</h2>
+          <p className="hint">
+            No call is planned outside these hours. Whoever writes then can learn at once when somebody is back.
+          </p>
         </header>
         <div className="week" role="group" aria-label="Days on which somebody is here">
           {week.map(([d, name]) => (
@@ -214,6 +289,51 @@ export function SettingsPage() {
             />
           </label>
         </div>
+        <h3>Holidays</h3>
+        {off.length > 0 && (
+          <ul className="plainlist daysoff">
+            {off.map((o) => (
+              <li key={o.day} className={o.day < today ? 'past' : ''}>
+                <b translate="no">{o.name || 'Closed'}</b>
+                <span>{dayText(o.day)}</span>
+                <button
+                  className="plain square"
+                  aria-label={`Remove ${o.name || dayText(o.day)}`}
+                  onClick={() => setOff(off.filter((x) => x.day !== o.day))}
+                >
+                  <Icon name="x" size={16} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="addday">
+          <label>
+            Date
+            <input type="date" min={today} value={day} onChange={(e) => setDay(e.target.value)} />
+          </label>
+          <label>
+            What is it?
+            <input placeholder="Diwali" maxLength={40} value={reason} onChange={(e) => setReason(e.target.value)} />
+          </label>
+          <button
+            disabled={!day}
+            onClick={() => {
+              setOff([...off.filter((o) => o.day !== day), { day, name: reason.trim() }])
+              setDay('')
+              setReason('')
+            }}
+          >
+            <Icon name="plus" size={16} />
+            Holiday
+          </button>
+          {upcoming.some((u) => !off.some((o) => o.day === u.day)) && (
+            <button className="link" onClick={() => setOff([...upcoming, ...off])}>
+              Add the three national holidays
+            </button>
+          )}
+        </div>
+        <h3>While nobody is here</h3>
         <label className="tick">
           <input
             type="checkbox"
@@ -265,9 +385,14 @@ export function SettingsPage() {
           </>
         )}
       </section>
-      <section>
+      <section hidden={at !== 'answers'}>
         <header>
           <h2>Suggested answers</h2>
+          <p className="hint">
+            {
+              '{name}, {course}, {fee}, {needs} and {date} are filled in for each student. An answer with a gap that is empty under Courses and fees is not offered.'
+            }
+          </p>
         </header>
         {!f.answersChecked && (
           <div className="notice">
@@ -277,35 +402,36 @@ export function SettingsPage() {
             </p>
           </div>
         )}
-        <p className="hint">
-          {
-            '{name}, {course}, {fee}, {needs} and {date} are filled in for each student. An answer with a gap that is empty above is not offered.'
-          }
-        </p>
-        <ul className="answers">
+        <ul className="answers folded">
           {f.answers.map((a) => (
             <li key={a.key}>
-              <b>{a.name}</b>
-              <div>
-                <label>
-                  English
-                  <textarea rows={4} value={a.english} onChange={(e) => answer(a.key, { english: e.target.value })} />
-                </label>
-                <label>
-                  Hindi
-                  <textarea
-                    rows={4}
-                    lang="hi"
-                    value={a.hindi}
-                    onChange={(e) => answer(a.key, { hindi: e.target.value })}
-                  />
-                </label>
-              </div>
+              <details>
+                <summary>
+                  <b>{a.name}</b>
+                  <span translate="no">{a.english}</span>
+                  <Icon name="down" size={16} />
+                </summary>
+                <div>
+                  <label>
+                    English
+                    <textarea rows={4} value={a.english} onChange={(e) => answer(a.key, { english: e.target.value })} />
+                  </label>
+                  <label>
+                    Hindi
+                    <textarea
+                      rows={4}
+                      lang="hi"
+                      value={a.hindi}
+                      onChange={(e) => answer(a.key, { hindi: e.target.value })}
+                    />
+                  </label>
+                </div>
+              </details>
             </li>
           ))}
         </ul>
       </section>
-      <section>
+      <section hidden={at !== 'sms'}>
         <header>
           <h2>SMS texts</h2>
           <p className="hint">
@@ -377,7 +503,7 @@ export function SettingsPage() {
           </>
         )}
       </section>
-      <section>
+      <section hidden={at !== 'privacy'}>
         <header>
           <h2>Privacy</h2>
           <p className="hint">
@@ -405,14 +531,14 @@ export function SettingsPage() {
           <NoticeText about={{ college: f.college, contact: f.privacy }} lang="en" />
         </details>
       </section>
-      <section>
+      <section hidden={at !== 'files'}>
         <header>
           <h2>Files for students</h2>
           <p className="hint">Fee sheets, hostel rules, reports. Counsellors can send these, and no other files.</p>
         </header>
         <Files />
       </section>
-      <section>
+      <section hidden={at !== 'network'}>
         <header>
           <h2>Office network</h2>
           <p className="hint">

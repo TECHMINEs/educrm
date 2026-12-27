@@ -17,7 +17,7 @@ import { askAgain, isReason } from './again.ts'
 import { closedText, standsAlone, topics } from './words.ts'
 import { fillSms, gaps, readSms, type SmsText } from './sms.ts'
 import { wishes, type Wishes } from './wishes.ts'
-import { closedSince, inWords, isOpen, opensNext, type Hours } from './hours.ts'
+import { closedSince, daysOff, inWords, isOpen, opensNext, type Hours } from './hours.ts'
 import {
   channelNames,
   channels,
@@ -629,6 +629,7 @@ export class Office {
         days: [0, 1, 2, 3, 4, 5, 6].filter((d) => Array.isArray(days) && days.includes(d)),
         from: Math.round(Number(from)),
         to: Math.round(Number(to)),
+        off: daysOff(b.hours?.off),
       }
       if (!next.hours.days.length) throw new Refused(400, 'hours', 'Choose the days on which somebody is here.')
       if (!(next.hours.from >= 0 && next.hours.from < next.hours.to && next.hours.to <= 1440))

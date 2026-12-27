@@ -128,10 +128,6 @@ export function search(
   const scope = o.scope(v.person),
     wheres = [scope.where, 's.erased_at IS NULL'],
     values = [...scope.values]
-  if (q.stage) {
-    wheres.push('s.stage = ?')
-    values.push(q.stage)
-  }
   if (q.course) {
     wheres.push('s.course = ?')
     values.push(q.course)
@@ -152,6 +148,15 @@ export function search(
   if (wanted) wheres.push(only[wanted]!)
   const page = Math.max(0, Math.min(200, q.page ?? 0)),
     text = (q.text ?? '').trim().toLowerCase()
+  // How many stand in each stage, with everything else that was chosen. The stage itself comes after that.
+  const all = [...wheres],
+    allValues = [...values],
+    count = (rows: { stage: string; n: number }[]) =>
+      stages.map((stage) => ({ stage, count: rows.find((r) => r.stage === stage)?.n ?? 0 }))
+  if (q.stage) {
+    wheres.push('s.stage = ?')
+    values.push(q.stage)
+  }
   const saw = (students: ReturnType<Office['brief']>[]) =>
     sawList(
       o,
@@ -172,11 +177,15 @@ export function search(
       )
       .map((s) => o.brief(s))
     saw(students)
-    return { total, page, pageSize, students }
+    const by = o.db.all(
+      `SELECT s.stage, count(*) AS n FROM students s WHERE ${all.join(' AND ')} GROUP BY s.stage`,
+      ...allValues,
+    )
+    return { total, page, pageSize, students, stages: count(by as { stage: string; n: number }[]) }
   }
   // Names are encrypted, so they are matched here, in memory, and only within what this person may see.
-  const found = o.db
-    .all(`SELECT s.* FROM students s WHERE ${wheres.join(' AND ')} ORDER BY s.last_at DESC`, ...values)
+  const named = o.db
+    .all(`SELECT s.* FROM students s WHERE ${all.join(' AND ')} ORDER BY s.last_at DESC`, ...allValues)
     .filter(
       (s) =>
         s.ref.toLowerCase() === text ||
@@ -184,9 +193,11 @@ export function search(
         s.city.toLowerCase().startsWith(text) ||
         s.course.toLowerCase() === text,
     )
-  const students = found.slice(page * pageSize, (page + 1) * pageSize).map((s) => o.brief(s))
+  const found = q.stage ? named.filter((s) => s.stage === q.stage) : named,
+    students = found.slice(page * pageSize, (page + 1) * pageSize).map((s) => o.brief(s))
   saw(students)
-  return { total: found.length, page, pageSize, students }
+  const by = stages.map((stage) => ({ stage, n: named.filter((s) => s.stage === stage).length }))
+  return { total: found.length, page, pageSize, students, stages: count(by) }
 }
 
 export function board(o: Office, v: Visitor) {

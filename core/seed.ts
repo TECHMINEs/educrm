@@ -2,6 +2,7 @@ import { hidePassword } from './crypto.ts'
 import { practiceTexts } from './sms.ts'
 import { day, hour, minute, parentChecks, startOfToday, type Office, type Visitor } from './office.ts'
 import { topics } from './words.ts'
+import { dateIn } from './hours.ts'
 import { fromB64 } from './crypto.ts'
 import { specimen } from './specimen.ts'
 import { papers } from './types.ts'
@@ -144,6 +145,10 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
       sessionPrint: '',
     })
     o.settings.smsTexts = practiceTexts
+    // The next Republic Day, so that the list of holidays is not empty.
+    const year = Number(dateIn(end).slice(0, 4)),
+      holiday = `${dateIn(end) <= `${year}-01-26` ? year : year + 1}-01-26`
+    o.settings.hours = { ...o.settings.hours, off: [{ day: holiday, name: 'Republic Day' }] }
     /** An SMS is always one of the registered texts. */
     const write = (v: Visitor, id: number, channel: Channel, text: string) => {
       const texts = channel === 'sms' ? o.smsFor(o.db.get('SELECT * FROM students WHERE id = ?', id)) : null

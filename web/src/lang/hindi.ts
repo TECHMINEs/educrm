@@ -187,7 +187,7 @@ export const words: Record<string, string> = {
   'Only your team’s.': 'सिर्फ़ आपकी टीम के।',
   'There is no download, for anyone.': 'डाउनलोड किसी के लिए नहीं है।',
   'Name, city, course or S-1024': 'नाम, शहर, कोर्स या S-1024',
-  'Every stage': 'हर चरण',
+  All: 'सभी',
   'Asked about': 'किस बारे में',
   'Last contact': 'पिछला संपर्क',
   'Earlier page': 'पिछला पन्ना',

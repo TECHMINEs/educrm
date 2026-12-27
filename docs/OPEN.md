@@ -72,7 +72,7 @@ In the public demo, everything except the rules and screens is simulated.
 **Work and figures**
 - Which questions a reply answers is a proposal of the reader. It can be wrong; the counsellor sees it above the box and changes it with a click.
 - Questions are followed from this version on. In an older office only what is unanswered at the update is taken over.
-- Every call and visit is taken to last equally long, 15 minutes unless the manager changes it. Breaks and holidays are not known.
+- Every call and visit is taken to last equally long, 15 minutes unless the manager changes it. Holidays are known as soon as the manager enters them. Lunch breaks are not known.
 - The cost of a year has tuition and one kind of room, for one year of study. Other charges and scholarships are not in it.
 - A document is asked for again for one of five fixed reasons. The first photo stays in the timeline.
 - Possible double files are searched among 50 with the same course and city.
