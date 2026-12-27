@@ -67,6 +67,11 @@ export type Rescue = {
 const ahead = day,
   /** So many at once, like the other lists. */
   pageSize = 12
+/** Only files in which something can be open are looked at one by one. The same reasons as in `caseOf`, asked of all files at once. */
+const mayBeOpen = `(s.waiting_since IS NOT NULL OR (s.under18 = 1 AND s.parent_ok_at IS NULL)
+  OR EXISTS (SELECT 1 FROM questions q WHERE q.student_id = s.id AND q.done_at IS NULL)
+  OR EXISTS (SELECT 1 FROM paper_state k WHERE k.student_id = s.id)
+  OR EXISTS (SELECT 1 FROM events e WHERE e.student_id = s.id AND e.direction = 'out' AND e.status = 'failed'))`
 const order: Group[] = ['office', 'receipt', 'family', 'passed']
 
 export function rescueOf(o: Office, v: Visitor, open = false, page = 0): Rescue {
@@ -78,7 +83,7 @@ export function rescueOf(o: Office, v: Visitor, open = false, page = 0): Rescue 
     found: Case[] = []
   for (const c of near)
     for (const s of o.db.all(
-      `SELECT * FROM students s WHERE ${scope.where} AND s.course = ? AND s.erased_at IS NULL AND s.stage NOT IN ('Enrolled','Closed')`,
+      `SELECT * FROM students s WHERE ${scope.where} AND s.course = ? AND s.erased_at IS NULL AND s.stage NOT IN ('Enrolled','Closed') AND ${mayBeOpen}`,
       ...scope.values,
       c.course,
     )) {
