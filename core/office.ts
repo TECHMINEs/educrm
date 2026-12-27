@@ -1121,7 +1121,24 @@ export class Office {
         out,
       )) {
         const text = this.readable(e.body_enc, `event:${s.id}`, '')
-        hear(this, s.id, e.id, e.at, text, this.asksIn(text, e.channel))
+        // What the reply by itself has told already is no open question any more.
+        const told = this.db
+          .all(
+            "SELECT json_extract(extra, '$.auto') AS topic FROM events WHERE student_id = ? AND direction = 'out' AND at >= ? AND topic <> ''",
+            s.id,
+            e.at,
+          )
+          .map((x) => x.topic as string)
+        const asks = this.asksIn(text, e.channel)
+        if (!asks.length || asks.some((t) => !told.includes(t)))
+          hear(
+            this,
+            s.id,
+            e.id,
+            e.at,
+            text,
+            asks.filter((t) => !told.includes(t)),
+          )
       }
     }
   }
