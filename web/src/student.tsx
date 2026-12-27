@@ -23,7 +23,7 @@ import {
   useCallNote,
 } from './bits.tsx'
 import { drafts } from './drafts.ts'
-import { Composer, place, type Drafted } from './composer.tsx'
+import { Composer, place, type Drafted, type Mark } from './composer.tsx'
 import { Face } from './people.tsx'
 import { languages } from './walkin.tsx'
 import { did } from './try.tsx'
@@ -74,7 +74,16 @@ export type File = Brief & {
   events: Event[]
   found: { id: number; event_id: number; kind: string }[]
   ways: { channel: Channel; name: string; ok: boolean; why: string; price: number }[]
-  suggestions: { topic: string; name: string; sure: number; text: string; other: string; hindi: boolean }[]
+  suggestions: {
+    topic: string
+    name: string
+    sure: number
+    text: string
+    other: string
+    hindi: boolean
+    /** The courses that the answer speaks of. */
+    courses?: string[]
+  }[]
   photos: { id: number; eventId: number; at: number; voice: boolean }[]
   papers: {
     kind: string
@@ -138,7 +147,7 @@ export function Student({
     [draft, setDraft] = useState<Drafted | null>(null),
     [asked, setBrief] = useState<boolean | null>(null),
     /** The messages that the chosen question came from. */
-    [lit, light] = useState<number[]>([]),
+    [lit, light] = useState<Mark[]>([]),
     [older, setOlder] = useState<{ events: Event[]; more: boolean } | null>(null),
     [all, setAll] = useState(false)
   const passed = useRef(new Map<number, Event>())
@@ -618,7 +627,7 @@ export function Student({
               s={s}
               send={async (channel, text, to, sheet, at, more) => {
                 try {
-                  const r = await post<{ covers: number[] }>(`/api/students/${id}/send`, {
+                  const r = await post<{ covers: number[]; unlinked: boolean }>(`/api/students/${id}/send`, {
                     channel,
                     text,
                     to,
@@ -627,6 +636,11 @@ export function Student({
                     ...more,
                   })
                   did('answer')
+                  if (r.unlinked)
+                    tell(
+                      'Sent. The time in it is not the one that was kept free, so a yes has to be planned by hand.',
+                      'bad',
+                    )
                   refresh()
                   return r
                 } catch (e) {
@@ -1026,7 +1040,7 @@ function Timeline({
   moveTo,
 }: {
   s: File
-  lit: number[]
+  lit: Mark[]
   older: Event[]
   readOn?: () => void
   moveTo: (event: number, to: number) => void
@@ -1050,7 +1064,7 @@ function Timeline({
     middle.scrollTop = middle.scrollHeight
     // The question that is being answered is seen whole or not at all. On a phone held sideways there is room for one message, and that is the one. The desks of the story show the newest.
     const low = l && l.clientHeight <= 220 && l.scrollHeight > l.clientHeight + 4
-    if (lit[0] && document.documentElement.dataset.seat === undefined) place(lit[0], !low)
+    if (lit[0] && document.documentElement.dataset.seat === undefined) place(lit[0].event, !low)
   }
   useEffect(() => {
     atEnd.current = true
@@ -1058,7 +1072,7 @@ function Timeline({
   }, [last])
   useEffect(() => {
     if (atEnd.current) down()
-  }, [lit[0]])
+  }, [lit[0]?.event])
   const latest = useRef(down)
   latest.current = down
   // The answer box below grows and shrinks. The newest message stays in view, unless the reader has scrolled up.
@@ -1117,7 +1131,7 @@ function Timeline({
           <li
             key={e.id}
             data-event={e.id}
-            className={`${e.direction} ${e.kind} ${same ? 'same' : ''} ${lit.includes(e.id) ? 'lit' : ''}`}
+            className={`${e.direction} ${e.kind} ${same ? 'same' : ''} ${lit.some((m) => m.event === e.id) ? 'lit' : ''}`}
           >
             {newDay && (
               <p className="day">
@@ -1174,7 +1188,10 @@ function Timeline({
                   {e.text && (
                     <>
                       <p className="text">
-                        <Marked text={e.text} />
+                        <Marked
+                          text={e.text}
+                          words={lit.filter((m) => m.event === e.id && m.part).map((m) => m.part)}
+                        />
                       </p>
                       <InEnglish text={e.text} />
                     </>
@@ -1306,7 +1323,7 @@ function InEnglish({ text }: { text: string }) {
     </button>
   )
 }
-const Marked = ({ text }: { text: string }) => (
+const Hidden = ({ text }: { text: string }) => (
   <>
     {text.split(/(\[[^\]]*hidden\])/).map((p, i) =>
       /hidden\]$/.test(p) ? (
@@ -1319,6 +1336,27 @@ const Marked = ({ text }: { text: string }) => (
     )}
   </>
 )
+/** A message, with the words marked that ask what is being answered just now. */
+const Marked = ({ text, words = [] }: { text: string; words?: string[] }) => {
+  const at = words
+    .map((w) => ({ from: text.indexOf(w), to: text.indexOf(w) + w.length }))
+    .filter((x) => x.from >= 0)
+    .sort((a, b) => a.from - b.from)
+    .filter((x, i, all) => !i || x.from >= all[i - 1]!.to)
+  return (
+    <>
+      {at.map((x, i) => (
+        <Fragment key={x.from}>
+          <Hidden text={text.slice(i ? at[i - 1]!.to : 0, x.from)} />
+          <span className="asked">
+            <Hidden text={text.slice(x.from, x.to)} />
+          </span>
+        </Fragment>
+      ))}
+      <Hidden text={text.slice(at.at(-1)?.to ?? 0)} />
+    </>
+  )
+}
 
 function Talking({
   s,
@@ -1501,6 +1539,16 @@ function Slots({ times, day, pick }: { times: number[]; day: number; pick: (at: 
   )
 }
 function InShort({ s, short, close }: { s: File; short: Short; close: () => void }) {
+  /** Where the last jump on each channel ended. The next press goes one further back, and after the first message it begins again. */
+  const at = useRef<Record<string, number>>({}),
+    jump = (c: string) => {
+      const on = s.events.filter((e) => e.channel === c && e.direction !== 'office'),
+        before = on.filter((e) => e.id < (at.current[c] ?? Infinity)),
+        to = before.at(-1) ?? on.at(-1)
+      if (!to) return tell('This message is further back. Press “Earlier messages”.')
+      at.current[c] = to.id
+      showMessage(to.id)
+    }
   const still = short.asked.filter((a) => a.open),
     done = short.asked.filter((a) => !a.open)
   return (
@@ -1510,9 +1558,16 @@ function InShort({ s, short, close }: { s: File; short: Short; close: () => void
         <small>{`${short.messages} messages and calls since ${dayIn(short.since)}`}</small>
         <span className="ways">
           {short.channels.map((c) => (
-            <span key={c} className="tint" data-channel={c}>
-              <Icon name={c} size={14} />
-            </span>
+            <button
+              key={c}
+              className="tint"
+              data-channel={c}
+              title={`Show the last by ${channelName[c]}. Press again for the one before`}
+              aria-label={`Show the last by ${channelName[c]}`}
+              onClick={() => jump(c)}
+            >
+              <Icon name={c} size={16} />
+            </button>
           ))}
         </span>
         <button className="plain square" aria-label="Close" onClick={close}>

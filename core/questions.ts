@@ -12,9 +12,13 @@ export type Question = {
   event: number
   topic: string
   name: string
+  /** The course that it is about, where the answer differs from course to course. Empty: the one in the file. */
+  subject: string
   at: number
   channel: Channel
   text: string
+  /** The words in it that ask this, where the message says more than that. */
+  part: string
   /** An answer is on its way and no provider has taken it yet. Nobody needs to write it again, and it isn't settled either. */
   pending: boolean
 }
@@ -22,28 +26,52 @@ export type Question = {
 const none = ['callme', 'parent', 'no']
 export const nameOf = (topic: string) => topics.find((t) => t.key === topic)?.name ?? 'Another question'
 
-export function hear(o: Office, student: number, event: number, at: number, text: string, clear: string[]) {
+/** `subjects`: the courses that a topic is asked about in these words. `more`: one of the questions in them could not be sorted. */
+export function hear(
+  o: Office,
+  student: number,
+  event: number,
+  at: number,
+  text: string,
+  clear: string[],
+  subjects: (topic: string) => string[] = () => [],
+  more = false,
+) {
   const asked = clear.filter((t) => !none.includes(t))
   // A question mark after words that nobody could sort is still a question. "Really?" is none.
-  if (!asked.length && !clear.length && /\?/.test(text) && text.trim().split(/\s+/).length > 2) asked.push('other')
+  if (!asked.length && clear.every((t) => t === 'no') && /\?/.test(text) && text.trim().split(/\s+/).length > 2)
+    asked.push('other')
+  // One question of two was understood. The other one stays open for a person, instead of vanishing with the first answer.
+  else if (more) asked.push('other')
   for (const topic of asked)
-    o.db.run(
-      'INSERT OR IGNORE INTO questions (student_id, event_id, topic, at) VALUES (?,?,?,?)',
-      student,
-      event,
-      topic,
-      at,
-    )
+    for (const subject of subjects(topic).length ? subjects(topic) : [''])
+      o.db.run(
+        'INSERT OR IGNORE INTO questions (student_id, event_id, topic, subject, at) VALUES (?,?,?,?,?)',
+        student,
+        event,
+        topic,
+        subject,
+        at,
+      )
 }
 export const openIds = (o: Office, student: number) =>
-  o.db.all<{ id: number; topic: string; at: number; event_id: number }>(
-    'SELECT id, topic, at, event_id FROM questions WHERE student_id = ? AND done_at IS NULL AND done_event IS NULL ORDER BY at, id',
+  o.db.all<{ id: number; topic: string; subject: string; at: number; event_id: number }>(
+    'SELECT id, topic, subject, at, event_id FROM questions WHERE student_id = ? AND done_at IS NULL AND done_event IS NULL ORDER BY at, id',
     student,
   )
-export function openOnes(o: Office, student: number, read: (event: any) => string): Question[] {
+export function openOnes(
+  o: Office,
+  student: number,
+  read: (event: any) => string,
+  where: (text: string) => Map<string, string>,
+): Question[] {
+  const words = (text: string, topic: string) => {
+    const part = where(text).get(topic) ?? ''
+    return { text: text.slice(0, 160), part: part.length < text.trim().length ? part.slice(0, 160) : '' }
+  }
   return o.db
     .all(
-      'SELECT id, topic, at, event_id, done_event FROM questions WHERE student_id = ? AND done_at IS NULL ORDER BY at, id',
+      'SELECT id, topic, subject, at, event_id, done_event FROM questions WHERE student_id = ? AND done_at IS NULL ORDER BY at, id',
       student,
     )
     .flatMap((q) => {
@@ -55,9 +83,10 @@ export function openOnes(o: Office, student: number, read: (event: any) => strin
               event: e.id,
               topic: q.topic,
               name: nameOf(q.topic),
+              subject: q.subject,
               at: q.at,
               channel: e.channel,
-              text: read(e).slice(0, 160),
+              ...words(read(e), q.topic),
               pending: q.done_event !== null,
             },
           ]

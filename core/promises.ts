@@ -31,6 +31,11 @@ const parts: [RegExp, number][] = [
   [word('nights?|tonight|raat|रात'), 20],
 ]
 
+/** A day stands in these words, not only an hour. */
+export const namesDay = (text: string) =>
+  word('today|aaj|आज|tomorrow|tomorow|tmrw|tmr|tom|kal|कल|day after tomorrow|parso|parson|परसों').test(text) ||
+  weekdays.some(([x]) => x.test(text))
+
 /** The moment that a sentence means, from now on. null when it names none. */
 export function whenIn(text: string, now: number): number | null {
   const t = text

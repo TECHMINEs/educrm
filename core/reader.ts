@@ -63,6 +63,43 @@ export function features(text: string): string[] {
   }
   return out
 }
+const free = (x: string) => new RegExp(`(?<![\\p{L}\\p{M}])(?:${x})(?![\\p{L}\\p{M}])`, 'iu')
+/** Words that ask for something to be told. */
+const question = String.raw`what|which|who|when|where|why|how|is there|are there|can|could|do you|does|kya|kitn[aie]|kaun|kaunsa|kaunse|kon|konsa|konse|kab|kaha+n?|kaise|kese|क्या|कितन[ािीे]+|कौन|कौनसा|कौनसे|कब|कहाँ|कहां|कैसे`,
+  words = free(question),
+  everyQuestion = new RegExp(words.source, 'giu'),
+  /** Or for something to be sent, or simply said. A question mark is enough. */
+  asking = new RegExp(
+    `\\?|${free(`${question}|please|pls|plz|kindly|tell|send|share|needs?|wants?|know|details?|info|about|batao|bataye|bataiye|bata|bhejo|bhej|bhejiye|chahiye|chaiye|chahie|milega|milegi|बताओ|बताएँ|बताएं|बताइए|भेजो|भेजें|चाहिए|मिलेगा|मिलेगी|जानकारी`).source}`,
+    'iu',
+  ),
+  /** What has happened already is told, not asked: "I already paid the fee". */
+  told = free(
+    'already|paid|sent|submitted|received|deposited|filled|jama|de diya|de di|bhej diya|bhej di|kar diya|kar di|ho gaya|ho gayi|चुका|चुकी|चुके|दिया|दे दी|भेज दी|जमा|हो गया|हो गई',
+  ),
+  /** "No hostel", "I don't need a hostel", "hostel nahi chahiye": they name it to say that they don't want it. */
+  declines = new RegExp(
+    [
+      String.raw`^\W*(?:no|without|except)(?![\p{L}\p{M}])`,
+      free(String.raw`(?:not|don'?t|dont|do not|does not|doesn'?t)(?: \w+)? (?:need|want|require|looking)`).source,
+      free('(?:nah?i+n?|nhi|नहीं|नही) (?:chah\\w*|chaiye|चाहिए|चाहत[ािीे]+|चाह रह[ािीे]+)').source,
+      free('(?:zaroorat|jarurat|ज़रूरत|जरूरत) (?:nah?i+n?|nhi|नहीं|नही)').source,
+    ].join('|'),
+    'iu',
+  )
+/** Sentences end at their mark, with a space after it or not. A full stop needs one, because of "B.Com" and "1.5 lakh". */
+const sentences = (text: string) =>
+  text
+    .split(/(?<=[.!?।])\s+|(?<=[!?।])(?=[\p{L}\p{N}])|\n+/u)
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .slice(0, 12)
+const clauses = (sentence: string) =>
+  sentence
+    .split(/\s*[,;]\s+|\s+(?:and|aur|or|also|plus|ya|&|\+|और|एवं|तथा|या)\s+/iu)
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .slice(0, 6)
 export const lines = (list: string) => list.split('\n').filter(Boolean)
 export type Example = { text: string; topic: string }
 /** `silence` is how much stronger small talk has to be before it wins. Below `first`, the best guess is too weak to be shown: a wrong suggestion costs more trust than none. */
@@ -109,18 +146,89 @@ export class Reader {
       .sort((a, b) => b.sure - a.sure)
       .slice(0, 3)
   }
-  /** What somebody really asked, one clear topic for each sentence. A second guess about the same sentence is no second question. */
-  asks(text: string): string[] {
+  /** What these words are about, one clear topic for each sentence. A second guess about the same sentence is no second one. */
+  names(text: string): string[] {
     const found = new Set<string>()
-    for (const part of text.split(/(?<=[.!?।])\s+|\n+/).slice(0, 12)) {
-      const [first, second] = this.one(part.trim())
-      if (first) found.add(first.topic)
-      if (second && second.sure >= 0.35) found.add(second.topic)
-    }
+    for (const part of sentences(text)) for (const t of this.clear(part)) found.add(t)
     return [...found]
+  }
+  /**
+   * What somebody really asked. "Fees kitni hai aur hostel hai kya?" are two questions, "Hostel for boys and girls?" is one:
+   * a sentence is taken apart only where each part asks something of its own. "No hostel, just the fees" asks about the fees.
+   */
+  asks(text: string): string[] {
+    return [...this.where(text).keys()]
+  }
+  /** The same, and for each topic the very words that ask it. */
+  where(text: string): Map<string, string> {
+    const found = new Map<string, string>()
+    for (const part of sentences(text)) {
+      const parts = clauses(part),
+        refused = new Set<string>(),
+        each = new Map<string, string>()
+      if (parts.length > 1 || declines.test(part))
+        for (const x of parts) {
+          const no = declines.test(x),
+            // "What" and "how much" stand in questions about anything. The rest of the words says what it is about.
+            bare = x.replace(no ? declines : everyQuestion, ' ').trim(),
+            best = this.behind(bare) ?? this.one(bare)[0]
+          if (!best) continue
+          if (no) {
+            refused.add(best.topic)
+            continue
+          }
+          const whole = this.one(x)[0],
+            // One word alone has to leave no doubt: "hostel" does, "stream" doesn't.
+            sure = best.sure >= (/\s/.test(bare) ? 0.6 : 0.9) || (whole?.topic === best.topic && whole.sure >= 0.6)
+          if (sure && asking.test(part) && (!told.test(x) || words.test(x)) && !each.has(best.topic))
+            each.set(best.topic, x)
+        }
+      const whole = this.clear(part),
+        apart = each.size > 1 || (each.size && (refused.size || whole.every((t) => t === 'parent')))
+      for (const t of apart ? each.keys() : whole)
+        if (!refused.has(t) && !found.has(t)) found.set(t, (apart && each.get(t)) || part)
+    }
+    return found
+  }
+  /** Is there a question that nobody could sort, beside others that are clear? Small talk is none. */
+  unsorted(text: string): boolean {
+    return sentences(text).some(
+      (part) =>
+        /\?\s*$/.test(part) &&
+        !this.clear(part).length &&
+        !this.chat(part) &&
+        part.split(/\s+/).filter((x) => x.length > 2 && !words.test(x) && !asking.test(x)).length > 1,
+    )
+  }
+  private clear(sentence: string): string[] {
+    const [first, second] = this.one(sentence)
+    const behind = this.behind(sentence)
+    if (behind) return ['parent', behind.topic]
+    return [...(first ? [first.topic] : []), ...(second && second.sure >= 0.35 ? [second.topic] : [])]
+  }
+  /** "My son wants to know the fee": that a parent writes is one thing, what they ask is another. */
+  private behind(text: string): { topic: string; sure: number } | null {
+    if (this.one(text)[0]?.topic !== 'parent') return null
+    const rest = this.one(text.replace(new RegExp(asking.source, 'giu'), ' '))[0]
+    return rest && rest.topic !== 'parent' && rest.sure >= 0.6 ? rest : null
+  }
+  /** "How are you?" and "Are you there?" ask nothing that somebody has to look up. */
+  private chat(text: string) {
+    return (this.weigh(text).find((s) => !s.topic)?.sure ?? 0) > 0.3
   }
   private one(text: string): { topic: string; sure: number }[] {
     if (noWords.test(text.trim())) return []
+    const found = features(text).filter((f) => this.known.has(f)),
+      all = this.weigh(text),
+      quiet = all.find((s) => !s.topic)?.sure ?? 0
+    if (!found.length || (all.find((s) => s.topic)?.sure ?? 0) < tuned.first) return []
+    return all
+      .filter((s) => s.topic && s.sure > (s.topic === 'no' ? 0.4 : 0.12) && s.sure * tuned.silence > quiet)
+      .filter((s) => this.points(found, s.topic))
+      .slice(0, 3)
+  }
+  /** Every topic with its share, the strongest first. Small talk is the one without a name. */
+  private weigh(text: string): { topic: string; sure: number }[] {
     const found = features(text).filter((f) => this.known.has(f))
     if (!found.length) return []
     const scores = [...this.counts]
@@ -135,13 +243,7 @@ export class Reader {
     const softness = Math.max(1, Math.sqrt(found.length) / 1.5)
     const weights = scores.map((s) => Math.exp((s.score - best) / softness))
     const sum = weights.reduce((a, b) => a + b, 0)
-    const all = scores.map((s, i) => ({ topic: s.topic, sure: weights[i]! / sum })),
-      quiet = all.find((s) => !s.topic)?.sure ?? 0
-    if ((all.find((s) => s.topic)?.sure ?? 0) < tuned.first) return []
-    return all
-      .filter((s) => s.topic && s.sure > (s.topic === 'no' ? 0.4 : 0.12) && s.sure * tuned.silence > quiet)
-      .filter((s) => this.points(found, s.topic))
-      .slice(0, 3)
+    return scores.map((s, i) => ({ topic: s.topic, sure: weights[i]! / sum }))
   }
   /** Whether something in the message really belongs to this topic: seen there more than once, and mostly there. */
   private points(found: string[], topic: string): boolean {

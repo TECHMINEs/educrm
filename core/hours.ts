@@ -48,6 +48,15 @@ export function daysOff(list: unknown): DayOff[] {
   return [...found.values()].sort((a, b) => a.day.localeCompare(b.day)).slice(0, 80)
 }
 
+/** How much of the time between two moments the office was open, by the hours that hold today. */
+export function openBetween(h: Hours, from: number, to: number) {
+  let sum = 0
+  for (let d = startOfDay(from), i = 0; d < to && i < 400; d += day, i++)
+    if (worksOn(h, d + 12 * 60 * minute))
+      sum += Math.max(0, Math.min(to, d + h.to * minute) - Math.max(from, d + h.from * minute))
+  return sum
+}
+
 const english = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
   hindi = ['रविवार', 'सोमवार', 'मंगलवार', 'बुधवार', 'गुरुवार', 'शुक्रवार', 'शनिवार']
 /** "tomorrow from 9:30 AM" */

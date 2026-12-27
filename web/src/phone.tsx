@@ -91,7 +91,10 @@ export function Phone({ me, close, seen }: { me: Me; close: () => void; seen: ()
     addEventListener('educrm-video', f)
     return () => removeEventListener('educrm-video', f)
   }, [])
+  const busy = useRef(false)
   const send = async (body: object) => {
+    if (busy.current) return
+    busy.current = true
     try {
       const r = await post('/api/practice', {
         channel,
@@ -116,6 +119,7 @@ export function Phone({ me, close, seen }: { me: Me; close: () => void; seen: ()
     } catch (e) {
       tell((e as Error).message, 'bad')
     }
+    busy.current = false
   }
   const [rings, setRings] = useState(false)
   const ring = async () => {

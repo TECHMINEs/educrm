@@ -9,7 +9,34 @@
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Until the program has arrived. React takes its place. -->
+      <style>
+        .before {
+          font:
+            16px/1.5 system-ui,
+            sans-serif;
+          color: #15352f;
+          margin: auto;
+          padding: 24px;
+          text-align: center;
+        }
+        .before p + p {
+          opacity: 0;
+          animation: late 0s 12s forwards;
+        }
+        @keyframes late {
+          to {
+            opacity: 1;
+          }
+        }
+      </style>
+      <div class="before">
+        <p>EduCRM is loading.</p>
+        <p>This takes longer than usual. Check the connection, then <a href="">load the page again</a>.</p>
+      </div>
+      <noscript><p class="before">EduCRM needs JavaScript. Please switch it on for this page.</p></noscript>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

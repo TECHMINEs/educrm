@@ -2,7 +2,7 @@ import { hidePassword } from './crypto.ts'
 import { practiceTexts } from './sms.ts'
 import { day, hour, minute, parentChecks, startOfToday, type Office, type Visitor } from './office.ts'
 import { topics } from './words.ts'
-import { dateIn } from './hours.ts'
+import { dateIn, opensNext } from './hours.ts'
 import { fromB64 } from './crypto.ts'
 import { specimen } from './specimen.ts'
 import { papers } from './types.ts'
@@ -149,6 +149,20 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
     const year = Number(dateIn(end).slice(0, 4)),
       holiday = `${dateIn(end) <= `${year}-01-26` ? year : year + 1}-01-26`
     o.settings.hours = { ...o.settings.hours, off: [{ day: holiday, name: 'Republic Day' }] }
+    // Two families want the same hour. They mean the same next working day, also when one writes before midnight and the other after it, or when tomorrow is a Sunday.
+    const eleven = (ago: number) => {
+      const then = opensNext(o.settings.hours, startOfToday(end - 44 * minute) + day - 1)!,
+        days = Math.round((startOfToday(then) - startOfToday(end - ago * minute)) / day),
+        weekday = new Date(then + 5.5 * hour).getUTCDay()
+      return {
+        english:
+          ['today', 'tomorrow'][days] ??
+          `on ${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][weekday]}`,
+        hinglish:
+          ['Aaj', 'Kal'][days] ??
+          `${['Ravivar', 'Somvar', 'Mangalvar', 'Budhvar', 'Guruvar', 'Shukravar', 'Shanivar'][weekday]} ko`,
+      }
+    }
     /** An SMS is always one of the registered texts. */
     const write = (v: Visitor, id: number, channel: Channel, text: string) => {
       const texts = channel === 'sms' ? o.smsFor(o.db.get('SELECT * FROM students WHERE id = ?', id)) : null
@@ -510,7 +524,7 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
         44 * minute,
         comes(
           'whatsapp',
-          'Papa bhi baat karna chahte hain, unka number nau aath shunya shunya do nau nau shunya shunya do hai. Hostel ki fees kitni hai? Kal 11 baje call kijiye.',
+          `Papa bhi baat karna chahte hain, unka number nau aath shunya shunya do nau nau shunya shunya do hai. Hostel ki fees kitni hai? ${eleven(44).hinglish} 11 baje call kijiye.`,
         ),
       )
     }
@@ -610,7 +624,7 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
       ['whatsapp', 'fees kitni hai sir'],
       ['whatsapp', 'hostel available for girls?'],
       ['webchat', 'last date kya hai'],
-      ['sms', 'Please call me tomorrow at 11 AM'],
+      ['sms', `Please call me ${eleven(33).english} at 11 AM`],
       ['whatsapp', 'placement kaisa hai BBA ka'],
       ['email', 'What documents do I need?'],
       ['whatsapp', 'can my parents visit on Sunday'],

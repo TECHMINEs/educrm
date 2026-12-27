@@ -73,7 +73,7 @@ CREATE TABLE IF NOT EXISTS log (
   id INTEGER PRIMARY KEY, at INTEGER NOT NULL, person_id INTEGER, device_id INTEGER, address TEXT NOT NULL, action TEXT NOT NULL,
   student_id INTEGER, detail TEXT NOT NULL, prev TEXT NOT NULL, seal TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS letters (id TEXT PRIMARY KEY, at INTEGER NOT NULL, tries INTEGER NOT NULL, state TEXT NOT NULL, sealed TEXT) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS questions (id INTEGER PRIMARY KEY, student_id INTEGER NOT NULL, event_id INTEGER NOT NULL, topic TEXT NOT NULL, at INTEGER NOT NULL, done_at INTEGER, done_event INTEGER, done_by INTEGER, UNIQUE (event_id, topic));
+CREATE TABLE IF NOT EXISTS questions (id INTEGER PRIMARY KEY, student_id INTEGER NOT NULL, event_id INTEGER NOT NULL, topic TEXT NOT NULL, subject TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL, done_at INTEGER, done_event INTEGER, done_by INTEGER, UNIQUE (event_id, topic, subject));
 CREATE INDEX IF NOT EXISTS questions_student ON questions (student_id, done_at);
 CREATE TABLE IF NOT EXISTS proposals (student_id INTEGER PRIMARY KEY, event_id INTEGER, kind TEXT NOT NULL, wish INTEGER NOT NULL, at INTEGER NOT NULL, made_at INTEGER NOT NULL, out_event INTEGER);
 CREATE TABLE IF NOT EXISTS paper_state (student_id INTEGER NOT NULL, kind TEXT NOT NULL, file_id INTEGER, sent_at INTEGER, reason TEXT, reason_at INTEGER, asked_by INTEGER, PRIMARY KEY (student_id, kind)) WITHOUT ROWID;
@@ -107,6 +107,16 @@ function bringUpToDate(db: Db) {
     const columns = has(table)
     if (columns.size && !columns.has(name)) db.run(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`)
   }
+  // A question about fees belongs to a course, so one message can hold two of them.
+  if (has('questions').size && !has('questions').has('subject'))
+    together(db, () => {
+      db.run('ALTER TABLE questions RENAME TO questions_before')
+      db.run('DROP INDEX IF EXISTS questions_student')
+      for (const statement of schema.split(';')) if (/TABLE IF NOT EXISTS questions /.test(statement)) db.run(statement)
+      const shared = 'id, student_id, event_id, topic, at, done_at, done_event, done_by'
+      db.run(`INSERT INTO questions (${shared}) SELECT ${shared} FROM questions_before`)
+      db.run('DROP TABLE questions_before')
+    })
   // One phone could belong to one student only. Now brothers and sisters can share it, so the table is made again.
   if (!has('contacts').has('wrong_at'))
     together(db, () => {

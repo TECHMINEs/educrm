@@ -56,6 +56,7 @@ const lastDay = (day: string, hindi: boolean) =>
 export function CostOfAYear({
   fees,
   course,
+  against,
   room: wanted,
   hindi: speaks,
   first,
@@ -64,6 +65,8 @@ export function CostOfAYear({
 }: {
   fees: Prices
   course: string
+  /** The second course, when they asked about two. */
+  against?: string
   room: boolean
   hindi: boolean
   first: string
@@ -74,7 +77,9 @@ export function CostOfAYear({
   const [chosen, setChosen] = useState(known ? course : (fees.courses[0]?.name ?? '')),
     [room, setRoom] = useState(wanted),
     [hindi, setHindi] = useState(speaks),
-    [other, setOther] = useState('')
+    [other, setOther] = useState(
+      against && against !== course && fees.courses.some((c) => c.name === against) ? against : '',
+    )
   const e = estimate(fees, chosen, room, Date.now()),
     o = other ? estimate(fees, other, room, Date.now()) : null,
     fine = 'why' in e ? null : e,
@@ -90,7 +95,15 @@ export function CostOfAYear({
         </header>
         <label>
           <span>Course</span>
-          <select value={chosen} onChange={(x) => setChosen(x.target.value)} translate="no">
+          <select
+            value={chosen}
+            onChange={(x) => {
+              // Whoever chooses the course that it was compared with turns the comparison round. A course is never compared with itself.
+              if (x.target.value === other) setOther(chosen)
+              setChosen(x.target.value)
+            }}
+            translate="no"
+          >
             {fees.courses.map((c) => (
               <option key={c.name}>{c.name}</option>
             ))}

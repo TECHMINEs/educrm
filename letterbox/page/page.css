@@ -148,3 +148,21 @@ body {
     gap: 1px;
   }
 }
+
+/* A message that hasn't arrived yet: paler, and with a word about how it stands. */
+.thread .going {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+}
+.thread .going .mine {
+  opacity: 0.65;
+}
+.thread .going .problem {
+  padding: 0;
+  background: none;
+  font-size: 13px;
+}
+.thread .going .problem small {
+  display: inline;
+}

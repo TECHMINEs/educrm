@@ -6,13 +6,24 @@ import { askAgeText, under18In } from './age.ts'
 import { choose, loads, toPerson } from './allocate.ts'
 import { copyOf } from './copy.ts'
 import { shorten } from './short.ts'
-import { planIn, whenIn, withoutPromises, type Plan } from './promises.ts'
+import { namesDay, planIn, whenIn, withoutPromises, type Plan } from './promises.ts'
 import { standingOf, type Standing } from './standing.ts'
 import { isQuiet, threadAgain, usualHours } from './quiet.ts'
 import { Reader } from './reader.ts'
 import { accepted, hear, nameOf, openIds, openOnes, reopen, settle, type Question } from './questions.ts'
 import { askForTime, clockIn, draftFor, fits, heldFor, nearest, taken } from './slots.ts'
-import { endOf, inForce, quote, sameQuote, saysDifference, stillSays, type Prices, type Quote } from './estimate.ts'
+import {
+  amounts,
+  endOf,
+  figure,
+  inForce,
+  quote,
+  sameQuote,
+  comparison,
+  stillSays,
+  type Prices,
+  type Quote,
+} from './estimate.ts'
 import { askAgain, isReason } from './again.ts'
 import { closedText, standsAlone, topics } from './words.ts'
 import { fillSms, gaps, readSms, type SmsText } from './sms.ts'
@@ -128,12 +139,20 @@ const contactFor: Record<Channel, 'phone' | 'email' | 'chat'> = {
   video: 'phone',
   walkin: 'phone',
 }
+/** "No problem" and "koi baat nahi" say yes, whatever words stand in them. */
+const noTrouble =
+  /(?<![\p{L}\p{M}])(?:no (?:problem|issues?|worries)|not a problem|koi (?:baat|dikkat|problem) nah?i+n?|कोई (?:बात|दिक्कत|दिक़्क़त|समस्या) नहीं)(?![\p{L}\p{M}])[\s,.!]*/giu
+/** Another time is wanted, or none for now. An earlier yes doesn't stand any more, and somebody has to read it. */
+const laterWords =
+  /(?<![\p{L}\p{M}])(?:postpone|re-?schedule|pre-?pone|some other time|(?:change|shift|move) (?:the |our |my |it|this)|baad me(?:in|n)?|aage (?:badha|kar)\w*|टाल|बाद में|आगे बढ़ा|आगे बढ़ा|समय बदल|टाइम बदल)/iu
 /** "Actually I can't", "please cancel", "nahi ho payega". */
 const noWords =
   /(?<![\p{L}\p{M}])(?:no|nope|not|can'?t|can’t|cannot|won'?t|won’t|cancel|another|instead|different|busy|stop|nahi+n?|nhi|mat|नहीं|नही|मत|रद्द|कैंसल|दूसरा)(?![\p{L}\p{M}])/iu
 /** A yes with a word more: "11:15 is fine", "haan chalega". */
 const fineWords =
-  /^\W*(?:(?:yes|ok(?:ay)?|haa?n|ji|हाँ|हां|जी)\W+)?(?:(?:that|this|it|the time|\d{1,2}[:.]\d\d(?: ?[ap]m)?)\W+(?:is |will be |works?|suits?)?\W*)?(?:fine|perfect|good|great|works?|suits?|done|confirmed|chalega|chalegi|theek|thik|चलेगा|ठीक|पक्का)(?:\W+(?:for|with) (?:me|us)|\W+(?:hai|rahega|है|रहेगा))?[\s.!👍🙏]*$/iu
+  /^\W*(?:(?:actually|sorry|wait|then|so|well|achha|accha|अच्छा|yes|ok(?:ay)?|haa?n|ji|हाँ|हां|जी)\W+){0,3}(?:(?:that|this|it|the time|\d{1,2}[:.]\d\d(?: ?[ap]m)?)\W+(?:is |will be |works?|suits?)?\W*)?(?:fine|perfect|good|great|works?|suits?|done|confirmed|chalega|chalegi|theek|thik|चलेगा|ठीक|पक्का)(?:\W+(?:for|with) (?:me|us)|\W+(?:hai|rahega|है|रहेगा))?[\s.!👍🙏]*$/iu
+/** Questions whose answer differs from course to course. */
+const byCourse = new Set(['fees', 'eligibility'])
 const confirmFee = (hindi: boolean) =>
   hindi
     ? 'नमस्ते {name}, {course} की इस साल की फ़ीस मैं दफ़्तर से पक्की करके आपको लिखूँगा।'
@@ -142,16 +161,34 @@ const clockOnly = (at: number) => {
   const m = Math.round(((at + 5.5 * hour) % day) / minute)
   return `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, '0')}`
 }
-/** Is the time in these words the one that was offered? null: there is none in them. "4:30 pm is fine" is no yes to 11:15. */
+/** Is the time in these words the one that was offered? null: there is none in them. "4:30 pm is fine" and "23:15" are no yes to 11:15 in the morning. */
 const sameTime = (text: string, at: number) => {
   const m = /(\d{1,2})[:.](\d\d)(?: ?([ap])\.?m)?|(\d{1,2}) ?([ap])\.?m/iu.exec(text)
   if (!m) return null
   const half = (m[3] ?? m[5])?.toLowerCase(),
+    said = Number(m[1] ?? m[4]),
     h = Math.floor(((at + 5.5 * hour) % day) / hour)
-  return `${Number(m[1] ?? m[4]) % 12 || 12}:${m[2] ?? '00'}` === clockOnly(at) && (!half || (half === 'p') === h >= 12)
+  return (
+    `${said % 12 || 12}:${m[2] ?? '00'}` === clockOnly(at) &&
+    (!half || (half === 'p') === h >= 12) &&
+    // From 13 on, a clock has 24 hours.
+    (said < 13 || said === h)
+  )
 }
-/** Does this time stand in the words? "1:15" isn't in "11:15". */
-const namesTime = (text: string, at: number) => new RegExp(`(?<!\\d)${clockOnly(at)}(?!\\d)`).test(text)
+/** The day that these words name isn't the day of the offer: "11:15 on Wednesday works", when Tuesday was offered. */
+const otherDay = (text: string, at: number, now: number) => {
+  const means = whenIn(text, now)
+  return means !== null && namesDay(text) && startOfToday(means) !== startOfToday(at)
+}
+/**
+ * Do these words offer exactly this moment? Whoever changes the day, the hour or AM into PM by hand sends their own words.
+ * A yes to those is read by a person: it can't put another time into the plan than the one that the student saw.
+ */
+const offers = (text: string, at: number, now: number) => {
+  const clocks = new Set((text.match(/(?<!\d)\d{1,2}[:.]\d\d(?!\d)/g) ?? []).map((x) => x.replace('.', ':')))
+  if (clocks.size > 1) return false
+  return [false, true].some((hindi) => text.includes(clockIn(at, hindi))) || whenIn(text, now) === at
+}
 export const unknownDelivery = 'Nobody knows whether this arrived. Check it before you send it again'
 const yesWords = /^\s*(?:(?:ok|okay|yes|y|haan?|han|ji|theek hai|agreed?|i agree|हाँ|हां|जी|ठीक है)[\s,.!]*)+$/i
 
@@ -1033,7 +1070,7 @@ export class Office {
       // Whoever sends a document answers something. Only with a question mark do they ask something too.
       const sends = Boolean(e.photos?.length || e.media?.length) && !/\?/.test(raw)
       if (raw && this.tracks && !sends && !claims && !fromParent && (e.kind === 'message' || e.kind === 'form'))
-        hear(this, studentId, eventId, at, text, this.asksIn(text, e.channel))
+        this.keepQuestions(studentId, eventId, at, text, e.channel)
       const finished = e.channel === 'walkin' || (e.kind === 'call' && !extra.missed) || e.kind === 'video'
       this.db.run(
         `UPDATE students SET last_at = max(last_at, ?), last_channel = ?, topic = coalesce(?, topic), waiting_since = ${finished ? 'waiting_since' : 'coalesce(waiting_since, ?)'} WHERE id = ?`,
@@ -1075,6 +1112,42 @@ export class Office {
     const said = wishes(text, channel)
     return this.reader.asks(text).filter((t) => t !== 'callme' || !said.unsure)
   }
+  /** Writes down what a message asks. "The fee for BCA and MBA?" are two questions, because each has an answer of its own. */
+  private keepQuestions(student: number, event: number, at: number, text: string, channel: Channel) {
+    const courses = this.coursesIn(text)
+      .slice(0, 4)
+      .map((c) => c.name)
+    hear(
+      this,
+      student,
+      event,
+      at,
+      text,
+      this.asksIn(text, channel),
+      (topic) => (byCourse.has(topic) ? courses : []),
+      this.reader.unsorted(text),
+    )
+  }
+  /**
+   * Is this reply about the course of that question? "The MBA fee is ₹3,90,000" leaves the question about BCA open.
+   * Where several courses are open, or stand in the reply, the figure of this one has to be in it. In doubt the question stays open.
+   */
+  private rightCourse(
+    s: any,
+    said: string,
+    q: { topic: string; subject: string },
+    open: { topic: string; subject: string }[],
+  ) {
+    if (!byCourse.has(q.topic)) return true
+    const course = q.subject || s.course,
+      asked = new Set(open.filter((x) => x.topic === q.topic).map((x) => x.subject || s.course)),
+      named = this.coursesIn(said).map((c) => c.name)
+    if (!course || (!named.length && asked.size === 1)) return true
+    if (named.length && !named.includes(course)) return false
+    if (asked.size === 1 && named.length === 1) return true
+    const fee = figure(this.settings.courses.find((c) => c.name === course)?.fee)
+    return q.topic === 'fees' && fee !== null ? amounts(said).includes(fee) : named.includes(course)
+  }
   /**
    * Which open questions a reply answers. Only what the words show counts, however few questions there are: "I will check" answers nothing,
    * and neither does a word about something else. When in doubt a question stays open, and the counsellor can say otherwise.
@@ -1086,7 +1159,7 @@ export class Office {
       said = withoutPromises(text),
       // "It costs so much, and yes, there is a hostel" answers two things in one sentence.
       about = new Set(
-        [said, said.split(/[,;]\s+|\s+(?:and|aur|और|तथा)\s+/iu).join('. ')].flatMap((x) => this.reader.asks(x)),
+        [said, said.split(/[,;]\s+|\s+(?:and|aur|और|तथा)\s+/iu).join('. ')].flatMap((x) => this.reader.names(x)),
       ),
       bare = (x: string) => x.replace(/^[^,]{0,40}, /, ''),
       asked = (event: number) => {
@@ -1095,7 +1168,9 @@ export class Office {
       }
     // An approved answer inside the reply counts, whatever else stands around it.
     for (const q of open) {
-      const a = this.approved(s, asked(q.event_id)).find((x) => x.topic === q.topic && !x.holding)
+      const a = this.approved(s, asked(q.event_id), q.subject ? [q.subject] : undefined).find(
+        (x) => x.topic === q.topic && !x.holding,
+      )
       if (a && (text.includes(bare(a.text)) || text.includes(bare(a.other)))) about.add(q.topic)
     }
     // Short answers that name no topic: a sum, a date, or "Yes" to the only question there is.
@@ -1103,7 +1178,9 @@ export class Office {
     if (only) {
       if (
         ['fees', 'hostel', 'scholarship', 'payment'].includes(only.topic) &&
-        /(?:₹|\brs\.?) ?\d|\d,\d{2,3}|\d ?%/iu.test(said)
+        /(?:₹|\brs\.?) ?\d|\d,\d{2,3}|\d ?%|\d ?(?:lakhs?|lacs?|k|thousand|hazaa?r|लाख|हज़ार|हजार)(?![\p{L}\p{M}])/iu.test(
+          said,
+        )
       )
         about.add(only.topic)
       if (
@@ -1120,7 +1197,7 @@ export class Office {
       )
         about.add(only.topic)
     }
-    return open.filter((q) => about.has(q.topic)).map((q) => q.id)
+    return open.filter((q) => about.has(q.topic) && this.rightCourse(s, said, q, open)).map((q) => q.id)
   }
   /** What was asked since the last answer, for offices that didn't keep questions before, and for the practice office. Past answers aren't guessed at. */
   recallQuestions() {
@@ -1135,24 +1212,18 @@ export class Office {
         out,
       )) {
         const text = this.readable(e.body_enc, `event:${s.id}`, '')
-        // What the reply by itself has told already is no open question any more.
-        const told = this.db
-          .all(
-            "SELECT json_extract(extra, '$.auto') AS topic FROM events WHERE student_id = ? AND direction = 'out' AND at >= ? AND topic <> ''",
-            s.id,
-            e.at,
-          )
-          .map((x) => x.topic as string)
-        const asks = this.asksIn(text, e.channel)
-        if (!asks.length || asks.some((t) => !told.includes(t)))
-          hear(
-            this,
-            s.id,
-            e.id,
-            e.at,
-            text,
-            asks.filter((t) => !told.includes(t)),
-          )
+        this.keepQuestions(s.id, e.id, e.at, text, e.channel)
+      }
+      // What the reply by itself has told already is no open question any more: the same topic, and the same course.
+      for (const a of this.db.all(
+        "SELECT at, body_enc, json_extract(extra, '$.auto') AS topic FROM events WHERE student_id = ? AND direction = 'out' AND at >= ? AND topic <> '' ORDER BY at, id",
+        s.id,
+        out,
+      )) {
+        const covers = this.covers(s.id, this.readable(a.body_enc, `event:${s.id}`, ''))
+        for (const q of openIds(this, s.id))
+          if (q.topic === a.topic && q.at <= a.at && covers.includes(q.id))
+            this.db.run('DELETE FROM questions WHERE id = ?', q.id)
       }
     }
   }
@@ -1222,6 +1293,8 @@ export class Office {
         !parent &&
         read[0] &&
         read[0].sure > 0.95 &&
+        // What they named only to say no to it is not explained to them.
+        this.asksIn(hideContacts(text).text, channel).includes(read[0].topic) &&
         standsAlone.includes(read[0].topic) &&
         read[0].topic,
       answer = clear && this.approved(s, text).find((a) => a.topic === clear && !a.holding)?.text
@@ -1237,17 +1310,20 @@ export class Office {
       body,
       extra: { auto: answer ? clear : '', ...(parent ? { parent: true } : {}) },
     })
-    if (clear && answer)
+    if (clear && answer) {
+      // The same rule as for a reply by hand: an answer about MBA leaves yesterday's question about BCA open.
+      const covers = this.covers(studentId, answer)
       settle(
         this,
         studentId,
         openIds(this, studentId)
-          .filter((q) => q.topic === clear)
+          .filter((q) => q.topic === clear && covers.includes(q.id))
           .map((q) => q.id),
         eventId,
         null,
         true,
       )
+    }
     this.log.write(now, { address: 'gateway' }, 'sent message', `${channelNames[channel]}, office closed`, studentId)
     this.queue(eventId, channel, studentId, body, {}, parent ? 'parent' : 'student')
   }
@@ -2238,7 +2314,12 @@ export class Office {
     )
     const names = new Map(this.db.all('SELECT id, name FROM people').map((p) => [p.id, p.name]))
     const events = this.eventsOf(id, names)
-    const questions = openOnes(this, id, (e) => this.readable(e.body_enc, `event:${id}`)),
+    const questions = openOnes(
+        this,
+        id,
+        (e) => this.readable(e.body_enc, `event:${id}`),
+        (text) => this.reader.where(text),
+      ),
       family = this.family(s, v),
       twins = this.twins(s, v)
     // Whoever is named beside this file was seen too.
@@ -2288,7 +2369,7 @@ export class Office {
         ? null
         : usualHours(events.filter((e) => e.direction === 'in' && e.kind !== 'visit').map((e) => e.at)),
       suggestions: this.suggestAll(s, events, questions),
-      answers: this.approved(s, events.filter((e) => e.direction === 'in').at(-1)?.text),
+      answers: this.answersFor(s, events.filter((e) => e.direction === 'in').at(-1)?.text ?? '', questions),
       smsTexts: this.smsFor(s),
       sheets: this.sheets().map((f) => ({ id: f.id, name: f.name })),
       photos: this.db
@@ -2455,11 +2536,17 @@ export class Office {
     )) {
       const extra = JSON.parse(e.extra)
       if (Boolean(extra.parent) !== toParent || extra.claims || e.at < sent) continue
-      const text = this.readable(e.body_enc, `event:${p.student_id}`, '')
-      if (noWords.test(text)) state = 'declined'
+      const text = this.readable(e.body_enc, `event:${p.student_id}`, '').replace(noTrouble, '')
+      if (laterWords.test(text)) state = 'check'
+      else if (noWords.test(text)) state = 'declined'
+      // Nothing but "No problem" is a yes.
+      else if (!text.trim()) state = e.channel === out.channel && !askedSince(e.at) ? 'agreed' : 'check'
       else if (yesWords.test(text) || fineWords.test(text)) {
         const same = sameTime(text, p.at)
-        state = e.channel === out.channel && same !== false && (same || !askedSince(e.at)) ? 'agreed' : 'check'
+        state =
+          e.channel === out.channel && same !== false && !otherDay(text, p.at, e.at) && (same || !askedSince(e.at))
+            ? 'agreed'
+            : 'check'
       }
       // Another time in the reply is another wish.
       else if (whenIn(text, e.at)) state = 'check'
@@ -2680,18 +2767,21 @@ export class Office {
     const now = this.suggest(s, events)
     const topicsOpen = new Set(questions.map((q) => q.topic))
     // One question, and the last words are about it: then what they say counts. A photo or "ok" after it hides no answer.
-    if (s.stage === 'Closed' || !topicsOpen.size || (topicsOpen.size === 1 && now.some((x) => topicsOpen.has(x.topic))))
+    if (
+      s.stage === 'Closed' ||
+      !topicsOpen.size ||
+      (topicsOpen.size === 1 && !byCourse.has(questions[0]!.topic) && now.some((x) => topicsOpen.has(x.topic)))
+    )
       return now
-    const seen = new Set<string>(),
-      out: typeof now = []
-    for (const q of questions) {
-      if (seen.has(q.topic)) continue
-      const a = this.approved(s, q.text).find((x) => x.topic === q.topic)
-      if (a) {
-        seen.add(q.topic)
-        out.push({ ...a, sure: 100 })
-      }
+    const out: typeof now = []
+    for (const topic of topicsOpen) {
+      const of = questions.filter((q) => q.topic === topic),
+        a = this.approved(s, of.at(-1)!.text, byCourse.has(topic) ? of.map((q) => q.subject) : undefined).find(
+          (x) => x.topic === topic,
+        )
+      if (a) out.push({ ...a, sure: 100 })
     }
+    const seen = new Set(out.map((x) => x.topic))
     // A second guess about the last message is worth less than a question that was really asked.
     return [...out, ...now.filter((x) => x.topic === 'callme' && !seen.has(x.topic))]
   }
@@ -2713,6 +2803,7 @@ export class Office {
           text: threadAgain(first === 'New' ? '' : first, s.topic, s.language === 'Hindi'),
           other: threadAgain(first === 'New' ? '' : first, s.topic, s.language !== 'Hindi'),
           hindi: s.language === 'Hindi',
+          courses: [],
           sure: 100,
         },
       ]
@@ -2760,9 +2851,14 @@ export class Office {
         id,
       ),
       first = this.name(s).split(' ')[0]!,
-      used = this.approved(s, last ? this.readable(last.body_enc, `event:${id}`, '') : '').find(
-        (a) => !a.holding && (a.text === text || a.other === text),
-      )?.topic
+      open = openIds(this, id),
+      used = [
+        ...this.approved(s, last ? this.readable(last.body_enc, `event:${id}`, '') : ''),
+        ...[...byCourse].flatMap((topic) => {
+          const asked = open.filter((q) => q.topic === topic).map((q) => q.subject)
+          return asked.length ? this.approved(s, '', asked).filter((a) => a.topic === topic) : []
+        }),
+      ].find((a) => !a.holding && (a.text === text || a.other === text))?.topic
     // Fees, rooms and dates in it can change before it goes out.
     if (used)
       return { used, ...(['fees', 'hostel', 'deadline', 'eligibility'].includes(used) ? { rates: this.rates() } : {}) }
@@ -2810,11 +2906,17 @@ export class Office {
       return new RegExp(`(?<![\\p{L}\\p{N}])${key}(?![\\p{L}\\p{N}])`, 'u').test(said)
     })
   }
+  /** All approved answers for the list. Those about a course speak of the one that was asked about last, also when something else was written since. */
+  private answersFor(s: any, last: string, questions: Question[]) {
+    const asked = questions.filter((q) => byCourse.has(q.topic) && q.subject).map((q) => q.subject)
+    return this.approved(s, last, this.coursesIn(last).length || !asked.length ? undefined : asked)
+  }
   /** Every approved answer, filled in for this student. Those that need a course are left out until there is one. */
-  private approved(s: any, lastText = '') {
+  private approved(s: any, lastText = '', asked?: string[]) {
     if (!this.settings.answersChecked) return []
-    // Whoever asks about another course than the one in the file gets the answer for that one.
-    const named = this.coursesIn(lastText),
+    // Whoever asks about another course than the one in the file gets the answer for that one. `asked`: the courses of the open questions, "" is the one in the file.
+    const wanted = asked && [...new Set(asked.map((x) => x || s.course))],
+      named = wanted ? this.settings.courses.filter((c) => wanted.includes(c.name)) : this.coursesIn(lastText),
       course = named.length === 1 ? named[0] : this.settings.courses.find((c) => c.name === s.course),
       hindi = s.language === 'Hindi' || /\p{Script=Devanagari}/u.test(lastText),
       first = this.name(s).split(' ')[0]!,
@@ -2847,8 +2949,54 @@ export class Office {
           ? { ...a, text: confirmFee(hindi), other: confirmFee(!hindi), holding: true }
           : a
       })
-      .filter((a) => Object.entries(known).every(([gap, value]) => value || !a.text.includes(gap)))
-      .map((a) => ({ ...a, text: fill(a.text, hindi), other: fill(a.other, !hindi) }))
+      .flatMap((a) => {
+        const of = {
+          courses: byCourse.has(a.topic) ? (named.length ? named : course ? [course] : []).map((c) => c.name) : [],
+        }
+        // Two courses in one question: each with its own figure, or no answer at all. Never the course in the file instead.
+        if (byCourse.has(a.topic) && named.length > 1 && !a.holding) {
+          const both = (h: boolean) =>
+            this.forEach(a.topic, named.slice(0, 4), h === hindi ? a.text : a.other, first, h, holds)
+          const text = both(hindi),
+            other = both(!hindi)
+          return text && other ? [{ ...a, ...of, text, other }] : []
+        }
+        return Object.entries(known).every(([gap, value]) => value || !a.text.includes(gap))
+          ? [{ ...a, ...of, text: fill(a.text, hindi), other: fill(a.other, !hindi) }]
+          : []
+      })
+  }
+  /** The approved answer for several courses: one line for each, and around them whatever the office says in any case. */
+  private forEach(
+    topic: string,
+    courses: { name: string; fee: string; needs?: string }[],
+    template: string,
+    first: string,
+    hindi: boolean,
+    holds: boolean,
+  ): string | null {
+    const gap = topic === 'fees' ? '{fee}' : '{needs}',
+      value = (c: (typeof courses)[number]) =>
+        topic === 'fees' ? (/\d/.test(c.fee) && holds ? c.fee : '') : (c.needs ?? '')
+    if (!template.includes(gap) || courses.some((c) => !value(c))) return null
+    const name = first.startsWith('New') ? '' : first,
+      begin = hindi ? `नमस्ते${name ? ` ${name}` : ''}, ` : `Hi${name ? ` ${name}` : ''}, `,
+      says =
+        topic === 'fees'
+          ? hindi
+            ? `${this.settings.feeYear} में एक साल की फ़ीस:`
+            : `the fee for one year in ${this.settings.feeYear}:`
+          : hindi
+            ? 'इनके लिए यह चाहिए:'
+            : 'this is what you need:',
+      rest = template.split(/(?<=[.!?।])\s+/).filter((x) => !/\{(?:name|course|fee|needs)\}/.test(x))
+    return [
+      begin + says,
+      ...courses.map((c) => `${c.name}: ${value(c)}`),
+      ...(rest.length
+        ? [rest.join(' ').replaceAll('{date}', this.settings.lastDate).replaceAll('{room}', this.settings.room)]
+        : []),
+    ].join('\n')
   }
   private contactRow(studentId: number, kind: string, whose = 'student', toCheck = false, print?: string | null) {
     return this.db.get(
@@ -3152,8 +3300,9 @@ export class Office {
           text,
         ),
       // Whoever took the comparison out of the text promises nothing about the other course.
-      other = e.other && names(e.other) ? e.other : '',
-      now = quote(this.fees(), e.course, e.room, other, this.now())
+      other = e.other && e.other !== e.course && names(e.other) ? e.other : '',
+      now = quote(this.fees(), e.course, e.room, other, this.now()),
+      says = (q: Quote) => comparison(text, { ...q, otherTotal: q.otherLines.reduce((n, l) => n + l.amount, 0) })
     if ('why' in now) throw new Refused(409, 'price', now.why)
     if (now.total !== e.total)
       throw new Refused(
@@ -3161,14 +3310,24 @@ export class Office {
         'price',
         'The approved fee has changed since you worked this out. Please look at it again.',
       )
-    if (other && !saysDifference(text, now))
-      throw new Refused(409, 'price', `The comparison with ${other} is no longer right. Please work it out again.`)
+    if (other) {
+      const said = says(now)
+      if (said === 'none')
+        throw new Refused(409, 'price', `The comparison with ${other} is no longer right. Please work it out again.`)
+      if (said === 'wrong')
+        throw new Refused(
+          409,
+          'price',
+          `The comparison with ${other} is the wrong way round, so it was not sent. Please work it out again, or take it out.`,
+        )
+      if (said === 'unclear' && now.total !== now.otherLines.reduce((n, l) => n + l.amount, 0)) return null
+    }
     // Without being told, the comparison is found in the words themselves.
     if (!other)
       for (const c of this.settings.courses)
         if (c.name !== e.course && names(c.name)) {
           const both = quote(this.fees(), e.course, e.room, c.name, this.now())
-          if (!('why' in both) && saysDifference(text, both)) return stillSays(text, both) ? both : null
+          if (!('why' in both) && says(both) === 'right') return stillSays(text, both) ? both : null
         }
     // Whoever changes a figure by hand sends their own words, and no longer the office's figure.
     return stillSays(text, now) ? now : null
@@ -3332,7 +3491,7 @@ export class Office {
       read = whose === 'student' ? this.covers(id, sheet ? `${text}\n${sheet.name}` : text) : [],
       covers = more.covers ?? [...read.filter((q) => !more.choice?.no.includes(q)), ...(more.choice?.yes ?? [])],
       draft = this.db.get('SELECT * FROM proposals WHERE student_id = ? AND out_event IS NULL', id),
-      offer = draft && namesTime(text, draft.at) ? draft : null
+      offer = draft && offers(text, draft.at, this.now()) ? draft : null
     // The time was only kept for ten minutes. Somebody else may have been offered it since.
     if (offer) this.mustBeFree(this.db.get('SELECT * FROM students WHERE id = ?', id), offer.at)
     return together(this.db, () => {
@@ -3374,7 +3533,8 @@ export class Office {
         this.box(eventId, channel, id, whose, at + more.hold)
         this.wake(more.hold)
       } else this.queue(eventId, channel, id, text, this.sheetFor(JSON.stringify({ sheet }), id), whose)
-      return { eventId, covers }
+      // `unlinked`: a time was kept free, and these words name another one.
+      return { eventId, covers, unlinked: Boolean(draft && !offer && /\d[:.]\d\d|\d ?[ap]m/i.test(text)) }
     })
   }
   /** Whoever wrote a message can take it back while it still waits here. One kept for later, everybody who works on this file can. */

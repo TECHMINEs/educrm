@@ -1,5 +1,6 @@
 import { inForce } from './estimate.ts'
 import { openIds } from './questions.ts'
+import { openBetween } from './hours.ts'
 import {
   canAnswer,
   realAnswer,
@@ -373,18 +374,20 @@ export function results(o: Office, v: Visitor, q: { days?: number; course?: stri
       a,
       b,
     )!
-    const waits = o.db
-      .all(
-        `SELECT s.first_reply_at - s.created_at AS wait FROM students s WHERE ${base} AND s.first_reply_at IS NOT NULL AND s.created_at >= ? AND s.created_at < ? ORDER BY wait`,
+    const replied = o.db.all(
+        `SELECT s.created_at AS came, s.first_reply_at AS got FROM students s WHERE ${base} AND s.first_reply_at IS NOT NULL AND s.created_at >= ? AND s.created_at < ?`,
         ...baseValues,
         a,
         b,
-      )
-      .map((r) => r.wait as number)
+      ) as { came: number; got: number }[],
+      up = (x: number, y: number) => x - y,
+      waits = replied.map((r) => r.got - r.came).sort(up)
     return {
       arrived: n.arrived as number,
       enrolled: n.enrolled as number,
       firstReply: middle(waits),
+      // Worked out for each student by itself. The middle of these isn't the middle above minus the nights.
+      whileOpen: middle(replied.map((r) => openBetween(o.settings.hours, r.came, r.got)).sort(up)),
       answered: waits.length,
     }
   }

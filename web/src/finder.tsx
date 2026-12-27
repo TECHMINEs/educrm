@@ -4,7 +4,7 @@ import { get } from './door.ts'
 import { Dialog, Icon, type Brief } from './bits.tsx'
 import { about } from './today.tsx'
 
-type Hit = { key: string; icon: string; name: string; more?: string; take: () => void; person?: boolean }
+type Hit = { key: string; icon: string; name: string; more?: string; ref?: string; take: () => void; person?: boolean }
 /** One box for everything: press / or Ctrl K, write two letters, press Enter. */
 export function Finder({
   me,
@@ -22,22 +22,22 @@ export function Finder({
   look: () => void
 }) {
   const [text, setText] = useState(''),
-    [students, setStudents] = useState<Brief[]>([]),
+    /** What was found, and for which words. An answer to earlier words is never offered for the present ones. */
+    [found, setFound] = useState<{ q: string; list: Brief[]; failed?: boolean }>({ q: '', list: [] }),
     [at, setAt] = useState(0),
-    q = text.trim().toLowerCase()
+    q = text.trim().toLowerCase(),
+    looks = q.length > 1 && found.q !== q,
+    students = q.length > 1 && !looks ? found.list : []
   useEffect(() => {
     setAt(0)
-    if (q.length < 2) {
-      setStudents([])
-      return
-    }
+    if (q.length < 2) return
     let on = true
     const t = setTimeout(async () => {
       try {
         const r = await get(`/api/students?text=${encodeURIComponent(q)}`)
-        if (on) setStudents(r.students.slice(0, 7))
+        if (on) setFound({ q, list: r.students.slice(0, 7) })
       } catch {
-        if (on) setStudents([])
+        if (on) setFound({ q, list: [], failed: true })
       }
     }, 180)
     return () => {
@@ -62,13 +62,15 @@ export function Finder({
       icon: s.lastChannel ?? 'office',
       name: s.name,
       more: `${about(s)}, ${s.stage}`,
+      ref: s.ref,
       person: true,
       take: () => go(`${me.person.role === 'counsellor' ? 'today' : 'students'}/${s.id}`),
     })),
     ...doing.filter((d) => !q || d.name.toLowerCase().includes(q) || d.key.includes(q)),
   ]
   const take = (h?: Hit) => {
-    if (h) {
+    // While the names are still being looked up, Enter opens nobody: the first line would be about something else in a moment.
+    if (h && !looks) {
       close()
       h.take()
     }
@@ -84,11 +86,11 @@ export function Finder({
         role="combobox"
         aria-expanded
         aria-controls="hits"
-        aria-activedescendant={hits.length ? `hit-${at}` : undefined}
+        aria-activedescendant={hits.length && !looks ? `hit-${at}` : undefined}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') {
             e.preventDefault()
-            setAt(Math.min(hits.length - 1, at + 1))
+            setAt(Math.max(0, Math.min(hits.length - 1, at + 1)))
           }
           if (e.key === 'ArrowUp') {
             e.preventDefault()
@@ -106,17 +108,26 @@ export function Finder({
             key={h.key}
             id={`hit-${i}`}
             role="option"
-            aria-selected={i === at}
+            aria-selected={i === at && !looks}
             onMouseMove={() => setAt(i)}
             onClick={() => take(h)}
           >
             <Icon name={h.icon} />
             {h.person ? <b translate="no">{h.name}</b> : <span>{h.name}</span>}
             {h.more && <small>{h.more}</small>}
+            {h.ref && <small className="ref">{h.ref}</small>}
           </li>
         ))}
-        {!hits.length && <li className="hint">Nothing fits.</li>}
       </ul>
+      <p className="hint" role="status">
+        {looks
+          ? 'Looking…'
+          : found.failed && q.length > 1
+            ? 'The search didn’t answer. Please try again.'
+            : hits.length
+              ? ''
+              : 'Nothing fits.'}
+      </p>
     </Dialog>
   )
 }

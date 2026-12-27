@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Channel } from '../../core/types.ts'
-import { stillSays, estimate, rupees } from '../../core/estimate.ts'
+import { comparison, stillSays, estimate, rupees } from '../../core/estimate.ts'
 import type { Question } from '../../core/questions.ts'
 import { post } from './door.ts'
 import { Icon, Tile, act, channelName, clockTime, dayOf, howLong, tell, type Brief } from './bits.tsx'
@@ -45,6 +45,7 @@ export function place(event: number, cut = false) {
 }
 /** The question that was just chosen comes into view. The box below has to find its new height first. */
 const reveal = (event: number) => requestAnimationFrame(() => requestAnimationFrame(() => place(event)))
+export type Mark = { event: number; part: string }
 /** Where the cursor stood when a new message of the same student rebuilt the box in the middle of a sentence. */
 let writing: { student: number; from: number; to: number } | null = null
 
@@ -78,8 +79,8 @@ export function Composer({
   note: (t: string) => Promise<boolean>
   next?: Brief
   openNext?: () => void
-  /** Marks the messages that the chosen question came from. */
-  light: (events: number[]) => void
+  /** Marks the messages that the chosen question came from, and in them the very words. */
+  light: (marks: Mark[]) => void
   showMessage: (event: number) => void
 }) {
   const lastIn = s.events.filter((e) => e.direction === 'in').at(-1)
@@ -121,7 +122,13 @@ export function Composer({
       topic,
       name: open.find((q) => q.topic === topic)!.name,
       list: open.filter((q) => q.topic === topic),
-    }))
+    })),
+    /** "Fees" is enough for one course. Where two are asked about, each question says whose. */
+    called = (q: Question) =>
+      q.subject &&
+      (q.subject !== s.course || new Set(open.filter((x) => x.topic === q.topic).map((x) => x.subject)).size > 1)
+        ? `${say(q.name)} ${q.subject}`
+        : q.name
   const setChannel = (c: Channel | 'note') => {
     choose(c)
     drafts.showNote(s.id, c === 'note')
@@ -171,25 +178,37 @@ export function Composer({
     toBox = () => {
       if (!finger) box.current?.focus()
     }
+  /** Other words want to come into the box, and somebody has begun to write there. */
+  const [other, setOther] = useState<Drafted | null>(null)
   useEffect(() => {
     if (!draft) return
+    used()
+    if ((message.trim() || sheet) && draft.text && message !== draft.text) setOther(draft)
+    else bring(draft)
+  }, [draft?.n])
+  /** Words that take the place of others bring their own person, way, file and time. What was said about the old ones goes with them. */
+  const bring = (draft: Drafted) => {
+    setOther(null)
     setMessage(draft.text)
     setTold('')
+    setMine({})
+    setHeard(null)
+    setLater(0)
+    setSheet(draft.back?.sheet ?? 0)
+    setPriced(draft.back?.estimate ?? null)
     if (draft.back) {
       setTo(draft.back.to)
       setChannel(draft.back.channel)
-      setSheet(draft.back.sheet)
-      setPriced(draft.back.estimate ?? null)
-      setLater(0)
     } else {
+      if (draft.text && to === 'parent' && s.ways.some((w) => w.ok && !['call', 'video'].includes(w.channel)))
+        choosePerson('student')
       // Free words can't go by SMS where only registered texts arrive.
       const free = usable.find((w) => w.ok && !(w.channel === 'sms' && s.smsTexts))
       if (free && (isNote || (channel === 'sms' && s.smsTexts)))
         setChannel(start && start.channel !== 'sms' ? start.channel : free.channel)
     }
     box.current?.focus()
-    used()
-  }, [draft?.n])
+  }
   const choosePerson = (who: 'student' | 'parent') => {
     setTo(who)
     setPaused(false)
@@ -203,27 +222,30 @@ export function Composer({
     if (fixed && message && !paused && !fixed.some((t) => t.text === message)) setMessage('')
   }, [channel])
   // Each open question has its place in the row, also when there is no approved answer for it.
-  const ideas: { topic: string; name: string; text: string; other: string; hindi: boolean }[] = groups.length
-      ? [
-          ...groups.map((g) => ({
-            text: '',
-            other: '',
-            hindi: false,
-            ...s.suggestions.find((x) => x.topic === g.topic),
-            topic: g.topic,
-            name: g.name,
-          })),
-        ]
-      : s.suggestions.filter((x) => !going.includes(x.name)),
+  const ideas: { topic: string; name: string; text: string; other: string; hindi: boolean; courses?: string[] }[] =
+      groups.length
+        ? [
+            ...groups.map((g) => ({
+              text: '',
+              other: '',
+              hindi: false,
+              ...s.suggestions.find((x) => x.topic === g.topic),
+              topic: g.topic,
+              name: g.name,
+            })),
+          ]
+        : s.suggestions.filter((x) => !going.includes(x.name)),
     at = Math.min(idea, Math.max(0, ideas.length - 1)),
     source = groups.find((g) => g.topic === ideas[at]?.topic)?.list
+  /** Courses that they asked about and didn't apply for. Only the office reads this. */
+  const elsewhere = s.course ? (ideas[at]?.courses ?? []).filter((c) => c !== s.course) : []
   const way = usable.find((w) => w.channel === channel),
     suggestion = fixed
       ? (fixed.find((t) => t.topic && t.topic === ideas[at]?.topic) ??
         (groups.length > 1 ? { topic: '', name: '', text: '' } : fixed[0]))
       : ideas[at]
   // The message itself is marked in the conversation. It is only quoted here when it is further back, or when there are two.
-  const quoted = Boolean(source && (source.length > 1 || source[0]!.event !== lastIn?.id))
+  const quoted = Boolean(source && (source.length > 1 || source[0]!.part || source[0]!.event !== lastIn?.id))
   // The office has every approved answer in both languages, so this is no machine translation.
   const spoken = !fixed && ideas[at]?.other ? ideas[at]! : null,
     [turned, setTurned] = useState(false),
@@ -243,11 +265,13 @@ export function Composer({
     }
   }, [])
   // The words that a question came from are marked in the conversation: the chosen one, or those that this reply settles.
-  const marked = isNote ? [] : (message.trim() ? settles : (source ?? [])).map((q) => q.event)
+  const marked = isNote
+    ? []
+    : (message.trim() ? settles : (source ?? [])).map((q) => ({ event: q.event, part: q.part }))
   useEffect(() => {
     light(marked)
     return () => light([])
-  }, [marked.join()])
+  }, [marked.map((m) => m.event + m.part).join()])
   const answered = !s.waitingSince && s.events.filter((e) => e.direction !== 'office').at(-1)?.direction === 'out'
   const offers = !text && !paused && !isNote && Boolean(suggestion) && Boolean(s.waitingSince || s.quiet),
     onward = !text && !sheet && answered && Boolean(next && openNext)
@@ -262,12 +286,31 @@ export function Composer({
     outdated = Boolean(
       cost && ('why' in cost || cost.total !== priced!.total) && message.includes(rupees(priced!.total)),
     ),
-    approved = Boolean(cost && !('why' in cost) && cost.total === priced!.total && stillSays(message, cost))
-  const take = () => {
-    write(shown)
+    against = priced?.other ? estimate(s.fees, priced.other, priced.room, Date.now()) : null,
+    /** The sum is right and its direction isn't: "₹25,000 more" where it is less. */
+    turnedRound = Boolean(
+      cost &&
+      !('why' in cost) &&
+      against &&
+      !('why' in against) &&
+      comparison(message, { ...cost, other: against.course, otherTotal: against.total }) === 'wrong',
+    ),
+    approved = Boolean(
+      cost && !('why' in cost) && cost.total === priced!.total && !turnedRound && stillSays(message, cost),
+    )
+  /** The whole box gets other words. A tick by hand belonged to the ones before. */
+  const replace = (t: string) => {
+    write(t)
     setPriced(null)
+    setMine({})
+  }
+  const take = () => {
+    replace(shown)
     toBox()
   }
+  /** Newer words than those that are on their way just now. */
+  const now = useRef(message)
+  now.current = message
   const go = async () => {
     if ((!text.trim() && (isNote || !sheet)) || busy || (paused && !isNote)) return
     // A time that has passed while the draft lay here is no time any more.
@@ -290,8 +333,8 @@ export function Composer({
           ...(priced && message.includes(rupees(priced.total)) ? { estimate: priced } : {}),
         })
       if (r) {
-        const done = [...new Set(open.filter((q) => r.covers.includes(q.id)).map((q) => q.name))],
-          stay = [...new Set(open.filter((q) => !r.covers.includes(q.id)).map((q) => q.name))]
+        const done = [...new Set(open.filter((q) => r.covers.includes(q.id)).map(called))],
+          stay = [...new Set(open.filter((q) => !r.covers.includes(q.id)).map(called))]
         if (open.length)
           setTold(
             [
@@ -302,11 +345,18 @@ export function Composer({
               .join(' '),
           )
         if (groups.length > 1) did('several')
+        // What was written while this one was on its way stays, and is a new message.
+        const newer =
+          now.current === message
+            ? ''
+            : now.current.startsWith(message)
+              ? now.current.slice(message.length).trimStart()
+              : now.current
         setMine({})
         setHeard(null)
         setPriced(null)
         setIdea(0)
-        setMessage('')
+        setMessage(newer)
         setSheet(0)
         setLater(0)
         drafts.forget(s.id)
@@ -323,12 +373,14 @@ export function Composer({
     : priced && message && !approved
       ? outdated
         ? 'The approved fee has changed. Please work the cost out again.'
-        : 'The cost was changed by hand. It is no longer the approved figure.'
+        : turnedRound
+          ? `The comparison is the wrong way round. It can’t go out like this.`
+          : 'The cost was changed by hand. It is no longer the approved figure.'
       : open.length && message.trim()
         ? !settles.length && to !== 'parent' && heard?.text !== message
           ? '…'
           : settles.length
-            ? `Answers ${listed([...new Set(settles.map((q) => q.name))])}${left ? `, ${left} left open` : ''}`
+            ? `Answers ${listed([...new Set(settles.map(called))])}${left ? `, ${left} left open` : ''}`
             : to === 'parent'
               ? 'For the parent. The student’s questions stay open'
               : open.length === 1
@@ -373,6 +425,18 @@ export function Composer({
           </button>
         </div>
       )}
+      {other && (
+        <div className="notice quietly pausedraft" role="alert">
+          <p>
+            <b>You had begun to write. Shall this take its place?</b>{' '}
+            <q translate="no">{other.text.replace(/\s+/g, ' ').slice(0, 90)}</q>
+          </p>
+          <button className="main" onClick={() => bring(other)}>
+            Use this
+          </button>
+          <button onClick={() => setOther(null)}>Keep my words</button>
+        </div>
+      )}
       {onward && next && (
         <button className="main nextone" onClick={openNext}>
           {`Next: ${next.name}${next.waitingSince ? `, waiting ${howLong(Date.now() - next.waitingSince)}` : ''}`}
@@ -382,7 +446,8 @@ export function Composer({
       {costs && !isNote && !fixed ? (
         <CostOfAYear
           fees={s.fees}
-          course={s.course}
+          course={suggestion && 'courses' in suggestion && suggestion.courses?.[0] ? suggestion.courses[0] : s.course}
+          against={suggestion && 'courses' in suggestion ? suggestion.courses?.[1] : undefined}
           room={s.questions.some((q) => q.topic === 'hostel') || s.topic === 'hostel'}
           hindi={s.language === 'Hindi'}
           first={first.startsWith('New') ? '' : first}
@@ -480,7 +545,10 @@ export function Composer({
                     checked={covers(q)}
                     onChange={(e) => setMine((m) => ({ ...m, [q.id]: e.target.checked }))}
                   />
-                  <q translate="no">{q.text}</q>
+                  <span>
+                    {q.subject && <b translate="no">{`${q.subject} `}</b>}
+                    <q translate="no">{q.part || q.text}</q>
+                  </span>
                 </label>
               </li>
             ))}
@@ -530,13 +598,20 @@ export function Composer({
         </div>
         {offers && !costs && suggestion && (
           <div className="idea">
+            {elsewhere.length > 0 && (
+              <p className="elsewhere">
+                <Icon name="note" size={16} />
+                {`Asked about ${listed(elsewhere)}. The application stays ${s.course}.`}
+              </p>
+            )}
             {source && quoted && (
               <div className="sources">
                 {source.map((q) => (
                   <p key={q.id}>
                     <button className="link" title="Show it in the conversation" onClick={() => showMessage(q.event)}>
-                      <q translate="no">{q.text}</q>
+                      <q translate="no">{q.part || q.text}</q>
                     </button>{' '}
+                    {source.length > 1 && q.subject && <b translate="no">{q.subject}</b>}
                     <small>
                       <i>{channelName[q.channel]}</i>, {clockTime(q.at)}
                     </small>{' '}
@@ -609,8 +684,7 @@ export function Composer({
               value=""
               onChange={(e) => {
                 if (e.target.value === 'cost') return setCosts(true)
-                write(choices[Number(e.target.value)]?.text ?? '')
-                setPriced(null)
+                replace(choices[Number(e.target.value)]?.text ?? '')
                 toBox()
               }}
             >

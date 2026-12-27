@@ -162,6 +162,24 @@
 .page > section > button {
   justify-self: start;
 }
+/* How a figure came about, for whoever wants to know. */
+.counted {
+  margin-top: 6px;
+  font:
+    400 13px/1.45 'IBM Plex Sans Variable',
+    'IBM Plex Sans Devanagari',
+    sans-serif;
+  letter-spacing: 0;
+  white-space: normal;
+}
+.counted summary {
+  cursor: pointer;
+  color: var(--link);
+}
+.counted p {
+  margin-top: 6px;
+  color: var(--soft);
+}
 /* What the office page puts first */
 .page > .decide {
   gap: 0;

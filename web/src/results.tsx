@@ -3,7 +3,14 @@ import { go, type Me } from './app.tsx'
 import { Wins } from './wins.tsx'
 import { Empty, Loading, topicName, channelName, count, dateOf, howLong, some, useOffice } from './bits.tsx'
 
-type Sum = { arrived: number; enrolled: number; firstReply: number | null }
+type Sum = {
+  arrived: number
+  enrolled: number
+  firstReply: number | null
+  /** The same wait, counting only the time in which the office was open. */
+  whileOpen: number | null
+  answered: number
+}
 type Data = {
   days: number
   step: number
@@ -126,6 +133,20 @@ function Numbers({ me }: { me: Me }) {
           <dd>
             {wait === null ? 'None yet' : howLong(wait)}
             {wait !== null && earlier !== null && <small>{howLong(earlier)} before that</small>}
+            {wait !== null && (
+              <details className="counted">
+                <summary>How is this counted?</summary>
+                <p>
+                  {`From the first message to the first answer by a person, nights and Sundays included. Half of the ${count(d.now.answered)} answered students waited less.`}
+                </p>
+                {d.now.arrived > d.now.answered && (
+                  <p>{`${some(d.now.arrived - d.now.answered, 'student has', 'students have')} no answer yet and can’t be in it.`}</p>
+                )}
+                {d.now.whileOpen !== null && (
+                  <p>{`While the office was open, it was ${howLong(Math.max(6e4, d.now.whileOpen))}, by the hours that stand in Settings today.`}</p>
+                )}
+              </details>
+            )}
           </dd>
         </div>
         <div>

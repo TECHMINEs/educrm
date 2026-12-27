@@ -309,6 +309,15 @@
   align-items: center;
   gap: 10px;
 }
+.inshort .ways button {
+  width: 30px;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+}
+.inshort .ways button:hover:not(:disabled) {
+  box-shadow: 0 0 0 1.5px currentColor;
+}
 .inshort .ways {
   display: flex;
   gap: 6px;
@@ -709,6 +718,26 @@ button.inenglish {
   padding: 10px 12px;
   border-radius: 10px;
   background: var(--greensoft);
+}
+/* Only for the office: they ask about one course and have applied for another. */
+.idea .elsewhere {
+  justify-self: start;
+  padding: 2px 10px 2px 8px;
+  border-radius: 6px;
+  background: var(--marigoldtint);
+  color: var(--marigoldink);
+  font-size: 13px;
+  font-weight: 500;
+}
+.idea .elsewhere .icon {
+  margin-right: 6px;
+}
+/* The very words that ask what is being answered. */
+.asked {
+  padding: 1px 0 2px;
+  background: linear-gradient(transparent 62%, color-mix(in srgb, var(--marigold) 42%, transparent) 62%);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }
 .idea .sources {
   display: grid;

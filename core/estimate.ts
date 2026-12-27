@@ -15,6 +15,15 @@ export function figure(x: string | undefined): number | null {
   const n = Number(digits.replaceAll(',', ''))
   return n > 0 && n <= 1e7 ? n : null
 }
+/** Every sum in a text, however it is written: ₹1,60,000, 160000, 1.6 lakh, 160k. */
+export const amounts = (text: string): number[] =>
+  [
+    ...text.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(lakhs?|lacs?|l|k|thousand|hazaa?r|लाख|हज़ार|हजार)?(?![\p{L}\p{M}\d])/giu),
+  ].map((m) => {
+    const n = Number(m[1]!.replaceAll(',', '')),
+      unit = m[2]?.toLowerCase() ?? ''
+    return Math.round(n * (/^(?:l|लाख)/.test(unit) ? 1e5 : unit ? 1e3 : 1))
+  })
 /** The end of a day that really exists. The 31st of February is no day until which a fee can hold. */
 export function endOf(day: string): number | null {
   const [y, m, d] = (/^(\d{4})-(\d\d)-(\d\d)$/.exec(day) ?? []).slice(1).map(Number)
@@ -95,11 +104,54 @@ export const sameQuote = (a: Quote, b: Quote) =>
   (['course', 'room', 'other', 'year', 'until', 'total', 'lines', 'otherLines'] as const).every(
     (k) => JSON.stringify(a[k]) === JSON.stringify(b[k]),
   )
-/** Every figure of the quote still stands in the words. If one was changed by hand, it is no longer the office's figure. */
-export const stillSays = (text: string, q: { lines: Line[]; total: number }) =>
+/** The course, the year and every figure of the quote still stand in the words. If one was changed by hand, it is no longer the office's figure. */
+export const stillSays = (text: string, q: { course: string; year: string; lines: Line[]; total: number }) =>
+  text.includes(q.course) &&
+  (text.match(/20\d\d-\d\d/g) ?? []).every((y) => y === q.year) &&
   [...q.lines.map((l) => l.amount), q.total].every((n) => text.includes(rupees(n)))
-/** And so does the difference to the course that it was compared with. */
-export const saysDifference = (text: string, q: { otherLines: Line[]; total: number }) => {
-  const d = Math.abs(q.otherLines.reduce((n, l) => n + l.amount, 0) - q.total)
-  return !q.otherLines.length || !d || text.includes(rupees(d))
+
+const less = /(?<![\p{L}\p{M}])(?:less|cheaper|lower|fewer|kam|sast[aie]|कम|सस्त[ािीे]+)(?![\p{L}\p{M}])/iu,
+  more =
+    /(?<![\p{L}\p{M}])(?:more|costlier|dearer|higher|expensive|extra|zyada|jyada|mehng[aie]|ज़्यादा|ज्यादा|अधिक|महँग[ािीे]+|महंग[ािीे]+)(?![\p{L}\p{M}])/iu
+/**
+ * What a text says about the difference between two courses. A number has no direction: "₹25,000 less" and "₹25,000 more" hold the same one.
+ * `wrong`: the right sum, the wrong way round. `unclear`: the sum stands there, and nobody can say by a rule what is meant. `none`: the sum isn't there.
+ */
+export function comparison(
+  text: string,
+  q: { course: string; total: number; other: string; otherTotal: number },
+): 'right' | 'wrong' | 'unclear' | 'none' {
+  const d = q.otherTotal - q.total,
+    as = (course: string, total: number): Estimate => ({ course, total, year: '', lines: [] })
+  if ([false, true].some((h) => text.includes(difference(as(q.course, q.total), as(q.other, q.otherTotal), h))))
+    return 'right'
+  if (!d) return 'unclear'
+  let found: 'right' | 'unclear' | 'none' = 'none'
+  for (const part of text.split(/(?<=[.!?।])\s+|\n+/)) {
+    if (!amounts(part).includes(Math.abs(d))) continue
+    const way = less.test(part) === more.test(part) ? 0 : less.test(part) ? -1 : 1,
+      // "BCA is less than BBA", "BBA से BCA कम है": what it is measured against isn't what it speaks of.
+      about = part
+        .replace(
+          new RegExp(`(?:than|compared (?:to|with)|vs\\.?) (?:${[q.course, q.other].map(plain).join('|')})`, 'giu'),
+          ' ',
+        )
+        .replace(
+          new RegExp(
+            `(?:${[q.course, q.other].map(plain).join('|')}) (?:se|ke mukable|ki tulna|से|के मुकाबले|की तुलना)`,
+            'giu',
+          ),
+          ' ',
+        ),
+      [at, otherAt] = [about.indexOf(q.course), about.indexOf(q.other)]
+    if (!way || (at < 0 && otherAt < 0)) {
+      found = found === 'none' ? 'unclear' : found
+      continue
+    }
+    const speaksOfOther = otherAt >= 0 && (at < 0 || otherAt < at)
+    if (way !== Math.sign(speaksOfOther ? d : -d)) return 'wrong'
+    found = 'right'
+  }
+  return found
 }
+const plain = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')

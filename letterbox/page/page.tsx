@@ -25,9 +25,18 @@ async function letter(provider: string, raw: object) {
   officeKey ||= (await askCollege()).key
   const res = await fetch(`${base}/web`, {
     method: 'POST',
+    // A line that hangs gives no answer either. The same letter may be sent once more: it carries the same number, and the office takes it once.
+    signal: AbortSignal.timeout(20_000),
     body: JSON.stringify(seal(officeKey, { provider, headers: {}, raw: JSON.stringify(raw) })),
   })
   if (!res.ok) throw new Error('This could not be sent. Please try again.')
+}
+/** A letter keeps its number for as long as its words are the same, so that a second try is no second letter. */
+const numbers = new Map<string, string>()
+const numberFor = (words: object) => {
+  const key = JSON.stringify(words)
+  if (!numbers.has(key)) numbers.set(key, toB64(random(9)))
+  return numbers.get(key)!
 }
 /** The key of this chat stays in this tab. Close the tab and nobody can read the answers. */
 function pair() {
@@ -87,7 +96,8 @@ function Enquiry({ courses, about }: { courses: string[]; about: About }) {
     if (wrong) return
     setBusy(true)
     try {
-      await letter('web', { form: true, id: toB64(random(9)), chat: address, ...f, language: speaks, notice: version })
+      const form = { form: true, chat: address, ...f, language: speaks, notice: version }
+      await letter('web', { ...form, id: numberFor(form) })
       if (f.text.trim()) write(f.text.trim())
       sessionStorage.setItem('sent', '1')
       setSent(true)
@@ -241,7 +251,9 @@ function Thread({
     [theirs, setTheirs] = useState<{ text: string; at: number }[]>([]),
     [standing, setStanding] = useState<{ s: Standing; at: number } | null>(null),
     [text, setText] = useState(''),
-    [problem, setProblem] = useState('')
+    /** What was sent and hasn't arrived yet. Each keeps its number, and the next words can be written meanwhile. */
+    [going, setGoing] = useState<{ id: string; text: string; at: number; failed: boolean }[]>([]),
+    line = useRef(Promise.resolve())
   useEffect(() => {
     let on = true,
       wait = 3000,
@@ -283,18 +295,29 @@ function Thread({
       on = false
     }
   }, [])
-  const send = async (e: FormEvent) => {
+  /** One after another, so that they arrive in the order in which they were written. */
+  const post = (m: { id: string; text: string }) => {
+    line.current = line.current.then(async () => {
+      try {
+        await letter('web', { id: m.id, chat: address, text: m.text })
+        setGoing((all) => all.filter((x) => x.id !== m.id))
+        setMine(write(m.text))
+      } catch {
+        setGoing((all) => all.map((x) => (x.id === m.id ? { ...x, failed: true } : x)))
+      }
+    })
+  }
+  const box = useRef<HTMLInputElement>(null)
+  const send = (e: FormEvent) => {
     e.preventDefault()
-    const t = text.trim()
+    // The field itself is asked, not the last picture of it: a second press comes before the page is drawn again.
+    const t = box.current!.value.trim()
     if (!t) return
-    try {
-      await letter('web', { id: toB64(random(9)), chat: address, text: t })
-      setMine(write(t))
-      setText('')
-      setProblem('')
-    } catch (x) {
-      setProblem((x as Error).message)
-    }
+    box.current!.value = ''
+    setText('')
+    const m = { id: toB64(random(9)), text: t, at: Date.now(), failed: false }
+    setGoing((all) => [...all, m])
+    post(m)
   }
   const reached = Boolean(standing || theirs.length)
   const all = [...mine.map((m) => ({ ...m, mine: true })), ...theirs.map((m) => ({ ...m, mine: false }))].sort(
@@ -333,10 +356,39 @@ function Thread({
               </p>
             )
           })}
+          {going.map((m) => (
+            <div key={m.id} className="going">
+              <p translate="no" className="mine">
+                {m.text}
+              </p>
+              {m.failed ? (
+                <p className="problem" role="alert">
+                  <span>Nobody knows whether this arrived.</span>{' '}
+                  <button
+                    className="link"
+                    onClick={() => {
+                      setGoing((all) => all.map((x) => (x.id === m.id ? { ...x, failed: false } : x)))
+                      post(m)
+                    }}
+                  >
+                    Send it again
+                  </button>{' '}
+                  <small>The office takes it only once.</small>
+                </p>
+              ) : (
+                <small>On its way</small>
+              )}
+            </div>
+          ))}
         </div>
-        {problem && <p className="problem">{problem}</p>}
-        <form className="phonewrite" onSubmit={(e) => void send(e)}>
-          <input value={text} onChange={(e) => setText(e.target.value)} aria-label="Message" placeholder="Write more" />
+        <form className="phonewrite" onSubmit={send}>
+          <input
+            ref={box}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            aria-label="Message"
+            placeholder="Write more"
+          />
           <button className="main" disabled={!text.trim()}>
             Send
           </button>
@@ -349,10 +401,16 @@ function Thread({
 /** Stopping has to be as easy as beginning, and so has asking (Act, section 6(4); Rules, rule 14). */
 function MyData({ address, said }: { address: string; said: (text: string) => void }) {
   const [done, setDone] = useState(''),
+    [busy, setBusy] = useState(false),
     [problem, setProblem] = useState('')
   const ask = async (asks: string, text: string) => {
+    if (busy) return
+    setBusy(true)
     try {
-      await letter('web', { id: toB64(random(9)), chat: address, text, ...(asks ? { asks } : {}) })
+      const wish = { chat: address, text, ...(asks ? { asks } : {}) }
+      await letter('web', { ...wish, id: numberFor(wish) })
+      // Asked for a second time later, it is a new letter.
+      numbers.delete(JSON.stringify(wish))
       said(text)
       setProblem('')
       setDone(
@@ -361,6 +419,7 @@ function MyData({ address, said }: { address: string; said: (text: string) => vo
     } catch (x) {
       setProblem((x as Error).message)
     }
+    setBusy(false)
   }
   return (
     <details className="mydata">
@@ -376,7 +435,7 @@ function MyData({ address, said }: { address: string; said: (text: string) => vo
             ['complaint', 'I have a complaint about my data.', 'I have a complaint'],
           ] as const
         ).map(([asks, text, name]) => (
-          <button key={name} className="small" onClick={() => void ask(asks, text)}>
+          <button key={name} className="small" disabled={busy} onClick={() => void ask(asks, text)}>
             {name}
           </button>
         ))}
