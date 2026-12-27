@@ -64,8 +64,8 @@ Open http://localhost:4600 and type the code from the terminal to register your 
 | For | |
 |---|---|
 | Counsellors | One queue, the longest wait on top. Several questions of one student are followed one by one: beside *Send* stands which of them this reply answers, and what stays open. Two families can’t both be promised eleven o’clock. The cost of a year from approved fees, in English or Hindi, compared with another course. Suggested answers, documents with photos of marksheets, and one of them asked for again with the reason, calls and video through the office number, the caller’s file while the phone rings, the office’s own files, seven seconds to take a message back or a send time tomorrow, plans that come up at their time, English or Hindi, `/` finds anything, and Ctrl with Enter alone works through the whole queue: take the answer, send, next |
-| Team leads | Who is overloaded or away, one click to share out their students, results of the team, one message to many students with the price and everyone who is left out |
-| Managers | The office as a live picture, results for any time and course compared with the time before, office hours, registered SMS texts (DLT), staff, settings, lists of leads, registered computers, what a seat costs under other assumptions, the log, the break-in room, the privacy desk |
+| Team leads | Who is overloaded or away, a plan that shows who would get which student and why before one click shares them out, results of the team, one message to many students with the price and everyone who is left out |
+| Managers | What needs a decision, then the office as a live picture, results for any time and course compared with the time before, office hours, registered SMS texts (DLT), staff, settings, lists of leads, registered computers, what a seat costs under other assumptions, the log, the break-in room, the privacy desk |
 | Students | A form and chat that lock every message in their own browser, STOP at any time, a parent's yes for those under 18. While the office is closed, one reply by itself that says when somebody will answer |
 
 ## How it is built
