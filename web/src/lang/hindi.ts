@@ -858,6 +858,28 @@ export const words: Record<string, string> = {
   'not interested': 'रुचि नहीं',
   'Next step, documents, contact, permissions': 'अगला कदम, दस्तावेज़, संपर्क, अनुमतियाँ',
   'For the parent. The student’s questions stay open': 'अभिभावक के लिए। छात्र के सवाल बाकी रहेंगे',
+  'This call is being recorded': 'यह कॉल रिकॉर्ड की जा रही है',
+  'Recording off · Not recorded': 'रिकॉर्डिंग बंद · रिकॉर्ड नहीं होगी',
+  'Not recorded': 'रिकॉर्ड नहीं हुई',
+  'Recorded': 'रिकॉर्ड हुई',
+  'Call recording': 'कॉल रिकॉर्डिंग',
+  'Play (logged)': 'सुनें (लॉग में दर्ज)',
+  'Speak & record': 'बोलें और रिकॉर्ड करें',
+  'Stop & preview': 'रोकें और सुनें',
+  'Don’t record': 'रिकॉर्ड न करें',
+  'Record again': 'फिर से रिकॉर्ड करें',
+  'Record this call': 'यह कॉल रिकॉर्ड करें',
+  'Live transcript': 'लाइव ट्रांसक्रिप्ट',
+  'Live transcript: On': 'लाइव ट्रांसक्रिप्ट: चालू',
+  'Hang up': 'कॉल काटें',
+  'Cancel call': 'कॉल रद्द करें',
+  'Call picked up · recording notice started': 'कॉल उठ गई · रिकॉर्डिंग सूचना शुरू',
+  'Discard': 'हटाएँ',
+  'Starting microphone…': 'माइक्रोफ़ोन शुरू हो रहा है…',
+  'SMS only sends approved DLT texts. Use the registered call-slot text below, or send your custom message on another channel.':
+    'SMS सिर्फ़ मंज़ूर DLT संदेश भेजता है। नीचे दिया गया कॉल-समय संदेश चुनें, या अपना संदेश दूसरे माध्यम से भेजें।',
+  'SMS only sends approved DLT texts. Your custom message is saved — switch back to send it.':
+    'SMS सिर्फ़ मंज़ूर DLT संदेश भेजता है। आपका लिखा संदेश सुरक्षित है — भेजने के लिए वापस बदलें।',
 }
 /** For words with something changing in them. $1 is translated too, where hindi.ts knows it. */
 export const patterns: [RegExp, string][] = [
@@ -1105,4 +1127,6 @@ export const patterns: [RegExp, string][] = [
   [/^(.+) students? from that day (?:is|are) still waiting now\.$/, 'उस दिन के $1 छात्र अभी भी इंतज़ार में हैं।'],
   [/^(.+) students? (?:is|are) waiting now\.$/, '$1 छात्र अभी इंतज़ार में हैं।'],
   [/^Photo from (.+)$/, '$1 की फ़ोटो'],
+  [/^Send custom text on (.+)$/, 'अपना संदेश $1 पर भेजें'],
+  [/^Use Call slot \((.+)\)$/, 'कॉल समय संदेश लगाएँ ($1)'],
 ]

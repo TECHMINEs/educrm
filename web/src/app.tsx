@@ -11,7 +11,7 @@ import {
   type Stopped,
 } from './door.ts'
 import { Week } from './week.tsx'
-import { Dialog, Icon, Tells, act, count, setMark, tell, useOffice, useOutside, clockTime } from './bits.tsx'
+import { Dialog, Icon, Tells, act, count, refresh, setMark, tell, useOffice, useOutside, clockTime } from './bits.tsx'
 import { Today, pick } from './today.tsx'
 import { Board, Students } from './lists.tsx'
 import { Team } from './team.tsx'
@@ -898,9 +898,9 @@ function NewPassword({ close }: { close: () => void }) {
     </Dialog>
   )
 }
-type Ring = { id: number; name: string; course: string; call: string }
+type Ring = { id: number; eventId?: number; name: string; course: string; call: string }
 /** The file is a click away while the phone still rings. */
-function Ringing({ r }: { r: Ring }) {
+function Ringing({ r, base }: { r: Ring; base: string }) {
   return (
     <div className="ringing" role="alert">
       <Icon name="call" size={22} />
@@ -908,26 +908,23 @@ function Ringing({ r }: { r: Ring }) {
         <b translate="no">{r.name}</b> <span>is calling</span>
         {r.course && <small>{r.course}</small>}
       </p>
-      <button className="main" onClick={() => go(`today/${r.id}`)}>
+      <button className="main" onClick={() => go(`${base}/${r.id}`)}>
         Open the file
       </button>
-      {r.call && (
+      {r.eventId ? (
         <button
           onClick={() =>
             void act(async () => {
-              await post('/api/practice', {
-                student: r.id,
-                channel: 'call',
-                providerId: r.call,
-                about: { seconds: 95 },
-              })
-              go(`today/${r.id}`)
-            }, 'Picked up, in practice')
+              await post(`/api/students/${r.id}/pickup`, { event: r.eventId })
+              dispatchEvent(new CustomEvent('educrm-call-answered', { detail: { studentId: r.id, call: r.call } }))
+              refresh()
+              go(`${base}/${r.id}`)
+            }, 'Call picked up · recording notice started')
           }
         >
           Pick up
         </button>
-      )}
+      ) : null}
     </div>
   )
 }
@@ -1170,7 +1167,9 @@ function Shell({ me, signOut, tools }: { me: Me; signOut: () => void; tools?: Re
         </nav>
       )}
       <main id="page">
-        {!cut && pulse?.ringing && <Ringing r={pulse.ringing} />}
+        {!cut && pulse?.ringing && (
+          <Ringing r={pulse.ringing} base={me.person.role === 'counsellor' ? 'today' : 'students'} />
+        )}
         {!cut && pulse?.due && !pulse.ringing && seen !== `${pulse.due.id}.${pulse.due.due}` && (
           <DueNow d={pulse.due} gone={() => setSeen(`${pulse.due!.id}.${pulse.due!.due}`)} />
         )}

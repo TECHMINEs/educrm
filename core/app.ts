@@ -254,6 +254,10 @@ export function makeApp(o: Office) {
   )
   act('takeback', (v, id, b) => o.takeBack(v, id, num(b.event)))
   act('call', (v, id, b) => o.call(v, id, Boolean(b.video)))
+  act('pickup', (v, id, b) => o.pickup(v, id, num(b.event)))
+  act('recording', (v, id, b) =>
+    o.attachRecording(v, id, num(b.event), String(b.data ?? ''), Number(b.seconds) || 0),
+  )
   act('endcall', (v, id, b) =>
     o.endCall(
       v,
@@ -263,6 +267,7 @@ export function makeApp(o: Office) {
       String(b.note ?? ''),
       Number(b.seconds) || 0,
       Array.isArray(b.covers) ? b.covers.map(Number).filter(Number.isSafeInteger) : undefined,
+      typeof b.recordingConsent === 'string' ? b.recordingConsent : undefined,
     ),
   )
   act('greet', (v, id, b) => {

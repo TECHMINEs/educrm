@@ -173,7 +173,7 @@ export function Papers({
 }
 
 /** Plays from memory. Like every look at a photo, listening is in the log. */
-export function Voice({ student, file }: { student: number; file: number }) {
+export function Voice({ student, file, label = 'Voice message' }: { student: number; file: number; label?: string }) {
   const [source, setSource] = useState('')
   const load = async () => {
     try {
@@ -187,8 +187,8 @@ export function Voice({ student, file }: { student: number; file: number }) {
     return (
       <button className="photo" onClick={() => void load()}>
         <Icon name="voice" />
-        Voice message
-        <span>Listen</span>
+        {label}
+        <span>{label === 'Call recording' ? 'Play (logged)' : 'Listen'}</span>
       </button>
     )
   return (

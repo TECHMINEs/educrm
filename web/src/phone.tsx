@@ -129,13 +129,44 @@ export function Phone({ me, close, seen }: { me: Me; close: () => void; seen: ()
     }
     busy.current = false
   }
-  const [rings, setRings] = useState(false)
+  const [rings, setRings] = useState(false),
+    [connected, setConnected] = useState(false),
+    ringTimer = useRef<number>(0),
+    activeCall = useRef('')
+  useEffect(() => {
+    const picked = (e: Event) => {
+      const detail = (e as CustomEvent<{ studentId?: number; call?: string }>).detail
+      if ((detail?.call && detail.call === activeCall.current) || (detail?.studentId && detail.studentId === id)) {
+        clearTimeout(ringTimer.current)
+        setRings(false)
+        setConnected(true)
+      }
+    }
+    const ended = (e: Event) => {
+      const detail = (e as CustomEvent<{ studentId?: number }>).detail
+      if (!detail?.studentId || detail.studentId === id) {
+        clearTimeout(ringTimer.current)
+        setRings(false)
+        setConnected(false)
+      }
+    }
+    addEventListener('educrm-call-answered', picked)
+    addEventListener('educrm-call-ended', ended)
+    return () => {
+      removeEventListener('educrm-call-answered', picked)
+      removeEventListener('educrm-call-ended', ended)
+      clearTimeout(ringTimer.current)
+    }
+  }, [id])
   const ring = async () => {
     const providerId = `ring-${Date.now()}`,
       about = id ? {} : { name: person.name, course: 'BBA', city: 'Gurgaon', language: 'Hindi' }
+    activeCall.current = providerId
+    setConnected(false)
     setRings(true)
     await send({ providerId, about: { ...about, ringing: true } })
-    setTimeout(() => {
+    clearTimeout(ringTimer.current)
+    ringTimer.current = window.setTimeout(() => {
       setRings(false)
       void post('/api/practice', {
         channel: 'call',
@@ -145,7 +176,7 @@ export function Phone({ me, close, seen }: { me: Me; close: () => void; seen: ()
         about: { seconds: 0 },
         over: true,
       }).then(refresh, () => {})
-    }, 14_000)
+    }, 40_000)
   }
   const form = async (f: {
     name: string
@@ -258,17 +289,37 @@ export function Phone({ me, close, seen }: { me: Me; close: () => void; seen: ()
             <button onClick={() => void send({ text: 'No, I am 17' })}>No, I am 17</button>
           </div>
         )}
+        {channel === 'call' && connected && (
+          <p className="callnotice" role="status">
+            <Icon name="voice" size={16} />
+            <span>Connected · Office notice: “This call is being recorded.”</span>
+          </p>
+        )}
         {channel === 'webchat' && !id ? null : channel === 'call' || channel === 'walkin' ? (
           <div className="phonewrite">
-            <button
-              className="main"
-              disabled={rings}
-              onClick={() =>
-                void (channel === 'call' ? ring() : send({ text: 'Came to the front desk and asked about admission.' }))
-              }
-            >
-              {rings ? 'Ringing…' : channel === 'call' ? 'Ring the college' : 'Walk in'}
-            </button>
+            {channel === 'call' && (rings || connected) ? (
+              <button
+                className="main"
+                onClick={() => {
+                  clearTimeout(ringTimer.current)
+                  setRings(false)
+                  setConnected(false)
+                }}
+              >
+                {connected ? 'Hang up' : 'Cancel call'}
+              </button>
+            ) : (
+              <button
+                className="main"
+                onClick={() =>
+                  void (channel === 'call'
+                    ? ring()
+                    : send({ text: 'Came to the front desk and asked about admission.' }))
+                }
+              >
+                {channel === 'call' ? 'Ring the college' : 'Walk in'}
+              </button>
+            )}
           </div>
         ) : (
           <>

@@ -234,8 +234,16 @@ export function Composer({
         choosePerson('student')
       // Free words can't go by SMS where only registered texts arrive.
       const free = usable.find((w) => w.ok && !(w.channel === 'sms' && s.smsTexts))
-      if (free && (isNote || (channel === 'sms' && s.smsTexts)))
-        setChannel(start && start.channel !== 'sms' ? start.channel : free.channel)
+      if (free && (isNote || (channel === 'sms' && s.smsTexts))) {
+        const slot = s.smsTexts?.find((t) => t.topic === 'callme')
+        if (channel === 'sms' && s.smsTexts && slot && !draft.back) {
+          savedFree.current = { text: draft.text, channel: start && start.channel !== 'sms' ? start.channel : free.channel }
+          setSmsSaved(savedFree.current)
+          setMessage(slot.text)
+        } else {
+          setChannel(start && start.channel !== 'sms' ? start.channel : free.channel)
+        }
+      }
     }
     box.current?.focus()
   }
@@ -246,11 +254,37 @@ export function Composer({
     if (!isNote && !ways.find((w) => w.channel === channel)?.ok) setChannel(ways.find((w) => w.ok)?.channel ?? 'note')
   }
   // An SMS is one of the registered texts, so the words can be chosen but not changed.
+  // Keep any custom draft safe when toggling into SMS so switching back never loses what was written (e.g. a proposed 11:15 AM slot).
   const fixed = channel === 'sms' ? s.smsTexts : null,
-    choices = fixed ?? s.answers
+    choices = fixed ?? s.answers,
+    savedFree = useRef<{ text: string; channel: Channel } | null>(null),
+    prevChannel = useRef<Channel | 'note'>(channel),
+    [smsSaved, setSmsSaved] = useState<{ text: string; channel: Channel } | null>(null)
+  const slotSms = fixed?.find((t) => t.topic === 'callme') ?? null
   useEffect(() => {
-    if (fixed && message && !paused && !fixed.some((t) => t.text === message)) setMessage('')
-  }, [channel])
+    const before = prevChannel.current
+    prevChannel.current = channel
+    if (channel === 'sms' && fixed) {
+      if (message && !paused && !fixed.some((t) => t.text === message)) {
+        const keep = {
+          text: message,
+          channel: before !== 'note' && before !== 'sms' ? before : (usable.find((w) => w.ok && w.channel !== 'sms')?.channel ?? 'whatsapp'),
+        }
+        savedFree.current = keep
+        setSmsSaved(keep)
+        setMessage(slotSms && s.offer?.proposed ? slotSms.text : '')
+      } else if (!message && slotSms && s.offer?.proposed) {
+        setMessage(slotSms.text)
+      }
+    } else if (before === 'sms' && channel !== 'note' && channel !== 'sms' && savedFree.current) {
+      if (!message.trim() || s.smsTexts?.some((t) => t.text === message)) setMessage(savedFree.current.text)
+      savedFree.current = null
+      setSmsSaved(null)
+    } else if (channel !== 'sms') {
+      savedFree.current = null
+      setSmsSaved(null)
+    }
+  }, [channel, slotSms?.text])
   // Each open question has its place in the row, also when there is no approved answer for it.
   const ideas: { topic: string; name: string; text: string; other: string; hindi: boolean; courses?: string[] }[] =
       groups.length
@@ -740,6 +774,33 @@ export function Composer({
             <button className="link" onClick={() => setSheet(0)}>
               Remove
             </button>
+          </p>
+        )}
+        {!isNote && fixed && (smsSaved || (slotSms && s.offer?.proposed && message !== slotSms.text)) && (
+          <p className="smsnote" role="status">
+            <Icon name="sms" size={15} />
+            <span>
+              {slotSms && s.offer?.proposed
+                ? `SMS only sends approved DLT texts. Use the registered call-slot text below, or send your custom message on another channel.`
+                : `SMS only sends approved DLT texts. Your custom message is saved — switch back to send it.`}
+            </span>
+            {slotSms && s.offer?.proposed && message !== slotSms.text && (
+              <button type="button" className="link" onClick={() => setMessage(slotSms.text)}>
+                {`Use ${slotSms.name}`}
+              </button>
+            )}
+            {smsSaved && usable.find((w) => w.channel === smsSaved.channel)?.ok && (
+              <button
+                type="button"
+                className="link"
+                onClick={() => {
+                  const back = smsSaved
+                  setChannel(back.channel)
+                }}
+              >
+                {`Send custom text on ${channelName[smsSaved.channel]}`}
+              </button>
+            )}
           </p>
         )}
         <textarea

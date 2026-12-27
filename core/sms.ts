@@ -60,4 +60,9 @@ export const practiceTexts: SmsText[] = [
     topic: 'visit',
     text: 'Dear {name}, you are welcome at Aravalli Institute from Monday to Saturday, 10 AM to 5 PM.',
   },
+  {
+    id: 'made-up-6',
+    topic: 'callme',
+    text: 'Dear {name}, could we speak at {date} instead? Reply YES to confirm. Aravalli Institute.',
+  },
 ]

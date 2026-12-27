@@ -259,7 +259,10 @@ async function answer(request: Request, bindings: any): Promise<Response> {
         ? undefined
         : await readUpTo(
             request,
-            url.pathname === '/api/files' && office.knowsDevice(request.headers.get('x-device')) ? 7_000_000 : 100_000,
+            (url.pathname === '/api/files' || /^\/api\/students\/\d+\/recording$/.test(url.pathname)) &&
+              office.knowsDevice(request.headers.get('x-device'))
+              ? 7_000_000
+              : 100_000,
           )
     if (body === null) return new Response('Too long', { status: 413, headers })
     const session = request.headers

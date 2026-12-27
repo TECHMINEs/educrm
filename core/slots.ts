@@ -59,6 +59,15 @@ export const clockIn = (at: number, hindi: boolean) => {
     ? `${f({ weekday: 'long' })}, ${f({ day: 'numeric', month: 'long' })} को ${h < 12 ? 'सुबह' : h < 16 ? 'दोपहर' : 'शाम'} ${clock} बजे`
     : `${clock} ${h < 12 ? 'AM' : 'PM'} on ${f({ weekday: 'long' })}, ${f({ day: 'numeric', month: 'long' })}`
 }
+/** Compact slot label guaranteed under India's 30-character DLT SMS variable limit (e.g. "11:15 AM, 28 Dec 2026"). */
+export const shortSlot = (at: number) => {
+  const f = (x: Intl.DateTimeFormatOptions) =>
+    new Date(at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', ...x })
+  const m = Math.round(((at + 5.5 * hour) % day) / minute),
+    h = Math.floor(m / 60),
+    clock = `${h % 12 || 12}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
+  return `${clock}, ${f({ day: 'numeric', month: 'short' })}`.slice(0, 30)
+}
 export const askForTime = (first: string, at: number, hindi: boolean) =>
   hindi
     ? `नमस्ते${first ? ` ${first}` : ''}, जो समय आपने चाहा था वह खाली नहीं है। क्या ${clockIn(at, true)} बात करना ठीक रहेगा?`

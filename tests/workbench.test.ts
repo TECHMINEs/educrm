@@ -5,6 +5,9 @@ import { advise, setPresent, shareOut, sharePlan, team } from '../core/manage.ts
 import { formProblem, textProblem, MAX_TEXT } from '../core/form.ts'
 import { dayInWords } from '../core/quiet.ts'
 import { day } from '../core/office.ts'
+import { toB64 } from '../core/crypto.ts'
+import { practiceTexts } from '../core/sms.ts'
+import { shortSlot } from '../core/slots.ts'
 
 const at = Date.parse('2026-12-28T10:00:00+05:30')
 
@@ -128,5 +131,80 @@ test('dayInWords counts unique enrolled students and labels prior-day waits trut
   const yesterday = dayInWords(o, lead, 1)
   assert.ok(!yesterday.lines.some((l) => l.includes('when the day ended')), yesterday.lines.join(' | '))
   void y
+  db.close()
+})
+
+test('incoming call pickup stores encrypted recording, logs playback, and blocks unconsented minors', () => {
+  const { o, db, clock, add } = setup()
+  const a = add('Asha')
+  const { studentId, eventId } = o.receive({
+    channel: 'call',
+    kind: 'call',
+    from: { phone: '9300400001' },
+    providerId: 'ring-rec-1',
+    about: { name: 'Kabir', course: 'BBA', ringing: true, under18: false, allowed: ['call'] },
+  })
+  o.assign(studentId, a.person.id, 'test', clock.at, null)
+  assert.equal(o.ringing(a)?.eventId, eventId)
+  o.pickup(a, studentId, eventId)
+  assert.equal(o.ringing(a), null)
+  // Minimal valid RIFF/WAVE header bytes.
+  const wav = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x41, 0x56, 0x45, 0x66, 0x6d, 0x74, 0x20])
+  const { fileId } = o.attachRecording(a, studentId, eventId, toB64(wav), 14)
+  assert.ok(fileId > 0)
+  const back = o.photo(a, studentId, fileId)
+  assert.equal(back.type, 'audio/wav')
+  assert.equal(db.get("SELECT count(*) AS n FROM log WHERE action = 'played call recording' AND student_id = ?", studentId)!.n, 1)
+  o.endCall(a, studentId, eventId, 'Talked', 'Discussed BBA fees', 14, undefined, 'announced')
+  const ev = o.open(a, studentId).events.find((e) => e.id === eventId)!
+  assert.equal(ev.extra.recorded, true)
+  assert.equal(ev.extra.open, false)
+
+  // Under-18 student without parental consent must be refused.
+  const minor = o.receive({
+    channel: 'call',
+    kind: 'call',
+    from: { phone: '9300400002' },
+    providerId: 'ring-rec-2',
+    about: { name: 'Tara', course: 'BBA', ringing: true, under18: true, allowed: ['call'] },
+  })
+  o.assign(minor.studentId, a.person.id, 'test', clock.at, null)
+  o.pickup(a, minor.studentId, minor.eventId)
+  assert.throws(() => o.attachRecording(a, minor.studentId, minor.eventId, toB64(wav), 5), /Parental consent/)
+  db.close()
+})
+
+test('DLT SMS slot template carries proposed 11:15 AM slot and links confirmation on YES reply', () => {
+  const { o, db, clock, add } = setup()
+  o.settings.smsTexts = practiceTexts
+  const a = add('Asha')
+  const { studentId, eventId } = o.receive({
+    channel: 'sms',
+    kind: 'message',
+    from: { phone: '9300500001' },
+    text: 'Please call me tomorrow at 11 AM',
+    about: { name: 'Riya', course: 'BBA', under18: false, allowed: ['sms', 'whatsapp'] },
+  })
+  o.assign(studentId, a.person.id, 'test', clock.at, null)
+  const slot = Date.parse('2026-12-29T11:15:00+05:30')
+  assert.ok(shortSlot(slot).length <= 30)
+  // Before proposing, callme SMS template stays hidden.
+  assert.ok(!o.open(a, studentId).smsTexts!.some((t) => t.topic === 'callme'))
+
+  o.propose(a, studentId, eventId, slot)
+  const sms = o.open(a, studentId).smsTexts!.find((t) => t.topic === 'callme')
+  assert.ok(sms, 'callme SMS template should appear once a slot is proposed')
+  assert.ok(sms.text.includes('11:15 AM'), sms.text)
+  assert.equal(o.open(a, studentId).offer?.proposed?.at, slot)
+
+  const sent = o.send(a, studentId, 'sms', sms.text)
+  assert.equal(db.get('SELECT out_event FROM proposals WHERE student_id = ?', studentId)!.out_event, sent.eventId)
+  o.receive({
+    channel: 'sms',
+    kind: 'message',
+    from: { phone: '9300500001' },
+    text: 'YES',
+  })
+  assert.equal(o.open(a, studentId).offer?.proposed?.state, 'agreed')
   db.close()
 })

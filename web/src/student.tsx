@@ -34,6 +34,7 @@ import { Papers, PhotoDialog, Voice } from './papers.tsx'
 import type { Prices } from '../../core/estimate.ts'
 import type { Question } from '../../core/questions.ts'
 import { VideoCall } from './video.tsx'
+import { CallRecorder, type CallRecorderHandle } from './recorder.tsx'
 
 type Event = {
   id: number
@@ -144,7 +145,13 @@ export function Student({
   // One look at a file is one entry in the log, however often the page refreshes itself.
   const view = useMemo(() => Math.random().toString(36).slice(2, 12), [id])
   const { data: s, problem, gone } = useOffice<File>(`/api/students/${id}?view=${view}`)
-  const [talk, setTalk] = useState<{ event: number; video: boolean; room?: string; from: number } | null>(null)
+  const [talk, setTalk] = useState<{
+    event: number
+    video: boolean
+    incoming?: boolean
+    room?: string
+    from: number
+  } | null>(null)
   const [ask, setAsk] = useState<'' | 'close' | 'privacy' | 'move' | 'edit' | 'join' | 'parent'>(''),
     [side, setSide] = useState(false),
     [photo, setPhoto] = useState(0),
@@ -164,12 +171,22 @@ export function Student({
     addEventListener('keydown', away)
     return () => removeEventListener('keydown', away)
   }, [side])
-  // A call that was left open, by looking at another student or by a reload, comes back where it was.
+  // A call that was left open, by looking at another student, picking up, or a reload, comes back where it was.
   const left = s?.events.find(
-    (e) => e.extra.open && e.direction === 'out' && e.person === me.person.name && Date.now() - e.at < 3 * 36e5,
+    (e) =>
+      e.extra.open &&
+      ((e.direction === 'out' && e.person === me.person.name) ||
+        (e.direction === 'in' && e.extra.answeredBy === me.person.id)) &&
+      Date.now() - (e.extra.answeredAt ?? e.at) < 3 * 36e5,
   )
   useEffect(() => {
-    if (left && !talk) setTalk({ event: left.id, video: left.kind === 'video', from: left.at })
+    if (left && !talk)
+      setTalk({
+        event: left.id,
+        video: left.kind === 'video',
+        incoming: left.direction === 'in',
+        from: left.extra.answeredAt ?? left.at,
+      })
   }, [left?.id])
   // Whoever comes from a list of things to do lands at the thing itself.
   const here = Boolean(s)
@@ -620,7 +637,8 @@ export function Student({
                 event={talk.event}
                 s={s}
                 from={talk.from}
-                done={async (outcome, note) => {
+                incoming={Boolean(talk.incoming)}
+                done={async (outcome, note, recordingConsent) => {
                   if (
                     await act1(
                       'endcall',
@@ -629,11 +647,14 @@ export function Student({
                         outcome,
                         note,
                         seconds: outcome === 'Talked' ? (Date.now() - talk.from) / 1000 : 0,
+                        ...(recordingConsent ? { recordingConsent } : {}),
                       },
                       'Call saved',
                     )
-                  )
+                  ) {
+                    dispatchEvent(new CustomEvent('educrm-call-ended', { detail: { studentId: id } }))
                     setTalk(null)
+                  }
                 }}
               />
             )
@@ -1222,18 +1243,28 @@ function Timeline({
                   )}
                   {(e.kind === 'call' || e.kind === 'video') && (
                     <p className="talk">
-                      {e.extra.open
-                        ? 'Not finished yet'
-                        : e.extra.ringing && Date.now() - e.at < 45_000
-                          ? 'Ringing now'
-                          : e.extra.missed
-                            ? 'Missed call'
-                            : [
-                                e.extra.outcome ?? (e.direction === 'in' ? 'Called us' : ''),
-                                e.extra.seconds ? howLong(Math.max(6e4, e.extra.seconds * 1000)) : '',
-                              ]
-                                .filter(Boolean)
-                                .join(', ')}
+                      {[
+                        e.extra.open
+                          ? 'Not finished yet'
+                          : e.extra.ringing && Date.now() - e.at < 45_000
+                            ? 'Ringing now'
+                            : e.extra.missed
+                              ? 'Missed call'
+                              : [
+                                  e.extra.outcome ?? (e.direction === 'in' ? 'Called us' : ''),
+                                  e.extra.seconds ? howLong(Math.max(6e4, e.extra.seconds * 1000)) : '',
+                                ]
+                                  .filter(Boolean)
+                                  .join(', '),
+                        e.kind === 'call' && e.extra.recorded
+                          ? 'Recorded'
+                          : e.kind === 'call' &&
+                              (e.extra.recordingConsent === 'opt-out' || e.extra.recordingConsent === 'minor')
+                            ? 'Not recorded'
+                            : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </p>
                   )}
                   {e.text && (
@@ -1250,7 +1281,15 @@ function Timeline({
                   {s.photos
                     .filter((p) => p.eventId === e.id)
                     .map((p) => {
-                      if (p.voice) return <Voice key={p.id} student={s.id} file={p.id} />
+                      if (p.voice)
+                        return (
+                          <Voice
+                            key={p.id}
+                            student={s.id}
+                            file={p.id}
+                            label={e.kind === 'call' ? 'Call recording' : 'Voice message'}
+                          />
+                        )
                       const as = s.papers.find((k) => k.photo === p.id && k.state !== 'missing')
                       return (
                         <button key={p.id} className="photo" onClick={() => see(p.id)}>
@@ -1426,31 +1465,77 @@ function Talking({
   s,
   event,
   from,
+  incoming,
   done,
 }: {
   s: File
   event: number
   from: number
-  done: (outcome: string, note: string) => void
+  incoming: boolean
+  done: (outcome: string, note: string, recordingConsent?: 'announced' | 'opt-out' | 'minor') => Promise<void>
 }) {
   useBusy(from)
   const [note, setNote] = useCallNote(event),
-    [, tick] = useState(0)
+    noteRef = useRef(note),
+    [saving, setSaving] = useState(false),
+    [, tick] = useState(0),
+    rec = useRef<CallRecorderHandle>(null)
+  noteRef.current = note
   useEffect(() => {
     const t = setInterval(() => tick((n) => n + 1), 1000)
     return () => clearInterval(t)
   }, [])
-  const sec = Math.floor((Date.now() - from) / 1000)
+  const sec = Math.floor((Date.now() - from) / 1000),
+    first = s.name.split(' ')[0]!
+  const finish = async (outcome: string) => {
+    if (saving) return
+    setSaving(true)
+    try {
+      const consent = rec.current?.consent()
+      const audio = outcome === 'No answer' || outcome === 'Wrong number' ? null : await rec.current?.flush()
+      if (audio) {
+        await post(`/api/students/${s.id}/recording`, {
+          event,
+          data: audio.data,
+          seconds: audio.seconds,
+        })
+      }
+      await done(outcome, note, consent)
+    } catch (e) {
+      tell((e as Error).message, 'bad')
+    } finally {
+      setSaving(false)
+    }
+  }
   return (
     <div className="composer talking">
       <p className="ring">
         <Icon name="call" />
-        <b>{sec < 3 ? 'Your desk phone is ringing' : `Calling ${s.name.split(' ')[0]}`}</b>
+        <b>
+          {incoming ? `On a call with ${first}` : sec < 3 ? 'Your desk phone is ringing' : `Calling ${first}`}
+        </b>
         <time>
           {Math.floor(sec / 60)}:{String(sec % 60).padStart(2, '0')}
         </time>
       </p>
-      <p>Pick up your desk phone. The student sees only the office number, and you don’t see theirs.</p>
+      <p>
+        {incoming
+          ? 'The student sees only the office number, and you don’t see theirs.'
+          : 'Pick up your desk phone. The student sees only the office number, and you don’t see theirs.'}
+      </p>
+      <CallRecorder
+        ref={rec}
+        firstName={first}
+        language={s.language}
+        minorBlocked={s.under18 && !s.parentOkAt}
+        incoming={incoming}
+        onTranscript={(words) => {
+          const old = noteRef.current.trim()
+          const next = old ? `${old} ${words}` : words
+          noteRef.current = next
+          setNote(next)
+        }}
+      />
       <textarea
         rows={2}
         value={note}
@@ -1461,8 +1546,13 @@ function Talking({
       <p className="how">How did it go?</p>
       <div className="outcomes">
         {['Talked', 'No answer', 'Call back later', 'Wrong number'].map((o) => (
-          <button key={o} className={o === 'Talked' ? 'main' : ''} onClick={() => done(o, note)}>
-            {o}
+          <button
+            key={o}
+            disabled={saving}
+            className={o === 'Talked' ? 'main' : ''}
+            onClick={() => void finish(o)}
+          >
+            {saving && o === 'Talked' ? 'Saving…' : o}
           </button>
         ))}
       </div>

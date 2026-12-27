@@ -26,13 +26,13 @@
 
 **When somebody loses a file.** Once it is given to a colleague, its name, messages and unsent words disappear from the old desk within seconds. After a backup is brought back, nothing goes out until a manager has entered every STOP since then.
 
-**Tested on 27 December 2026.** 285 automatic tests, among them tests for the faults that several code reviews found (none was a professional audit), twelve simulated break-ins in the break-in room, and a run with two real browsers from the student's form to the counsellor's answer.
+**Tested on 27 December 2026.** 287 automatic tests, among them tests for the faults that several code reviews found (none was a professional audit), twelve simulated break-ins in the break-in room, and a run with two real browsers from the student's form to the counsellor's answer.
 
 **Limits, plainly.**
 - A phone camera can photograph a screen. The photo shows masked contacts and a code that leads to the person, computer and time.
 - Whoever holds both the server and the office key can read everything. An administrator with malware on a registered computer can act as that computer. Use disk encryption and separate the key.
 - WhatsApp and phone companies see their own traffic. The letterbox sees a provider's message for the moment it takes to lock it.
-- Number hiding works by rules, so a new trick can get through, and it can't read photos or voice messages. Every look at one is logged.
+- Number hiding works by rules, so a new trick can get through, and it can't read photos, voice messages, or call recordings. Call recording plays a spoken notice, lets counsellors opt out, skips known minors without parental consent, keeps audio encrypted in the office DB, and logs every playback. Every look at a photo or playback is logged.
 - The WhatsApp, Exotel, MSG91 and email connections follow the providers' documents. They have not been used with paid accounts.
 - If a computer loses the office, its screen is covered after about three seconds, or twelve if the server hangs. What is still open: `docs/OPEN.md`.
 - This note is not legal advice, and nobody outside has tested the running system.

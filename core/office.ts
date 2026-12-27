@@ -1,5 +1,5 @@
 import { prepare, together, type Db } from './db.ts'
-import { Keys, hash, hidePassword, passwordFits, random, signatureFits, toB64, toSign } from './crypto.ts'
+import { Keys, fromB64, hash, hidePassword, passwordFits, random, signatureFits, toB64, toSign } from './crypto.ts'
 import { Log, type Who } from './log.ts'
 import {
   acrossMessages,
@@ -24,7 +24,7 @@ import type { Cutoff } from './rescue.ts'
 import { isQuiet, threadAgain, usualHours } from './quiet.ts'
 import { Reader } from './reader.ts'
 import { accepted, hear, nameOf, openIds, openOnes, reopen, settle, type Question } from './questions.ts'
-import { askForTime, clockIn, draftFor, fits, heldFor, nearest, taken } from './slots.ts'
+import { askForTime, clockIn, draftFor, fits, heldFor, nearest, shortSlot, taken } from './slots.ts'
 import {
   amounts,
   endOf,
@@ -215,7 +215,11 @@ const otherDay = (text: string, at: number, now: number) => {
 const offers = (text: string, at: number, now: number) => {
   const clocks = new Set((text.match(/(?<!\d)\d{1,2}[:.]\d\d(?!\d)/g) ?? []).map((x) => x.replace('.', ':')))
   if (clocks.size > 1) return false
-  return [false, true].some((hindi) => text.includes(clockIn(at, hindi))) || whenIn(text, now) === at
+  return (
+    [false, true].some((hindi) => text.includes(clockIn(at, hindi))) ||
+    text.includes(shortSlot(at)) ||
+    whenIn(text, now) === at
+  )
 }
 export const unknownDelivery = 'Nobody knows whether this arrived. Check it before you send it again'
 const yesWords = /^\s*(?:(?:ok|okay|yes|y|haan?|han|ji|theek hai|agreed?|i agree|हाँ|हां|जी|ठीक है)[\s,.!]*)+$/i
@@ -1496,7 +1500,7 @@ export class Office {
   /** Who is calling this person at this moment? */
   ringing(v: Visitor) {
     const e = this.db.get(
-      "SELECT e.id, e.provider_id, s.* FROM events e JOIN students s ON s.id = e.student_id WHERE e.at > ? AND e.channel = 'call' AND json_extract(e.extra, '$.ringing') = 1 AND s.owner_id = ? ORDER BY e.id DESC LIMIT 1",
+      "SELECT e.id AS event_id, e.provider_id, s.* FROM events e JOIN students s ON s.id = e.student_id WHERE e.at > ? AND e.channel = 'call' AND json_extract(e.extra, '$.ringing') = 1 AND s.owner_id = ? ORDER BY e.id DESC LIMIT 1",
       this.now() - 45_000,
       v.person.id,
     )
@@ -1504,6 +1508,7 @@ export class Office {
     return e
       ? {
           id: e.id as number,
+          eventId: e.event_id as number,
           name: this.name(e),
           course: e.course as string,
           call: this.settings.practice ? (e.provider_id as string) : '',
@@ -1688,22 +1693,37 @@ export class Office {
     )
     this.stillWaits(studentId)
   }
-  /** Keeps a picture, encrypted. What it is gets read from the first bytes, not from what the sender says. */
-  addPhoto(studentId: number, eventId: number, data: Uint8Array, at = this.now()) {
+  /** Keeps a picture or voice file, encrypted. What it is gets read from the first bytes, not from what the sender says. */
+  private sniffFile(data: Uint8Array) {
     const starts = (...b: number[]) => b.every((x, i) => data[i] === x)
-    const type = starts(0xff, 0xd8, 0xff)
+    return starts(0xff, 0xd8, 0xff)
       ? 'image/jpeg'
       : starts(0x89, 0x50, 0x4e, 0x47)
         ? 'image/png'
-        : starts(0x52, 0x49, 0x46, 0x46) && data[8] === 0x57
+        : starts(0x52, 0x49, 0x46, 0x46) &&
+            data[8] === 0x57 &&
+            data[9] === 0x45 &&
+            data[10] === 0x42 &&
+            data[11] === 0x50
           ? 'image/webp'
-          : starts(0x4f, 0x67, 0x67, 0x53)
-            ? 'audio/ogg'
-            : [0x66, 0x74, 0x79, 0x70].every((x, i) => data[4 + i] === x)
-              ? 'audio/mp4'
-              : starts(0x49, 0x44, 0x33) || starts(0xff, 0xfb)
-                ? 'audio/mpeg'
-                : null
+          : starts(0x52, 0x49, 0x46, 0x46) &&
+              data[8] === 0x57 &&
+              data[9] === 0x41 &&
+              data[10] === 0x56 &&
+              data[11] === 0x45
+            ? 'audio/wav'
+            : starts(0x1a, 0x45, 0xdf, 0xa3)
+              ? 'audio/webm'
+              : starts(0x4f, 0x67, 0x67, 0x53)
+                ? 'audio/ogg'
+                : [0x66, 0x74, 0x79, 0x70].every((x, i) => data[4 + i] === x)
+                  ? 'audio/mp4'
+                  : starts(0x49, 0x44, 0x33) || starts(0xff, 0xfb)
+                    ? 'audio/mpeg'
+                    : null
+  }
+  addPhoto(studentId: number, eventId: number, data: Uint8Array, at = this.now()) {
+    const type = this.sniffFile(data)
     if (!type || data.length > 6_000_000) {
       this.log.write(
         this.now(),
@@ -3114,16 +3134,28 @@ export class Office {
     if (!this.settings.smsTexts) return null
     const course = this.settings.courses.find((c) => c.name === s.course),
       first = this.name(s).split(' ')[0]!,
-      values = {
+      proposal = this.db.get('SELECT at FROM proposals WHERE student_id = ? AND freed = 0', s.id) as
+        | { at: number }
+        | undefined,
+      base = {
         '{name}': first.startsWith('New') ? 'student' : first,
         '{course}': s.course,
         '{fee}': /\d/.test(course?.fee ?? '') && inForce(this.fees(), this.now()) ? course!.fee : '',
-        '{date}': this.settings.lastDate,
       }
     return this.settings.smsTexts.flatMap((t) => {
-      const text = fillSms(t, values)
+      const slot = t.topic === 'callme' ? (proposal ? shortSlot(proposal.at) : '') : this.settings.lastDate
+      const text = fillSms(t, { ...base, '{date}': slot })
       return text
-        ? [{ topic: t.topic, name: topics.find((x) => x.key === t.topic)?.name ?? `${text.slice(0, 34)}…`, text }]
+        ? [
+            {
+              topic: t.topic,
+              name:
+                t.topic === 'callme' && proposal
+                  ? `Call slot (${shortSlot(proposal.at)})`
+                  : (topics.find((x) => x.key === t.topic)?.name ?? `${text.slice(0, 34)}…`),
+              text,
+            },
+          ]
         : []
     })
   }
@@ -3779,7 +3811,7 @@ export class Office {
           ...(promise ? { estimate: promise } : {}),
           ...(whose === 'student' ? this.usedAnswer(id, text) : {}),
           // A registered text is filled in with a fee or a date, and both can change before it goes out.
-          ...(texts && this.settings.smsTexts?.some((t) => /\{(?:fee|date)\}/.test(t.text))
+          ...(texts && this.settings.smsTexts?.some((t) => t.topic !== 'callme' && /\{(?:fee|date)\}/.test(t.text))
             ? { rates: this.rates() }
             : {}),
         },
@@ -4040,7 +4072,60 @@ export class Office {
     }
     return r
   }
-  endCall(v: Visitor, id: number, eventId: number, outcome: string, note: string, seconds: number, covers?: number[]) {
+  pickup(v: Visitor, id: number, eventId: number) {
+    this.student(v, id)
+    const e = this.db.get("SELECT * FROM events WHERE id = ? AND student_id = ? AND kind = 'call'", eventId, id)
+    if (!e) throw new Refused(404, 'call', 'This call was not found.')
+    const { ringing, missed, ...rest } = JSON.parse(e.extra)
+    if (!ringing && !missed) return { ok: true, eventId, ...(rest.open ? {} : { already: true }) }
+    this.db.run(
+      'UPDATE events SET extra = ? WHERE id = ?',
+      JSON.stringify({ ...rest, open: true, answeredAt: this.now(), answeredBy: v.person.id }),
+      eventId,
+    )
+    this.log.write(this.now(), who(v), 'picked up call', '', id)
+    this.changed(eventId)
+    return { ok: true, eventId }
+  }
+  /** Stores an encrypted call recording inside the office DB. Only audio bytes are accepted, and known minors need parental consent first. */
+  attachRecording(v: Visitor, id: number, eventId: number, dataB64: string, seconds = 0) {
+    const s = this.student(v, id)
+    if (s.under18 && !s.parent_ok_at)
+      throw new Refused(403, 'minor', 'Parental consent is required before recording a minor’s call.')
+    const e = this.db.get("SELECT * FROM events WHERE id = ? AND student_id = ? AND kind = 'call'", eventId, id)
+    if (!e) throw new Refused(404, 'call', 'This call was not found.')
+    if (!dataB64 || dataB64.length > 6_200_000) throw new Refused(400, 'audio', 'This recording is empty or too large.')
+    let data: Uint8Array
+    try {
+      data = fromB64(dataB64)
+    } catch {
+      throw new Refused(400, 'audio', 'This recording could not be read.')
+    }
+    const type = this.sniffFile(data)
+    if (!data.length || data.length > 4_500_000 || !type?.startsWith('audio/'))
+      throw new Refused(400, 'audio', 'Only audio recordings up to 4.5 MB are accepted.')
+    const fileId = this.addPhoto(id, eventId, data, this.now())
+    if (!fileId) throw new Refused(400, 'audio', 'This recording could not be saved.')
+    const secs = Math.max(0, Math.min(14400, Math.round(seconds)))
+    this.db.run(
+      'UPDATE events SET extra = ? WHERE id = ?',
+      JSON.stringify({ ...JSON.parse(e.extra), recorded: true, recordingConsent: 'announced', recordingSeconds: secs }),
+      eventId,
+    )
+    this.log.write(this.now(), who(v), 'saved call recording', `${Math.max(1, secs)} s`, id)
+    this.changed(eventId)
+    return { ok: true, fileId }
+  }
+  endCall(
+    v: Visitor,
+    id: number,
+    eventId: number,
+    outcome: string,
+    note: string,
+    seconds: number,
+    covers?: number[],
+    recordingConsent?: string,
+  ) {
     this.student(v, id)
     const e = this.db.get(
       "SELECT * FROM events WHERE id = ? AND student_id = ? AND kind IN ('call','video')",
@@ -4050,13 +4135,20 @@ export class Office {
     if (!e) throw new Refused(404, 'call', 'This call was not found.')
     const outcomes = ['Talked', 'No answer', 'Call back later', 'Wrong number']
     if (!outcomes.includes(outcome)) throw new Refused(400, 'outcome', 'Choose how the call went.')
+    const prev = JSON.parse(e.extra)
+    const consent =
+      recordingConsent && ['announced', 'opt-out', 'minor'].includes(recordingConsent)
+        ? recordingConsent
+        : prev.recordingConsent
     this.db.run(
       'UPDATE events SET extra = ?, body_enc = ? WHERE id = ?',
       JSON.stringify({
-        ...JSON.parse(e.extra),
+        ...prev,
         open: false,
         outcome,
         seconds: Math.max(0, Math.min(14400, Math.round(seconds))),
+        ...(consent ? { recordingConsent: consent } : {}),
+        ...(consent === 'opt-out' || consent === 'minor' ? { recorded: Boolean(prev.recorded) } : {}),
       }),
       note ? this.keys.lock(hideContacts(note).text, `event:${id}`) : '',
       eventId,
@@ -4296,10 +4388,14 @@ export class Office {
     const f = this.db.get('SELECT * FROM files WHERE id = ? AND student_id = ?', fileId, id)
     if (!f) throw new Refused(404, 'photo', 'This photo was not found.')
     const code = this.screenCode(v)
+    const isCall =
+      f.type.startsWith('audio/') &&
+      f.event_id &&
+      this.db.get('SELECT kind FROM events WHERE id = ?', f.event_id)?.kind === 'call'
     this.log.write(
       this.now(),
       who(v),
-      f.type.startsWith('audio/') ? 'played voice message' : 'opened photo',
+      isCall ? 'played call recording' : f.type.startsWith('audio/') ? 'played voice message' : 'opened photo',
       `Screen ${code}`,
       id,
     )
