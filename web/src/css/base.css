@@ -712,7 +712,7 @@ dialog.top {
   gap: 12px;
 }
 dialog h1,
-dialog h2 {
+dialog .dialog h2 {
   font: 500 21px/1.25 var(--serif);
 }
 .dialog form {

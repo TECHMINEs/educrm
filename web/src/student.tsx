@@ -1464,7 +1464,9 @@ function InShort({ s, short, close }: { s: File; short: Short; close: () => void
         <small>{`${short.messages} messages and calls since ${dayIn(short.since)}`}</small>
         <span className="ways">
           {short.channels.map((c) => (
-            <Icon key={c} name={c} size={16} />
+            <span key={c} className="tint" data-channel={c}>
+              <Icon name={c} size={14} />
+            </span>
           ))}
         </span>
         <button className="plain square" aria-label="Close" onClick={close}>

@@ -1070,9 +1070,11 @@ td.person > .letters {
 .settings section > header {
   grid-column: 1;
   grid-row: 1 / span 30;
+  position: sticky;
+  top: 24px;
+  align-self: start;
   display: grid;
   gap: 6px;
-  align-content: start;
 }
 .settings section > button {
   justify-self: start;
@@ -1119,9 +1121,12 @@ td.person > .letters {
 }
 .smstexts li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 190px 170px 36px;
+  grid-template-columns: minmax(0, 1fr) 150px 140px 36px;
   gap: 8px;
   align-items: start;
+}
+.smstexts textarea {
+  field-sizing: content;
 }
 .feeyear {
   align-items: end;
@@ -1248,6 +1253,7 @@ td.person > .letters {
   .settings section > *,
   .settings section > header {
     grid-area: auto;
+    position: static;
   }
 }
 @media (max-width: 760px) {

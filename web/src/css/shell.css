@@ -732,7 +732,7 @@
     display: none;
   }
 }
-@container bar (max-width: 990px) {
+@container bar (max-width: 930px) {
   .topbar:has(nav a:nth-of-type(5)) .seats {
     display: none;
   }
