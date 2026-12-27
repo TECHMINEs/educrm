@@ -297,8 +297,21 @@ export function Story({ demo, end }: { demo: DemoTools; end: (then?: 'student' |
     }
   }, [])
   const turn = useRef(-1)
+  const back = () => {
+    if (busy || at <= 0) return
+    const i = at - 1
+    setPlaying(false)
+    setAt(i)
+    setLook(steps[i]!.look)
+  }
   const next = async (i: number) => {
-    if (i >= steps.length || turn.current >= i) return
+    if (i >= steps.length) return
+    // Stepping forward through an already-played step only updates the view without re-sending live actions.
+    if (turn.current >= i) {
+      setAt(i)
+      setLook(steps[i]!.look)
+      return
+    }
     turn.current = i
     setBusy(true)
     setAt(i)
@@ -434,7 +447,7 @@ export function Story({ demo, end }: { demo: DemoTools; end: (then?: 'student' |
         <div>
           <h1>{at < 0 ? 'Three computers are being registered' : step.title}</h1>
           <p>
-            {stuck
+            {stuck && at === turn.current
               ? 'The story stopped here. Everything on the screens is real, so go on by yourself.'
               : at < 0
                 ? 'Each makes its own key, as in a real office.'
@@ -456,8 +469,11 @@ export function Story({ demo, end }: { demo: DemoTools; end: (then?: 'student' |
               <li key={i} className={i < at ? 'done' : i === at ? 'now' : ''} />
             ))}
           </ol>
-          {last || stuck ? (
+          {last || (stuck && at === turn.current) ? (
             <Fragment key="end">
+              <button disabled={busy || at <= 0} onClick={back}>
+                Back
+              </button>
               <button className="main" disabled={!settled} onClick={() => end('breakin')}>
                 Try to break in
               </button>
@@ -470,6 +486,9 @@ export function Story({ demo, end }: { demo: DemoTools; end: (then?: 'student' |
             </Fragment>
           ) : (
             <Fragment key="on">
+              <button disabled={busy || at <= 0} onClick={back}>
+                Back
+              </button>
               <button aria-pressed={!playing} onClick={() => setPlaying(!playing)}>
                 {playing ? 'Pause' : 'Play'}
               </button>

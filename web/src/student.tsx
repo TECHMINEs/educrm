@@ -1094,9 +1094,10 @@ function Timeline({
     if (lit[0] && document.documentElement.dataset.seat === undefined) place(lit[0].event, !low)
   }
   useEffect(() => {
+    const newest = s.events.at(-1)
     if (atEnd.current || seenLast.current === undefined) {
       down()
-    } else if (last !== undefined && last !== seenLast.current) {
+    } else if (last !== undefined && last !== seenLast.current && newest?.direction === 'in') {
       setUnseen((n) => n + 1)
     }
     seenLast.current = last
