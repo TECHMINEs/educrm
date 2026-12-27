@@ -22,6 +22,10 @@ Seven channels, one student. Every mark opens its message. Filled ones came from
 
 ![The cost of a year, in Hindi, compared with another course](docs/pictures/cost.png)
 
+![A team's week: every call and visit, by day](docs/pictures/week.png)
+
+The week of a team. A time that was offered stands here too, until the student says yes.
+
 ![The same program on a tablet, on a phone, and on a phone held sideways](docs/pictures/devices.png)
 
 Office computers are the place for it. Still, every page also fits a tablet and a phone.
