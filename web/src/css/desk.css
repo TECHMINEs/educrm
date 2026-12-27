@@ -460,7 +460,7 @@
   padding: 16px 20px 20px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   /* Messages end softly above the answer instead of being cut. */
   mask-image: linear-gradient(#000 calc(100% - 16px), transparent);
 }
@@ -517,10 +517,15 @@
   min-width: 0;
   max-width: 620px;
 }
+/* The student's words stand on the left on white, the office's on the right in green: a conversation, as everybody knows it. */
 .in .card {
-  flex: 1;
+  flex: 0 1 auto;
+  min-width: min(300px, 100%);
   margin-right: 10px;
-  padding-top: 1px;
+  padding: 8px 14px 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px 14px 14px 4px;
+  background: var(--card);
 }
 .out .card,
 .note .card {
@@ -541,12 +546,10 @@
 }
 /* The question that is being answered stands out from the rest. The frame lies outside, so nothing moves. */
 .in.lit .card {
-  border-radius: 3px;
-  background: var(--card);
+  border-color: var(--green);
   box-shadow:
-    0 0 0 9px var(--card),
-    0 0 0 10px color-mix(in srgb, var(--green) 50%, transparent),
-    0 12px 26px 0 #15352f1f;
+    0 0 0 1px var(--green),
+    0 8px 20px 0 #15352f1a;
 }
 .by {
   display: flex;
@@ -1586,5 +1589,35 @@ button.inenglish {
       max-height: 24px;
       overflow: hidden;
     }
+  }
+}
+
+@media (max-height: 720px) {
+  .in .card {
+    padding: 5px 12px 7px;
+  }
+  .out .card,
+  .note .card {
+    padding: 7px 12px 8px;
+  }
+  .timeline {
+    gap: 9px;
+  }
+}
+/* Until somebody writes, the empty field and the row below it share one line. The conversation gets the room. */
+@media (min-width: 881px) and (min-height: 501px) and (max-height: 800px) {
+  :root:not([data-seat]) .write:has(> textarea:placeholder-shown) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  :root:not([data-seat]) .write:has(> textarea:placeholder-shown) > :not(textarea, .below2) {
+    grid-column: 1 / -1;
+  }
+  :root:not([data-seat]) .write > textarea:placeholder-shown + .below2 {
+    padding: 6px 8px 6px 0;
+  }
+  :root:not([data-seat]) .write > textarea:placeholder-shown + .below2 .effect.keys {
+    display: none;
   }
 }

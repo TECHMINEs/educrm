@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useLang } from './lang/lang.ts'
 
 /** Practice only: the first minute, done by the visitor. One thing at a time is pointed at, and pressing that thing is what goes on. */
 type Step = { say: string; why: string; at: () => Element | null | undefined; done: () => boolean }
@@ -73,17 +74,30 @@ const chapters: Chapter[] = [
 ]
 
 export function Guide({
+  person,
   sit,
   close,
 }: {
   /** Sits down as this person and opens this page. */
   sit: (person: number, page: string) => Promise<void>
   close: () => void
+  /** Who sits here now. */
+  person: number
 }) {
   const [chapter, setChapter] = useState(0),
     [step, setStep] = useState(0),
     [box, setBox] = useState<DOMRect | null>(null)
-  const shown = useRef<Element | null>(null)
+  const shown = useRef<Element | null>(null),
+    lang = useLang()
+  useEffect(() => {
+    if (lang === 'hi') close()
+  }, [lang])
+  // Whoever sits down as somebody else in the middle of it looks around by themselves.
+  useEffect(() => {
+    if (person === chapters[chapter]!.person) return
+    const t = setTimeout(close, 1200)
+    return () => clearTimeout(t)
+  }, [person, chapter])
   const c = chapters[chapter]!,
     s = c.steps[step]
   useEffect(() => {

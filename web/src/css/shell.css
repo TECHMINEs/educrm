@@ -907,7 +907,7 @@
   .below {
     flex-direction: column;
   }
-  [data-phone='front'] > .shell > :not(.topbar),
+  [data-phone='front'] > .shell > :not(.topbar, .practicebar),
   [data-phone='front'] > .shell > #page,
   [data-phone='front'] > .frame > :not(.topbar) {
     display: none;
@@ -1209,7 +1209,13 @@
 }
 /* A phone on its side, or with its keyboard open, needs the height for the student. */
 @media (max-height: 500px) {
-  .shell:has(.today.chosen) .practicebar {
+  .practicebar {
+    height: 32px;
+  }
+  .practicebar :is(.seats button, .bestudent, .practising, .showme) {
+    height: 28px;
+  }
+  .shell:has(textarea:focus) .practicebar {
     display: none;
   }
 }
@@ -1320,4 +1326,44 @@
 [data-look='dark'] .practicebar .bestudent[aria-pressed='true'] {
   background: var(--marigold);
   color: #2b1c00;
+}
+
+@media (pointer: coarse) {
+  .practicebar .tools :is(button) {
+    min-height: 0;
+    height: 34px;
+  }
+}
+@media (pointer: coarse) and (max-height: 500px) {
+  .practicebar {
+    height: 38px;
+  }
+}
+@container strip (max-width: 740px) {
+  .practicebar .showme {
+    flex: none;
+    width: 34px;
+    min-width: 0;
+    padding: 0;
+    justify-content: center;
+  }
+  .practicebar .showme span {
+    display: none;
+  }
+  .practicebar .showme i {
+    display: block;
+  }
+}
+@container strip (max-width: 520px) {
+  .practicebar .seats .face {
+    display: none;
+  }
+  .practicebar .seats button {
+    padding: 0 8px;
+  }
+}
+@media (max-width: 900px) and (min-width: 721px) {
+  .withphone .whoisit .link {
+    display: none;
+  }
 }

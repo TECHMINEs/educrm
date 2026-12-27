@@ -154,7 +154,10 @@ export function App({ demo, seat, early }: { demo?: DemoTools; seat?: boolean; e
   }
   /** The first minute, pointed out step by step. */
   const startGuide = async () => {
+    setGuide(false)
     setPhone('')
+    // The guide speaks English and points at English words.
+    setLang('en')
     if (place !== 'office') await move('office')
     await signIn(5, 'practice')
     go('today')
@@ -254,6 +257,7 @@ export function App({ demo, seat, early }: { demo?: DemoTools; seat?: boolean; e
         )}
         {guide && gate === 'in' && me && (
           <Guide
+            person={me.person.id}
             sit={async (id, page) => {
               await signIn(id, 'practice')
               go(page)

@@ -780,7 +780,7 @@ export function Composer({
             </select>
           )}
           <p
-            className={`effect ${priced && message && !approved ? 'warn' : ''} ${effect.startsWith('Ctrl') ? 'keys' : ''}`}
+            className={`effect ${priced && message && !approved ? 'warn' : ''} ${/^(Ctrl|⌘)/.test(effect) ? 'keys' : ''}`}
             aria-live="polite"
           >
             {effect}
