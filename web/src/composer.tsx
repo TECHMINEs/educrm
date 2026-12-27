@@ -45,6 +45,27 @@ export function place(event: number, cut = false) {
   if (cut ? at.top < room.top + 12 && at.bottom > room.top - 8 : at.top < room.top + 12 || at.bottom > floor - 12)
     box.scrollTop += at.top - room.top - 16
 }
+type Told = { event: number; done: string[]; stay: string[]; byHand: number[] }
+/** One line, and it follows the message: on its way, taken, or come back. */
+function tellsOf(t: Told, status: string) {
+  const many = t.done.length > 1,
+    done = listed(t.done)
+  return [
+    t.done.length &&
+      say(
+        t.byHand.length
+          ? `${done} ${many ? 'are' : 'is'} marked as answered.`
+          : ['failed', 'stopped'].includes(status)
+            ? `This did not go out. ${done} ${many ? 'are' : 'is'} open again.`
+            : ['sent', 'delivered', 'read'].includes(status)
+              ? `${done} ${many ? 'are' : 'is'} answered.`
+              : `${done} ${many ? 'are' : 'is'} answered once this has gone out.`,
+      ),
+    t.stay.length > 0 && say(`${listed(t.stay)} ${t.stay.length > 1 ? 'stay' : 'stays'} open.`),
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
 /** The question that was just chosen comes into view. The box below has to find its new height first. */
 const reveal = (event: number) => requestAnimationFrame(() => requestAnimationFrame(() => place(event)))
 export type Mark = { event: number; part: string }
@@ -77,7 +98,7 @@ export function Composer({
     sheet: number,
     at: number,
     more: object,
-  ) => Promise<{ covers: number[] } | null>
+  ) => Promise<{ covers: number[]; eventId: number } | null>
   note: (t: string) => Promise<boolean>
   next?: Brief
   openNext?: () => void
@@ -115,7 +136,8 @@ export function Composer({
     /** What the office reads out of these words, and what the counsellor says instead, question by question. */
     [heard, setHeard] = useState<{ text: string; ids: number[] } | null>(null),
     [mine, setMine] = useState<Record<number, boolean>>(kept?.mine ?? {}),
-    [told, setTold] = useState('')
+    /** What became of the open questions: by a message that was sent, or by hand. */
+    [told, setTold] = useState<Told | null>(null)
   const isNote = channel === 'note',
     text = isNote ? remark : message
   const open = s.questions.filter((q) => !q.pending),
@@ -142,7 +164,7 @@ export function Composer({
     if (c !== 'note') setPaused(false)
   }
   const write = (t: string) => {
-    setTold('')
+    setTold(null)
     if (isNote) return setRemark(t)
     setMessage(t)
     // With the words go the cost that stood in them and what was said about them.
@@ -198,7 +220,7 @@ export function Composer({
     setOther(null)
     if (draft.here) return replace(draft.text)
     setMessage(draft.text)
-    setTold('')
+    setTold(null)
     setMine({})
     setHeard(null)
     setLater(0)
@@ -347,15 +369,7 @@ export function Composer({
       if (r) {
         const done = called(open.filter((q) => r.covers.includes(q.id))),
           stay = called(open.filter((q) => !r.covers.includes(q.id)))
-        if (open.length)
-          setTold(
-            [
-              done.length && say(`${listed(done)} ${done.length > 1 ? 'are' : 'is'} answered once this has gone out.`),
-              stay.length && say(`${listed(stay)} ${stay.length > 1 ? 'stay' : 'stays'} open.`),
-            ]
-              .filter(Boolean)
-              .join(' '),
-          )
+        if (open.length) setTold({ event: r.eventId, done, stay, byHand: [] })
         if (groups.length > 1) did('several')
         // What was written while this one was on its way stays, and is a new message.
         const newer =
@@ -412,12 +426,27 @@ export function Composer({
     !isNote &&
     (ideas.filter((x) => x.topic !== 'again').length > 0 || going.length > 0) &&
     (offers || Boolean(message.trim()) || going.length > 0)
+  const sentOne = told?.event ? s.events.find((e) => e.id === told.event) : undefined,
+    lostOne = Boolean(sentOne && ['failed', 'stopped'].includes(sentOne.status))
   return (
     <div className={`composer ${isNote ? 'noting' : ''}`}>
-      {told && (
-        <p className="told" role="status">
-          <Icon name="check" size={16} />
-          <span>{told}</span>
+      {told && (told.byHand.length > 0 || sentOne) && (
+        <p className={`told ${lostOne ? 'lost' : ''}`} role="status">
+          <Icon name={lostOne ? 'x' : 'check'} size={16} />
+          <span>{tellsOf(told, sentOne?.status ?? '')}</span>
+          {told.byHand.length > 0 && (
+            <button
+              className="link"
+              onClick={() =>
+                void act(async () => {
+                  for (const q of told.byHand) await post(`/api/students/${s.id}/unsettled`, { question: q })
+                  setTold(null)
+                }, 'The question is open again')
+              }
+            >
+              Undo
+            </button>
+          )}
         </p>
       )}
       {paused && !isNote && (
@@ -469,7 +498,7 @@ export function Composer({
             toBox()
           }}
           put={(t, p) => {
-            setTold('')
+            setTold(null)
             setMessage((old) => (old.trim() ? `${old.trim()}\n\n${t.replace(/^[^,\n]{0,40}, /, '')}` : t))
             setPriced(p)
             setCosts(false)
@@ -636,10 +665,11 @@ export function Composer({
                       onClick={() =>
                         void act(async () => {
                           for (const q of x.list) await post(`/api/students/${s.id}/settled`, { question: q.id })
-                        }, 'Settled')
+                          setTold({ event: 0, done: called(x.list), stay: [], byHand: x.list.map((q) => q.id) })
+                        })
                       }
                     >
-                      Already answered
+                      Mark as answered
                     </button>
                   </p>
                 ))}

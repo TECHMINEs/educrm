@@ -697,6 +697,9 @@ button.inenglish {
   font-size: 14px;
   color: var(--strong);
 }
+.told.lost {
+  color: var(--redtext);
+}
 .nextone {
   justify-self: start;
 }
@@ -1472,8 +1475,16 @@ button.inenglish {
 }
 /* While somebody types on a phone, the keyboard takes half of the screen. */
 @media (max-width: 720px) and (max-height: 520px) {
-  .composer:has(textarea:focus) :is(.idea, .dest) {
+  .composer:has(textarea:focus) .idea {
     display: none;
+  }
+  /* With the keyboard open, three things have to be read at one look: who it is, by which way it goes, and the words. */
+  .student:has(.write textarea:focus) .acts {
+    display: none;
+  }
+  .composer:has(textarea:focus) .dest {
+    min-height: 0;
+    padding-block: 2px 0;
   }
 }
 /* A low window: the answer and its buttons stand side by side, so that the question stays in sight. */

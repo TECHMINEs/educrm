@@ -641,14 +641,17 @@ export function Student({
               s={s}
               send={async (channel, text, to, sheet, at, more) => {
                 try {
-                  const r = await post<{ covers: number[]; unlinked: boolean }>(`/api/students/${id}/send`, {
-                    channel,
-                    text,
-                    to,
-                    sheet,
-                    at,
-                    ...more,
-                  })
+                  const r = await post<{ eventId: number; covers: number[]; unlinked: boolean }>(
+                    `/api/students/${id}/send`,
+                    {
+                      channel,
+                      text,
+                      to,
+                      sheet,
+                      at,
+                      ...more,
+                    },
+                  )
                   did('answer')
                   if (r.unlinked)
                     tell(

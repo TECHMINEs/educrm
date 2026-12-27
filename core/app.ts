@@ -293,6 +293,7 @@ export function makeApp(o: Office) {
     return { covers: o.covers(id, String(b.text ?? '').slice(0, 4000)) }
   })
   act('settled', (v, id, b) => o.settleQuestion(v, id, num(b.question)))
+  act('unsettled', (v, id, b) => o.unsettleQuestion(v, id, num(b.question)))
   act('propose', (v, id, b) => o.propose(v, id, Number(b.event) || 0, num(b.at)))
   act('note', (v, id, b) => o.note(v, id, String(b.text ?? '')))
   act('edit', (v, id, b) =>

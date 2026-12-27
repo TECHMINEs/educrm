@@ -1375,6 +1375,23 @@ export class Office {
       this.log.write(this.now(), who(v), 'settled question', nameOf(q[0]!.topic), id)
     })
   }
+  /** A wrong press is taken back by whoever made it, within an hour. */
+  unsettleQuestion(v: Visitor, id: number, question: number) {
+    this.student(v, id)
+    const q = this.db.get(
+      'SELECT topic FROM questions WHERE id = ? AND student_id = ? AND done_event IS NULL AND done_by = ? AND done_at > ?',
+      question,
+      id,
+      v.person.id,
+      this.now() - hour,
+    )
+    if (!q) throw new Refused(409, 'question', 'This can’t be taken back any more.')
+    together(this.db, () => {
+      this.db.run('UPDATE questions SET done_at = NULL, done_by = NULL WHERE id = ?', question)
+      this.stillWaits(id)
+      this.log.write(this.now(), who(v), 'opened question again', nameOf(q.topic), id)
+    })
+  }
   /** Waiting is as old as the oldest question that is open. With none left, `was` tells whether that question was all they waited for. */
   private stillWaits(id: number, was?: number) {
     const oldest = openIds(this, id)[0]?.at

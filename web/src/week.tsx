@@ -9,11 +9,20 @@ const weekday = (t: number) => new Date(t).toLocaleDateString('en-IN', { weekday
 const names = { call: 'Call', visit: 'Visit', step: 'To do' } as const
 const signs = { call: 'call', visit: 'walkin', step: 'note' } as const
 
+/** Which week was looked at, for whoever comes back from a file. No name is kept. */
+const kept = { who: 0, away: 0, every: false }
 /** The week at one look: who is called, who comes, what else is planned, and what waits for a yes. */
 export function Week({ me, id }: { me: Me; id: string }) {
-  const [away, setAway] = useState(0),
+  const [away, turn] = useState(kept.who === me.person.id ? kept.away : 0),
     // A counsellor has a handful of plans. In a whole office, the calls and visits are what has an hour of its own.
-    [every, setEvery] = useState(me.person.role === 'counsellor'),
+    [every, choose] = useState(kept.who === me.person.id ? kept.every : me.person.role === 'counsellor'),
+    keep = (a: number, e: boolean) => {
+      Object.assign(kept, { who: me.person.id, away: a, every: e })
+      turn(a)
+      choose(e)
+    },
+    setAway = (a: number) => keep(a, every),
+    setEvery = (e: boolean) => keep(away, e),
     { data, problem } = useOffice<Plan>(`/api/week?away=${away}&every=${every ? 1 : 0}`)
   if (id)
     return (

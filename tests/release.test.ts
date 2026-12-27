@@ -585,3 +585,22 @@ test('whoever starts without all documents is pointed out, and nobody is held up
   assert.deepEqual(o.move(asha, f.id, 'Enrolled'), { missing: 4 })
   assert.equal(o.open(asha, f.id).stage, 'Enrolled')
 })
+test('a question that was marked as answered by mistake can be opened again, by the same person and for an hour', () => {
+  const { o, add, asha, clock, file } = world(),
+    f = file(),
+    q = o.open(asha, f.id).questions[0]!.id,
+    since = o.open(asha, f.id).waitingSince
+  o.settleQuestion(asha, f.id, q)
+  assert.deepEqual([f.open(), o.open(asha, f.id).waitingSince], [[], null])
+  assert.throws(() => o.unsettleQuestion(add('Bala'), f.id, q))
+  o.unsettleQuestion(asha, f.id, q)
+  assert.deepEqual([f.open(), o.open(asha, f.id).waitingSince], [['fees BBA'], since])
+  o.settleQuestion(asha, f.id, q)
+  clock.at += 61 * minute
+  assert.throws(() => o.unsettleQuestion(asha, f.id, q), refused('question'))
+  // What a message has answered isn't opened by this.
+  const g = file()
+  const h = o.open(asha, g.id).questions[0]!.id
+  g.send('The BBA fee is ₹1,85,000 a year.')
+  assert.throws(() => o.unsettleQuestion(asha, g.id, h), refused('question'))
+})
