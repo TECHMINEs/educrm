@@ -127,7 +127,7 @@ export function Floor({ me }: { me: Me }) {
       <dl className="kpis">
         <div className={late ? 'warn' : ''}>
           <dt>
-            Students waiting
+            <a href="#/students?only=waiting">Students waiting</a>
             <Icon name="clock" />
           </dt>
           <dd>
@@ -150,7 +150,7 @@ export function Floor({ me }: { me: Me }) {
         {d.log ? (
           <div className={d.log.ok ? 'good' : 'warn'}>
             <dt>
-              The log
+              <a href="#/security">The log</a>
               <Icon name="shield" />
             </dt>
             <dd>

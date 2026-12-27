@@ -124,19 +124,28 @@
 .kpis .warn dd {
   color: var(--marigoldink);
 }
-.kpis button {
-  display: grid;
-  justify-items: start;
-  gap: 0;
-  text-align: left;
-  font-weight: 400;
-  white-space: normal;
-}
 .kpis {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .kpis > * {
   position: relative;
+}
+/* The whole card leads to where the figure comes from. */
+.kpis dt a {
+  color: inherit;
+  text-decoration: none;
+}
+.kpis dt a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.kpis > :has(a) {
+  transition: border-color 0.14s var(--ease);
+}
+.kpis > :has(a):hover {
+  border-color: var(--green);
 }
 .kpis dt .icon {
   position: absolute;

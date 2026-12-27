@@ -116,10 +116,10 @@ export function Students({ me, id }: { me: Me; id: string }) {
   const start = decodeURIComponent(location.hash.split('?')[1] ?? '')
   const [text, setText] = useState(''),
     [asked, setAsked] = useState(''),
-    [stage, setStage] = useState(start.startsWith('owner=') ? '' : start),
+    [stage, setStage] = useState(/^(?:owner|only)=/.test(start) ? '' : start),
     [course, setCourse] = useState(''),
     [owner, setOwner] = useState(/^owner=(\d+)$/.exec(start)?.[1] ?? ''),
-    [only, setOnly] = useState(''),
+    [only, setOnly] = useState(/^only=(\w+)$/.exec(start)?.[1] ?? ''),
     [page, setPage] = useState(0),
     /** Who works here, for the column that says who has a student. */
     [people, setPeople] = useState<Map<number, string>>(new Map()),
