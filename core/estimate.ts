@@ -104,11 +104,28 @@ export const sameQuote = (a: Quote, b: Quote) =>
   (['course', 'room', 'other', 'year', 'until', 'total', 'lines', 'otherLines'] as const).every(
     (k) => JSON.stringify(a[k]) === JSON.stringify(b[k]),
   )
-/** The course, the year and every figure of the quote still stand in the words. If one was changed by hand, it is no longer the office's figure. */
-export const stillSays = (text: string, q: { course: string; year: string; lines: Line[]; total: number }) =>
-  text.includes(q.course) &&
-  (text.match(/20\d\d-\d\d/g) ?? []).every((y) => y === q.year) &&
-  [...q.lines.map((l) => l.amount), q.total].every((n) => text.includes(rupees(n)))
+const oneYear = (x: string) => x.replace(/^(20\d\d)\s?[-–—−/]\s?(?:20)?(\d\d)$/, '$1-$2'),
+  /** By which words each amount is known. Two that were swapped still add up. */
+  called: Record<Line['key'], RegExp> = {
+    tuition: /tuition|teaching|padhai|पढ़ाई|पढ़ाई|ट्यूशन/iu,
+    room: /room|hostel|meals?|stay|कमर|भोजन|हॉस्टल/iu,
+  }
+/** The course, the year and every figure of the quote still stand in the words, each beside its own name. If one was changed by hand, it is no longer the office's figure. */
+export const stillSays = (text: string, q: { course: string; year: string; lines: Line[]; total: number }) => {
+  const parts = text.split(/\n+|[;.।]\s|,\s|\s(?:and|plus|और)\s/u),
+    beside = (l: Line) =>
+      parts.some(
+        (x) =>
+          x.includes(rupees(l.amount)) &&
+          (called[l.key].test(x) || !q.lines.some((o) => o.key !== l.key && called[o.key].test(x))),
+      )
+  return (
+    text.includes(q.course) &&
+    (text.match(/20\d\d\s?[-–—−/]\s?(?:20)?\d\d(?!\d)/g) ?? []).every((y) => oneYear(y) === oneYear(q.year)) &&
+    text.includes(rupees(q.total)) &&
+    q.lines.every(beside)
+  )
+}
 
 const less = /(?<![\p{L}\p{M}])(?:less|cheaper|lower|fewer|kam|sast[aie]|कम|सस्त[ािीे]+)(?![\p{L}\p{M}])/iu,
   more =

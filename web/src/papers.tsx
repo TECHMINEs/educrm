@@ -131,6 +131,7 @@ export function Papers({
               <input type="checkbox" checked={p.done} onChange={(e) => set(p.kind, e.target.checked, p.newest)} />
               <span>
                 {p.kind}
+                {p.needsReview && <small className="look">A newer photo came in, please check</small>}
                 {p.state === 'review' && <small className="look">Received, please check</small>}
                 {p.state === 'again' && <small>{`Asked again: ${reasons[p.reason as Reason].name}`}</small>}
               </span>
@@ -140,7 +141,7 @@ export function Papers({
                 className="plain square"
                 aria-label={`See the ${p.kind}`}
                 title="See the photo"
-                onClick={() => open(p.photo!)}
+                onClick={() => open(p.needsReview ? p.newest! : p.photo!)}
               >
                 <Icon name="eye" size={16} />
               </button>

@@ -87,6 +87,7 @@ export type File = Brief & {
   }[]
   photos: { id: number; eventId: number; at: number; voice: boolean }[]
   papers: {
+    needsReview: boolean
     kind: string
     done: boolean
     state: 'done' | 'review' | 'again' | 'missing'
@@ -102,7 +103,7 @@ export type File = Brief & {
   more: boolean
   fees: Prices
   /** Two appointments of this counsellor at the same time, for example after a student changed hands. */
-  clash: { at: number; free: number[] } | null
+  clash: { at: number; free: number[]; closed?: boolean } | null
   family: { id: number; mine: boolean; name: string; with: string }[]
   twins: { id: number; ref: string; name: string }[]
   newHere: boolean
@@ -168,28 +169,24 @@ export function Student({
   useEffect(() => {
     if (left && !talk) setTalk({ event: left.id, video: left.kind === 'video', from: left.at })
   }, [left?.id])
-  // Somebody else took over while this file was open. What was begun here is shown once more, so that it isn't lost.
-  const known = useRef('')
-  if (s) known.current = s.name
-  const lost = useRef('')
-  // Shown this once, then gone: whoever has lost a file keeps nothing of it.
-  if (!s && gone && (drafts.message(id) || drafts.note(id))) {
-    lost.current = [drafts.message(id)?.text, drafts.note(id)].filter(Boolean).join('\n')
+  // Somebody else took over while this file was open. From that moment on, nothing of it stays on this desk: no name, no draft, no note.
+  const had = useRef(false),
+    unsent = useRef(false)
+  if (s) had.current = true
+  if (!s && gone && had.current) {
+    if (drafts.message(id) || drafts.note(id)) unsent.current = true
     drafts.forget(id)
+    passed.current.clear()
   }
-  if (!s && gone && known.current)
+  if (!s && gone && had.current)
     return (
-      <section className="student handed">
-        <h2>
-          <span translate="no">{known.current}</span> <span>is with someone else now</span>
-        </h2>
-        <p>The file was given away while you had it open. Whoever has it now sees everything that was said.</p>
-        {lost.current && (
-          <>
-            <p>You had begun to write:</p>
-            <blockquote translate="no">{lost.current}</blockquote>
-          </>
-        )}
+      <section className="student handed" role="status" tabIndex={-1} ref={(e) => void e?.focus()}>
+        <h2>This file is with somebody else now</h2>
+        <p>
+          {unsent.current
+            ? 'What you had begun to write was cleared from this desk. Whoever has the file now sees everything that was said.'
+            : 'Whoever has it now sees everything that was said.'}
+        </p>
         {(openNext || back) && (
           <button className="main" onClick={() => (openNext ?? back)!()}>
             {openNext ? 'Next student' : 'Back to the list'}
@@ -300,8 +297,16 @@ export function Student({
     s.clash && (
       <div className="notice">
         <p>
-          <b>{`Two appointments at ${clockTime(s.clash.at)}, ${dayOf(s.clash.at)}.`}</b>{' '}
-          <span>{`${first} still counts on this one. Ask for another time, or give one of them to a colleague.`}</span>
+          <b>
+            {s.clash.closed
+              ? `The office is closed ${dayOf(s.clash.at)} at ${clockTime(s.clash.at)}.`
+              : `Two appointments at ${clockTime(s.clash.at)}, ${dayOf(s.clash.at)}.`}
+          </b>{' '}
+          <span>
+            {s.clash.closed
+              ? `${first} still counts on this appointment. Ask for another time.`
+              : `${first} still counts on this one. Ask for another time, or give one of them to a colleague.`}
+          </span>
         </p>
         <Slots day={s.clash.at} times={s.clash.free} pick={(at) => void suggestTime(0, at)} />
       </div>

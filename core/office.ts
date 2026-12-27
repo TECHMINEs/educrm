@@ -163,6 +163,8 @@ const noWords =
 /** A yes with a word more: "11:15 is fine", "haan chalega". */
 const fineWords =
   /^\W*(?:(?:actually|sorry|wait|then|so|well|achha|accha|अच्छा|yes|ok(?:ay)?|haa?n|ji|हाँ|हां|जी)\W+){0,3}(?:(?:that|this|it|the time|\d{1,2}[:.]\d\d(?: ?[ap]m)?)\W+(?:is |will be |works?|suits?)?\W*)?(?:fine|perfect|good|great|works?|suits?|done|confirmed|chalega|chalegi|theek|thik|चलेगा|ठीक|पक्का)(?:\W+(?:for|with) (?:me|us)|\W+(?:hai|rahega|है|रहेगा))?[\s.!👍🙏]*$/iu
+/** A photo that says it is something else than a document of the application. */
+const somethingElse = /receipt|payment|paid|transaction|screenshot|challan|fees?\b|rasee?d|रसीद|भुगतान|फ़ीस|फीस/iu
 /** Questions whose answer differs from course to course. */
 const byCourse = new Set(['fees', 'eligibility'])
 const confirmFee = (hindi: boolean) =>
@@ -1165,9 +1167,12 @@ export class Office {
   }
   /** Writes down what a message asks. "The fee for BCA and MBA?" are two questions, because each has an answer of its own. */
   private keepQuestions(student: number, event: number, at: number, text: string, channel: Channel) {
-    const courses = this.coursesIn(text)
-      .slice(0, 4)
-      .map((c) => c.name)
+    const names = (x: string) =>
+        this.coursesIn(x)
+          .slice(0, 4)
+          .map((c) => c.name),
+      courses = names(text),
+      where = this.reader.where(text)
     hear(
       this,
       student,
@@ -1175,7 +1180,12 @@ export class Office {
       at,
       text,
       this.asksIn(text, channel),
-      (topic) => (byCourse.has(topic) ? courses : []),
+      // "BCA fees? Am I eligible for MBA?": each question has its own course. One that names none means those of the message.
+      (topic) => {
+        if (!byCourse.has(topic)) return []
+        const own = names(where.get(topic) ?? '')
+        return own.length ? own : courses
+      },
       this.reader.unsorted(text),
     )
   }
@@ -1197,13 +1207,14 @@ export class Office {
     if (named.length && !named.includes(course)) return false
     if (asked.size === 1 && named.length === 1) return true
     const fee = figure(this.settings.courses.find((c) => c.name === course)?.fee)
-    return q.topic === 'fees' && fee !== null ? amounts(said).includes(fee) : named.includes(course)
+    return q.topic === 'fees' && fee !== null ? this.sumsOf(said, course).includes(fee) : named.includes(course)
   }
   /**
    * Which open questions a reply answers. Only what the words show counts, however few questions there are: "I will check" answers nothing,
    * and neither does a word about something else. When in doubt a question stays open, and the counsellor can say otherwise.
    */
-  covers(id: number, text: string): number[] {
+  /** `spoken`: a counsellor's own summary of a talk. "Told her about the hostel" is enough there. */
+  covers(id: number, text: string, spoken = false): number[] {
     const open = openIds(this, id)
     if (!open.length) return []
     const s = this.db.get('SELECT * FROM students WHERE id = ?', id)!,
@@ -1217,6 +1228,20 @@ export class Office {
         const e = this.db.get('SELECT body_enc FROM events WHERE id = ?', event)
         return e ? this.readable(e.body_enc, `event:${id}`, '') : ''
       }
+    const partOf = (q: { event_id: number; topic: string }) => {
+        const all = asked(q.event_id)
+        return this.reader.where(all).get(q.topic) ?? all
+      },
+      /** "How much", "when" and "which" want more than a yes. */
+      wantsMore = (q: { event_id: number; topic: string }) =>
+        /how (?:much|many|long)|what|when|which|where|kitn|kab|kaun|konsa|kahan|(?:date|fees?|cost) kya h|कितन|कब|कौन|कहाँ|क्या है|तारीख/iu.test(
+          partOf(q),
+        ) && !/^\W*(?:is|are|do|does|can|will|kya)\b/iu.test(partOf(q)),
+      asksCost = (q: { event_id: number; topic: string }) =>
+        ['fees', 'hostel'].includes(q.topic) &&
+        /how much|cost|price|charges|rent|kitn[aie]|कितन|कीमत|(?:fees?|फ़ीस|फीस) (?:kitn|kya|कितन|क्या)|what (?:is|are) the [^?]*(?:fees?|cost|price)/iu.test(
+          partOf(q),
+        )
     // An approved answer inside the reply counts, whatever else stands around it.
     for (const q of open) {
       const a = this.approved(s, asked(q.event_id), q.subject ? [q.subject] : undefined).find(
@@ -1225,17 +1250,22 @@ export class Office {
       if (a && (text.includes(bare(a.text)) || text.includes(bare(a.other)))) about.add(q.topic)
     }
     // Short answers that name no topic: a sum, a date, or "Yes" to the only question there is.
-    const only = new Set(open.map((q) => q.topic)).size === 1 ? open[0]! : null
+    const only = new Set(open.map((q) => q.topic)).size === 1 ? open[0]! : null,
+      // "You can get a 40% scholarship" holds a figure and is about something else.
+      elsewhere = only && this.reader.names(said.replace(/[\d₹,%]+/g, ' ')).some((t) => t !== only.topic)
     if (only) {
       if (
-        ['fees', 'hostel', 'scholarship', 'payment'].includes(only.topic) &&
+        !elsewhere &&
+        (['fees', 'hostel', 'payment'].includes(only.topic) ? !/\d ?%/.test(said) : only.topic === 'scholarship') &&
         /(?:₹|\brs\.?) ?\d|\d,\d{2,3}|\d ?%|\d ?(?:lakhs?|lacs?|k|thousand|hazaa?r|लाख|हज़ार|हजार)(?![\p{L}\p{M}])/iu.test(
           said,
         )
       )
         about.add(only.topic)
       if (
+        !elsewhere &&
         only.topic === 'deadline' &&
+        !/tour|visit|holiday|exam|class(?:es)? (?:start|begin)|fair|seminar|open day|घूम|परीक्षा|छुट्टी/iu.test(said) &&
         // A day with its month. "Talk to you tomorrow" and "open until 6 pm" are no last date.
         /\b\d{1,2}(?:st|nd|rd|th)?(?: of)? ?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d{1,2}\b|\d{1,2} ?(?:जनवरी|फ़रवरी|फरवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितंबर|अक्टूबर|नवंबर|दिसंबर)/iu.test(
           said,
@@ -1244,11 +1274,25 @@ export class Office {
         about.add(only.topic)
       if (
         /^\W*(?:yes|no|haa?n|ji|nahi+n?|हाँ|हां|जी|नहीं)(?![\p{L}\p{M}])/iu.test(said) &&
-        /\?|\bkya\b|क्या/iu.test(asked(only.event_id))
+        /\?|\bkya\b|क्या/iu.test(asked(only.event_id)) &&
+        !wantsMore(only)
       )
         about.add(only.topic)
     }
-    return open.filter((q) => about.has(q.topic) && this.rightCourse(s, said, q, open)).map((q) => q.id)
+    const sum = amounts(said).length > 0 || /\d ?%|instal|parts?\b|\bemi\b|kist|हिस्स|किस्त|attach|sheet|शीट/iu.test(said)
+    return open
+      .filter((q) => {
+        if (!about.has(q.topic) || !this.rightCourse(s, said, q, open)) return false
+        // Whoever asks what it costs hasn't been answered with "yes, there is one".
+        if (asksCost(q)) return sum || spoken
+        // "Can I pay in parts?" isn't answered by the sum alone, while another question about the fee is open too.
+        return !(
+          q.topic === 'fees' &&
+          /instal|in (?:two |three )?parts|\bemi\b|kist|loan|किस्त|हिस्स|लोन/iu.test(partOf(q)) &&
+          !/instal|parts?\b|\bemi\b|kist|loan|yes|haan|no\b|किस्त|हिस्स|लोन|हाँ|नहीं/iu.test(said)
+        )
+      })
+      .map((q) => q.id)
   }
   /** What was asked since the last answer, for offices that didn't keep questions before, and for the practice office. Past answers aren't guessed at. */
   recallQuestions() {
@@ -1635,7 +1679,8 @@ export class Office {
       ),
       kind =
         (papers as readonly string[]).find((k) => k === text) ??
-        (again.length === 1 ? (again[0]!.kind as string) : null)
+        // A photo without a name answers the one request that is open. One that says what else it is doesn't.
+        (again.length === 1 && !somethingElse.test(text) ? (again[0]!.kind as string) : null)
     if (!kind) return
     // By number, not by clock: a photo in the same millisecond is newer too.
     this.db.run(
@@ -1702,6 +1747,10 @@ export class Office {
         reason: state === 'again' ? (k!.reason as string) : null,
         photo: (p?.file_id ?? k?.file_id ?? null) as number | null,
         newest: (k?.file_id ?? null) as number | null,
+        /** It is in order, and since then another photo has come. The one that was accepted counts until somebody looks. */
+        needsReview: Boolean(
+          p?.file_id && k?.file_id && k.file_id > p.file_id && !(k.reason && !(k.sent_at > k.reason_at)),
+        ),
         by: p?.checked_by as number | undefined,
       }
     })
@@ -3021,18 +3070,38 @@ export class Office {
   }
   /** The courses that a message names: "btech", "B. Com", "bca ki fees" and "बीसीए" count. */
   private coursesIn(text: string) {
+    const at = this.coursesAt(text)
+    return this.settings.courses.filter((c) => at.said.some((x) => x.name === c.name))
+  }
+  /** Where each course stands, in a plain form of the text. "1.6 lakh" keeps its point. */
+  private coursesAt(text: string) {
     const plain = (x: string) =>
         inLatin(x)
           .toLowerCase()
           .replace(/\b([bm])[. ]+(?=(tech|com|sc|ed|des|arch|pharm|a|b|c)\b)/g, '$1')
-          .replace(/\./g, ''),
+          .replace(/\.(?!\d)/g, ''),
       all = this.settings.courses.map((c) => ({ ...c, words: plain(c.name).split(/\s+/) })),
-      said = plain(text)
-    return all.filter((c) => {
+      flat = plain(text),
+      said: { name: string; at: number; to: number }[] = []
+    for (const c of all) {
       const short = c.words[0]!.length > 2 && all.filter((x) => x.words[0] === c.words[0]).length === 1,
         key = (short ? c.words[0]! : c.words.join(' ')).replace(/[^\p{L}\p{N} ]/gu, '.')
-      return new RegExp(`(?<![\\p{L}\\p{N}])${key}(?![\\p{L}\\p{N}])`, 'u').test(said)
-    })
+      for (const m of flat.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${key}(?![\\p{L}\\p{N}])`, 'gu')))
+        said.push({ name: c.name, at: m.index, to: m.index + m[0].length })
+    }
+    return { flat, said: said.sort((a, b) => a.at - b.at) }
+  }
+  /** Which sum belongs to which course: "BCA is 1,60,000 and MBA 3,90,000", or "1,60,000 for BCA". */
+  private sumsOf(text: string, course: string): number[] {
+    const { flat, said } = this.coursesAt(text)
+    if (!said.length) return amounts(flat)
+    // "2027-28" in front of the list is a year and no sum.
+    const behind = !amounts(flat.slice(0, said[0]!.at)).some((n) => n >= 3000)
+    return said.flatMap((x, i) =>
+      x.name !== course
+        ? []
+        : amounts(behind ? flat.slice(x.to, said[i + 1]?.at ?? flat.length) : flat.slice(said[i - 1]?.to ?? 0, x.at)),
+    )
   }
   /** All approved answers for the list. Those about a course speak of the one that was asked about last, also when something else was written since. */
   private answersFor(s: any, last: string, questions: Question[]) {
@@ -3935,7 +4004,7 @@ export class Office {
     )
     if (outcome === 'Talked') {
       // "We talked" alone doesn't say about what. The note does, or the person who talked.
-      settle(this, id, covers ?? this.covers(id, note), eventId, v.person.id)
+      settle(this, id, covers ?? this.covers(id, note, true), eventId, v.person.id)
       this.answered(id, this.now())
       this.reachedThem(eventId)
     }
@@ -3969,7 +4038,7 @@ export class Office {
     if (!(stages as readonly string[]).includes(stage)) throw new Refused(400, 'stage', 'This stage does not exist.')
     reason = reason ? hideContacts(String(reason).trim().slice(0, 80)).text : ''
     if (stage === 'Closed' && !reason) throw new Refused(400, 'reason', 'Choose why this file is closed.')
-    if (s.stage === stage) return
+    if (s.stage === stage) return { missing: 0 }
     this.db.run(
       "UPDATE students SET stage = ?, closed_reason = ?, closed_at = ?, waiting_since = CASE WHEN ? = 'Closed' THEN NULL ELSE waiting_since END WHERE id = ?",
       stage,
@@ -4000,6 +4069,8 @@ export class Office {
     })
     this.log.write(this.now(), who(v), 'moved stage', `${s.stage} → ${stage}`, id)
     this.showStanding(id)
+    // The college decides whether somebody may start without all documents. Here it is only said.
+    return { missing: stage === 'Enrolled' ? this.paperStates(id).filter((p) => !p.done).length : 0 }
   }
   /** Corrects what is written about a student. Each change is in the timeline, without the old value. */
   edit(
@@ -4178,7 +4249,8 @@ export class Office {
   /** `seen`: the newest photo that this person had on the screen. */
   paper(v: Visitor, id: number, kind: string, fileId: number | null, done: boolean, seen?: number | null) {
     this.student(v, id)
-    if (done) this.newest(id, kind, fileId ?? seen)
+    // Also a tick that is taken away belongs to the photo that was on the screen.
+    this.newest(id, kind, fileId ?? seen)
     if (!(papers as readonly string[]).includes(kind))
       throw new Refused(400, 'paper', 'This document is not on the list.')
     if (
@@ -4259,6 +4331,21 @@ export class Office {
     this.queue(eventId, channel, id, text)
   }
   /** What joining two files would settle, in words, before anybody presses the button. Nothing in it is a full contact. */
+  /** What the last preview of two files was based on, for each person. */
+  private previews = new Map<string, string>()
+  private bothAsTheyAre = (keep: number, drop: number) =>
+    JSON.stringify(
+      [keep, drop].map((id) => [
+        this.db.get(
+          'SELECT stage, next_at, next_kind, under18, age_known, parent_ok_at, course FROM students WHERE id = ?',
+          id,
+        ),
+        this.paperStates(id).map((p) => [p.state, p.photo, p.newest]),
+        this.waitingToGo(id).length,
+        this.db.all('SELECT channel, whose, allowed FROM consents WHERE student_id = ? ORDER BY channel, whose', id),
+        this.db.get('SELECT at FROM proposals WHERE student_id = ?', id),
+      ]),
+    )
   joinPreview(v: Visitor, keep: number, drop: number) {
     if (keep === drop) throw new Refused(400, 'same', 'These are the same file.')
     // It shows plan, age, consent and stage of both. That is a look into two files, and counts as two.
@@ -4311,6 +4398,18 @@ export class Office {
       )
     if (double.length)
       say.push(`In order in both files: ${double.join(', ')}. The one in ${a.ref} counts, the photos of both stay.`)
+    const theirs = new Map(this.paperStates(drop).map((p) => [p.kind, p])),
+      words = { done: 'in order', review: 'not looked at yet', again: 'asked for again', missing: 'missing' }
+    for (const p of this.paperStates(keep)) {
+      const q = theirs.get(p.kind)!
+      if (p.state !== 'missing' && q.state !== 'missing' && !(p.done && q.done))
+        say.push(
+          `${p.kind}: ${words[p.state]} in ${a.ref}, ${words[q.state]} in ${b.ref}. All photos stay, and the newest has to be looked at.`,
+        )
+    }
+    if (a.course && b.course && a.course !== b.course)
+      say.push(`Course: ${a.course} and ${b.course}. ${a.course} stays.`)
+    this.previews.set(`${v.person.id}.${keep}.${drop}`, this.bothAsTheyAre(keep, drop))
     if (noes.length) say.push(`A no stays a no: ${noes.join(', ')}.`)
     say.push(`The contacts of ${b.ref} have to be checked before anything goes there.`)
     return { say, needsLead: this.ageDiffers(a, b) && v.person.role === 'counsellor', ref: b.ref as string }
@@ -4326,6 +4425,15 @@ export class Office {
       b = this.student(v, drop)
     // One says adult and the other says child: that decides whom we may write to, so somebody else looks at it too.
     if (this.ageDiffers(a, b)) this.needs(v, 'lead', 'manager')
+    const key = `${v.person.id}.${keep}.${drop}`,
+      seen = this.previews.get(key)
+    this.previews.delete(key)
+    if (seen !== undefined && seen !== this.bothAsTheyAre(keep, drop))
+      throw new Refused(
+        409,
+        'newer',
+        'One of the two files has changed since you compared them. Please compare them again.',
+      )
     together(this.db, () => {
       // What still waits for the other file was written to its own number. It never goes to a different one: it stops, and a person looks at it.
       for (const r of this.waitingToGo(drop)) this.stop(r, 'Two files were joined. Please look at it and send it again')
@@ -4370,6 +4478,12 @@ export class Office {
       this.db.run('UPDATE OR IGNORE reached SET student_id = ? WHERE student_id = ?', keep, drop)
       this.db.run('DELETE FROM reached WHERE student_id = ?', drop)
       this.db.run('UPDATE questions SET student_id = ? WHERE student_id = ?', keep, drop)
+      // Of each document, the newer photo and what was said about it count. An older one never hides it.
+      this.db.run(
+        'DELETE FROM paper_state WHERE student_id = ? AND EXISTS (SELECT 1 FROM paper_state d WHERE d.student_id = ? AND d.kind = paper_state.kind AND coalesce(d.file_id, 0) > coalesce(paper_state.file_id, 0))',
+        keep,
+        drop,
+      )
       this.db.run('UPDATE OR IGNORE paper_state SET student_id = ? WHERE student_id = ?', keep, drop)
       this.db.run('DELETE FROM paper_state WHERE student_id = ?', drop)
       this.db.run('UPDATE OR IGNORE proposals SET student_id = ? WHERE student_id = ?', keep, drop)

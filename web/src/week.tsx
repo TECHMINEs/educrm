@@ -95,7 +95,18 @@ export function Week({ me, id }: { me: Me; id: string }) {
                     <b translate="no">{x.name}</b>
                     {x.step ? <small translate="no">{x.step}</small> : <small>{x.course}</small>}
                     {me.person.role !== 'counsellor' && x.owner && <small translate="no">{x.owner}</small>}
-                    {x.asked && <small className="state">Waits for a yes</small>}
+                    {x.asked && (
+                      <small className="state">
+                        {
+                          {
+                            going: 'On its way',
+                            offered: 'Waits for a yes',
+                            agreed: 'Said yes. Put it into the plan',
+                            check: 'Please read the reply',
+                          }[x.state ?? 'offered']
+                        }
+                      </small>
+                    )}
                     {x.clash && <small className="state bad">Two at the same time</small>}
                     {x.closed && !x.asked && <small className="state">Office closed then</small>}
                   </button>

@@ -1,4 +1,5 @@
 import { inForce } from './estimate.ts'
+import { fits } from './slots.ts'
 import { openIds } from './questions.ts'
 import { openBetween } from './hours.ts'
 import {
@@ -469,7 +470,7 @@ export function results(o: Office, v: Visitor, q: { days?: number; course?: stri
     daily,
     reached,
     byChannel: rows(
-      `SELECT e.channel, count(*) AS n, sum(e.direction = 'in') AS came FROM events e JOIN students s ON s.id = e.student_id WHERE ${base} AND e.at >= ? AND e.channel <> 'office' GROUP BY e.channel ORDER BY n DESC`,
+      `SELECT e.channel, count(*) AS n, sum(e.direction = 'in') AS came FROM events e JOIN students s ON s.id = e.student_id WHERE ${base} AND e.at >= ? AND e.channel <> 'office' AND e.status <> 'stopped' GROUP BY e.channel ORDER BY n DESC`,
     ),
     sources: rows(
       `SELECT s.source, count(*) AS n, sum(s.stage = 'Enrolled') AS enrolled FROM students s WHERE ${where} GROUP BY s.source ORDER BY n DESC LIMIT 12`,
@@ -858,6 +859,18 @@ export function advise(o: Office, v: Visitor): Advice[] {
         text: `${several(old, 'file has', 'files have')} had no contact for a year. The notice promises that they are erased.`,
         button: 'Look at it',
         go: 'privacy',
+      })
+    const shut = o.db
+      .all(
+        "SELECT next_at AS at FROM students WHERE next_kind IS NOT NULL AND next_at > ? AND stage <> 'Closed' AND erased_at IS NULL",
+        now,
+      )
+      .filter((x) => !fits(o, x.at)).length
+    if (shut)
+      out.push({
+        text: `${several(shut, 'appointment falls', 'appointments fall')} into hours when the office is closed. The families still count on it.`,
+        button: 'See the week',
+        go: 'week',
       })
     const wish = o.db.get(
       "SELECT count(*) AS n FROM privacy_requests WHERE done_at IS NULL AND (kind = 'delete' OR due_at < ?)",

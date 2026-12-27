@@ -137,7 +137,10 @@ function Numbers({ me }: { me: Me }) {
         </div>
         <div>
           <dt>Waiting for an answer now</dt>
-          <dd>{count(d.waiting)}</dd>
+          <dd>
+            {count(d.waiting)}
+            <small>whenever they first wrote</small>
+          </dd>
         </div>
       </dl>
       {wait !== null && (
@@ -236,6 +239,7 @@ function Numbers({ me }: { me: Me }) {
               </section>
               <section>
                 <h2>Teams</h2>
+                <p className="hint">Only students who first wrote in this time.</p>
                 <table>
                   <thead>
                     <tr>
@@ -284,6 +288,7 @@ function Numbers({ me }: { me: Me }) {
               </section>
               <section>
                 <h2>Counsellors</h2>
+                <p className="hint">By who has the file now. Its first answer may have come from a colleague.</p>
                 <table>
                   <thead>
                     <tr>
