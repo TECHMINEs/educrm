@@ -514,6 +514,7 @@ export function Student({
               onClick={() => setBrief(!brief)}
             >
               <Icon name="note" />
+              <span className="word">In short</span>
             </button>
           )}
           <button
@@ -524,6 +525,7 @@ export function Student({
             onClick={() => void call(false)}
           >
             <Icon name="call" />
+            <span className="word">Call</span>
           </button>
           <button
             className="square"
@@ -533,6 +535,7 @@ export function Student({
             onClick={() => void call(true)}
           >
             <Icon name="video" />
+            <span className="word">Video</span>
           </button>
           <button
             className="onlymedium"

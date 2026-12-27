@@ -2091,3 +2091,60 @@ td.person > .letters {
     margin: 0 -16px -16px;
   }
 }
+
+/* The stages: a name has the whole width of its card, and the line above a stage grows darker towards enrolled. */
+.board section {
+  border-top: 3px solid color-mix(in srgb, var(--green) var(--far, 20%), var(--lane));
+  border-radius: 6px 6px var(--r2) var(--r2);
+}
+.board section:nth-child(2) {
+  --far: 32%;
+}
+.board section:nth-child(3) {
+  --far: 45%;
+}
+.board section:nth-child(4) {
+  --far: 58%;
+}
+.board section:nth-child(5) {
+  --far: 72%;
+}
+.board section:nth-child(6) {
+  --far: 86%;
+}
+.board section:nth-child(7) {
+  --far: 100%;
+}
+.board li b {
+  padding-right: 0;
+}
+.board li > button:first-child {
+  padding-right: 10px;
+}
+.board li:has(.on) small:last-child {
+  padding-right: 28px;
+}
+.board .on {
+  top: auto;
+  bottom: 4px;
+}
+.board .longwait {
+  color: var(--marigoldink);
+}
+@media (pointer: coarse) {
+  .board .on {
+    top: auto;
+    bottom: 2px;
+  }
+}
+/* Where a page has several things to choose from, they stand in a line of their own under its name. */
+.title:has(> .pull) > p {
+  flex: 1 0 calc(100% - 220px);
+  max-width: none;
+  margin-right: 0;
+}
+@media (min-width: 721px) {
+  .title:has(> .pull) > .pull {
+    margin-left: auto;
+  }
+}

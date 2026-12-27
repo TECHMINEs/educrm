@@ -316,23 +316,39 @@ export function Building({
       </g>
       {channels.map(([k, x, y]) => (
         <g key={k} transform={`translate(${x} ${y})`} className="chan3">
-          <rect x="-10" y="-9" width="118" height="38" rx="10" fill="var(--card)" stroke="#17201b1f" />
-          <rect x="-5" y="-4" width="28" height="28" rx="7" fill={`var(--${k})`} />
-          <g transform="translate(0 1)" color={`var(--${k}ink)`}>
-            <Icon name={k} />
+          {/* Seen from far away, on the first page, a sign is read and a word isn't. */}
+          <rect
+            x="-10"
+            y="-9"
+            width={quiet ? 44 : 118}
+            height={quiet ? 40 : 38}
+            rx="10"
+            fill={quiet ? `var(--${k})` : 'var(--card)'}
+            stroke="#17201b1f"
+            transform={quiet ? 'translate(58 0)' : undefined}
+          />
+          {!quiet && <rect x="-5" y="-4" width="28" height="28" rx="7" fill={`var(--${k})`} />}
+          <g transform={quiet ? 'translate(57 -2)' : 'translate(0 1)'} color={`var(--${k}ink)`}>
+            <Icon name={k} size={quiet ? 26 : undefined} />
           </g>
-          <text x="32" y={quiet ? 15 : 7.5} className="nm2">
-            {names[k]}
-          </text>
+          {quiet ? (
+            <title>{names[k]}</title>
+          ) : (
+            <text x="32" y="7.5" className="nm2">
+              {names[k]}
+            </text>
+          )}
           {!quiet && <text x="32" y="23" className="sub">{`${counts[k] ?? 0} today`}</text>}
         </g>
       ))}
       {/* the letterbox at the gate, red as every letterbox in India */}
       <g>
         <Postbox />
-        <Board x={156} y={600}>
-          Letterbox
-        </Board>
+        {!quiet && (
+          <Board x={156} y={600}>
+            Letterbox
+          </Board>
+        )}
       </g>
       {/* the building */}
       <path d={`M${left - 12} ${bottom}h${right - left + 24}l-10 5H${left - 2}z`} fill="#000" opacity=".2" />
@@ -480,12 +496,16 @@ export function Building({
                 />
               </g>
             ))}
-            <text x="694" y="506" className="sub">
-              All student data
-            </text>
-            <text x="694" y="524" className="sub">
-              is on this computer.
-            </text>
+            {!quiet && (
+              <>
+                <text x="694" y="506" className="sub">
+                  All student data
+                </text>
+                <text x="694" y="524" className="sub">
+                  is on this computer.
+                </text>
+              </>
+            )}
             {!quiet && <text x="694" y="546" className="sub">{`Log: ${entries.toLocaleString('en-IN')} entries`}</text>}
           </>,
         )}
@@ -504,12 +524,14 @@ export function Building({
               <rect width="30" height="20" rx="3" fill="url(#screen)" />
               <circle cx="25" cy="5" r="1.7" fill="#6fdca8" />
             </g>
-            <text x="1036" y="520" className="sub">
-              {quiet ? 'Only registered' : `${computers} registered`}
-            </text>
-            <text x="1036" y="538" className="sub">
-              {quiet ? 'computers get in.' : computers === 1 ? 'computer' : 'computers'}
-            </text>
+            {!quiet && (
+              <>
+                <text x="1036" y="520" className="sub">{`${computers} registered`}</text>
+                <text x="1036" y="538" className="sub">
+                  {computers === 1 ? 'computer' : 'computers'}
+                </text>
+              </>
+            )}
           </>,
         )}
       </g>
@@ -534,9 +556,11 @@ export function Building({
           </g>
           <path d="M-13.5 -13.5L13.5 13.5" stroke="#c23127" strokeWidth="4.5" />
         </g>
-        <Board x={284} y={600} stop>
-          {refused ? `${refused} turned away` : 'Strangers stay out'}
-        </Board>
+        {!quiet && (
+          <Board x={284} y={600} stop>
+            {refused ? `${refused} turned away` : 'Strangers stay out'}
+          </Board>
+        )}
       </g>
       <g ref={air} />
     </svg>

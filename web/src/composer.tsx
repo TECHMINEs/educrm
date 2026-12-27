@@ -508,7 +508,12 @@ export function Composer({
       ) : (
         row && (
           <div className="asks" role="group" aria-label={message.trim() ? 'This reply answers' : 'Open questions'}>
-            {open.length > 0 && <b className="howmany">{`${open.length} open`}</b>}
+            {open.length > 0 && (
+              <b className="howmany">
+                <span>{`${open.length} open`}</span>{' '}
+                <span className="more1">{open.length > 1 ? 'questions' : 'question'}</span>
+              </b>
+            )}
             {(message.trim() ? groups : ideas.filter((x) => x.topic !== 'again')).map((x) => {
               const g = groups.find((y) => y.topic === x.topic),
                 n = g?.list.filter(covers).length ?? 0
@@ -650,6 +655,7 @@ export function Composer({
               <div className="sources">
                 {quotes.map((x) => (
                   <p key={x.list[0]!.id}>
+                    <b>Suggested answer to</b>
                     <button
                       className="link"
                       title="Show it in the conversation"

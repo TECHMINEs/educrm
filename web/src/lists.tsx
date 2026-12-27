@@ -62,7 +62,8 @@ export function Board({ me, id }: { me: Me; id: string }) {
         {data.map((c) => (
           <section
             key={c.stage}
-            className={over === c.stage ? 'over' : ''}
+            className={`${over === c.stage ? 'over' : ''} ${c.students.length ? '' : 'nobody'}`}
+            data-stage={c.stage}
             onDragOver={(e) => {
               e.preventDefault()
               setOver(c.stage)
@@ -89,7 +90,7 @@ export function Board({ me, id }: { me: Me; id: string }) {
                       {s.needsParent ? (
                         <small className="topic">Waiting for a parent</small>
                       ) : s.waitingSince ? (
-                        <small className="topic">
+                        <small className="topic longwait">
                           <i>Waiting</i> <Waiting since={s.waitingSince} />
                         </small>
                       ) : s.nextAt ? (

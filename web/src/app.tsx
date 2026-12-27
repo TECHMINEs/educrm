@@ -330,13 +330,6 @@ function Practice({
             ? 'All students are made up, and the whole office runs in this browser tab. Reloading the page starts it afresh.'
             : 'All students are made up. Nothing goes out.'}
         </p>
-        <div className="choices" translate="no" role="group" aria-label="Sit down as">
-          {seats.map(([id, name]) => (
-            <button key={id} disabled={place !== 'office'} aria-pressed={me?.person.id === id} onClick={() => sit(id)}>
-              {name}
-            </button>
-          ))}
-        </div>
         {demo && (
           <label className="place">
             <span>You are</span>
@@ -1110,10 +1103,12 @@ function Shell({ me, signOut, tools }: { me: Me; signOut: () => void; tools?: Re
           <>
             <button className="baricon" aria-label="Find" title="Find: press /" onClick={() => setFind(true)}>
               <Icon name="search" />
+              <span className="word">Find</span>
             </button>
             {me.person.role !== 'manager' && <Speak />}
             <button className="baricon" aria-label="Lock" title="Lock this computer" onClick={signOut}>
               <Icon name="lock" />
+              <span className="word">Lock</span>
             </button>
             <Account me={me} change={() => setKey(true)} />
           </>

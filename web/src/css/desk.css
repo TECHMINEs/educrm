@@ -862,7 +862,7 @@ button.inenglish {
 .idea .sources p > * {
   flex: none;
 }
-.idea .sources p > .link:first-child {
+.idea .sources p > .link:first-of-type {
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;

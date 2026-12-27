@@ -18,7 +18,7 @@
   }
 }
 /* Two short words beside three choices need no line of their own. */
-.title:has(.choices) > p {
+.title:has(.choices):not(:has(> .pull)) > p {
   flex-basis: 120px;
 }
 /* Very wide: lines stay as long as they can be read, and the page grows with the screen. */

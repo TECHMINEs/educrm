@@ -477,6 +477,13 @@ export const words: Record<string, string> = {
   'A parent’s phone. We ask them first.': 'अभिभावक का फ़ोन। हम पहले उनसे पूछेंगे।',
   'In short': 'संक्षेप में',
   'You are': 'आप हैं',
+  questions: 'सवाल',
+  question: 'सवाल',
+  'Suggested answer to': 'इसका सुझाया जवाब:',
+  'Be the student': 'छात्र बनें',
+  'Put the phone away': 'फ़ोन रख दें',
+  Practice: 'अभ्यास',
+  'made-up data': 'बनावटी डेटा',
   'Show me how': 'मुझे दिखाएँ',
   Details: 'विवरण',
   'What went together with an application, counted in your own office':

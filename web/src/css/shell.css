@@ -1238,13 +1238,86 @@
   }
 }
 @media (max-width: 720px) {
-  .practicebar .trybox {
-    position: static;
-  }
   .practicebar .panel {
-    left: 8px;
-    right: 8px;
+    position: fixed;
+    inset: 48px 8px auto;
     width: auto;
-    top: calc(100% + 4px);
   }
+}
+
+/* A sign gets its word wherever there is room for it. */
+.word {
+  display: none;
+}
+@media (min-width: 1200px) {
+  .word {
+    display: inline;
+  }
+  .head .acts .square:has(.word),
+  .baricon:has(.word) {
+    width: auto;
+    padding: 0 12px;
+    gap: 7px;
+  }
+}
+.rescueline span {
+  text-wrap: balance;
+}
+.idea .sources p > b {
+  font-weight: 600;
+  color: var(--strong);
+}
+@media (max-width: 720px) {
+  .howmany .more1,
+  .idea .sources p > b {
+    display: none;
+  }
+}
+[data-seat] .howmany .more1,
+[data-seat] .idea .sources p > b {
+  display: none;
+}
+.front .building .inside .cap.small {
+  font-size: 19px;
+}
+
+/* With the student's phone beside it, the strip has less room, and keeps to it. */
+.practicebar {
+  container: strip / inline-size;
+}
+@container strip (max-width: 900px) {
+  .practicebar .youare {
+    display: none;
+  }
+}
+@container strip (max-width: 740px) {
+  .practicebar .bestudent span,
+  .practicebar .practising i {
+    display: none;
+  }
+}
+[data-look='dark'] .practicebar {
+  background: #2f2510;
+  border-color: #4d3d1a;
+  color: #f3dcae;
+}
+[data-look='dark'] .practicebar :is(.seats button, .bestudent, .practising) {
+  border-color: #6b5626;
+  color: #f3dcae;
+}
+[data-look='dark'] .practicebar .seats button {
+  border-color: transparent;
+}
+[data-look='dark'] .practicebar :is(.seats button, .bestudent, .practising):hover:not(:disabled) {
+  background: #453615;
+  color: #fff;
+}
+[data-look='dark'] .practicebar .seats button[aria-pressed='true'],
+[data-look='dark'] .practicebar .seats button[aria-pressed='true']:hover:not(:disabled) {
+  background: #f3dcae;
+  color: #2b1c00;
+}
+[data-look='dark'] .practicebar .bestudent[aria-pressed='true'] {
+  background: var(--marigold);
+  color: #2b1c00;
 }
