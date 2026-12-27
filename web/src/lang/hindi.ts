@@ -753,7 +753,7 @@ export const patterns: [RegExp, string][] = [
   [/^(.+), away, (\d+) waiting, (\d+) for more than an hour$/, '$1, यहाँ नहीं, $2 इंतज़ार में, $3 एक घंटे से ज़्यादा से'],
   [/^(\d+) open$/, '$1 बाकी'],
   [/^(\d+) open questions?$/, '$1 सवाल बाकी'],
-  [/^(\d+) answered today$/, 'आज $1 को जवाब दिया'],
+  [/^(\d+) answered today$/, 'आज $1 जवाब'],
   [/^Answers (.+), (\d+) left open$/, '$1 का जवाब, $2 बाकी'],
   [/^Answers none of the (\d+) questions: they stay open$/, '$1 में से किसी सवाल का जवाब नहीं: सब बाकी रहेंगे'],
   [/^Answers (.+)$/, '$1 का जवाब'],
