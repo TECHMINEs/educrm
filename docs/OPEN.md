@@ -63,6 +63,7 @@ Written as a counsellor who wants to cheat, as families who write the way they s
 | Fault | Now |
 |---|---|
 | A counsellor could send a student a bank account of their own, or a link to any page | Stopped before it goes out, and the manager sees it. The college's own website and account are entered in Settings |
+| A link written into a student's name would have gone out with an automatic greeting | Refused, and the manager sees it |
 | "My gmail is asha.v22", "98100 and ends with 12345" went out | Stopped as well |
 | "2 January at 3:30" was offered as today, "on the 31st" as tomorrow, "साढ़े चार बजे" as nothing | Dates, also over New Year, hours in words, "in 15 minutes" and "between 4 and 5" are read as they are meant |
 | "STOPP" and "leave me alone" ended nothing | The first is a STOP, the second ends every way |

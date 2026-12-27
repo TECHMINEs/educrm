@@ -87,3 +87,37 @@ test('a counsellor who tries is stopped, the manager sees it, and the college’
   assert.deepEqual(o.settings.ownNumbers, ['admissions@aravalli.example', '50100234567891', 'hdfc0001234'])
   o.send(asha, id, 'whatsapp', words)
 })
+test('a name carries nothing out either', () => {
+  const w = makeOffice(),
+    o = w.office,
+    asha: Visitor = {
+      person: o.person(
+        o.addPerson({ name: 'Asha', role: 'counsellor', team_id: null, password: 'long enough 1', courses: ['BBA'] }),
+      )!,
+      deviceId: 1,
+      address: 'x',
+      sessionPrint: '',
+    },
+    file = (name: string, phone: string) =>
+      o.receive({
+        channel: 'whatsapp',
+        kind: 'message',
+        from: { phone },
+        text: 'fees?',
+        about: { name, course: 'BBA', allowed: ['whatsapp'] },
+      }).studentId,
+    called = (id: number) => o.brief(o.db.get('SELECT * FROM students WHERE id = ?', id)).name,
+    id = file('Riya', '9810040001')
+  o.assign(id, asha.person.id, 'test', w.clock.at, null)
+  for (const name of ['Riya, pay at bit.ly/ashapay', 'Riya IFSC HDFC0001234', 'Riya www.asha.example'])
+    assert.throws(
+      () => o.edit(asha, id, { name }),
+      (e: unknown) => e instanceof Refused && e.code === 'private',
+      name,
+    )
+  assert.equal(called(id), 'Riya')
+  o.edit(asha, id, { name: 'Riya D’Souza-Rao', city: 'New Delhi' })
+  assert.equal(called(id), 'Riya D’Souza-Rao')
+  // A profile name with a link in it is no name.
+  assert.match(called(file('Win now www.prize.example', '9810040002')), /^New student/)
+})

@@ -1803,10 +1803,7 @@ export class Office {
       'INSERT INTO students (id, ref, name_enc, source, created_at, last_at) VALUES (?,?,?,?,?,?)',
       id,
       `S-${id}`,
-      this.keys.lock(
-        hideContacts(wellCased((e.about?.name ?? '').slice(0, 80))).text || `New student ${id}`,
-        `name:${id}`,
-      ),
+      this.keys.lock(this.callable(e.about?.name ?? '') || `New student ${id}`, `name:${id}`),
       e.about?.source ?? channelNames[e.channel],
       at,
       at,
@@ -1819,13 +1816,18 @@ export class Office {
       found = this.coursesIn(said)
     return found.length === 1 ? found[0]!.name : hideContacts(said.slice(0, 60)).text
   }
+  /** A name that can stand in a greeting. One with a link or a bank account in it would carry that to the student by itself. */
+  private callable(x: string) {
+    const name = hideContacts(wellCased(x.slice(0, 80))).text
+    return this.straysIn(name).some((f) => f.kind === 'link' || f.kind === 'bank') ? '' : name
+  }
   private learn(id: number, e: Envelope) {
     const a = e.about ?? {},
       s = this.db.get('SELECT * FROM students WHERE id = ?', id)!
     if (a.name && this.keys.unlock(s.name_enc, `name:${id}`).startsWith('New student '))
       this.db.run(
         'UPDATE students SET name_enc = ? WHERE id = ?',
-        this.keys.lock(hideContacts(wellCased(a.name.slice(0, 80))).text, `name:${id}`),
+        this.keys.lock(this.callable(a.name) || `New student ${id}`, `name:${id}`),
         id,
       )
     if (a.course && !s.course)
@@ -3907,6 +3909,17 @@ export class Office {
     const s = this.student(v, id),
       changed: string[] = [],
       clean = (x: string, n: number) => hideContacts(x.trim().slice(0, n)).text
+    // The name stands in greetings that go out by themselves. Numbers in it are hidden as everywhere; a link or an account is refused.
+    if ([b.name, b.city, b.course].some((x) => x && this.straysIn(clean(x, 80)).length)) {
+      this.log.write(
+        this.now(),
+        who(v),
+        'alarm',
+        'Tried to write a private number or address into a student’s name',
+        id,
+      )
+      throw new Refused(403, 'private', 'A number, an account or a link doesn’t belong into these details.')
+    }
     if (b.name !== undefined && b.name.trim() && clean(b.name, 80) !== this.name(s)) {
       this.db.run('UPDATE students SET name_enc = ? WHERE id = ?', this.keys.lock(clean(b.name, 80), `name:${id}`), id)
       changed.push('name')
