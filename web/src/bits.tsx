@@ -177,6 +177,7 @@ export const topicName: Record<string, string> = {
   fees: 'Fees',
   scholarship: 'Scholarship',
   hostel: 'Hostel',
+  apply: 'How to apply',
   eligibility: 'Can I apply?',
   deadline: 'Last date',
   documents: 'Documents',

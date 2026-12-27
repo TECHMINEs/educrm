@@ -68,6 +68,7 @@ Written as a counsellor who wants to cheat, as families who write the way they s
 | "STOPP" and "leave me alone" ended nothing | The first is a STOP, the second ends every way |
 | "mba" or "Bachelor of Computer Applications" in a list was no course of the college, so there was no fee and no fitting counsellor. "hindi" gave English answers | One form for courses, cities, languages and names, on every channel |
 | An email in the form of Gmail in Hindi or of Outlook brought our own questions back as the student's, and an answer below the quote was lost | Only what they wrote is read, above, below or between the quotes. When nothing is left, everything stays |
+| "I want to apply" was no topic at all, and "interested in taking admission" was read as "not interested" | *How to apply* has its own approved answer in two languages, found by a rule |
 | Every "thank you" after an answer put the student back into the waiting list | Thanks close a talk when nothing is open. After a question of ours, "ok" is a yes and keeps waiting |
 | A portal that writes "Mobile" or "Phone Number" instead of "mobile" lost the whole lead | Capitals, spaces and the usual other names are understood |
 | A contact card on WhatsApp was lost, and a 👍 came as "Sent a reaction" | The card is there with its number hidden, to be saved as the parent's. Files, places and signs say what they are |

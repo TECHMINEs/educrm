@@ -1,3 +1,4 @@
+import { wantsToApply } from './wants.ts'
 import { more, moreSmallTalk } from './examples.ts'
 import { smallTalk, topics } from './words.ts'
 
@@ -216,7 +217,17 @@ export class Reader {
   private chat(text: string) {
     return (this.weigh(text).find((s) => !s.topic)?.sure ?? 0) > 0.3
   }
+  /** What the words are like, and where that says nothing, or takes a keen student for a lost one, whether they want to apply. */
   private one(text: string): { topic: string; sure: number }[] {
+    // That somebody has lost interest is the first thing in their words, or it is not in them. As a second guess it would cost a student.
+    const found = this.like(text).filter((x, i) => !i || x.topic !== 'no'),
+      first = found[0]
+    if (first && !['no', 'parent'].includes(first.topic) && first.sure >= 0.5) return found
+    if (!wantsToApply(text)) return found
+    const apply = { topic: 'apply', sure: 0.9 }
+    return first?.topic === 'parent' ? [first, apply] : [apply]
+  }
+  private like(text: string): { topic: string; sure: number }[] {
     if (noWords.test(text.trim())) return []
     const found = features(text).filter((f) => this.known.has(f)),
       all = this.weigh(text),

@@ -309,6 +309,16 @@ export const topics: Topic[] = [
     ],
   },
   {
+    key: 'apply',
+    name: 'How to apply',
+    answer:
+      'Hi {name}, gladly. The form takes about ten minutes, and we can fill it in together, here or by phone. After that we need your marksheets, a photo and an ID. Shall we start now?',
+    hindi:
+      'नमस्ते {name}, ज़रूर। फ़ॉर्म में लगभग दस मिनट लगते हैं, और हम इसे यहाँ या फ़ोन पर साथ में भर सकते हैं। उसके बाद मार्कशीट, एक फ़ोटो और पहचान पत्र चाहिए। क्या हम अभी शुरू करें?',
+    // Known by a rule in wants.ts. "Admission" stands in questions about everything, so examples would only blur the others.
+    examples: [],
+  },
+  {
     key: 'documents',
     name: 'Documents',
     answer:

@@ -2,6 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { namesDay, whenIn } from '../core/promises.ts'
 import { under18In } from '../core/age.ts'
+import { topics } from '../core/words.ts'
+import { readFileSync } from 'node:fs'
+import { Reader } from '../core/reader.ts'
 import { wishes } from '../core/wishes.ts'
 import { findContacts } from '../core/hide.ts'
 
@@ -78,4 +81,38 @@ test('an address without its signs is still an address', () => {
     assert.equal(findContacts(text)[0]?.kind, 'email', text)
   for (const text of ['I use gmail', 'Is gmail ok?', 'a b c d @ school'])
     assert.equal(findContacts(text).length, 0, text)
+})
+test('whoever wants to apply is heard, and nobody else is taken for one', () => {
+  const r = new Reader()
+  for (const text of [
+    'I want to apply',
+    'How do I apply?',
+    'admission kaise hoga',
+    'I am interested in taking admission in BBA',
+    'BCA me admission lena tha',
+    'seats available?',
+    'मुझे एडमिशन लेना है',
+    'फॉर्म कैसे भरें?',
+    'mujhe aapke college me padhna hai',
+  ])
+    assert.ok(r.asks(text).includes('apply'), `${text}: ${r.asks(text)}`)
+  for (const [text, want] of [
+    ['How to apply for scholarship?', 'scholarship'],
+    ['Can I apply with 50%?', 'eligibility'],
+    ['Last date to apply?', 'deadline'],
+    ['fees for admission', 'fees'],
+    ['documents for admission', 'documents'],
+    ['not interested in BBA', 'no'],
+    ['I have taken admission in another college', 'no'],
+    ['kahin aur admission le liya', 'no'],
+  ] as const) {
+    assert.ok(r.asks(text).includes(want), `${text}: ${r.asks(text)}`)
+    assert.ok(!r.asks(text).includes('apply'), text)
+  }
+  for (const text of ['ok sir', 'Good morning', 'I do not want to apply', 'admission ho gaya'])
+    assert.ok(!r.asks(text).includes('apply'), text)
+})
+test('every topic has a name on the screens too', () => {
+  const names = readFileSync(new URL('../web/src/bits.tsx', import.meta.url), 'utf8')
+  for (const t of topics) assert.match(names, new RegExp(`\\n  ${t.key}: '`), t.key)
 })

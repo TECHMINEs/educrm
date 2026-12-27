@@ -41,6 +41,7 @@ export const words: Record<string, string> = {
   Hostel: 'हॉस्टल',
   'Can I apply?': 'क्या मैं आवेदन कर सकता हूँ?',
   'Last date': 'आख़िरी तारीख़',
+  'How to apply': 'आवेदन कैसे करें',
   Documents: 'दस्तावेज़',
   'Jobs after': 'प्लेसमेंट',
   'Campus visit': 'कैंपस आना',
