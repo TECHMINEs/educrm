@@ -899,9 +899,10 @@
 }
 /* While somebody types on a phone, the keyboard gets the room. */
 @media (max-width: 720px) and (max-height: 520px) {
-  .shell:has(textarea:focus) {
+  .shell:has(.today.chosen) {
     padding-bottom: 0;
   }
+  .shell:has(.today.chosen) .topbar nav,
   .shell:has(textarea:focus) .topbar {
     display: none;
   }

@@ -159,7 +159,7 @@ export function Privacy() {
                       {r.copy ? 'It could not be sent. ' : ''}Answer by {dateOf(r.dueAt)}
                     </span>
                     <button
-                      className="small"
+                      className={`small ${r.kind === 'delete' ? 'risky' : ''}`}
                       onClick={() => {
                         if (!['delete', 'copy'].includes(r.kind)) {
                           setOutcome('')

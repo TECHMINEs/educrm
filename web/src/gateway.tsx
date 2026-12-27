@@ -16,6 +16,9 @@ export function Gateway() {
       <header className="title">
         <h1>Channels</h1>
         <p>Seven ways in and out, one gateway. The last 30 days.</p>
+        <button onClick={() => document.querySelector('.costs.seat')?.scrollIntoView({ block: 'center' })}>
+          What a seat costs
+        </button>
       </header>
       {practice && (
         <p className="notice quietly">

@@ -151,14 +151,14 @@ export const Seal = ({ whole, size = 64 }: { whole: boolean; size?: number }) =>
   <svg className="wax" width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
     <path
       d="M32 2.5c5 0 6.500 3 11 4.500s8 .5 11 4.500 1.500 7 3.500 11.500 4.500 6 4 11-4.500 6.500-6.500 10.500 0 8-4 11-7.500 1.500-12 3-6 3.500-10.500 3-6-4-10.500-5.500-8 0-11-4-1-7.500-3-11.500-4-6.500-3.500-11 4-6 5.500-10.500 0-8 4-11 7-1.500 11.500-3 6-3 10.500-2.500z"
-      fill={whole ? '#b52a20' : '#7d7168'}
+      fill={whole ? '#0d6b52' : '#b52a20'}
     />
-    <circle cx="32" cy="32" r="20" fill={whole ? '#9c2018' : '#6a5f57'} />
+    <circle cx="32" cy="32" r="20" fill={whole ? '#07513f' : '#9c2018'} />
     <circle cx="32" cy="32" r="20" fill="none" stroke="#fff" strokeOpacity=".22" strokeWidth="1.5" />
     <path
       d="M23 30.500l9-7 9 7V42H23z M28.500 42v-6.500h7V42"
       fill="none"
-      stroke="#ffd9d2"
+      stroke={whole ? '#d9f2e7' : '#ffd9d2'}
       strokeWidth="2.200"
       strokeLinejoin="round"
     />

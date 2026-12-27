@@ -7,6 +7,7 @@
 }
 .queue {
   min-height: 0;
+  scroll-padding-top: 80px;
   overflow: auto;
   padding-bottom: 16px;
   background: var(--card);
@@ -172,6 +173,9 @@
 .ref {
   margin-left: 6px;
   font-variant-numeric: tabular-nums;
+}
+.head > .square {
+  flex: none;
 }
 .acts {
   flex: none;
@@ -1301,6 +1305,34 @@ button.inenglish {
     max-height: 46px;
   }
 }
+/* Half a phone, or a laptop at double size: one long page, so that everything can be reached. */
+@media (max-height: 560px) {
+  .middle > .composer {
+    position: static;
+  }
+}
+@media (max-width: 720px) and (max-height: 520px) {
+  .head {
+    flex-wrap: nowrap;
+    min-height: 48px;
+    padding-block: 4px;
+  }
+  .head p {
+    display: none;
+  }
+  .head h1 {
+    font-size: 18px;
+  }
+  .acts {
+    order: 0;
+    width: auto;
+    gap: 6px;
+  }
+  .stagepick {
+    flex: none;
+    width: 112px;
+  }
+}
 /* The two small desks of the story */
 [data-seat] {
   .topbar {
@@ -1313,6 +1345,7 @@ button.inenglish {
     height: 58px;
   }
   .composer {
+    position: sticky;
     gap: 6px;
     padding-bottom: 8px;
   }

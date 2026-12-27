@@ -277,6 +277,14 @@ button.marigold:hover:not(:disabled) {
   background: #dd9427;
   border-color: #dd9427;
 }
+button.risky {
+  color: var(--redtext);
+  border-color: color-mix(in srgb, var(--redtext) 40%, transparent);
+}
+button.risky:hover:not(:disabled) {
+  background: var(--redtint);
+  border-color: var(--redtext);
+}
 button.light {
   color: var(--link);
   border-color: color-mix(in srgb, var(--link) 40%, transparent);
