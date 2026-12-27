@@ -1271,9 +1271,10 @@ td.person > .letters {
   min-height: 42px;
 }
 .people button {
-  justify-content: space-between;
+  gap: 12px;
 }
 .people span {
+  margin-left: auto;
   font-weight: 400;
   color: var(--soft);
   font-size: 14px;
