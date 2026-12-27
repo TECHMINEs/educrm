@@ -652,9 +652,15 @@ export const words: Record<string, string> = {
   'Doesn’t answer the open question': 'बाकी सवाल का जवाब नहीं है',
   'The approved fee has changed. Please work the cost out again.': 'मंज़ूर फ़ीस बदल गई है। कृपया खर्च फिर से निकालें।',
   'None is open': 'कोई बाकी नहीं',
+  ', by itself, the office was closed': ', अपने आप, दफ़्तर बंद था',
 }
 /** For words with something changing in them. $1 is translated too, where hindi.ts knows it. */
 export const patterns: [RegExp, string][] = [
+  [/^Log: ([\d,]+) entries$/, 'लॉग: $1 प्रविष्टियाँ'],
+  [/^(.+), here, (\d+) waiting$/, '$1, यहाँ हैं, $2 इंतज़ार में'],
+  [/^(.+), away, (\d+) waiting$/, '$1, यहाँ नहीं, $2 इंतज़ार में'],
+  [/^(.+), here, (\d+) waiting, (\d+) for more than an hour$/, '$1, यहाँ हैं, $2 इंतज़ार में, $3 एक घंटे से ज़्यादा से'],
+  [/^(.+), away, (\d+) waiting, (\d+) for more than an hour$/, '$1, यहाँ नहीं, $2 इंतज़ार में, $3 एक घंटे से ज़्यादा से'],
   [/^(\d+) open$/, '$1 बाकी'],
   [/^(\d+) open questions?$/, '$1 सवाल बाकी'],
   [/^(\d+) answered today$/, 'आज $1 को जवाब दिया'],

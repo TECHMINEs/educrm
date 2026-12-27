@@ -116,7 +116,7 @@ export function Floor({ me }: { me: Me }) {
         <h1>Office</h1>
         <p>
           {me.person.role === 'lead' && me.team && <span>{`Team ${me.team}, `}</span>}
-          {new Date().toLocaleDateString('en-IN', {
+          {new Date().toLocaleDateString(document.documentElement.lang === 'hi' ? 'hi-IN' : 'en-IN', {
             weekday: 'long',
             day: 'numeric',
             month: 'long',
