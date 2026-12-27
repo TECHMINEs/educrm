@@ -299,9 +299,11 @@ function leftBehind(o: Office, v: Visitor, personId: number) {
 export function planShare(o: Office, v: Visitor, personId: number) {
   const { p, students } = leftBehind(o, v, personId),
     people = loads(o.db, p.team_id).map((x) => (x.id === personId ? { ...x, present: 0 } : { ...x }))
-  o.noteList(
+  sawList(
+    o,
     v,
     'Before sharing out',
+    0,
     students.map((s) => s.id),
   )
   const moved = new Map<number, number>()
