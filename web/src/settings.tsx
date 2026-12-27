@@ -173,7 +173,8 @@ export function SettingsPage({ id }: { me: Me; id: string }) {
           <input value={f.lastDate} onChange={(e) => put({ lastDate: e.target.value })} />
         </label>
         <label>
-          The office’s own numbers and addresses, one in each line. Only these may be written to students
+          The office’s own numbers, email addresses, website and bank account, one in each line. Only these may be
+          written to students
           <textarea
             rows={3}
             value={f.ownNumbers.join('\n')}

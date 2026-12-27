@@ -325,7 +325,7 @@ export function tellAffected(
   if (!say.what || !say.means || !say.done) throw new Refused(400, 'text', 'Fill in all three parts.')
   if (letter(false).length > 900 || letter(true).length > 900)
     throw new Refused(400, 'text', 'This is too long for WhatsApp. Please say it in fewer words.')
-  if (findContacts(Object.values(say).join('\n'), true).some((f) => !o.isOwn(f.value)))
+  if (o.straysIn(Object.values(say).join('\n')).length)
     throw new Refused(400, 'private', 'There is a number or address in it that is not the office’s own.')
   together(o.db, () => {
     go.forEach((g, i) => o.tell(v, g.id, 'notice', g.channel, g.whose, letter(g.hindi), {}, i * 200))

@@ -734,6 +734,27 @@ dialog .dialog h2 {
   display: grid;
   gap: 14px;
 }
+/* What a long dialog is there for stays in sight on a low screen. */
+.dialog .foot .hint {
+  margin-top: 8px;
+}
+/* The first lines of a list, as the program has understood them. */
+.dialog .peek {
+  font-size: 13px;
+}
+.dialog .peek :is(th, td) {
+  padding: 5px 10px 5px 0;
+  overflow-wrap: anywhere;
+}
+.dialog .foot {
+  grid-column: 1 / -1;
+  position: sticky;
+  bottom: 0;
+  margin: 0 -24px -24px;
+  padding: 12px 24px 18px;
+  background: var(--card);
+  border-top: 1px solid var(--line);
+}
 .dialog button.main {
   justify-self: start;
 }

@@ -1,7 +1,17 @@
 import { prepare, together, type Db } from './db.ts'
 import { Keys, hash, hidePassword, passwordFits, random, signatureFits, toB64, toSign } from './crypto.ts'
 import { Log, type Who } from './log.ts'
-import { acrossMessages, cleanEmail, cleanPhone, findContacts, hideContacts, mask } from './hide.ts'
+import {
+  acrossMessages,
+  cleanEmail,
+  cleanPhone,
+  findContacts,
+  hideContacts,
+  mask,
+  ownPlace,
+  strayName,
+  strays,
+} from './hide.ts'
 import { askAgeText, under18In } from './age.ts'
 import { choose, loads, toPerson } from './allocate.ts'
 import { copyOf } from './copy.ts'
@@ -656,9 +666,13 @@ export class Office {
         .map((x: unknown) => text(x, 100))
         .filter(Boolean)
         .slice(0, 12) as string[]
+    const foreign = (words: string) => {
+      const ours = [...this.settings.ownNumbers, ...(next.ownNumbers ?? [])]
+      return strays(words, (x) => ours.includes(x), ours).length > 0
+    }
     if (b.ownNumbers !== undefined)
       next.ownNumbers = (Array.isArray(b.ownNumbers) ? b.ownNumbers : [])
-        .map((x: unknown) => cleanPhone(text(x, 40)) ?? cleanEmail(text(x, 100)))
+        .map((x: unknown) => cleanPhone(text(x, 40)) ?? cleanEmail(text(x, 100)) ?? ownPlace(text(x, 100)))
         .filter(Boolean)
         .slice(0, 20) as string[]
     if (b.answers !== undefined) {
@@ -670,11 +684,7 @@ export class Office {
           next.answers[t.key] = { english: text(a.english, 1500) || t.answer, hindi: text(a.hindi, 1500) || t.hindi }
       }
       for (const a of Object.values(next.answers))
-        if (
-          findContacts(`${a.english} ${a.hindi}`, true).some(
-            (f) => ![...this.settings.ownNumbers, ...(next.ownNumbers ?? [])].includes(f.value),
-          )
-        )
+        if (foreign(`${a.english} ${a.hindi}`))
           throw new Refused(400, 'answers', "An answer has a number or address in it that is not the office's own.")
     }
     if (b.hours !== undefined) {
@@ -697,11 +707,7 @@ export class Office {
         english: text(c.english, 600) || closedText.english,
         hindi: text(c.hindi, 600) || closedText.hindi,
       }
-      if (
-        findContacts(`${next.closed.english} ${next.closed.hindi}`, true).some(
-          (f) => ![...this.settings.ownNumbers, ...(next.ownNumbers ?? [])].includes(f.value),
-        )
-      )
+      if (foreign(`${next.closed.english} ${next.closed.hindi}`))
         throw new Refused(400, 'closed', "This reply has a number or address in it that is not the office's own.")
     }
     if (b.smsTexts !== undefined) {
@@ -718,12 +724,7 @@ export class Office {
         for (const gap of t.text.match(/\{\w*\}/g) ?? [])
           if (!(gaps as readonly string[]).includes(gap))
             throw wrong(`${gap} can't be filled in. Use ${gaps.join(', ')}.`)
-        if (
-          findContacts(t.text, true).some(
-            (f) => ![...this.settings.ownNumbers, ...(next.ownNumbers ?? [])].includes(f.value),
-          )
-        )
-          throw wrong("An SMS text has a number or address in it that is not the office's own.")
+        if (foreign(t.text)) throw wrong("An SMS text has a number or address in it that is not the office's own.")
       }
     }
     this.keep(next)
@@ -3127,6 +3128,8 @@ export class Office {
   /** Numbers and addresses of the office itself. Everything else that somebody writes to a student is private. */
   isOwn = (value: string) =>
     this.settings.ownNumbers.includes(value) || findContacts(this.settings.privacy, true).some((f) => f.value === value)
+  /** What in these words would lead a student away from the office. */
+  straysIn = (text: string) => strays(text, this.isOwn, this.settings.ownNumbers)
   /** What the law makes the office send: news of a breach, or a student's own data. */
   tell(
     v: Visitor,
@@ -3506,16 +3509,18 @@ export class Office {
         'sms',
         'Phone companies in India only deliver registered SMS texts. Choose one from the list, or write another way.',
       )
-    const mine = findContacts(text, true)
-      .filter((f) => !this.isOwn(f.value))
-      .map((f) => ({ ...f, shownAs: text.slice(f.from, f.to).slice(0, 60) }))
+    const mine = this.straysIn(text)
     if (mine.length || this.splitNumber(id, 'out', text, this.now(), true)) {
       this.log.write(this.now(), who(v), 'alarm', 'Tried to send a private number or address to a student', id)
       throw new Refused(
         403,
         'private',
         mine.length
-          ? `“${mine[0]!.shownAs}” looks like a private ${{ phone: 'phone number', email: 'email address', handle: 'account', idnumber: 'ID number' }[mine[0]!.kind]}, so it was not sent. Students reach you here. If it is a form or roll number, write only its letters or last digits.`
+          ? `“${mine[0]!.shown}” looks like ${strayName[mine[0]!.kind]}, so it was not sent. ${
+              mine[0]!.kind === 'link' || mine[0]!.kind === 'bank'
+                ? 'If it belongs to the college, a manager can enter it in Settings.'
+                : 'Students reach you here. If it is a form or roll number, write only its letters or last digits.'
+            }`
           : 'Together with your last messages, this makes a private phone number, so it was not sent. Students reach you here.',
       )
     }
@@ -3696,12 +3701,12 @@ export class Office {
     }
     if (!text || text.length > 1000) throw new Refused(400, 'text', 'Write a message first.')
     if (go.length > 500) throw new Refused(400, 'many', 'This is more than 500 students. Choose a course.')
-    if (findContacts(text, true).some((f) => !this.isOwn(f.value))) {
+    if (this.straysIn(text).length) {
       this.log.write(now, who(v), 'alarm', 'Tried to send a private number or address to many students')
       throw new Refused(
         403,
         'private',
-        'This message has a private number, email or account in it, so it was not sent.',
+        'This message has a private number, an account or a foreign link in it, so it was not sent.',
       )
     }
     together(this.db, () => {

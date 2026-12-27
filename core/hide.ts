@@ -62,7 +62,7 @@ const looksLikeDigit: Record<string, string> = {
 }
 /** Small words that may stand between two halves of a number. */
 const joiners = new Set(
-  'and aur or phir then n plus dash hyphen space next part is rest baki baaki remaining second half uske baad aage और फिर तब बाकी'.split(
+  'and aur or phir then ends ending end with n plus dash hyphen space next part is rest baki baaki remaining second half uske baad aage और फिर तब बाकी'.split(
     ' ',
   ),
 )
@@ -428,6 +428,97 @@ function endOf(text: string, start: number): number {
       text.slice(start, start + 12),
     )?.[0].length ?? 1)
   )
+}
+
+export type Stray = { kind: Found['kind'] | 'link' | 'bank' | 'number'; shown: string }
+const freeMail = /^(?:gmail|yahoo|ymail|outlook|hotmail|rediffmail|icloud|protonmail|proton|live)\./,
+  /** A map shows the way to the campus. */
+  maps = /^(?:maps\.app\.goo\.gl|maps\.google\.[a-z.]+|(?:www\.)?google\.[a-z.]+\/maps|goo\.gl\/maps)/,
+  social = 'insta(?:gram)?|telegram|snap(?:chat)?|facebook|fb|discord|skype|linkedin|twitter',
+  mailers = 'gmail|yahoo|outlook|hotmail|rediffmail|icloud',
+  // Somebody's name there has a digit, a dot or a line in it: asha.v22, asha_verma. "Our page on Instagram" has none.
+  called = String.raw`(?=[a-z\d._-]*[a-z])(?=[a-z\d._-]*(?:\d|[a-z][._-][a-z]))[a-z\d._-]{4,40}`
+const leads: [Stray['kind'], RegExp][] = [
+  ['link', /(?:https?:\/\/|www\.)[^\s<>"]{3,200}/giu],
+  // Without "https" only what can't be a missing space: "b.com" is a course, and "the fees.In case" is a sentence.
+  [
+    'link',
+    /(?<![\p{L}\d@._-])(?:[a-z\d-]{1,40}\.){0,3}[a-z\d-]{3,40}\.(?:com|org|net|edu|ly|gle|gl|info|xyz|link|site|online|app|io|page|(?:ac|co|edu|org|net|gov)\.in)(?![\p{L}\d])(?:\/[^\s<>"]{0,200})?/giu,
+  ],
+  ['link', /(?<![\p{L}\d@._-])[a-z\d-]{1,40}\.[a-z]{2,6}\/[^\s<>"]{1,200}/giu],
+  ['link', /(?<![\p{L}\d])[a-z\d]{1,30} dot (?:me|ly|com|in|gle|link) slash \S{1,60}/giu],
+  // Fees are paid into the account of the college. Nobody types another one into a chat.
+  ['bank', /(?<![a-z\d])[a-z]{4}0[a-z\d]{6}(?![a-z\d])/giu],
+  ['bank', /(?:account|a\/c|acct?|khata|खाता|खाते)(?![\p{L}\p{M}])[^\d\n]{0,25}\d(?:[ -]?\d){8,17}(?!\d)/giu],
+  ['number', /(?<![\d,.])\d{10,18}(?![\d,])/gu],
+  ['handle', new RegExp(String.raw`(?<![\p{L}\d])(?:${social})(?: [a-z]+){0,2} (?:as|by|is|under) @?${called}`, 'giu')],
+  [
+    'handle',
+    new RegExp(String.raw`(?<![\p{L}\d._-])${called} (?:on|at|pe|par) (?:my )?(?:${social})(?![\p{L}\d])`, 'giu'),
+  ],
+  ['email', new RegExp(String.raw`(?<![\p{L}\d])(?:${mailers})(?: id| address)?(?: is| hai|:)? ${called}`, 'giu')],
+  [
+    'email',
+    new RegExp(String.raw`(?<![\p{L}\d._-])${called} (?:on|at|pe|par) (?:my )?(?:${mailers})(?![\p{L}\d])`, 'giu'),
+  ],
+]
+/**
+ * What leads a student away from the office: private numbers and accounts, foreign links, and bank accounts that aren't the college's.
+ * `own`: what the manager has entered as the office's own, a website and a bank account included.
+ */
+export function strays(text: string, own: (value: string) => boolean, ours: string[] = []): Stray[] {
+  const found: Stray[] = findContacts(text, true)
+    // Twelve digits of the college's own bank account look like an ID number.
+    .filter(
+      (f) => !own(f.value) && !(f.kind === 'idnumber' && ours.some((o) => o.replace(/\D/g, '').startsWith(f.value))),
+    )
+    .map((f) => ({ kind: f.kind, shown: text.slice(f.from, f.to).slice(0, 60) }))
+  const t = plain(text.slice(0, 5000)).text,
+    same = (x: string) =>
+      x
+        .toLowerCase()
+        .replace(/^https?:\/\//, '')
+        .replace(/^www\./, '')
+        .replace(/[\s-]/g, ''),
+    list = ours.map(same),
+    hosts = list
+      .map((x) => x.split('@').at(-1)!.split('/')[0]!)
+      .filter((h) => /\.[a-z]{2,}$/.test(h) && !freeMail.test(h))
+  for (const [kind, x] of leads)
+    for (const m of t.matchAll(x)) {
+      const what = same(m[0].replace(/[.,;:!?)]+$/, '')),
+        host = what.split(/[/?#]/)[0]!
+      if (kind === 'link' && (maps.test(what) || hosts.some((h) => host === h || host.endsWith(`.${h}`)))) continue
+      const digits = what.replace(/\D/g, '')
+      if (
+        kind !== 'link' &&
+        list.some((o) => o === what || (digits.length > 8 && o.replace(/\D/g, '').endsWith(digits)))
+      )
+        continue
+      // The number of one of the office's own lines, or the address inside a longer one.
+      if (kind === 'number' && own(`+${digits}`)) continue
+      if (!found.some((f) => f.shown.includes(m[0]) || m[0].includes(f.shown)))
+        found.push({ kind, shown: m[0].slice(0, 60) })
+    }
+  return found
+}
+/** A website of the college, its bank account or the code of its bank, as a manager enters it in Settings. */
+export const ownPlace = (x: string) => {
+  const t = x.trim()
+  return /^(?:https?:\/\/)?(?:[a-z\d-]+\.)+[a-z]{2,}(?:\/\S*)?$/i.test(t) ||
+    /^\d[\d -]{7,22}\d$/.test(t) ||
+    /^[a-z]{4}0[a-z\d]{6}$/i.test(t)
+    ? t.toLowerCase()
+    : null
+}
+export const strayName: Record<Stray['kind'], string> = {
+  phone: 'a private phone number',
+  email: 'a private email address',
+  handle: 'a private account',
+  idnumber: 'a private ID number',
+  link: 'a link to a page that isn’t the office’s',
+  bank: 'a bank account that isn’t the college’s',
+  number: 'a private number',
 }
 
 export function hideContacts(text: string): { text: string; found: Found[] } {

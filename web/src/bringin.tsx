@@ -147,6 +147,26 @@ export function BringIn({ close }: { close: () => void }) {
             : 'The first line needs “name”, and “phone” or “email”.'}
         </p>
       )}
+      {rows.length > 0 && (
+        <table className="peek" translate="no">
+          <thead>
+            <tr>
+              {Object.keys(rows[0]!).map((k) => (
+                <th key={k}>{k[0]!.toUpperCase() + k.slice(1)}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.slice(0, 3).map((r, i) => (
+              <tr key={i}>
+                {Object.entries(r).map(([k, x]) => (
+                  <td key={k}>{x || '–'}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
       <label>
         Where does it come from?
         <input value={list} onChange={(e) => setList(e.target.value)} placeholder="School fair, Rewari, 20 December" />
@@ -169,13 +189,15 @@ export function BringIn({ close }: { close: () => void }) {
         This is written in the log.
       </label>
       {problem && <p className="problem">{problem}</p>}
-      <button
-        className="main"
-        disabled={!rows.length || !list.trim() || !allowed.length || !sure || busy > 0}
-        onClick={() => void bring()}
-      >
-        {busy ? `At ${busy} of ${rows.length}` : 'Bring them in'}
-      </button>
+      <div className="foot">
+        <button
+          className="main"
+          disabled={!rows.length || !list.trim() || !allowed.length || !sure || busy > 0}
+          onClick={() => void bring()}
+        >
+          {busy ? `At ${busy} of ${rows.length}` : 'Bring them in'}
+        </button>
+      </div>
     </Dialog>
   )
 }

@@ -56,6 +56,20 @@ One more review looked at what the office still owes a student after a reply. It
 | On a slow line, the chat could send twice or lose the next message | One number for each message, sent in order. If nobody knows whether it arrived, it says so, and the office takes it only once |
 | "Usual wait" didn't say that nights and Sundays are in it | It says how it is counted, and how much of it fell into office hours |
 
+## Found by our own tests after that, and corrected
+
+Written as a counsellor who wants to cheat, as families who write the way they speak, and as a school list that nobody has tidied. Tests: [tests/stray.test.ts](../tests/stray.test.ts), [tests/heard.test.ts](../tests/heard.test.ts), [tests/week.test.ts](../tests/week.test.ts).
+
+| Fault | Now |
+|---|---|
+| A counsellor could send a student a bank account of their own, or a link to any page | Stopped before it goes out, and the manager sees it. The college's own website and account are entered in Settings |
+| "My gmail is asha.v22", "98100 and ends with 12345" went out | Stopped as well |
+| "2 January at 3:30" was offered as today, "on the 31st" as tomorrow, "साढ़े चार बजे" as nothing | Dates, also over New Year, hours in words, "in 15 minutes" and "between 4 and 5" are read as they are meant |
+| "STOPP" and "leave me alone" ended nothing | The first is a STOP, the second ends every way |
+| "mba" or "Bachelor of Computer Applications" in a list was no course of the college, so there was no fee and no fitting counsellor. "hindi" gave English answers | One form for courses, cities, languages and names, on every channel |
+| In a list, the parent's number could be taken for the student's when its column came first | Columns about the family are left out. The first lines are shown before anything is brought in |
+| "sharma riya", "btech gurgaon" and "1024" found nobody | Words in any order, courses, old and new names of cities, and the number of the file. A phone number still finds nobody, on purpose |
+
 ## Channels: what was really tried
 
 | Channel | Tried | Not tried |
@@ -74,6 +88,7 @@ In the public demo, everything except the rules and screens is simulated.
 
 **Security and law**
 - Nobody outside has tested the security of the running system, and no lawyer has read the consent texts.
+- What leads a student away is found by rules. "Add me on Facebook", a hint in a photo or a word on the phone is not. A link that is really the college's has to be entered in Settings first.
 - A registered computer is a browser with its own key. The key doesn't prove that nobody has tampered with the computer.
 - If a computer loses the office, its screen is covered after about three seconds, not at once.
 - Photos and voice messages can't be masked. Opening one is logged.

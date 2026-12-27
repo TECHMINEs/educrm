@@ -304,7 +304,9 @@ function PersonForm({ me, teams, start, close }: { me: Me; teams: Data['teams'];
             onChange={(e) => put({ password: e.target.value })}
           />
         </label>
-        <button className="main">Save</button>
+        <div className="foot">
+          <button className="main">Save</button>
+        </div>
       </form>
     </Dialog>
   )

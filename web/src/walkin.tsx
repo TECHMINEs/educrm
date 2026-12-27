@@ -148,8 +148,10 @@ export function WalkIn({ me, close }: { me: Me; close: () => void }) {
           </label>
         )}
         {problem && <p className="problem">{problem}</p>}
-        <button className="main">Save and find a counsellor</button>
-        <p className="hint">The number is masked as soon as you save.</p>
+        <div className="foot">
+          <button className="main">Save and find a counsellor</button>
+          <p className="hint">The number is masked as soon as you save.</p>
+        </div>
       </form>
     </Dialog>
   )

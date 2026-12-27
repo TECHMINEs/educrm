@@ -156,9 +156,11 @@ export function Many({ me, close }: { me: Me; close: () => void }) {
             )}
           </fieldset>
         )}
-        <button className="main" disabled={busy || !trial?.to || !f.text.trim()}>
-          {trial?.to ? `Send ${count(trial.to)}` : 'Nobody to send to'}
-        </button>
+        <div className="foot">
+          <button className="main" disabled={busy || !trial?.to || !f.text.trim()}>
+            {trial?.to ? `Send ${count(trial.to)}` : 'Nobody to send to'}
+          </button>
+        </div>
       </form>
     </Dialog>
   )
