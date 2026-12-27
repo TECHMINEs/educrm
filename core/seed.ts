@@ -715,6 +715,28 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
     o.deliver = deliver
     o.tracks = true
     o.recallQuestions()
+    // What was answered today counts as answered: where an approved answer went out to the question that it is meant for.
+    for (const a of o.db.all(
+      "SELECT id, student_id, person_id, at, json_extract(extra, '$.used') AS used FROM events WHERE direction = 'out' AND person_id IS NOT NULL AND at >= ? AND used IS NOT NULL AND used <> 'again'",
+      startOfToday(end),
+    )) {
+      const q = o.db.get(
+        "SELECT id, at FROM events WHERE student_id = ? AND direction = 'in' AND kind IN ('message','form') AND at <= ? ORDER BY at DESC, id DESC LIMIT 1",
+        a.student_id,
+        a.at,
+      )
+      if (q)
+        o.db.run(
+          'INSERT OR IGNORE INTO questions (student_id, event_id, topic, at, done_at, done_event, done_by) VALUES (?,?,?,?,?,?,?)',
+          a.student_id,
+          q.id,
+          a.used,
+          q.at,
+          a.at,
+          a.id,
+          a.person_id,
+        )
+    }
     o.db.run('RELEASE seed')
   } catch (error) {
     o.tracks = true
