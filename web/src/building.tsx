@@ -316,8 +316,8 @@ export function Building({
       {channels.map(([k, x, y]) => (
         <g key={k} transform={`translate(${x} ${y})`} className="chan3">
           <rect x="-10" y="-9" width="118" height="38" rx="10" fill="var(--card)" stroke="#17201b1f" />
-          <rect x="-5" y="-4" width="28" height="28" rx="7" fill="var(--greentint)" />
-          <g transform="translate(0 1)" color="var(--link)">
+          <rect x="-5" y="-4" width="28" height="28" rx="7" fill={`var(--${k})`} />
+          <g transform="translate(0 1)" color={`var(--${k}ink)`}>
             <Icon name={k} />
           </g>
           <text x="32" y={quiet ? 15 : 7.5} className="nm2">
