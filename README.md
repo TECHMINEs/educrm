@@ -111,3 +111,5 @@ The whole list is in [docs/OPEN.md](docs/OPEN.md). The main points:
 - Video needs a relay (TURN) when both sides are behind strict networks. None is included.
 - Counsellors and team leads work in English or Hindi. The manager's pages are in English.
 - Nobody outside has audited the security.
+
+**Side note:** AI tools helped while this was made: Claude Code with building, Grok and DeepSeek with planning, ChatGPT (OpenAI Codex) with testing.

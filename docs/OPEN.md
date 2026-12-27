@@ -116,7 +116,7 @@ In the public demo, everything except the rules and screens is simulated.
 - What leads a student away is found by rules. "Add me on Facebook", a hint in a photo or a word on the phone is not. A link that is really the college's has to be entered in Settings first.
 - A registered computer is a browser with its own key. The key doesn't prove that nobody has tampered with the computer.
 - If a computer loses the office, its screen is covered after about three seconds, not at once.
-- Photos and voice messages can't be masked. Opening one is logged. Call recordings behave the same way: spoken details cannot be auto-masked, the browser plays a spoken notice and allows opt-out, known minors without parental consent are refused, and live transcript depends on browser speech support and permissions.
+- Photos and voice messages can't be masked. Opening one is logged. Call recordings behave the same way: spoken details cannot be auto-masked, the browser plays a spoken notice and allows opt-out, known minors without parental consent are refused, and live transcript depends on browser speech support and permissions, and in Chrome it sends the sound to Google.
 - An age is what somebody said. It isn't proven.
 - After a backup is restored, a STOP or a deletion that came later has to be entered again by hand. EduCRM holds all messages back until a manager confirms that this was done, but it can't check it.
 - Counts of "listed" students in a breach report begin with this version. Older entries say only that a list was seen.

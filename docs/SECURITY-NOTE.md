@@ -32,7 +32,7 @@
 - A phone camera can photograph a screen. The photo shows masked contacts and a code that leads to the person, computer and time.
 - Whoever holds both the server and the office key can read everything. An administrator with malware on a registered computer can act as that computer. Use disk encryption and separate the key.
 - WhatsApp and phone companies see their own traffic. The letterbox sees a provider's message for the moment it takes to lock it.
-- Number hiding works by rules, so a new trick can get through, and it can't read photos, voice messages, or call recordings. Call recording plays a spoken notice, lets counsellors opt out, skips known minors without parental consent, keeps audio encrypted in the office DB, and logs every playback. Every look at a photo or playback is logged.
+- Number hiding works by rules, so a new trick can get through, and it can't read photos, voice messages or call recordings. Every look at a photo and every playback is logged. Recordings are kept encrypted in the office. The optional live transcript of a call uses the browser's own speech service, which in Chrome sends the sound to Google, so leave it off for real students.
 - The WhatsApp, Exotel, MSG91 and email connections follow the providers' documents. They have not been used with paid accounts.
 - If a computer loses the office, its screen is covered after about three seconds, or twelve if the server hangs. What is still open: `docs/OPEN.md`.
 - This note is not legal advice, and nobody outside has tested the running system.

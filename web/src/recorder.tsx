@@ -457,7 +457,7 @@ export const CallRecorder = forwardRef<CallRecorderHandle, Props>(function CallR
                 className="small"
                 aria-pressed={liveText}
                 onClick={toggleLiveText}
-                title="Uses your browser’s speech tool to transcribe spoken words into the note below"
+                title="Writes spoken words into the note below. Uses your browser’s speech service: in Chrome, the sound goes to Google"
               >
                 {liveText ? 'Live transcript: On' : 'Live transcript'}
               </button>
@@ -495,7 +495,7 @@ export const CallRecorder = forwardRef<CallRecorderHandle, Props>(function CallR
         )}
       </div>
       {liveText && state === 'recording' && (
-        <small className="rechint">Live transcript uses your browser’s speech tool. Audio stays inside EduCRM.</small>
+        <small className="rechint">Live transcript uses your browser’s speech service. In Chrome, the sound goes to Google. Keep it off for real students.</small>
       )}
     </div>
   )
