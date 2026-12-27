@@ -75,7 +75,10 @@ spot.channels = Object.fromEntries(channels.map(([k, x, y]) => [k, [x + 10, y + 
   [number, number]
 >
 
-const read = (): Light => (document.documentElement.dataset.look === 'dark' ? 'night' : lightNow())
+const read = (): Light => {
+  const { look, sun } = document.documentElement.dataset
+  return look === 'dark' ? 'night' : sun === 'day' ? 'day' : lightNow()
+}
 /** The light in the picture is the light outside. The dark look is always the evening. */
 export function useLight() {
   const [light, set] = useState(read)

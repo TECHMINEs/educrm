@@ -1393,3 +1393,142 @@ textarea {
     display: block;
   }
 }
+
+/* The first page: a soft light in the colours of the office, a card like frosted glass, and three promises under the words. */
+.promises {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.promises li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 13px 5px 9px;
+  border: 1px solid #ffffffd9;
+  border-radius: 99px;
+  background: #ffffffa8;
+  color: #15352f;
+  font: 550 13px/20px var(--sans);
+  box-shadow: 0 4px 14px -8px #06231c4d;
+}
+.promises .icon {
+  color: #006452;
+}
+.front:is([data-light='night'], [data-light='dusk']) .promises li {
+  border-color: #ffffff24;
+  background: #ffffff14;
+  color: #eefaf5;
+  box-shadow: none;
+}
+.front:is([data-light='night'], [data-light='dusk']) .promises .icon {
+  color: #9de3cb;
+}
+.demo-note {
+  margin-inline-start: 6px;
+  font-size: 13px;
+  color: #cfe3dc;
+}
+.topbar .lookswitch {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: 1px solid #ffffff2e;
+  border-radius: 50%;
+  background: #ffffff14;
+  color: #fff;
+}
+.topbar .lookswitch:hover:not(:disabled) {
+  background: #ffffff2b;
+  color: #fff;
+}
+@media (max-width: 1120px) {
+  .demo-note {
+    display: none;
+  }
+}
+@media (min-width: 881px) and (min-height: 501px) {
+  .front .rev {
+    display: none;
+  }
+}
+@media (min-width: 881px) and (min-height: 501px) {
+  .front::before {
+    content: '';
+    position: absolute;
+    inset: -12%;
+    background:
+      radial-gradient(34% 46% at 84% 16%, #ffd79a99, transparent 72%),
+      radial-gradient(38% 52% at 96% 78%, #8fd9f0a6, transparent 72%),
+      radial-gradient(34% 44% at 66% 4%, #b9a9f566, transparent 72%),
+      radial-gradient(40% 50% at 4% 10%, #8ce5c480, transparent 72%);
+    animation: officelight 16s ease-in-out infinite alternate;
+  }
+  .front:is([data-light='night'], [data-light='dusk'])::before {
+    background:
+      radial-gradient(34% 46% at 86% 14%, #f2a93b3d, transparent 72%),
+      radial-gradient(40% 54% at 96% 82%, #1fa58766, transparent 72%),
+      radial-gradient(34% 46% at 66% 2%, #6c63c65c, transparent 72%),
+      radial-gradient(40% 50% at 2% 8%, #1b7f8f52, transparent 72%);
+  }
+  .doorcard:has(.startguide) {
+    background: color-mix(in srgb, var(--card) 78%, transparent);
+    backdrop-filter: blur(26px) saturate(1.5);
+    border-color: color-mix(in srgb, var(--card) 60%, transparent);
+    border-radius: 26px;
+  }
+  .doorcard:has(.startguide) .who button {
+    background: color-mix(in srgb, var(--card) 88%, transparent);
+  }
+}
+@keyframes officelight {
+  from {
+    transform: translate3d(-1.5%, -1%, 0) scale(1);
+  }
+  to {
+    transform: translate3d(2%, 2%, 0) scale(1.07);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .front::before {
+    animation: none;
+  }
+}
+@media (min-width: 881px) and (max-height: 700px) {
+  .promises li {
+    padding-block: 2px;
+    font-size: 12px;
+  }
+}
+/* The same light, very quiet, at the top of every page inside. */
+#page {
+  background-image: radial-gradient(
+    760px 300px at 100% -60px,
+    color-mix(in srgb, var(--greentint) 70%, transparent),
+    transparent 72%
+  );
+}
+
+.topbar .lookswitch {
+  margin-inline-start: 8px;
+}
+@media (min-width: 881px) and (min-height: 501px) {
+  .front:is([data-light='night'], [data-light='dusk']) ~ .doorcard:has(.startguide) {
+    background: color-mix(in srgb, var(--card) 95%, transparent);
+  }
+}
+@media (max-width: 880px) {
+  .promises {
+    gap: 6px;
+  }
+  .promises li {
+    gap: 5px;
+    padding: 2px 10px 2px 7px;
+    font-size: 12px;
+  }
+}

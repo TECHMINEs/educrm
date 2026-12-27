@@ -97,7 +97,7 @@ try {
   await student.getByLabel('18 or older').check()
   if (shots) await student.screenshot({ path: join(shots, 'student-form.png'), fullPage: true })
   await student.getByRole('button', { name: 'I agree, send my question' }).click()
-  await student.getByText('Sent securely').waitFor()
+  await student.getByText('Sent for collection').waitFor()
   check(
     'what the student sends is locked before it leaves their browser',
     sent.length === 1 && !/Zubin|98003|hostel/i.test(sent[0]!),

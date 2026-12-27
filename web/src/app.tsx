@@ -424,10 +424,32 @@ export const Bar = ({ children, tools }: { children?: ReactNode; tools?: ReactNo
       {isDemo && !children && <small className="demo-mark">Demo</small>}
     </p>
     {children}
+    {isDemo && !children && <small className="demo-note">Fictional students · Reload to reset the demo</small>}
+    {!children && <LookSwitch />}
     {!children && <span className="gap" />}
     {tools}
   </header>
 )
+/** Day or evening, already on the first page. A day that was chosen stays a day, also after sunset. */
+function LookSwitch() {
+  const light = useLight(),
+    evening = light === 'night' || light === 'dusk',
+    words = evening ? 'Light look' : 'Dark look'
+  return (
+    <button
+      className="lookswitch"
+      aria-label={words}
+      title={words}
+      onClick={() => {
+        if (evening) document.documentElement.dataset.sun = 'day'
+        else delete document.documentElement.dataset.sun
+        setLook(!evening)
+      }}
+    >
+      <Icon name={evening ? 'sun' : 'moon'} size={18} />
+    </button>
+  )
+}
 
 /** What a visitor reads first, also while a practice office is being built. */
 export function Front({ film }: { film?: ReactNode }) {
@@ -441,6 +463,20 @@ export function Front({ film }: { film?: ReactNode }) {
           <span>One student timeline.</span>
         </h2>
         <p>Manage admissions from a registered office computer. Keep every conversation with the student’s file.</p>
+        <ul className="promises">
+          <li>
+            <Icon name="computer" size={16} />
+            Opens only on office computers
+          </li>
+          <li>
+            <Icon name="eye" size={16} />
+            Contacts stay masked
+          </li>
+          <li>
+            <Icon name="lock" size={16} />
+            No export, for anyone
+          </li>
+        </ul>
         {isDemo && <p className="rev">Fictional students · Reload to reset the demo</p>}
       </div>
       <OfficeFilm light={light} />
