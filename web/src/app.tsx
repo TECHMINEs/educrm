@@ -351,6 +351,7 @@ function Practice({
       </TryThese>
       {me && (
         <>
+          <span className="youare">You are</span>
           <div className="seats" translate="no" role="group" aria-label="Who are you?">
             {seats.map(([id, name]) => (
               <button
@@ -361,7 +362,8 @@ function Practice({
                 aria-pressed={me?.person.id === id}
                 onClick={() => sit(id)}
               >
-                <Face id={id} size={28} />
+                <Face id={id} size={24} />
+                <span>{name}</span>
               </button>
             ))}
           </div>
@@ -1098,10 +1100,14 @@ function Shell({ me, signOut, tools }: { me: Me; signOut: () => void; tools?: Re
         }
       }}
     >
+      {tools && (
+        <aside className="practicebar" aria-label="Practice office">
+          {tools}
+        </aside>
+      )}
       <Bar
         tools={
           <>
-            {tools}
             <button className="baricon" aria-label="Find" title="Find: press /" onClick={() => setFind(true)}>
               <Icon name="search" />
             </button>

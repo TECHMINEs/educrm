@@ -1074,3 +1074,177 @@
 .timeline .line .link {
   margin-left: 8px;
 }
+/* What belongs to the demo stands in a strip of its own, over the CRM and written out. The bar below it holds only the CRM. */
+.practicebar {
+  flex: none;
+  position: relative;
+  z-index: 25;
+  height: 42px;
+  padding: 0 12px 0 16px;
+  background: #fff1d4;
+  border-bottom: 1px solid #ecd6a4;
+  color: #4a3510;
+  font-size: 14px;
+}
+.practicebar .tools {
+  height: 100%;
+  margin: 0;
+  gap: 8px;
+}
+.practicebar .youare {
+  order: 1;
+}
+.practicebar .seats {
+  order: 2;
+  gap: 2px;
+}
+.practicebar .bestudent {
+  order: 3;
+  margin-left: 8px;
+}
+.practicebar .trybox {
+  order: 4;
+  margin-left: auto;
+}
+.practicebar .showme {
+  order: 5;
+  display: flex;
+  width: auto;
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 15px;
+}
+.practicebar .showme span {
+  display: inline;
+}
+.practicebar .showme i {
+  display: none;
+}
+.practicebar .seats button,
+.practicebar .bestudent,
+.practicebar .practising {
+  display: inline-flex;
+  gap: 6px;
+  width: auto;
+  height: 32px;
+  min-height: 0;
+  padding: 0 10px 0 4px;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  background: none;
+  color: #4a3510;
+  font-size: 14px;
+  font-weight: 500;
+}
+.practicebar .bestudent,
+.practicebar .practising {
+  padding: 0 12px;
+  border-color: #d9bd7e;
+}
+.practicebar .practising b,
+.practicebar .practising i {
+  color: inherit;
+}
+.practicebar :is(.seats button, .bestudent, .practising):hover:not(:disabled) {
+  background: #fbe2af;
+  color: #2b1c00;
+}
+.practicebar .seats button[aria-pressed='true'],
+.practicebar .seats button[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--pine);
+  color: #fff;
+  box-shadow: none;
+}
+.practicebar .seats .face {
+  opacity: 1;
+}
+.practicebar .bestudent[aria-pressed='true'] {
+  background: var(--marigold);
+}
+@media (max-width: 1360px) {
+  .practicebar .practising .wide {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  .practicebar {
+    height: 44px;
+    padding: 0 8px;
+  }
+  .practicebar .tools {
+    gap: 4px;
+  }
+  .practicebar :is(.youare, .practising .wide, .practising i, .seats .face, .bestudent span) {
+    display: none;
+  }
+  .practicebar .seats button {
+    padding: 0 8px;
+    font-size: 13px;
+  }
+  .practicebar .bestudent {
+    width: 34px;
+    margin: 0;
+    padding: 0;
+    justify-content: center;
+  }
+  .practicebar .practising {
+    padding: 0 8px;
+    font-size: 13px;
+  }
+  .practicebar .showme {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    justify-content: center;
+  }
+  .practicebar .showme span {
+    display: none;
+  }
+  .practicebar .showme i {
+    display: block;
+  }
+  .practicebar .panel {
+    right: -40px;
+  }
+}
+/* A phone on its side, or with its keyboard open, needs the height for the student. */
+@media (max-height: 500px) {
+  .shell:has(.today.chosen) .practicebar {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  .practicebar .tools {
+    gap: 3px;
+  }
+  .practicebar .seats {
+    gap: 0;
+  }
+  .practicebar .practising .icon {
+    display: none;
+  }
+  .practicebar :is(.bestudent, .showme) {
+    flex: none;
+  }
+}
+@media (max-width: 380px) {
+  .practicebar .showme {
+    display: none;
+  }
+}
+@media (min-width: 721px) and (max-width: 860px) {
+  .practicebar :is(.youare, .bestudent span) {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  .practicebar .trybox {
+    position: static;
+  }
+  .practicebar .panel {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    top: calc(100% + 4px);
+  }
+}
