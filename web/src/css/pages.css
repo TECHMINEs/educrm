@@ -2148,3 +2148,18 @@ td.person > .letters {
     margin-left: auto;
   }
 }
+
+@media (max-width: 720px) {
+  .page > .rescue.atteam > header {
+    flex-wrap: wrap;
+  }
+  .page > .rescue.atteam > header > div {
+    flex: 1 1 calc(100% - 50px);
+  }
+  .page > .rescue.atteam > header > button {
+    margin-left: 32px;
+  }
+  .dayinwords p {
+    font-size: 16px;
+  }
+}

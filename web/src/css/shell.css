@@ -1009,7 +1009,8 @@
   flex-wrap: wrap;
   margin-top: 6px;
 }
-.guide button.main {
+.guide button.main,
+.guide button.main:hover:not(:disabled) {
   background: var(--marigold);
   border-color: var(--marigold);
   color: #2b1a00;
@@ -1366,4 +1367,12 @@
   .withphone .whoisit .link {
     display: none;
   }
+}
+
+.guide button.main:hover:not(:disabled) {
+  background: #ffc15c;
+}
+.guide button.light:hover:not(:disabled) {
+  background: none;
+  color: #fff;
 }

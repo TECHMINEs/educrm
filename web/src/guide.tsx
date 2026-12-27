@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLang } from './lang/lang.ts'
 
 /** Practice only: the first minute, done by the visitor. One thing at a time is pointed at, and pressing that thing is what goes on. */
@@ -73,6 +73,266 @@ const chapters: Chapter[] = [
   },
 ]
 
+/** What stands on each page and what it is for. The same button explains whichever page somebody is on. */
+type Stop = { say: string; why: string; at: () => Element | null | undefined }
+const part = (title: string) => withText('#page h2', title)?.closest('section, .pair > *'),
+  one = (s: string) => () => document.querySelector(s)
+const tours: Record<string, Stop[]> = {
+  today: [
+    {
+      say: 'Who waits',
+      why: 'Students who need an answer, the longest wait first. Press one to open the file.',
+      at: one('.queue'),
+    },
+    {
+      say: 'The conversation',
+      why: 'WhatsApp, calls, SMS, email, web chat, video and visits, all in one place.',
+      at: one('.timeline'),
+    },
+    {
+      say: 'Your answer',
+      why: 'An approved answer is suggested. Press “Insert reply”, or write your own, then “Send”.',
+      at: one('.write'),
+    },
+    {
+      say: 'Move the student on',
+      why: 'Choose the stage here. Call or video starts beside it.',
+      at: one('.head .acts'),
+    },
+  ],
+  week: [
+    {
+      say: 'Calls and visits',
+      why: 'What is promised this week. “Everything” also shows the follow-ups.',
+      at: one('.weeksum'),
+    },
+    { say: 'Open a student', why: 'Press a name to open the file.', at: one('.sevendays') },
+  ],
+  stages: [
+    {
+      say: 'From new to enrolled',
+      why: 'Each column is one stage. Drag a student to the next one, or press the arrow on the card.',
+      at: one('.board'),
+    },
+  ],
+  students: [
+    { say: 'Pick a stage', why: 'Press a number to see only those students.', at: one('.pipeline') },
+    { say: 'Search', why: 'By name, city, course or number.', at: one('.filters') },
+    { say: 'Open a file', why: 'Press a name. There is no download, for anyone.', at: one('.students') },
+  ],
+  office: [
+    { say: 'Today in three numbers', why: 'Press a number to see what is behind it.', at: one('.kpis') },
+    { say: 'Start here', why: 'What only you can decide. Each line has one button.', at: one('.decide') },
+    {
+      say: 'The whole office',
+      why: 'Each sheet of paper on a desk is a student who waits. Press a desk to see whose it is.',
+      at: one('.live'),
+    },
+  ],
+  team: [
+    {
+      say: 'Somebody is away',
+      why: '“Share them out” gives the waiting students to colleagues who are here.',
+      at: one('#page .notice'),
+    },
+    {
+      say: 'Before a deadline',
+      why: 'Families who still wait for something, with one thing to do for each.',
+      at: one('.rescue'),
+    },
+    {
+      say: 'The team',
+      why: 'How full each desk is and who waits longest. Untick “Here” when somebody goes home.',
+      at: () => part('Counsellors'),
+    },
+  ],
+  results: [
+    {
+      say: 'Choose the time',
+      why: 'A week, a month, three months or a year.',
+      at: one('.title .choices:last-of-type'),
+    },
+    { say: 'The day in words', why: 'The most important things in a few sentences.', at: one('.dayinwords') },
+    {
+      say: 'How far students get',
+      why: 'Where students stop on the way to enrolling.',
+      at: () => part('How far students get'),
+    },
+  ],
+  'results/wins': [
+    {
+      say: 'The main pattern',
+      why: 'Do quick answers go together with applications? Counted in your own office.',
+      at: one('.winshead'),
+    },
+    { say: 'Four habits compared', why: 'Each bar shows how many applied, with and without it.', at: one('.factors') },
+  ],
+  security: [
+    { say: 'Worth a look', why: 'What somebody did that they usually don’t.', at: one('.unusual') },
+    {
+      say: 'The log',
+      why: 'Every view and every refusal. If anybody changes an old line, this says so.',
+      at: one('.chain'),
+    },
+    {
+      say: 'Registered computers',
+      why: 'Only these open a file. “Block” shuts one out at once.',
+      at: () => part('Registered computers'),
+    },
+    {
+      say: 'A photo of a screen?',
+      why: 'Type in the small code from the photo. It says who sat there, and when.',
+      at: () => part('Someone photographed'),
+    },
+  ],
+  breakin: [
+    {
+      say: 'Attack your own office',
+      why: 'Twelve real tries. See at which door each one ends.',
+      at: () => withText('button', 'Run all twelve'),
+    },
+    { say: 'Or one at a time', why: '“Try it”, then “Show what happened”.', at: one('.breakin > ul li') },
+  ],
+  privacy: [
+    {
+      say: 'Requests from students',
+      why: 'To correct, copy or delete their data, with the last day to answer.',
+      at: () => part('Requests from students'),
+    },
+    {
+      say: 'If something goes wrong',
+      why: 'Choose the computer and the time. The report is written from the log.',
+      at: () => part('If something goes wrong'),
+    },
+  ],
+  settings: [
+    {
+      say: 'Eight areas',
+      why: 'Fees, office hours, suggested answers and more. Change words here and they change everywhere.',
+      at: one('.areas'),
+    },
+  ],
+  channels: [
+    { say: 'Seven ways in and out', why: 'What came, what went, and what it cost.', at: one('.gateway') },
+    { say: 'What a seat costs', why: 'Move the slider to your number of counsellors.', at: one('.costs.seat') },
+  ],
+  staff: [
+    {
+      say: 'Who works here',
+      why: 'New students go to somebody who speaks their language and handles their course.',
+      at: () => document.querySelectorAll('.teamcard')[1],
+    },
+    {
+      say: 'Somebody new',
+      why: 'Add a person here and give them a team.',
+      at: () => withText('.title button', 'Person'),
+    },
+  ],
+}
+const pageNow = () => {
+  const [a = '', b = ''] = location.hash.replace(/^#\/?/, '').split(/[/?]/)
+  return tours[`${a}/${b}`] ? `${a}/${b}` : a
+}
+
+/** Follows one thing on the page, however the page moves. */
+function useBox(find: (() => Element | null | undefined) | undefined, key: unknown, before?: () => boolean) {
+  const [box, setBox] = useState<DOMRect | null>(null)
+  const shown = useRef<Element | null>(null)
+  useEffect(() => {
+    if (!find) return setBox(null)
+    shown.current = null
+    const look = () => {
+      if (before?.()) return
+      const to = find()
+      if (!to) return setBox(null)
+      if (shown.current !== to) {
+        shown.current = to
+        const high = to.getBoundingClientRect().height
+        to.scrollIntoView({ block: before ? 'nearest' : high < innerHeight * 0.6 ? 'center' : 'start' })
+      }
+      const r = to.getBoundingClientRect()
+      setBox((o) => (o && o.x === r.x && o.y === r.y && o.width === r.width && o.height === r.height ? o : r))
+    }
+    look()
+    const t = setInterval(look, 120)
+    return () => clearInterval(t)
+  }, [key])
+  return box
+}
+/** The card beside the thing, under it or over it: wherever there is room. */
+function Tip({ box, children }: { box: DOMRect | null; children: ReactNode }) {
+  const wide = innerWidth > 720,
+    w = 300,
+    beside = box && box.right + w + 24 < innerWidth && box.width < innerWidth / 2,
+    over = box && box.top > 230,
+    under = box && box.bottom + 200 < innerHeight,
+    place =
+      !box || !wide || !(beside || over || under)
+        ? undefined
+        : beside
+          ? { left: box.right + 16, top: Math.max(12, Math.min(box.top - 8, innerHeight - 210)) }
+          : {
+              left: Math.max(12, Math.min(box.right - w, innerWidth - w - 12)),
+              ...(over ? { bottom: innerHeight - box.top + 14 } : { top: box.bottom + 14 }),
+            }
+  // A large part of the page is framed as far as it can be seen.
+  const top = box ? Math.max(box.top - 5, 4) : 0,
+    left = box ? Math.max(box.left - 5, 4) : 0
+  return (
+    <>
+      {box && (
+        <i
+          className="guidering"
+          style={{
+            left,
+            top,
+            width: Math.min(box.right + 5, innerWidth - 4) - left,
+            height: Math.max(0, Math.min(box.bottom + 5, innerHeight - 4) - top),
+          }}
+        />
+      )}
+      <aside
+        className={`guide ${place ? '' : 'low'} ${!wide && box && box.top > innerHeight * 0.55 ? 'high' : ''}`}
+        style={place}
+        aria-label="Guide"
+        aria-live="polite"
+      >
+        {children}
+      </aside>
+    </>
+  )
+}
+
+/** One page, explained on the spot. */
+export function PageTour({ close, minute }: { close: () => void; minute: () => void }) {
+  const [page] = useState(pageNow),
+    [stops] = useState(() => (tours[page] ?? []).filter((t) => t.at())),
+    [n, setN] = useState(0)
+  const stop = stops[n],
+    box = useBox(stop?.at, n)
+  useEffect(() => {
+    const gone = () => pageNow() !== page && close()
+    addEventListener('hashchange', gone)
+    return () => removeEventListener('hashchange', gone)
+  }, [])
+  const last = n >= stops.length - 1
+  return (
+    <Tip box={box}>
+      <small>{stops.length > 1 ? `This page, ${n + 1} of ${stops.length}` : 'This page'}</small>
+      <b>{stop?.say ?? 'Nothing to point at here'}</b>
+      <p>{stop?.why ?? 'Open Today, or take the first minute.'}</p>
+      <span className="row">
+        <button className="main" onClick={() => (last ? close() : setN(n + 1))}>
+          {last ? 'Done' : 'Next'}
+        </button>
+        <button className="light" onClick={last ? minute : close}>
+          {last ? 'Show me the first minute' : 'Close'}
+        </button>
+      </span>
+    </Tip>
+  )
+}
+
 export function Guide({
   person,
   sit,
@@ -85,10 +345,8 @@ export function Guide({
   person: number
 }) {
   const [chapter, setChapter] = useState(0),
-    [step, setStep] = useState(0),
-    [box, setBox] = useState<DOMRect | null>(null)
-  const shown = useRef<Element | null>(null),
-    lang = useLang()
+    [step, setStep] = useState(0)
+  const lang = useLang()
   useEffect(() => {
     if (lang === 'hi') close()
   }, [lang])
@@ -100,75 +358,37 @@ export function Guide({
   }, [person, chapter])
   const c = chapters[chapter]!,
     s = c.steps[step]
-  useEffect(() => {
-    if (!s) return setBox(null)
-    shown.current = null
-    const look = () => {
-      // Whoever is ahead of the guide isn't sent back.
-      if (s.done()) return setStep((n) => n + 1)
-      const to = s.at()
-      if (!to) return setBox(null)
-      if (shown.current !== to) {
-        shown.current = to
-        to.scrollIntoView({ block: 'nearest' })
-      }
-      const r = to.getBoundingClientRect()
-      setBox((o) => (o && o.x === r.x && o.y === r.y && o.width === r.width && o.height === r.height ? o : r))
-    }
-    look()
-    const t = setInterval(look, 120)
-    return () => clearInterval(t)
-  }, [chapter, step])
-  const total = c.steps.length,
-    wide = innerWidth > 720,
-    // Beside the thing, under it, or over it: wherever there is room.
-    w = 300,
-    place =
-      !box || !wide
-        ? undefined
-        : box.right + w + 24 < innerWidth && box.width < innerWidth / 2
-          ? { left: box.right + 16, top: Math.max(12, Math.min(box.top - 8, innerHeight - 210)) }
-          : {
-              left: Math.max(12, Math.min(box.right - w, innerWidth - w - 12)),
-              ...(box.top > 230 ? { bottom: innerHeight - box.top + 14 } : { top: box.bottom + 14 }),
-            }
+  // Whoever is ahead of the guide isn't sent back.
+  const box = useBox(s?.at, `${chapter}.${step}`, () => {
+    if (!s!.done()) return false
+    setStep((n) => n + 1)
+    return true
+  })
+  const total = c.steps.length
   return (
-    <>
-      {s && box && (
-        <i
-          className="guidering"
-          style={{ left: box.left - 5, top: box.top - 5, width: box.width + 10, height: box.height + 10 }}
-        />
-      )}
-      <aside
-        className={`guide ${place ? '' : 'low'} ${!wide && box && box.top > innerHeight * 0.55 ? 'high' : ''}`}
-        style={place}
-        aria-label="Guide"
-        aria-live="polite"
-      >
-        <small>{s ? `${['Counsellor', 'Team lead', 'Manager'][chapter]}, step ${step + 1} of ${total}` : 'Done'}</small>
-        <b>{s ? s.say : c.end}</b>
-        <p>{s ? s.why : c.endWhy}</p>
-        <span className="row">
-          {!s && c.next && (
-            <button
-              className="main"
-              onClick={() => {
-                const n = chapters[chapter + 1]!
-                void sit(n.person, n.page).then(() => {
-                  setChapter(chapter + 1)
-                  setStep(0)
-                })
-              }}
-            >
-              {c.next}
-            </button>
-          )}
-          <button className={s || c.next ? 'light' : 'main'} onClick={close}>
-            {s || c.next ? 'Look around by myself' : 'Look around'}
+    <Tip box={s ? box : null}>
+      <small>{s ? `${['Counsellor', 'Team lead', 'Manager'][chapter]}, step ${step + 1} of ${total}` : 'Done'}</small>
+      <b>{s ? s.say : c.end}</b>
+      <p>{s ? s.why : c.endWhy}</p>
+      <span className="row">
+        {!s && c.next && (
+          <button
+            className="main"
+            onClick={() => {
+              const n = chapters[chapter + 1]!
+              void sit(n.person, n.page).then(() => {
+                setChapter(chapter + 1)
+                setStep(0)
+              })
+            }}
+          >
+            {c.next}
           </button>
-        </span>
-      </aside>
-    </>
+        )}
+        <button className={s || c.next ? 'light' : 'main'} onClick={close}>
+          {s || c.next ? 'Look around by myself' : 'Look around'}
+        </button>
+      </span>
+    </Tip>
   )
 }

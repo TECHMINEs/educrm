@@ -18,7 +18,7 @@ import { Team } from './team.tsx'
 import { QuietOffice, useLight } from './building.tsx'
 import { Letter } from './gates.tsx'
 import { Face } from './people.tsx'
-import { Guide } from './guide.tsx'
+import { Guide, PageTour } from './guide.tsx'
 import { TryThese, did } from './try.tsx'
 import { Floor } from './floor.tsx'
 import { Results } from './results.tsx'
@@ -99,7 +99,8 @@ export const go = (path: string) => {
 export function App({ demo, seat, early }: { demo?: DemoTools; seat?: boolean; early?: Early }) {
   const [story, setStory] = useState(early === 'story'),
     [wanted, setWanted] = useState(early),
-    [guide, setGuide] = useState(false)
+    [guide, setGuide] = useState(false),
+    [tour, setTour] = useState(0)
   const [gate, setGate] = useState<Gate>('loading'),
     [me, setMe] = useState<Me | null>(null),
     [why, setWhy] = useState(''),
@@ -231,7 +232,13 @@ export function App({ demo, seat, early }: { demo?: DemoTools; seat?: boolean; e
         phone={phone}
         setPhone={setPhone}
         story={demo ? () => setStory(true) : undefined}
-        guide={() => void act(startGuide)}
+        guide={() => {
+          // On the first page of a counsellor it is the first minute, on every other page that page.
+          if (me?.person.role === 'counsellor' && /^#\/?(today.*)?$/.test(location.hash)) return void act(startGuide)
+          setLang('en')
+          setGuide(false)
+          setTour((n) => n + 1)
+        }}
       />
     ) : undefined
   return (
@@ -253,6 +260,16 @@ export function App({ demo, seat, early }: { demo?: DemoTools; seat?: boolean; e
             back={() => move('office')}
             early={wanted}
             press={setWanted}
+          />
+        )}
+        {tour > 0 && !guide && gate === 'in' && me && (
+          <PageTour
+            key={`${tour}.${me.person.id}`}
+            close={() => setTour(0)}
+            minute={() => {
+              setTour(0)
+              void act(startGuide)
+            }}
           />
         )}
         {guide && gate === 'in' && me && (
