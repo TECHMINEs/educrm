@@ -3,6 +3,7 @@ import { difference, estimate, inText, lineName, rupees, type Estimate, type Pri
 import { published, seatCost, type Assume } from '../../core/seatcost.ts'
 import { Icon } from './bits.tsx'
 import { did } from './try.tsx'
+import type { Priced } from './drafts.ts'
 
 /** A printed slip: for figures that somebody keeps. Only the line that has just changed is marked, for a moment. */
 export function Slip({
@@ -44,7 +45,13 @@ export function Slip({
   )
 }
 
-export type Priced = { course: string; room: boolean; total: number }
+const lastDay = (day: string, hindi: boolean) =>
+  new Date(`${day}T12:00:00+05:30`).toLocaleDateString(hindi ? 'hi-IN' : 'en-IN', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Asia/Kolkata',
+  })
 /** What a year costs, in the family's language, while they are asking. Nothing here changes the student's file. */
 export function CostOfAYear({
   fees,
@@ -92,7 +99,7 @@ export function CostOfAYear({
         <label>
           <span>Compare with</span>
           <select value={other} onChange={(x) => setOther(x.target.value)}>
-            <option value="">No other course</option>
+            <option value="">No other</option>
             {fees.courses
               .filter((c) => c.name !== chosen)
               .map((c) => (
@@ -124,13 +131,23 @@ export function CostOfAYear({
           {compared && <p className="versus">{difference(fine, compared, hindi)}</p>}
           {o && 'why' in o && <p className="versus">{o.why}</p>}
           <small>
+            {hindi
+              ? `${lastDay(fees.until, true)} तक मान्य। आवेदन का कोर्स नहीं बदलता।`
+              : `Valid until ${lastDay(fees.until, false)}. The course in the application doesn’t change.`}
+          </small>
+          <small>
             {hindi ? 'अन्य शुल्क और छात्रवृत्ति इसमें शामिल नहीं हैं।' : 'Other charges and scholarships are not included.'}
           </small>
           <button
             className="main"
             translate="yes"
             onClick={() => {
-              put(inText(fine, first, hindi, compared), { course: fine.course, room, total: fine.total })
+              put(inText(fine, first, hindi, compared), {
+                course: fine.course,
+                room,
+                total: fine.total,
+                ...(compared ? { other: compared.course } : {}),
+              })
               did('cost')
             }}
           >

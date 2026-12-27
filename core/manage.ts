@@ -82,11 +82,23 @@ export function queue(o: Office, v: Visitor) {
         quickUntil: clock.get(s.id) ?? null,
         open: [...new Set(openIds(o, s.id).map((q) => q.topic))],
       }))
+  // Written, and waiting for its hour. The student doesn't wait for anybody, and still nothing has gone out.
+  const later =
+    "EXISTS (SELECT 1 FROM events e JOIN outbox b ON b.event_id = e.id WHERE e.student_id = s.id AND e.status = 'held' AND b.next_try > ?)"
+  const goesAt = (id: number) =>
+    o.db.get(
+      "SELECT min(b.next_try) AS at FROM events e JOIN outbox b ON b.event_id = e.id WHERE e.student_id = ? AND e.status = 'held'",
+      id,
+    )!.at as number
   const lists = {
     waiting: withClock(list(waits, 's.waiting_since')),
     waitingCount: count(waits),
     parents: list(parents, 's.waiting_since'),
     parentsCount: count(parents),
+    scheduled: list(`s.waiting_since IS NULL AND ${later}`, 's.last_at DESC', now + minute).map((s) => ({
+      ...s,
+      goesAt: goesAt(s.id),
+    })),
     due: list(due, 's.next_at', end),
     dueCount: count(due, end),
     quiet: wentQuiet(o, v),
@@ -103,7 +115,7 @@ export function queue(o: Office, v: Visitor) {
     v,
     'Waiting and due today',
     0,
-    [...lists.waiting, ...lists.parents, ...lists.due, ...lists.quiet.list].map((s) => s.id),
+    [...lists.waiting, ...lists.parents, ...lists.scheduled, ...lists.due, ...lists.quiet.list].map((s) => s.id),
   )
   return lists
 }
@@ -111,7 +123,7 @@ export function queue(o: Office, v: Visitor) {
 export function search(
   o: Office,
   v: Visitor,
-  q: { text?: string; stage?: string; owner?: string; course?: string; page?: number },
+  q: { text?: string; stage?: string; owner?: string; course?: string; only?: string; page?: number },
 ) {
   const scope = o.scope(v.person),
     wheres = [scope.where, 's.erased_at IS NULL'],
@@ -129,13 +141,26 @@ export function search(
     wheres.push('s.owner_id = ?')
     values.push(Number(q.owner))
   }
+  const only: Record<string, string> = {
+    waiting: `s.waiting_since IS NOT NULL AND ${canAnswer}`,
+    overdue: `s.next_at < ${Math.floor(o.now())} AND s.stage NOT IN ('Enrolled','Closed')`,
+    // No channel is left that they allow and for which there is a checked contact. A call or a visit has to open one.
+    noway: `s.stage NOT IN ('Enrolled','Closed') AND NOT EXISTS (SELECT 1 FROM consents c JOIN contacts k ON k.student_id = c.student_id AND k.whose = 'student' AND k.checked = 1 AND k.wrong_at IS NULL
+      AND k.kind = CASE c.channel WHEN 'email' THEN 'email' WHEN 'webchat' THEN 'chat' ELSE 'phone' END WHERE c.student_id = s.id AND c.whose = 'student' AND c.allowed <> 0 AND c.channel IN ('whatsapp','sms','email','webchat'))`,
+  }
+  if (q.only && only[q.only]) wheres.push(only[q.only]!)
   const page = Math.max(0, Math.min(200, q.page ?? 0)),
     text = (q.text ?? '').trim().toLowerCase()
   const saw = (students: ReturnType<Office['brief']>[]) =>
     sawList(
       o,
       v,
-      [q.stage, text && `search ${o.keys.fingerprint('search', text).slice(0, 6)}`, page && `page ${page + 1}`]
+      [
+        q.stage,
+        q.only && only[q.only] && q.only,
+        text && `search ${o.keys.fingerprint('search', text).slice(0, 6)}`,
+        page && `page ${page + 1}`,
+      ]
         .filter(Boolean)
         .join(', ') || 'All',
       page,
@@ -410,6 +435,7 @@ export function security(o: Office) {
       since,
     )!.n as number,
     log: o.log.quickCheck(now),
+    paused: o.paused,
     unusual: unusual(o),
   }
 }
@@ -536,8 +562,23 @@ export function floor(o: Office, v: Visitor, since: number) {
     today,
   )!
   const lastRefused = refused.id ? o.db.get('SELECT at, detail FROM log WHERE id = ?', refused.id) : undefined
+  const asked = (more: string, ...values: unknown[]) =>
+    o.db.get(
+      `SELECT count(*) AS n FROM questions q JOIN students s ON s.id = q.student_id WHERE ${scope.where} AND s.erased_at IS NULL AND ${more}`,
+      ...scope.values,
+      ...values,
+    )!.n as number
   return {
     advice: advise(o, v),
+    /** Questions of students, one by one: answered since this morning, and still open. */
+    questions: {
+      answered: asked('q.done_at >= ?', startOfDay(o.now())),
+      open: asked("q.done_at IS NULL AND s.stage <> 'Closed'"),
+    },
+    log:
+      v.person.role === 'manager'
+        ? (({ ok, entries, full }) => ({ ok, entries, full }))(o.log.quickCheck(o.now()))
+        : null,
     teams,
     last,
     news,

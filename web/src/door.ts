@@ -29,6 +29,8 @@ let send: Send = async (method, path, headers, body) => {
     headers: { ...headers, ...(body ? { 'content-type': 'application/json' } : {}) },
     ...(body ? { body } : {}),
     cache: 'no-store',
+    // Whoever gets no answer in this time shouldn't trust the screen any longer.
+    signal: AbortSignal.timeout(path === '/api/pulse' ? 6000 : 60_000),
   })
   return { status: res.status, text: await res.text() }
 }

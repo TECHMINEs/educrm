@@ -7,6 +7,7 @@ import {
   Dialog,
   Icon,
   Loading,
+  Tile,
   act,
   channelName,
   clockTime,
@@ -21,12 +22,12 @@ import {
   useBusy,
   useCallNote,
 } from './bits.tsx'
-import { drafts, mayResume } from './drafts.ts'
+import { drafts } from './drafts.ts'
+import { Composer, type Drafted } from './composer.tsx'
 import { Face, Letters } from './people.tsx'
 import { languages } from './walkin.tsx'
 import { did } from './try.tsx'
 import { Papers, PhotoDialog, Voice } from './papers.tsx'
-import { CostOfAYear, type Priced } from './slip.tsx'
 import type { Prices } from '../../core/estimate.ts'
 import type { Question } from '../../core/questions.ts'
 import { VideoCall } from './video.tsx'
@@ -85,11 +86,15 @@ export type File = Brief & {
     by: string | null
   }[]
   questions: Question[]
+  /** Messages whose questions have had their answer. */
+  settled: number[]
+  /** There is more before the part that is shown. */
+  more: boolean
   fees: Prices
   /** Two appointments of this counsellor at the same time, for example after a student changed hands. */
   clash: { at: number; free: number[] } | null
   family: { id: number; mine: boolean; name: string; with: string }[]
-  twins: Brief[]
+  twins: { id: number; ref: string; name: string }[]
   newHere: boolean
   short: Short | null
   offer: {
@@ -101,7 +106,10 @@ export type File = Brief & {
     busy: boolean
     closed: boolean
     free: number[]
-    proposed: { at: number; agreed: boolean; lapsed: boolean } | null
+    proposed: {
+      at: number
+      state: 'draft' | 'going' | 'offered' | 'agreed' | 'declined' | 'check' | 'lapsed'
+    } | null
   } | null
   quiet: boolean
   usual: { from: number; to: number } | null
@@ -129,6 +137,9 @@ export function Student({
     [photo, setPhoto] = useState(0),
     [draft, setDraft] = useState<Drafted | null>(null),
     [asked, setBrief] = useState<boolean | null>(null),
+    /** The messages that the chosen question came from. */
+    [lit, light] = useState<number[]>([]),
+    [older, setOlder] = useState<{ events: Event[]; more: boolean } | null>(null),
     [all, setAll] = useState(false)
   // A call that was left open, by looking at another student or by a reload, comes back where it was.
   const left = s?.events.find(
@@ -204,7 +215,7 @@ export function Student({
     act(async () => {
       const r = await post(`/api/students/${id}/propose`, { event, at })
       setDraft({ text: r.text, n: Date.now() })
-    }, 'Kept free for a day. Now send the question')
+    }, 'Now send the question below')
   const questions: ReactNode[] = [
     s.needsParent && (
       <div className="notice">
@@ -264,36 +275,58 @@ export function Student({
       </div>
     ),
     s.offer?.proposed && !talk && (
-      <div className={`notice ${s.offer.proposed.agreed ? '' : 'quietly'}`}>
+      <div className={`notice ${['agreed', 'declined', 'check'].includes(s.offer.proposed.state) ? '' : 'quietly'}`}>
+        <Icon name="clock" />
         <p>
           <b>{`${dayOf(s.offer.proposed.at)}, ${clockTime(s.offer.proposed.at)}?`}</b>{' '}
           <span>
             {s.offer.busy
               ? 'Somebody else has this time now. Please choose another.'
-              : s.offer.proposed.agreed
-                ? `${first} said yes.`
-                : s.offer.proposed.lapsed
-                  ? 'No answer for a day, so others can have this time again.'
-                  : `Kept free for ${first} for a day. Not agreed yet.`}
+              : {
+                  draft: 'Not sent yet. Send the question below.',
+                  going: 'The question is on its way.',
+                  offered: `Offered to ${first}. Kept free for a day, no answer yet.`,
+                  agreed: `${first} said yes.`,
+                  declined: `${first} can’t then.`,
+                  check: 'There is a reply, but no clear yes. Please read it.',
+                  lapsed: 'No longer kept free, so others can have this time.',
+                }[s.offer.proposed.state]}
           </span>
         </p>
-        {!s.offer.busy && (
+        {!s.offer.busy && s.offer.proposed.state === 'agreed' && (
           <button
-            className={s.offer.proposed.agreed ? 'main' : ''}
+            className="main"
             onClick={() => {
               did('hour')
               void act1(
                 'plan',
-                { event: s.offer!.event, take: true, agreed: true },
+                { event: s.offer!.event, take: true, agreed: 'reply', at: s.offer!.proposed!.at },
                 'It is in your plan. You will be reminded',
               )
             }}
           >
-            {s.offer.proposed.agreed ? 'Plan it' : 'They said yes'}
+            Plan it
+          </button>
+        )}
+        {!s.offer.busy && s.offer.proposed.state !== 'agreed' && (
+          <button
+            title="Your name and the time are written down with it"
+            onClick={() => {
+              did('hour')
+              void act1(
+                'plan',
+                { event: s.offer!.event, take: true, agreed: 'call', at: s.offer!.proposed!.at },
+                'It is in your plan. You will be reminded',
+              )
+            }}
+          >
+            Agreed on the phone
           </button>
         )}
         <Slots day={s.offer.proposed.at} times={s.offer.free} pick={(at) => void suggestTime(s.offer!.event, at)} />
-        <button onClick={() => void act1('plan', { event: s.offer!.event, take: false })}>Not needed</button>
+        <button className="quiet" onClick={() => void act1('plan', { event: s.offer!.event, take: false })}>
+          Not needed
+        </button>
       </div>
     ),
     s.offer && !s.offer.proposed && (s.offer.busy || s.offer.closed) && !talk && (
@@ -487,6 +520,18 @@ export function Student({
           {s.short && s.short.messages > 3 && brief && <InShort s={s} short={s.short} close={() => setBrief(false)} />}
           <Timeline
             s={s}
+            lit={lit}
+            older={older?.events ?? []}
+            readOn={
+              (older ? older.more : s.more)
+                ? () =>
+                    void act(async () => {
+                      const from = (older?.events[0] ?? s.events[0])!.id,
+                        r = await get<{ events: Event[]; more: boolean }>(`/api/students/${id}/earlier/${from}`)
+                      setOlder({ events: [...r.events, ...(older?.events ?? [])], more: r.more })
+                    })
+                : undefined
+            }
             see={setPhoto}
             takeBack={(event) =>
               void act(async () => {
@@ -547,16 +592,25 @@ export function Student({
               s={s}
               send={async (channel, text, to, sheet, at, more) => {
                 try {
-                  await post(`/api/students/${id}/send`, { channel, text, to, sheet, at, ...more })
+                  const r = await post<{ covers: number[] }>(`/api/students/${id}/send`, {
+                    channel,
+                    text,
+                    to,
+                    sheet,
+                    at,
+                    ...more,
+                  })
                   did('answer')
                   refresh()
-                  return true
+                  return r
                 } catch (e) {
                   if ((e as Stopped).code === 'private') did('poach')
                   tell((e as Error).message, 'bad')
-                  return false
+                  return null
                 }
               }}
+              light={light}
+              showMessage={showMessage}
               note={(text) => act1('note', { text }, 'Note saved')}
               next={next}
               openNext={openNext}
@@ -753,7 +807,7 @@ function Join({
   join,
 }: {
   s: File
-  other: Brief
+  other: { id: number; ref: string }
   close: () => void
   join: (other: number) => Promise<boolean>
 }) {
@@ -927,14 +981,28 @@ function Stages({ me, s, move }: { me: Me; s: File; move: (stage: string) => voi
   )
 }
 
+/** Brings a message into view and marks it for a moment, so that the eye finds it. */
+const showMessage = (event: number) => {
+  const li = document.querySelector(`.timeline [data-event="${event}"]`)
+  if (!li) return tell('This message is further back. Press “Earlier messages”.')
+  li.scrollIntoView({ block: 'center' })
+  li.classList.remove('here')
+  requestAnimationFrame(() => li.classList.add('here'))
+}
 function Timeline({
   s,
+  lit,
+  older,
+  readOn,
   save,
   see,
   takeBack,
   moveTo,
 }: {
   s: File
+  lit: number[]
+  older: Event[]
+  readOn?: () => void
   moveTo: (event: number, to: number) => void
   see: (photo: number) => void
   takeBack: (event: number) => void
@@ -962,6 +1030,9 @@ function Timeline({
     watch.observe(list.current!)
     return () => watch.disconnect()
   }, [])
+  // Beside each question stands how far its answer is.
+  const asks = new Map<number, 'open' | 'going' | 'done'>(s.settled.map((id) => [id, 'done']))
+  for (const q of s.questions) if (asks.get(q.event) !== 'open') asks.set(q.event, q.pending ? 'going' : 'open')
   let day = '',
     before: File['events'][number] | null = null
   return (
@@ -975,7 +1046,14 @@ function Timeline({
         atEnd.current = l.scrollHeight - l.scrollTop - l.clientHeight < 40
       }}
     >
-      {s.events.map((e) => {
+      {readOn && (
+        <li className="office">
+          <button className="small" onClick={readOn}>
+            Earlier messages
+          </button>
+        </li>
+      )}
+      {[...older, ...s.events].map((e) => {
         const d = dayOf(e.at),
           newDay = d !== day
         day = d
@@ -992,8 +1070,16 @@ function Timeline({
         before = e
         const who = e.direction === 'in' ? (e.extra.parent ? 'Parent' : s.name.split(' ')[0]) : e.person
         return (
-          <li key={e.id} className={`${e.direction} ${e.kind}`}>
-            {newDay && <p className="day">{d}</p>}
+          <li
+            key={e.id}
+            data-event={e.id}
+            className={`${e.direction} ${e.kind} ${same ? 'same' : ''} ${lit.includes(e.id) ? 'lit' : ''}`}
+          >
+            {newDay && (
+              <p className="day">
+                <span>{d}</span>
+              </p>
+            )}
             {e.direction === 'office' && e.kind !== 'note' ? (
               <p className="line">
                 <i>{e.text}</i>
@@ -1001,120 +1087,138 @@ function Timeline({
                 <time>{clockTime(e.at)}</time>
               </p>
             ) : (
-              <div className="card">
-                {!same && (
-                  <p className="by">
-                    <Icon name={e.kind === 'note' ? 'note' : e.channel} size={14} />
-                    <b translate="no">{who ?? 'EduCRM'}</b>
-                    <span>
-                      {e.kind === 'note' ? 'Note, only for the office' : channelName[e.channel]}
-                      {e.extra.parent && e.direction === 'out' ? ', to a parent' : ''}
-                      {e.extra.auto !== undefined && <i className="auto">, by itself, the office was closed</i>}
-                    </span>
-                    <time>{clockTime(e.at)}</time>
-                  </p>
-                )}
-                {(e.kind === 'call' || e.kind === 'video') && (
-                  <p className="talk">
-                    {e.extra.open
-                      ? 'Not finished yet'
-                      : e.extra.ringing && Date.now() - e.at < 45_000
-                        ? 'Ringing now'
-                        : e.extra.missed
-                          ? 'Missed call'
-                          : [
-                              e.extra.outcome ?? (e.direction === 'in' ? 'Called us' : ''),
-                              e.extra.seconds ? howLong(Math.max(6e4, e.extra.seconds * 1000)) : '',
-                            ]
-                              .filter(Boolean)
-                              .join(', ')}
-                  </p>
-                )}
-                {e.text && (
-                  <>
-                    <p className="text">
-                      <Marked text={e.text} />
+              <div className="entry">
+                {e.direction === 'in' && (same ? <span className="tile empty" /> : <Tile channel={e.channel} />)}
+                <div className="card">
+                  {!same && (
+                    <p className="by">
+                      {e.kind === 'note' && <Icon name="note" size={14} />}
+                      {e.direction === 'in' ? <b>{channelName[e.channel]}</b> : <b translate="no">{who ?? 'EduCRM'}</b>}
+                      <span>
+                        {e.kind === 'note'
+                          ? 'Note, only for the office'
+                          : e.direction === 'in'
+                            ? e.extra.parent && 'from the parent'
+                            : channelName[e.channel]}
+                        {e.extra.parent && e.direction === 'out' ? ', to a parent' : ''}
+                        {e.extra.auto !== undefined && <i className="auto">, by itself, the office was closed</i>}
+                      </span>
+                      <time>{clockTime(e.at)}</time>
+                      {asks.has(e.id) && (
+                        <em className={asks.get(e.id)}>
+                          {{ open: 'Open', going: 'Answer on its way', done: 'Answered' }[asks.get(e.id)!]}
+                        </em>
+                      )}
                     </p>
-                    <InEnglish text={e.text} />
-                  </>
-                )}
-                {s.photos
-                  .filter((p) => p.eventId === e.id)
-                  .map((p) => {
-                    if (p.voice) return <Voice key={p.id} student={s.id} file={p.id} />
-                    const as = s.papers.find((k) => k.photo === p.id && k.state !== 'missing')
-                    return (
-                      <button key={p.id} className="photo" onClick={() => see(p.id)}>
-                        <Icon name="photo" />
-                        {as ? as.kind : 'Photo'}
-                        <span>
-                          {as?.done ? 'In order' : as?.state === 'again' ? 'Asked for again' : 'Open and check'}
-                        </span>
+                  )}
+                  {(e.kind === 'call' || e.kind === 'video') && (
+                    <p className="talk">
+                      {e.extra.open
+                        ? 'Not finished yet'
+                        : e.extra.ringing && Date.now() - e.at < 45_000
+                          ? 'Ringing now'
+                          : e.extra.missed
+                            ? 'Missed call'
+                            : [
+                                e.extra.outcome ?? (e.direction === 'in' ? 'Called us' : ''),
+                                e.extra.seconds ? howLong(Math.max(6e4, e.extra.seconds * 1000)) : '',
+                              ]
+                                .filter(Boolean)
+                                .join(', ')}
+                    </p>
+                  )}
+                  {e.text && (
+                    <>
+                      <p className="text">
+                        <Marked text={e.text} />
+                      </p>
+                      <InEnglish text={e.text} />
+                    </>
+                  )}
+                  {s.photos
+                    .filter((p) => p.eventId === e.id)
+                    .map((p) => {
+                      if (p.voice) return <Voice key={p.id} student={s.id} file={p.id} />
+                      const as = s.papers.find((k) => k.photo === p.id && k.state !== 'missing')
+                      return (
+                        <button key={p.id} className="photo" onClick={() => see(p.id)}>
+                          <Icon name="photo" />
+                          {as ? as.kind : 'Photo'}
+                          <span>
+                            {as?.done ? 'In order' : as?.state === 'again' ? 'Asked for again' : 'Open and check'}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  {found.map((f) => (
+                    <p key={f.id} className="foundone">
+                      <Icon name="lock" size={16} />
+                      {f.kind === 'phone' ? 'A phone number' : 'An email address'} is in this message. Save it as{' '}
+                      <button className="link" onClick={() => save(f.id, 'student')}>
+                        the student’s
+                      </button>{' '}
+                      or{' '}
+                      <button className="link" onClick={() => save(f.id, 'parent')}>
+                        a parent’s
                       </button>
-                    )
-                  })}
-                {found.map((f) => (
-                  <p key={f.id} className="foundone">
-                    <Icon name="lock" size={16} />
-                    {f.kind === 'phone' ? 'A phone number' : 'An email address'} is in this message. Save it as{' '}
-                    <button className="link" onClick={() => save(f.id, 'student')}>
-                      the student’s
-                    </button>{' '}
-                    or{' '}
-                    <button className="link" onClick={() => save(f.id, 'parent')}>
-                      a parent’s
-                    </button>
-                    .
-                  </p>
-                ))}
-                {e.extra.sheet && (
-                  <p className="attached">
-                    <Icon name="note" size={16} />
-                    <b translate="no">{e.extra.sheet.name}</b>
-                  </p>
-                )}
-                {e.status === 'held' && (
-                  <p className="pending">
-                    <i>
-                      {e.goesAt && e.goesAt - Date.now() > 60_000
-                        ? `Goes out ${dayIn(e.goesAt)} at ${clockTime(e.goesAt)}.`
-                        : 'Goes out in a few seconds.'}
-                    </i>{' '}
-                    <button className="link" onClick={() => takeBack(e.id)}>
-                      Take it back
-                    </button>
-                  </p>
-                )}
-                {e.status === 'stopped' && <p className="problem">{`Not sent. ${e.problem}.`}</p>}
-                {e.status === 'queued' && <p className="pending">On its way.</p>}
-                {e.status === 'retry' && <p className="pending">Not delivered yet. It is tried again by itself.</p>}
-                {e.direction === 'out' && ['delivered', 'read'].includes(e.status) && (
-                  <p className="arrived">{e.status === 'read' ? 'Read' : 'Delivered'}</p>
-                )}
-                {e.status === 'failed' && (
-                  <p className="problem">
-                    Not delivered, after several tries.{' '}
-                    {e.kind === 'call' ? 'Please call again.' : 'Please write on another channel.'}
-                  </p>
-                )}
-                {e.direction === 'in' && e.extra.wish && (
-                  <p className="pending">Read this first: it says how or when to reach them.</p>
-                )}
-                {e.direction === 'in' && e.extra.shared && s.family.length > 0 && (
-                  <p className="foundone">
-                    <Icon name="call" size={16} />
-                    <span>This phone belongs to more than one student. Is it about</span>{' '}
-                    {s.family.map((f, i) => (
-                      <button key={f.id} className="link" onClick={() => moveTo(e.id, f.id)}>
-                        {f.mine ? f.name.split(' ')[0] : i ? 'another one' : 'the other one'}
+                      .
+                    </p>
+                  ))}
+                  {e.extra.sheet && (
+                    <p className="attached">
+                      <Icon name="note" size={16} />
+                      <b translate="no">{e.extra.sheet.name}</b>
+                    </p>
+                  )}
+                  {e.status === 'held' && (
+                    <p className="pending">
+                      <i>
+                        {e.goesAt && e.goesAt - Date.now() > 60_000
+                          ? `Goes out ${dayIn(e.goesAt)} at ${clockTime(e.goesAt)}.`
+                          : 'Goes out in a few seconds.'}
+                      </i>{' '}
+                      <button className="link" onClick={() => takeBack(e.id)}>
+                        Take it back
                       </button>
-                    ))}
-                    ?
-                  </p>
-                )}
-                {e.direction === 'in' && e.extra.claims && e.channel === 'webchat' && (
-                  <p className="pending">{`Somebody typed a contact of ${s.name.split(' ')[0]}. It may be someone else.`}</p>
-                )}
+                    </p>
+                  )}
+                  {e.status === 'stopped' && <p className="problem">{`Not sent. ${e.problem}.`}</p>}
+                  {e.status === 'queued' && <p className="pending">On its way.</p>}
+                  {e.status === 'retry' && <p className="pending">Not delivered yet. It is tried again by itself.</p>}
+                  {e.direction === 'out' && ['delivered', 'read'].includes(e.status) && (
+                    <p className="arrived">{e.status === 'read' ? 'Read' : 'Delivered'}</p>
+                  )}
+                  {e.status === 'failed' && (
+                    <p className="problem">
+                      {e.problem ? (
+                        `${e.problem}.`
+                      ) : (
+                        <>
+                          Not delivered, after several tries.{' '}
+                          {e.kind === 'call' ? 'Please call again.' : 'Please write on another channel.'}
+                        </>
+                      )}
+                    </p>
+                  )}
+                  {e.direction === 'in' && e.extra.wish && (
+                    <p className="pending">Read this first: it says how or when to reach them.</p>
+                  )}
+                  {e.direction === 'in' && e.extra.shared && s.family.length > 0 && (
+                    <p className="foundone">
+                      <Icon name="call" size={16} />
+                      <span>This phone belongs to more than one student. Is it about</span>{' '}
+                      {s.family.map((f, i) => (
+                        <button key={f.id} className="link" onClick={() => moveTo(e.id, f.id)}>
+                          {f.mine ? f.name.split(' ')[0] : i ? 'another one' : 'the other one'}
+                        </button>
+                      ))}
+                      ?
+                    </p>
+                  )}
+                  {e.direction === 'in' && e.extra.claims && e.channel === 'webchat' && (
+                    <p className="pending">{`Somebody typed a contact of ${s.name.split(' ')[0]}. It may be someone else.`}</p>
+                  )}
+                </div>
               </div>
             )}
           </li>
@@ -1171,480 +1275,6 @@ const Marked = ({ text }: { text: string }) => (
     )}
   </>
 )
-
-const tomorrowAtTen = () => {
-  const india = 5.5 * 36e5
-  return Math.floor((Date.now() + india) / 864e5) * 864e5 - india + 864e5 + 10 * 36e5
-}
-/** Put into the box by something else on this page. A message that was taken back brings its receiver, its way and its file with it. */
-type Drafted = {
-  text: string
-  n: number
-  back?: { channel: Channel; to: 'student' | 'parent'; sheet: number; estimate?: Priced }
-}
-/** Brings one message into view and marks it for a moment. */
-function showMessage(event: number) {
-  const l = document.querySelector<HTMLElement>(`[data-event="${event}"]`)
-  l?.scrollIntoView({ block: 'center' })
-  l?.classList.remove('here')
-  requestAnimationFrame(() => l?.classList.add('here'))
-}
-/** Whoever answers with the keyboard finds the next student's box ready to write in. */
-let byKeys = false
-addEventListener('pointerdown', () => (byKeys = false))
-function Composer({
-  draft,
-  s,
-  send,
-  note,
-  next,
-  openNext,
-}: {
-  draft: Drafted | null
-  s: File
-  send: (c: Channel, t: string, to: 'student' | 'parent', sheet: number, at: number, more: object) => Promise<boolean>
-  note: (t: string) => Promise<boolean>
-  next?: Brief
-  openNext?: () => void
-}) {
-  const lastIn = s.events.filter((e) => e.direction === 'in').at(-1)
-  const [kept] = useState(() => drafts.message(s.id)),
-    fits = !kept || mayResume(kept, s.ways, s.parentWays)
-  // Whoever wrote last gets the answer, unless the counsellor chooses otherwise or had begun to write to somebody.
-  const [to, setTo] = useState<'student' | 'parent'>(kept ? kept.to : lastIn?.extra.parent ? 'parent' : 'student')
-  const usable = to === 'parent' ? s.parentWays : s.ways.filter((w) => !['call', 'video'].includes(w.channel)),
-    first = s.name.split(' ')[0]
-  const start = usable.find((w) => w.ok && w.channel === lastIn?.channel) ?? usable.find((w) => w.ok)
-  const [channel, choose] = useState<Channel | 'note'>(
-      drafts.wasNote(s.id) ? 'note' : kept ? kept.channel : (start?.channel ?? 'note'),
-    ),
-    [message, setMessage] = useState(kept?.text ?? ''),
-    [remark, setRemark] = useState(drafts.note(s.id)),
-    [idea, setIdea] = useState(0),
-    [busy, setBusy] = useState(false),
-    [sheet, setSheet] = useState(kept?.sheet ?? 0),
-    /** The moment it goes out, not the word "tomorrow": what was begun last night means the same this morning. */
-    [later, setLater] = useState(kept?.later ?? 0),
-    [paused, setPaused] = useState(!fits),
-    [priced, setPriced] = useState<Priced | null>(kept?.priced ?? null),
-    [costs, setCosts] = useState(false),
-    /** What the office took this reply for, and what the counsellor says instead. */
-    [heard, setHeard] = useState<{ text: string; ids: number[] } | null>(null),
-    [mine, setMine] = useState<Record<string, boolean>>({})
-  // Several questions are followed one by one. A single one is answered by any reply, as quickly as ever.
-  const groups = [...new Set(s.questions.map((q) => q.topic))].map((topic) => ({
-      topic,
-      name: s.questions.find((q) => q.topic === topic)!.name,
-      list: s.questions.filter((q) => q.topic === topic),
-    })),
-    several = groups.length > 1
-  const isNote = channel === 'note',
-    text = isNote ? remark : message,
-    setText = isNote ? setRemark : setMessage
-  const setChannel = (c: Channel | 'note') => {
-    choose(c)
-    drafts.showNote(s.id, c === 'note')
-    if (c !== 'note') setPaused(false)
-  }
-  useEffect(() => {
-    drafts.keepNote(s.id, remark)
-  }, [remark])
-  const wayOf = useRef<Channel | null>(kept?.channel ?? null)
-  if (channel !== 'note') wayOf.current = channel
-  useEffect(() => {
-    if (wayOf.current) drafts.keepMessage(s.id, { text: message, to, channel: wayOf.current, sheet, later, priced })
-  }, [message, to, channel, sheet, later, priced])
-  // While somebody writes, the office says which questions the words are about. It is only ever a proposal.
-  useEffect(() => {
-    if (!several || isNote || !message.trim()) return setHeard(null)
-    const t = setTimeout(() => {
-      void post<{ covers: number[] }>(`/api/students/${s.id}/covers`, { text: message }).then(
-        (r) => setHeard({ text: message, ids: r.covers }),
-        () => {},
-      )
-    }, 250)
-    return () => clearTimeout(t)
-  }, [message, isNote, s.questions.length])
-  const covered = (topic: string) =>
-    mine[topic] ?? groups.find((g) => g.topic === topic)!.list.some((q) => heard?.ids.includes(q.id))
-  // The way can close while somebody writes: a STOP, a wrong number, a parent who has to agree first.
-  useEffect(() => {
-    if (!isNote && (message || sheet) && !usable.find((w) => w.channel === channel)?.ok) setPaused(true)
-  }, [s])
-  const box = useRef<HTMLTextAreaElement>(null)
-  useEffect(() => {
-    if (draft) {
-      setMessage(draft.text)
-      if (draft.back) {
-        setTo(draft.back.to)
-        setChannel(draft.back.channel)
-        setSheet(draft.back.sheet)
-        setPriced(draft.back.estimate ?? null)
-        setLater(0)
-      } else {
-        // Free words can't go by SMS where only registered texts arrive.
-        const free = usable.find((w) => w.ok && !(w.channel === 'sms' && s.smsTexts))
-        if (free && (isNote || (channel === 'sms' && s.smsTexts)))
-          setChannel(start && start.channel !== 'sms' ? start.channel : free.channel)
-      }
-      box.current?.focus()
-    }
-  }, [draft?.n])
-  const choosePerson = (who: 'student' | 'parent') => {
-    setTo(who)
-    setPaused(false)
-    if (!isNote) {
-      const ways = who === 'parent' ? s.parentWays : s.ways.filter((w) => !['call', 'video'].includes(w.channel))
-      if (!ways.find((w) => w.channel === channel)?.ok) setChannel(ways.find((w) => w.ok)?.channel ?? 'note')
-    }
-  }
-  // An SMS is one of the registered texts, so the words can be chosen but not changed.
-  const fixed = channel === 'sms' ? s.smsTexts : null,
-    choices = fixed ?? s.answers
-  useEffect(() => {
-    if (fixed && message && !paused && !fixed.some((t) => t.text === message)) setMessage('')
-  }, [channel])
-  // With several questions open, each has its place in the row, also when there is no approved answer for it.
-  const ideas: { topic: string; name: string; text: string; other: string; hindi: boolean }[] = several
-      ? [
-          ...groups.map((g) => ({
-            text: '',
-            other: '',
-            hindi: false,
-            ...s.suggestions.find((x) => x.topic === g.topic),
-            topic: g.topic,
-            name: g.name,
-          })),
-          ...s.suggestions.filter((x) => !groups.some((g) => g.topic === x.topic)),
-        ]
-      : s.suggestions,
-    at = Math.min(idea, Math.max(0, ideas.length - 1)),
-    source = several ? groups.find((g) => g.topic === ideas[at]?.topic)?.list : undefined
-  const way = usable.find((w) => w.channel === channel),
-    suggestion = fixed
-      ? (fixed.find((t) => t.topic && t.topic === ideas[at]?.topic) ??
-        (several ? { topic: '', name: '', text: '' } : fixed[0]))
-      : ideas[at]
-  useEffect(() => {
-    if (byKeys) box.current?.focus()
-  }, [])
-  // The office has every approved answer in both languages, so this is no machine translation.
-  const spoken = !fixed && ideas[at]?.other ? ideas[at]! : null,
-    [turned, setTurned] = useState(false),
-    shown = turned && spoken ? spoken.other : (suggestion?.text ?? '')
-  const answered = !s.waitingSince && s.events.filter((e) => e.direction !== 'office').at(-1)?.direction === 'out'
-  const offers = !text && !paused && channel !== 'note' && Boolean(suggestion) && Boolean(s.waitingSince || s.quiet),
-    onward = !text && !sheet && answered && Boolean(next && openNext)
-  /** The next question that this reply doesn't answer yet, if there is an approved answer for it. */
-  const more =
-    several && !fixed
-      ? ideas.find((x) => x.text && groups.some((g) => g.topic === x.topic) && !covered(x.topic))
-      : undefined
-  const settled = (question: number) => act(() => post(`/api/students/${s.id}/settled`, { question }), 'Settled')
-  const take = () => {
-    setText(shown)
-    box.current?.focus()
-  }
-  /** One pair of keys for the whole list: it takes the answer, sends it, and opens the next student. */
-  const step = () => (offers && !sheet && shown ? take() : onward ? openNext!() : void go())
-  const go = async () => {
-    if ((!text.trim() && (isNote || !sheet)) || busy || (paused && !isNote)) return
-    // A time that has passed while the draft lay here is no time any more.
-    if (!isNote && later && later < Date.now()) {
-      setLater(0)
-      tell('The time you had chosen has passed. Choose again when it should go.', 'bad')
-      return
-    }
-    setBusy(true)
-    if (channel === 'note') {
-      if (await note(remark)) setRemark('')
-    } else if (
-      await send(channel, message, to, sheet, later, {
-        // Until the office has read the last words, it decides by itself when the message arrives there.
-        ...(several && (Object.keys(mine).length || heard?.text === message)
-          ? { covers: groups.filter((g) => covered(g.topic)).flatMap((g) => g.list.map((q) => q.id)) }
-          : {}),
-        // A cost that was rewritten is no longer the office's figure.
-        ...(priced && message.includes(priced.total.toLocaleString('en-IN')) ? { estimate: priced } : {}),
-      })
-    ) {
-      if (several) did('several')
-      setMine({})
-      setHeard(null)
-      setPriced(null)
-      setIdea(0)
-      setMessage('')
-      setSheet(0)
-      setLater(0)
-      drafts.forget(s.id)
-      drafts.keepNote(s.id, remark)
-    }
-    setBusy(false)
-  }
-  return (
-    <div className="composer">
-      {paused && !isNote && (
-        <div className="notice pausedraft" role="alert">
-          <p>
-            <b>Draft paused. Confirm who should receive it.</b>{' '}
-            <span>{`It was for ${to === 'parent' ? `${first}’s parent` : first} on ${channelName[channel as Channel]}${way?.why ? `: ${way.why}` : ''}.`}</span>
-          </p>
-          <button
-            onClick={() => {
-              setMessage('')
-              setSheet(0)
-              setLater(0)
-              setChannel(start?.channel ?? 'note')
-            }}
-          >
-            Throw it away
-          </button>
-        </div>
-      )}
-      {!text && answered && next && openNext && (
-        <button className="main nextone" onClick={openNext}>
-          {`Next: ${next.name}${next.waitingSince ? `, waiting ${howLong(Date.now() - next.waitingSince)}` : ''}`}
-        </button>
-      )}
-      {costs && !isNote && !fixed && (
-        <CostOfAYear
-          fees={s.fees}
-          course={s.course}
-          room={s.questions.some((q) => q.topic === 'hostel') || s.topic === 'hostel'}
-          hindi={s.language === 'Hindi'}
-          first={first?.startsWith('New') ? '' : (first ?? '')}
-          close={() => setCosts(false)}
-          put={(t, p) => {
-            setMessage((old) => (old.trim() ? `${old.trim()}\n\n${t.replace(/^[^,\n]{0,40}, /, '')}` : t))
-            setPriced(p)
-            setCosts(false)
-            box.current?.focus()
-          }}
-        />
-      )}
-      {offers && !costs && suggestion && (
-        <div className={`idea ${several ? 'several' : ''}`}>
-          <p>
-            <b className={several ? 'howmany' : undefined}>
-              {several
-                ? `${groups.length} questions open`
-                : s.quiet
-                  ? 'Gone quiet. Pick up the thread'
-                  : 'Suggested answer'}
-            </b>
-            {ideas.length > 1 &&
-              ideas.map((x, i) =>
-                x.topic === 'again' ? null : fixed && !several && !fixed.some((t) => t.topic === x.topic) ? null : (
-                  <button key={x.topic} className="chip" aria-pressed={i === at} onClick={() => setIdea(i)}>
-                    {x.name}
-                  </button>
-                ),
-              )}
-            {spoken && (
-              <button className="link" translate="no" onClick={() => setTurned(!turned)}>
-                {spoken.hindi !== turned ? 'Show in English' : 'हिंदी में दिखाएँ'}
-              </button>
-            )}
-          </p>
-          {source && (
-            <div className="sources">
-              {source.map((q) => (
-                <p key={q.id}>
-                  <button className="link" title="Show it in the conversation" onClick={() => showMessage(q.event)}>
-                    <q translate="no">{q.text}</q>
-                  </button>{' '}
-                  <small>
-                    <i>{channelName[q.channel]}</i>, {clockTime(q.at)}
-                  </small>{' '}
-                  <button className="link quietlink" onClick={() => void settled(q.id)}>
-                    Already answered
-                  </button>
-                </p>
-              ))}
-            </div>
-          )}
-          {shown ? (
-            <p className="says" translate="no">
-              {shown}
-            </p>
-          ) : (
-            <p className="says">There is no approved answer for this. Please write it yourself.</p>
-          )}
-          <span className="does">
-            {['fees', 'hostel', 'scholarship'].includes(suggestion.topic) && !fixed && !costs && (
-              <button className="light" onClick={() => setCosts(true)}>
-                Cost of a year
-              </button>
-            )}
-            {shown && (
-              <button className="light" onClick={take}>
-                Insert reply
-              </button>
-            )}
-          </span>
-        </div>
-      )}
-      {several && !isNote && Boolean(message.trim()) && !paused && (
-        <div className="covers" role="group" aria-label="This reply answers">
-          <b>This reply answers</b>
-          {groups.map((g) => (
-            <button
-              key={g.topic}
-              className="chip"
-              aria-pressed={covered(g.topic)}
-              onClick={() => setMine((m) => ({ ...m, [g.topic]: !covered(g.topic) }))}
-            >
-              {covered(g.topic) && <Icon name="check" size={14} />}
-              {g.name}
-            </button>
-          ))}
-          {more && (
-            <button
-              className="link"
-              onClick={() => {
-                setMessage(
-                  `${message.trim()}\n\n${more.text.replace(/^[^,]{0,40}, /, '').replace(/^./u, (x) => x.toUpperCase())}`,
-                )
-                setMine((m) => ({ ...m, [more.topic]: true }))
-                box.current?.focus()
-              }}
-            >
-              {`Add the answer to ${more.name}`}
-            </button>
-          )}
-        </div>
-      )}
-      <div className={`write ${isNote ? 'isnote' : ''}`}>
-        {sheet > 0 && !isNote && (
-          <p className="attached">
-            <Icon name="note" size={16} />
-            <b translate="no">{s.sheets.find((f) => f.id === sheet)?.name}</b>
-            <button className="link" onClick={() => setSheet(0)}>
-              Remove
-            </button>
-          </p>
-        )}
-        <textarea
-          ref={box}
-          rows={3}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key !== 'Enter' || !(e.metaKey || e.ctrlKey) || e.repeat) return
-            e.preventDefault()
-            byKeys = true
-            step()
-          }}
-          aria-label="Your message"
-          readOnly={Boolean(fixed)}
-          placeholder={
-            channel === 'note'
-              ? 'A note that only the office can read'
-              : fixed
-                ? fixed.length
-                  ? 'Choose a registered SMS text'
-                  : 'No SMS text is registered yet'
-                : `Write to ${to === 'parent' ? `${first}’s parent` : first} on ${channelName[channel]}`
-          }
-        />
-        <div className="below2">
-          {s.parentWays.length > 0 && !isNote && (
-            <select
-              className="pull to"
-              aria-label="To"
-              value={to}
-              onChange={(e) => choosePerson(e.target.value as 'student')}
-            >
-              <option value="student">{`To ${first}`}</option>
-              <option value="parent">To the parent</option>
-            </select>
-          )}
-          <select
-            className="pull by2"
-            aria-label="Send by"
-            value={channel}
-            onChange={(e) => setChannel(e.target.value as Channel | 'note')}
-          >
-            {usable.map((w) => (
-              <option key={w.channel} value={w.channel} disabled={!w.ok}>
-                {w.ok ? w.name : `${w.name}: ${w.why}`}
-              </option>
-            ))}
-            <option value="note">Note for the office</option>
-          </select>
-          <small>
-            {offers
-              ? 'Ctrl and Enter takes this answer.'
-              : onward
-                ? 'Ctrl and Enter opens the next student.'
-                : channel === 'note'
-                  ? 'Numbers in notes are hidden too.'
-                  : way?.price
-                    ? `Costs about ${Math.round(way.price * 100)} paise to send. Ctrl and Enter sends.`
-                    : 'Free to send. Ctrl and Enter sends.'}
-          </small>
-          {channel !== 'note' && choices.length > 0 && (
-            <select
-              className="pull"
-              aria-label="Approved answers"
-              value=""
-              onChange={(e) => {
-                if (e.target.value === 'cost') return setCosts(true)
-                setText(choices[Number(e.target.value)]?.text ?? '')
-                box.current?.focus()
-              }}
-            >
-              <option value="" disabled>
-                {fixed ? 'SMS texts' : 'Answers'}
-              </option>
-              {!fixed && <option value="cost">Cost of a year</option>}
-              {choices.map((a, i) => (
-                <option key={a.text} value={i}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
-          )}
-          {channel !== 'note' && (
-            <select
-              className={`pull ${later ? 'chosen' : ''}`}
-              aria-label="Send when"
-              value={later ? 'later' : ''}
-              onChange={(e) => setLater(e.target.value === 'later' ? tomorrowAtTen() : 0)}
-            >
-              <option value="">Now</option>
-              <option value="later">{later ? `${dayOf(later)}, ${clockTime(later)}` : 'Tomorrow, 10 AM'}</option>
-            </select>
-          )}
-          {(channel === 'whatsapp' || channel === 'email') && s.sheets.length > 0 && (
-            <select
-              className="pull"
-              aria-label="Send a file of the office"
-              value=""
-              onChange={(e) => setSheet(Number(e.target.value))}
-            >
-              <option value="" disabled>
-                Files
-              </option>
-              {s.sheets.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.name}
-                </option>
-              ))}
-            </select>
-          )}
-          <button
-            className="main"
-            disabled={(!text.trim() && !(sheet && !isNote)) || busy || (paused && !isNote)}
-            onClick={() => void go()}
-          >
-            {channel === 'note' ? 'Save note' : 'Send'}
-          </button>
-        </div>
-      </div>
-    </div>
-  )
-}
 
 function Talking({
   s,

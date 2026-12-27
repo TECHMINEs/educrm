@@ -245,27 +245,39 @@ export function Privacy() {
                   {some(report.stopped, 'request')} {report.stopped === 1 ? 'was' : 'were'} refused in this time.
                 </li>
                 <li>
-                  {report.log.ok
-                    ? 'The log is whole, so these figures can be relied on.'
-                    : `The log was changed at entry ${report.log.brokenAt}.`}
-                </li>
-                <li>
-                  Send the full report before{' '}
-                  <b>
-                    {dateOf(report.reportBy)}, {clockTime(report.reportBy)}
-                  </b>
-                  , 72 hours after the office learned of it on {dateOf(report.knownAt)}, {clockTime(report.knownAt)}.
-                  Tell the Board and the students now, without delay.
-                  {report.again && (
-                    <>
-                      {' '}
-                      <button className="link" onClick={() => void prepare(true)}>
-                        This is another incident
-                      </button>
-                    </>
+                  {!report.log.ok ? (
+                    <b className="stopword">{`The log was changed at entry ${report.log.brokenAt}. These figures are incomplete.`}</b>
+                  ) : report.damaged ? (
+                    <b className="stopword">{`${some(report.damaged, 'list')} can’t be read any more. More students may be affected than counted here.`}</b>
+                  ) : (
+                    'The log and every list in it are whole, so these figures can be relied on.'
                   )}
                 </li>
               </ul>
+              <ol>
+                <li className="now">
+                  <i>1</i>
+                  <p>
+                    <b>Now, without delay:</b> tell the Board what happened, where, when and what it can mean. Tell the
+                    students, below.
+                  </p>
+                </li>
+                <li>
+                  <i>2</i>
+                  <p>
+                    <b>{`By ${dateOf(report.reportBy)}, ${clockTime(report.reportBy)}:`}</b>{' '}
+                    {`the full report, 72 hours after the office learned of it on ${dateOf(report.knownAt)}, ${clockTime(report.knownAt)}.`}
+                    {report.again && (
+                      <>
+                        {' '}
+                        <button className="link" onClick={() => void prepare(true)}>
+                          This is another incident
+                        </button>
+                      </>
+                    )}
+                  </p>
+                </li>
+              </ol>
               <p className="hint">You add for the Board: why it happened, and what you did against it.</p>
               <TellThem
                 q={{ device: device || undefined, from: report.from, to: report.to, incident: report.incident }}

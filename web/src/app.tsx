@@ -1,6 +1,16 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { get, isDemo, loadDevice, post, registerDevice, thisDevice, whenStopped, revision } from './door.ts'
-import { Dialog, Icon, Tells, act, count, setMark, tell, useOffice, clockTime, some } from './bits.tsx'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import {
+  get,
+  isDemo,
+  loadDevice,
+  post,
+  registerDevice,
+  thisDevice,
+  whenStopped,
+  revision,
+  type Stopped,
+} from './door.ts'
+import { Dialog, Icon, Tells, act, count, setMark, tell, useOffice, useOutside, clockTime, some } from './bits.tsx'
 import { Today } from './today.tsx'
 import { Board, Students } from './lists.tsx'
 import { Team } from './team.tsx'
@@ -55,6 +65,15 @@ const pages = {
   privacy: { name: 'Privacy desk', icon: 'privacy', roles: ['manager'], view: Privacy },
 } as const
 type Page = keyof typeof pages
+/** A manager has twelve pages. They stand in six groups; the pages of a group are tabs under the bar. */
+const groups: { name: string; pages: Page[] }[] = [
+  { name: 'Office', pages: ['office'] },
+  { name: 'Students', pages: ['today', 'stages', 'students'] },
+  { name: 'Team', pages: ['team', 'staff'] },
+  { name: 'Results', pages: ['results', 'channels'] },
+  { name: 'Security', pages: ['security', 'breakin', 'privacy'] },
+  { name: 'Settings', pages: ['settings'] },
+]
 const first: Record<Me['person']['role'], Page> = { counsellor: 'today', lead: 'team', manager: 'office' }
 
 export function useRoute() {
@@ -80,7 +99,6 @@ export function App({ demo, seat }: { demo?: DemoTools; seat?: boolean }) {
     [me, setMe] = useState<Me | null>(null),
     [why, setWhy] = useState(''),
     [phone, setPhone] = useState(false),
-    small = useSmall(1180),
     [place, setPlace] = useState('office'),
     [ranges, setRanges] = useState<string[]>([])
   const enter = async () => {
@@ -176,25 +194,27 @@ export function App({ demo, seat }: { demo?: DemoTools; seat?: boolean }) {
         }}
       />
     )
+  const tools =
+    !seat && (isDemo || me?.practice) ? (
+      <Practice
+        demo={demo}
+        me={me}
+        place={place}
+        move={move}
+        signIn={signIn}
+        phone={phone}
+        setPhone={setPhone}
+        story={demo ? () => setStory(true) : undefined}
+      />
+    ) : undefined
   return (
     <>
-      {!seat && (isDemo || me?.practice) && (
-        <Practice
-          demo={demo}
-          me={me}
-          place={place}
-          move={move}
-          signIn={signIn}
-          phone={phone}
-          setPhone={setPhone}
-          story={demo ? () => setStory(true) : undefined}
-        />
-      )}
-      <div className={`below ${phone ? 'withphone' : ''} ${phone || small ? 'rail' : ''}`}>
+      <div className={`below ${phone ? 'withphone' : ''}`}>
         {gate === 'in' && me ? (
-          <Shell key={me.person.id} me={me} signOut={signOut} />
+          <Shell key={me.person.id} me={me} signOut={signOut} tools={tools} />
         ) : (
           <Door
+            tools={tools}
             ranges={ranges}
             gate={gate}
             why={why}
@@ -213,7 +233,19 @@ export function App({ demo, seat }: { demo?: DemoTools; seat?: boolean }) {
   )
 }
 
-/** Only with made-up students: change who you are, where you sit, or play the student. */
+const tabsOf = (p: Page): { to: string; name: string }[] =>
+  p === 'results'
+    ? [
+        { to: 'results', name: 'Numbers' },
+        { to: 'results/wins', name: 'Patterns in applications' },
+      ]
+    : [{ to: p, name: pages[p].name }]
+const seats = [
+  [5, 'Counsellor'],
+  [2, 'Team lead'],
+  [1, 'Manager'],
+] as const
+/** Only with made-up students. The word stands in the bar on every page; the tools for trying things out are behind it, and who you are is one press away. */
 function Practice({
   demo,
   me,
@@ -233,41 +265,9 @@ function Practice({
   phone: boolean
   setPhone: (b: boolean) => void
 }) {
+  const sit = (id: number) => void act(() => signIn(id, 'practice'))
   return (
-    <header className="practice">
-      <p>
-        <b>Demo, made-up data</b>
-        <span title="The version of the program that is running here"> {`Version ${revision}`}</span>
-      </p>
-      <div className="choices" translate="no" role="group" aria-label="Who are you?">
-        {(
-          [
-            [5, 'Counsellor'],
-            [2, 'Team lead'],
-            [1, 'Manager'],
-          ] as const
-        ).map(([id, name]) => (
-          <button
-            key={id}
-            translate="no"
-            disabled={place !== 'office'}
-            aria-pressed={me?.person.id === id}
-            onClick={() => void act(() => signIn(id, 'practice'))}
-          >
-            {name}
-          </button>
-        ))}
-      </div>
-      {demo && (
-        <label className="place">
-          <span>You are</span>
-          <select aria-label="Where you are" value={place} onChange={(e) => move(e.target.value)}>
-            <option value="office">at an office computer</option>
-            <option value="home">at home, same laptop</option>
-            <option value="phone">on your own phone, office Wi-Fi</option>
-          </select>
-        </label>
-      )}
+    <div className="tools">
       <TryThese
         ready={Boolean(me)}
         show={{
@@ -280,19 +280,74 @@ function Practice({
           phone: () => setPhone(true),
           home: demo ? () => move('home') : undefined,
         }}
-      />
-      <button
-        className={`bestudent ${phone ? 'marigold on' : 'light'}`}
-        disabled={!me}
-        aria-pressed={phone}
-        onClick={() => setPhone(!phone)}
       >
-        <Icon name="phone" />
-        {phone ? 'Put the phone away' : 'Be the student'}
-      </button>
-    </header>
+        <p className="hint">
+          {isDemo
+            ? 'All students are made up, and the whole office runs in this browser tab. Reloading the page starts it afresh.'
+            : 'All students are made up. Nothing goes out.'}
+        </p>
+        <div className="choices" translate="no" role="group" aria-label="Sit down as">
+          {seats.map(([id, name]) => (
+            <button key={id} disabled={place !== 'office'} aria-pressed={me?.person.id === id} onClick={() => sit(id)}>
+              {name}
+            </button>
+          ))}
+        </div>
+        {demo && (
+          <label className="place">
+            <span>You are</span>
+            <select aria-label="Where you are" value={place} onChange={(e) => move(e.target.value)}>
+              <option value="office">at an office computer</option>
+              <option value="home">at home, same laptop</option>
+              <option value="phone">on your own phone, office Wi-Fi</option>
+            </select>
+          </label>
+        )}
+        <small className="rev">{`Version ${revision}`}</small>
+      </TryThese>
+      {me && (
+        <>
+          <div className="seats" translate="no" role="group" aria-label="Who are you?">
+            {seats.map(([id, name]) => (
+              <button
+                key={id}
+                aria-label={name}
+                title={name}
+                disabled={place !== 'office'}
+                aria-pressed={me?.person.id === id}
+                onClick={() => sit(id)}
+              >
+                <Face id={id} size={28} />
+              </button>
+            ))}
+          </div>
+          <button
+            className={`bestudent ${phone ? 'on' : ''}`}
+            disabled={!me}
+            aria-pressed={phone}
+            title={phone ? 'Put the phone away' : 'Be the student'}
+            onClick={() => setPhone(!phone)}
+          >
+            <Icon name="phone" />
+            <span>{phone ? 'Put the phone away' : 'Be the student'}</span>
+          </button>
+        </>
+      )}
+    </div>
   )
 }
+/** The bar over everything. Before somebody signs in it holds only the name. */
+const Bar = ({ children, tools }: { children?: ReactNode; tools?: ReactNode }) => (
+  <header className="topbar">
+    <p className="brand" translate="no">
+      <img src="./icon.svg" alt="" width="28" height="28" />
+      <span>EduCRM</span>
+    </p>
+    {children}
+    {!children && <span className="gap" />}
+    {tools}
+  </header>
+)
 
 /** What a visitor reads first, also while a practice office is being built. */
 export function Front({ letters }: { letters?: boolean }) {
@@ -304,7 +359,9 @@ export function Front({ letters }: { letters?: boolean }) {
           Every message is locked into a letterbox. The office collects it and gives it to one counsellor. Nothing on
           the internet can open a student’s file.
         </p>
-        {isDemo && <p className="rev">{`Demo with made-up data. Version ${revision}`}</p>}
+        {isDemo && (
+          <p className="rev">{`Demo with made-up data. No real student is in it, and reloading starts it afresh. Version ${revision}`}</p>
+        )}
       </div>
       <QuietOffice letters={letters} />
     </section>
@@ -320,7 +377,9 @@ function Door({
   place,
   back,
   story,
+  tools,
 }: {
+  tools?: ReactNode
   story?: () => void
   ranges: string[]
   gate: Gate
@@ -333,59 +392,58 @@ function Door({
 }) {
   if (gate === 'loading')
     return (
-      <main className="door">
-        <div className="doorcard">
-          <Mark />
-          <p>Opening the office…</p>
-        </div>
-      </main>
+      <div className="frame">
+        <Bar tools={tools} />
+        <main className="door">
+          <div className="doorcard">
+            <p>Opening the office…</p>
+          </div>
+        </main>
+      </div>
     )
   return (
-    <main className="door">
-      <Front letters />
-      <div className="doorcard">
-        <Mark />
-        {gate === 'gone' && (
-          <>
-            <h1>The office server doesn’t answer</h1>
-            <p>
-              Check that this computer is on the office network. If others have the same problem, the server may be off.
-            </p>
-            <button className="main" onClick={() => location.reload()}>
-              Try again
-            </button>
-          </>
-        )}
-        {gate === 'outside' && (
-          <>
-            <Stamp>Outside the office</Stamp>
-            <h1>EduCRM opens only at the office</h1>
-            <p>
-              This is not the office network, so nothing was loaded: no names, no lists, no sign-in form. The try was
-              written down.
-            </p>
-            {demo && (
-              <button className="main" onClick={back}>
-                Go back to the office
+    <div className="frame">
+      <Bar tools={tools} />
+      <main className="door">
+        <Front letters />
+        <div className="doorcard">
+          {gate === 'gone' && (
+            <>
+              <h1>The office server doesn’t answer</h1>
+              <p>
+                Check that this computer is on the office network. If others have the same problem, the server may be
+                off.
+              </p>
+              <button className="main" onClick={() => location.reload()}>
+                Try again
               </button>
-            )}
-          </>
-        )}
-        {gate === 'setup' && <SetUp ranges={ranges} done={registered} />}
-        {gate === 'register' && (
-          <Register why={why} registered={registered} demo={demo && place !== 'office' ? back : undefined} />
-        )}
-        {gate === 'signin' && <SignIn why={why} signIn={signIn} story={story} />}
-      </div>
-    </main>
+            </>
+          )}
+          {gate === 'outside' && (
+            <>
+              <Stamp>Outside the office</Stamp>
+              <h1>EduCRM opens only at the office</h1>
+              <p>
+                This is not the office network, so nothing was loaded: no names, no lists, no sign-in form. The try was
+                written down.
+              </p>
+              {demo && (
+                <button className="main" onClick={back}>
+                  Go back to the office
+                </button>
+              )}
+            </>
+          )}
+          {gate === 'setup' && <SetUp ranges={ranges} done={registered} />}
+          {gate === 'register' && (
+            <Register why={why} registered={registered} demo={demo && place !== 'office' ? back : undefined} />
+          )}
+          {gate === 'signin' && <SignIn why={why} signIn={signIn} story={story} />}
+        </div>
+      </main>
+    </div>
   )
 }
-const Mark = () => (
-  <p className="mark">
-    <img src="./icon.svg" alt="" width="34" height="34" />
-    EduCRM
-  </p>
-)
 export const Stamp = ({ children }: { children: string }) => <p className="stamp">{children}</p>
 
 /** The very first page of a real office. */
@@ -601,23 +659,11 @@ function SignIn({
   )
 }
 
-/** Is the window at most this wide? */
-function useSmall(width: number) {
-  const [small, set] = useState(innerWidth <= width)
-  useEffect(() => {
-    const m = matchMedia(`(max-width: ${width}px)`),
-      f = () => set(m.matches)
-    f()
-    m.addEventListener('change', f)
-    return () => m.removeEventListener('change', f)
-  }, [width])
-  return small
-}
 function Speak() {
   const lang = useLang()
   return (
     <button
-      className="quiet square"
+      className="baricon"
       translate="no"
       aria-label={lang === 'hi' ? 'English' : 'हिंदी में'}
       title={lang === 'hi' ? 'English' : 'हिंदी में'}
@@ -641,21 +687,64 @@ try {
 } catch {
   /* stays light */
 }
-function Look() {
-  const [dark, set] = useState(document.documentElement.dataset.look === 'dark')
+/** What belongs to the person and not to the work: who sits here, at which computer, light or dark, the password. */
+function Account({ me, change }: { me: Me; change: () => void }) {
+  const [open, setOpen] = useState(false),
+    [dark, set] = useState(document.documentElement.dataset.look === 'dark'),
+    box = useOutside(open, () => setOpen(false))
   return (
-    <button
-      className="quiet square"
-      aria-pressed={dark}
-      aria-label={dark ? 'Light look' : 'Dark look'}
-      title={dark ? 'Light look' : 'Dark look'}
-      onClick={() => {
-        setLook(!dark)
-        set(!dark)
-      }}
-    >
-      <Icon name={dark ? 'sun' : 'moon'} size={16} />
-    </button>
+    <div className="account" ref={box}>
+      <button aria-expanded={open} aria-haspopup="true" aria-label="Your desk" onClick={() => setOpen(!open)}>
+        {!me.practice && <Face id={me.person.id} size={28} />}
+        <span translate="no">
+          <b>{me.person.name}</b>
+        </span>
+        <Icon name="down" size={14} />
+      </button>
+      {open && (
+        <div className="panel">
+          <p className="whois">
+            <Face id={me.person.id} size={40} />
+            <b translate="no">{me.person.name}</b>
+            <span>
+              <i>{roleName[me.person.role]}</i>
+              {me.team && (
+                <>
+                  , <i>{me.team}</i>
+                </>
+              )}
+            </span>
+          </p>
+          <p className="where">
+            <Icon name="shield" />
+            <span>
+              <b translate="no">{me.device}</b> <span>Registered, and on the office network</span>
+            </span>
+          </p>
+          <button
+            aria-pressed={dark}
+            onClick={() => {
+              setLook(!dark)
+              set(!dark)
+            }}
+          >
+            <Icon name={dark ? 'sun' : 'moon'} />
+            {dark ? 'Light look' : 'Dark look'}
+          </button>
+          {!me.practice && (
+            <button
+              onClick={() => {
+                setOpen(false)
+                change()
+              }}
+            >
+              <Icon name="key" />
+              New password
+            </button>
+          )}
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -718,7 +807,7 @@ function Ringing({ r }: { r: Ring }) {
     </div>
   )
 }
-type Due = { id: number; at: number; name: string; step: string; more: number }
+type Due = { id: number; at: number; due: number; appointment: boolean; name: string; step: string; more: number }
 /** The plan for this minute. It goes when it was opened or put off. */
 function DueNow({ d, gone }: { d: Due; gone: () => void }) {
   return (
@@ -743,21 +832,75 @@ function DueNow({ d, gone }: { d: Due; gone: () => void }) {
       <button
         onClick={() => {
           gone()
-          void act(() => post(`/api/students/${d.id}/notyet`, {}), 'You will be reminded again')
+          void act(
+            () => post(`/api/students/${d.id}/notyet`, {}),
+            d.appointment
+              ? 'You will be reminded again. The time with the student stays'
+              : 'You will be reminded again',
+          )
         }}
       >
-        In 15 minutes
+        Remind me in 15 minutes
       </button>
     </div>
   )
 }
-function Shell({ me, signOut }: { me: Me; signOut: () => void }) {
+/** Is the office still there? One failed request can be chance, so it is asked again at once. Then the desk is covered, before anything else happens. */
+function useOfficeThere(ask: () => Promise<void>) {
+  const [away, setAway] = useState(false),
+    /** 'check': too long without a yes, so everything is hidden until the office answers. 'gone': it was asked twice and is not there, so nothing of it stays in the page. */
+    [cut, setCut] = useState<'' | 'check' | 'gone'>(''),
+    fresh = useRef(Date.now())
+  const look = async () => {
+    try {
+      await ask()
+      fresh.current = Date.now()
+      setCut('')
+      setAway(false)
+      return true
+    } catch (e) {
+      // The office answered, and said something else than yes. That is not silence.
+      if ((e as Stopped).status) fresh.current = Date.now()
+      return Boolean((e as Stopped).status)
+    }
+  }
+  useEffect(() => {
+    let on = true,
+      timer = 0
+    const beat = async () => {
+      if (!(await look()) && on) {
+        setAway(true)
+        await new Promise((r) => setTimeout(r, 1200))
+        if (on && !(await look()) && on) setCut('gone')
+      }
+      if (on) timer = window.setTimeout(beat, isDemo ? 1200 : 3000)
+    }
+    void beat()
+    // A request that hangs is no answer either.
+    const watch = setInterval(() => {
+      if (Date.now() - fresh.current > 12_000) setCut((c) => c || 'check')
+    }, 1000)
+    // A window that comes back after a while shows nothing until the office has said yes again.
+    const back = () => {
+      if (document.hidden || Date.now() - fresh.current < 12_000) return
+      setCut((c) => c || 'check')
+      void look()
+    }
+    document.addEventListener('visibilitychange', back)
+    return () => {
+      on = false
+      clearTimeout(timer)
+      clearInterval(watch)
+      document.removeEventListener('visibilitychange', back)
+    }
+  }, [])
+  return { away, cut }
+}
+function Shell({ me, signOut, tools }: { me: Me; signOut: () => void; tools?: ReactNode }) {
   const route = useRoute(),
     [walkin, setWalkin] = useState(false),
     [key, setKey] = useState(false),
     [find, setFind] = useState(false),
-    [away, setAway] = useState(false),
-    [cut, setCut] = useState(false),
     [seen, setSeen] = useState(''),
     [pulse, setPulse] = useState<{
       waiting: number
@@ -770,31 +913,32 @@ function Shell({ me, signOut }: { me: Me; signOut: () => void }) {
     (pages[p].roles as readonly string[]).includes(me.person.role),
   )
   const page = mine.includes(route.page as Page) ? (route.page as Page) : first[me.person.role]
-  useEffect(() => {
-    let on = true,
-      timer = 0
-    const beat = async () => {
-      if (Date.now() - active.current > me.lock) {
-        signOut()
-        tell('Locked after a pause.', 'bad')
-        return
-      }
-      try {
-        const p = await get('/api/pulse')
-        if (on) {
-          setPulse(p)
-          document.title = p.waiting ? `(${p.waiting}) EduCRM` : 'EduCRM'
-          setMark(p.mark)
-        }
-      } catch {
-        /* the door shows what is wrong */
-      }
-      if (on) timer = window.setTimeout(beat, isDemo ? 1200 : 3000)
+  const { away, cut } = useOfficeThere(async () => {
+    if (Date.now() - active.current > me.lock) {
+      signOut()
+      tell('Locked after a pause.', 'bad')
+      return
     }
+    const p = await get('/api/pulse')
+    setPulse(p)
+    document.title = p.waiting ? `(${p.waiting}) EduCRM` : 'EduCRM'
+    setMark(p.mark)
+  })
+  // Whatever lay over the page goes with it: a covered desk has no open windows and no shortcuts.
+  const covered = useRef(false)
+  covered.current = Boolean(cut)
+  useEffect(() => {
+    if (!cut) return
+    setFind(false)
+    setWalkin(false)
+    setKey(false)
+  }, [cut])
+  useEffect(() => {
     const stir = () => {
       active.current = Date.now()
     }
     const quick = (e: KeyboardEvent) => {
+      if (covered.current) return
       const typing =
         e.target instanceof HTMLInputElement ||
         e.target instanceof HTMLTextAreaElement ||
@@ -819,16 +963,10 @@ function Shell({ me, signOut }: { me: Me; signOut: () => void }) {
     }
     addEventListener('keyup', shot)
     addEventListener('beforeprint', print)
-    const line = (e: any) => setAway(!e.detail)
-    addEventListener('educrm-online', line)
-    void beat()
     addEventListener('educrm-busy', stir)
     addEventListener('pointerdown', stir)
     addEventListener('keydown', stir)
     return () => {
-      on = false
-      clearTimeout(timer)
-      removeEventListener('educrm-online', line)
       removeEventListener('keydown', quick)
       removeEventListener('keyup', shot)
       removeEventListener('beforeprint', print)
@@ -837,13 +975,14 @@ function Shell({ me, signOut }: { me: Me; signOut: () => void }) {
       removeEventListener('keydown', stir)
     }
   }, [])
-  // Without the office nobody can check any more whether this person may still see this. After half a minute the screen is covered.
-  useEffect(() => {
-    if (!away) return setCut(false)
-    const t = setTimeout(() => setCut(true), 30_000)
-    return () => clearTimeout(t)
-  }, [away])
   const View = pages[page].view
+  const here = page === 'results' && route.id === 'wins' ? 'results/wins' : page
+  // Few pages stand side by side. A manager's many are grouped.
+  const shelf =
+      me.person.role === 'manager'
+        ? groups
+        : mine.map((p) => ({ name: pages[p].name as string, pages: [p] as Page[] })),
+    tabs = me.person.role === 'manager' ? groups.find((g) => g.pages.includes(page))!.pages.flatMap(tabsOf) : []
   return (
     <div
       className="shell"
@@ -856,90 +995,66 @@ function Shell({ me, signOut }: { me: Me; signOut: () => void }) {
         }
       }}
     >
-      <nav aria-label="Pages">
-        <p className="brand">
-          <img src="./icon.svg" alt="" width="26" height="26" />
-          <span>EduCRM</span>
-        </p>
-        <button className="finder" onClick={() => setFind(true)}>
-          <Icon name="search" size={16} />
-          <span>Find</span>
-          <kbd translate="no">/</kbd>
-        </button>
-        {mine.map((p) => (
-          <a
-            key={p}
-            href={`#/${p}`}
-            className={p === 'results' || p === 'security' ? 'group' : undefined}
-            aria-current={p === page ? 'page' : undefined}
-            title={pages[p].name}
-          >
-            <Icon name={pages[p].icon} />
-            <span>{pages[p].name}</span>
-            {p === 'today' && Boolean(pulse?.waiting) && (
-              <b aria-label={`${pulse!.waiting} waiting`}>{count(pulse!.waiting)}</b>
-            )}
-          </a>
-        ))}
-        <div className="self">
-          <p className="where" title="This computer is registered and on the office network">
-            <Icon name="office" size={16} />
-            <span>{me.device}</span>
-          </p>
-          <p className="whois">
-            <Face id={me.person.id} />
-            <b>{me.person.name}</b>
-            <span>
-              <i>{roleName[me.person.role]}</i>
-              {me.team ? (
-                <>
-                  , <i>{me.team}</i>
-                </>
-              ) : (
-                ''
-              )}
-            </span>
-          </p>
-          <div className="row">
-            <button className="quiet" onClick={signOut}>
-              <Icon name="lock" size={16} />
-              <span>Lock</span>
+      <Bar
+        tools={
+          <>
+            {tools}
+            <button className="baricon" aria-label="Find" title="Find: press /" onClick={() => setFind(true)}>
+              <Icon name="search" />
             </button>
             {me.person.role !== 'manager' && <Speak />}
-            <Look />
-            {!me.practice && (
-              <button
-                className="quiet square"
-                aria-label="New password"
-                title="New password"
-                onClick={() => setKey(true)}
-              >
-                <Icon name="key" size={16} />
-              </button>
-            )}
-          </div>
-        </div>
-      </nav>
+            <button className="baricon" aria-label="Lock" title="Lock this computer" onClick={signOut}>
+              <Icon name="lock" />
+            </button>
+            <Account me={me} change={() => setKey(true)} />
+          </>
+        }
+      >
+        <nav aria-label="Pages">
+          {shelf.map((g) => (
+            <a key={g.name} href={`#/${g.pages[0]}`} aria-current={g.pages.includes(page) ? 'page' : undefined}>
+              <Icon name={pages[g.pages[0]!].icon} />
+              <span>{g.name}</span>
+              {g.pages.includes('today') && Boolean(pulse?.waiting) && (
+                <b aria-label={`${pulse!.waiting} waiting`}>{count(pulse!.waiting)}</b>
+              )}
+            </a>
+          ))}
+        </nav>
+      </Bar>
+      {tabs.length > 1 && (
+        <nav className="tabs" aria-label="In this part">
+          {tabs.map((t) => (
+            <a key={t.to} href={`#/${t.to}`} aria-current={t.to === here ? 'page' : undefined}>
+              {t.name}
+            </a>
+          ))}
+        </nav>
+      )}
       <main id="page">
         {pulse?.ringing && <Ringing r={pulse.ringing} />}
-        {pulse?.due && !pulse.ringing && seen !== `${pulse.due.id}.${pulse.due.at}` && (
-          <DueNow d={pulse.due} gone={() => setSeen(`${pulse.due!.id}.${pulse.due!.at}`)} />
+        {pulse?.due && !pulse.ringing && seen !== `${pulse.due.id}.${pulse.due.due}` && (
+          <DueNow d={pulse.due} gone={() => setSeen(`${pulse.due!.id}.${pulse.due!.due}`)} />
         )}
-        {away && (
+        {away && !cut && (
           <p className="offline" role="alert">
             The office server doesn’t answer. What you wrote stays here until it is back.
           </p>
         )}
-        {cut ? (
-          <section className="covered">
-            <h1>The office can’t be reached</h1>
+        {cut && (
+          <section className="covered" role="alert">
+            <Icon name="lock" size={28} />
+            <h1>{cut === 'gone' ? 'The office can’t be reached' : 'Asking the office'}</h1>
             <p>Names and messages are covered until it answers. What you had begun to write is still here.</p>
           </section>
-        ) : (
-          <View me={me} id={route.page === page ? route.id : ''} openWalkIn={() => setWalkin(true)} />
+        )}
+        {cut !== 'gone' && (
+          <div className="view" hidden={Boolean(cut)}>
+            <View me={me} id={route.page === page ? route.id : ''} openWalkIn={() => setWalkin(true)} />
+          </div>
         )}
       </main>
-      {find && (
+      {find && !cut && (
         <Finder
           me={me}
           pages={mine.map((p) => ({ path: p, name: pages[p].name, icon: pages[p].icon }))}

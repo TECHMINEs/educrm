@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { go, type Me } from './app.tsx'
 import { get } from './door.ts'
-import { Icon, Loading, channelName, clockTime, count, some } from './bits.tsx'
+import { Icon, Loading, channelName, clockTime, count, dayIn, some } from './bits.tsx'
 import { Building, type Desk, fly } from './building.tsx'
 import type { Channel } from '../../core/types.ts'
 
@@ -21,6 +21,8 @@ type Data = {
   refused: number
   lastRefused: { id: number; at: number; detail: string } | null
   advice: { text: string; button: string; go: string }[]
+  questions: { answered: number; open: number }
+  log: { ok: boolean; entries: number; full: number } | null
   entries: number
   computers: number
   setup: {
@@ -33,6 +35,16 @@ type Data = {
   } | null
 }
 
+/** What an item is about, and how much it presses. */
+const kinds: Record<string, [string, string]> = {
+  security: ['Security', 'alarm'],
+  privacy: ['Privacy', ''],
+  team: ['Team', ''],
+  staff: ['Staff', 'calm'],
+  settings: ['Answers', 'calm'],
+  students: ['Students', 'calm'],
+  channels: ['Channels', 'alarm'],
+}
 /** The whole office in one picture, with real data. Paper on a desk is a student who waits. */
 export function Floor({ me }: { me: Me }) {
   const [d, setD] = useState<Data | null>(null),
@@ -101,9 +113,45 @@ export function Floor({ me }: { me: Me }) {
   return (
     <div className="page floorpage">
       <header className="title">
-        <h1>{waiting ? `${some(waiting, 'student')} waiting` : 'Nobody is waiting'}</h1>
-        <p>{`${late ? `${count(late)} of them for more than an hour. ` : ''}Each sheet of paper on a desk is one student.`}</p>
+        <h1>{me.person.role === 'manager' ? 'Office' : `Team ${me.team ?? ''}`}</h1>
+        <p>
+          {new Date().toLocaleDateString('en-IN', {
+            weekday: 'long',
+            day: 'numeric',
+            month: 'long',
+            timeZone: 'Asia/Kolkata',
+          })}
+        </p>
       </header>
+      <dl className="kpis">
+        <div className={late ? 'warn' : ''}>
+          <dt>Students waiting</dt>
+          <dd>{count(waiting)}</dd>
+          <small>{late ? `${count(late)} of them for more than an hour` : 'None for more than an hour'}</small>
+          <Icon name="clock" />
+        </div>
+        <div>
+          <dt>Questions answered today</dt>
+          <dd>{count(d.questions.answered)}</dd>
+          <small>{`${count(d.questions.open)} still open, each followed by itself`}</small>
+          <Icon name="today" />
+        </div>
+        {d.log ? (
+          <div className={d.log.ok ? 'good' : 'warn'}>
+            <dt>The log</dt>
+            <dd>{d.log.ok ? 'Whole' : 'Changed'}</dd>
+            <small>{`${count(d.log.entries)} entries, all checked ${dayIn(d.log.full)} at ${clockTime(d.log.full)}`}</small>
+            <Icon name="shield" />
+          </div>
+        ) : (
+          <div className={d.refused ? '' : 'good'}>
+            <dt>Turned away today</dt>
+            <dd>{count(d.refused)}</dd>
+            <small>Every refusal is in the log</small>
+            <Icon name="shield" />
+          </div>
+        )}
+      </dl>
       {d.setup && Object.values(d.setup).includes(false) && (
         <section className="firststeps">
           <h2>First steps</h2>
@@ -132,54 +180,67 @@ export function Floor({ me }: { me: Me }) {
         </section>
       )}
       {d.advice.length > 0 && (
-        <ul className="advice" aria-label="Worth doing now">
-          {d.advice.map((a) => (
-            <li key={a.go + a.button}>
-              <p>{a.text}</p>
-              <button className="small" onClick={() => go(a.go)}>
-                {a.button}
-              </button>
-            </li>
-          ))}
-        </ul>
+        <section className="decide">
+          <h2>Needs a decision</h2>
+          <ul>
+            {d.advice.map((a) => {
+              const [name, look] = kinds[a.go.split(/[/?]/)[0]!] ?? ['Office', '']
+              return (
+                <li key={a.go + a.button}>
+                  <span className={`tag ${look}`}>{name}</span>
+                  <p>{a.text}</p>
+                  <button className="small" onClick={() => go(a.go)}>
+                    {a.button}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
       )}
-      <div className="scene">
-        <Building
-          teams={d.teams}
-          channels={d.channels}
-          refused={d.refused}
-          entries={d.entries}
-          computers={d.computers}
-          manager={me.person.role === 'manager'}
-          chosen={pick?.id}
-          choose={setChosen}
-          go={go}
-          air={air}
-        />
-      </div>
-      <div className="under">
-        <p className="news" aria-live="off">
-          {line ?? 'Letters arrive on the left, are locked in the letterbox, and go up to a desk.'}
-        </p>
-        {pick ? (
-          <p className="who3">
-            <b>{pick.name}</b>{' '}
-            {pick.present
-              ? `has ${some(pick.waiting, 'student')} waiting and ${pick.open} of ${pick.capacity} in all. Speaks ${pick.languages.join(', ')}.`
-              : `is away. ${some(pick.waiting, 'student')} ${pick.waiting === 1 ? 'waits' : 'wait'} on the desk.`}{' '}
-            <button className="small" onClick={() => go(`students?owner=${pick.id}`)}>
-              Open these students
-            </button>
+      <section className="live">
+        <header>
+          <h2>The office, live</h2>
+          <p>Each sheet of paper on a desk is one student who waits</p>
+        </header>
+        <div className="scene">
+          <Building
+            teams={d.teams}
+            channels={d.channels}
+            refused={d.refused}
+            entries={d.entries}
+            computers={d.computers}
+            manager={me.person.role === 'manager'}
+            chosen={pick?.id}
+            choose={setChosen}
+            go={go}
+            air={air}
+          />
+        </div>
+        <div className="under">
+          <p className="news" aria-live="off">
+            {line ?? 'Letters arrive on the left, are locked in the letterbox, and go up to a desk.'}
           </p>
-        ) : (
-          d.lastRefused && (
+          {pick ? (
             <p className="who3">
-              <b className="stopword">{some(d.refused, 'time')} turned away today.</b> Last at{' '}
-              {clockTime(d.lastRefused.at)}: {d.lastRefused.detail}.
+              <b>{pick.name}</b>{' '}
+              {pick.present
+                ? `has ${some(pick.waiting, 'student')} waiting and ${pick.open} of ${pick.capacity} in all. Speaks ${pick.languages.join(', ')}.`
+                : `is away. ${some(pick.waiting, 'student')} ${pick.waiting === 1 ? 'waits' : 'wait'} on the desk.`}{' '}
+              <button className="small" onClick={() => go(`students?owner=${pick.id}`)}>
+                Open these students
+              </button>
             </p>
-          )
-        )}
-      </div>
+          ) : (
+            d.lastRefused && (
+              <p className="who3">
+                <b className="stopword">{some(d.refused, 'time')} turned away today.</b> Last at{' '}
+                {clockTime(d.lastRefused.at)}: {d.lastRefused.detail}.
+              </p>
+            )
+          )}
+        </div>
+      </section>
     </div>
   )
 }

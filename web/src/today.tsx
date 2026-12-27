@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { go, type Me } from './app.tsx'
 import {
   Empty,
@@ -23,6 +23,8 @@ type Queue = {
   waitingCount: number
   parents: Brief[]
   parentsCount: number
+  /** Written, and waiting for its hour. */
+  scheduled: (Brief & { goesAt: number })[]
   due: Brief[]
   dueCount: number
   quiet: { list: Brief[]; count: number }
@@ -58,57 +60,84 @@ export function Today({ me, id, openWalkIn }: { me: Me; id: string; openWalkIn: 
     setChosen(n)
     go(n ? `today/${n}` : 'today')
   }
-  const row = (s: Brief & { quickUntil?: number | null; open?: string[] }, due?: boolean, quiet?: boolean) => (
-    <li key={s.id}>
-      <button aria-current={s.id === chosen} onClick={() => open(s.id)}>
-        <Letters name={s.name} id={s.id} size={32} />
-        <span className="who2">
-          <b translate="no">{s.name}</b>
-          {quiet ? (
-            <span className="due">{howLong(Date.now() - s.lastAt)}</span>
-          ) : due ? (
-            <span className="due">{dayOf(s.nextAt!) === 'Today' ? clockTime(s.nextAt!) : dayOf(s.nextAt!)}</span>
-          ) : s.quickUntil && s.quickUntil > Date.now() ? (
-            <span
-              className="due late"
-              title="In this office, a first answer within 30 minutes clearly goes together with applications."
-            >
-              {`${Math.max(1, Math.ceil((s.quickUntil - Date.now()) / 6e4))} min left`}
-            </span>
-          ) : s.needsParent ? (
-            <span className="due">{howLong(Date.now() - s.waitingSince!)}</span>
-          ) : (
-            <Waiting since={s.waitingSince!} />
-          )}
-          <small>
-            <Icon name={s.lastChannel ?? 'office'} size={14} />
-            <span>
-              <i>
-                {due
-                  ? s.nextStep
-                  : s.needsParent && !quiet
-                    ? 'Under 18'
-                    : s.lastChannel === 'call' && !quiet
-                      ? 'Missed call'
-                      : (s.open?.length ?? 0) > 1
-                        ? `${s.open!.length} open: ${s.open!.map((t) => topicName[t] ?? 'Another question').join(', ')}`
-                        : s.topic
-                          ? (topicName[s.topic] ?? s.topic)
-                          : channelName[s.lastChannel ?? 'office']}
-              </i>
-              {s.course && <i translate="no">{`, ${s.course}`}</i>}
-            </span>
-          </small>
-        </span>
-      </button>
-    </li>
-  )
+  type Row = Brief & { quickUntil?: number | null; open?: string[]; goesAt?: number }
+  const row = (s: Row, kind: 'waits' | 'due' | 'later' | 'quiet' = 'waits') => {
+    const asks = kind === 'waits' && !s.needsParent ? (s.open ?? []).map((t) => topicName[t] ?? 'Another question') : []
+    return (
+      <li key={s.id}>
+        <button aria-current={s.id === chosen} onClick={() => open(s.id)}>
+          <Letters name={s.name} id={s.id} size={36} />
+          <span className="who2">
+            <b translate="no">{s.name}</b>
+            {kind === 'quiet' ? (
+              <span className="due">{howLong(Date.now() - s.lastAt)}</span>
+            ) : kind === 'later' ? (
+              <span className="due">{dayOf(s.goesAt!) === 'Today' ? clockTime(s.goesAt!) : dayOf(s.goesAt!)}</span>
+            ) : kind === 'due' ? (
+              <span className={`due ${s.nextAt! < Date.now() ? 'late' : ''}`}>
+                {dayOf(s.nextAt!) === 'Today' ? clockTime(s.nextAt!) : dayOf(s.nextAt!)}
+              </span>
+            ) : s.quickUntil && s.quickUntil > Date.now() ? (
+              <span
+                className="due late"
+                title="In this office, a first answer within 30 minutes clearly goes together with applications."
+              >
+                {`${Math.max(1, Math.ceil((s.quickUntil - Date.now()) / 6e4))} min left`}
+              </span>
+            ) : s.needsParent ? (
+              <span className="due">{howLong(Date.now() - s.waitingSince!)}</span>
+            ) : (
+              <Waiting since={s.waitingSince!} />
+            )}
+            <small>
+              {asks.length > 1 ? (
+                <em title={`${asks.length} open questions`}>{asks.length}</em>
+              ) : (
+                <span className="tint" data-channel={s.lastChannel ?? 'office'}>
+                  <Icon name={s.lastChannel ?? 'office'} size={14} />
+                </span>
+              )}
+              <span>
+                {asks.length > 1 ? (
+                  asks.map((a, i) => (
+                    <Fragment key={a}>
+                      {i > 0 && ', '}
+                      <i>{a}</i>
+                    </Fragment>
+                  ))
+                ) : (
+                  <>
+                    <i>
+                      {kind === 'due'
+                        ? s.nextStep
+                        : kind === 'later'
+                          ? 'Answer is written'
+                          : s.needsParent && kind !== 'quiet'
+                            ? 'Under 18'
+                            : s.lastChannel === 'call' && kind === 'waits' && !asks.length
+                              ? 'Missed call'
+                              : (asks[0] ??
+                                (s.topic ? (topicName[s.topic] ?? s.topic) : channelName[s.lastChannel ?? 'office']))}
+                    </i>
+                    {s.course && <i translate="no">{`, ${s.course}`}</i>}
+                  </>
+                )}
+              </span>
+            </small>
+          </span>
+        </button>
+      </li>
+    )
+  }
   return (
     <div className={`today ${chosen ? 'chosen' : ''}`}>
       <section className="queue" aria-label="Students waiting">
         <header>
-          <h1>{data.waitingCount ? `${count(data.waitingCount)} waiting` : 'Nobody is waiting'}</h1>
-          <button className="main" onClick={openWalkIn}>
+          <div>
+            <h1>{data.waitingCount ? `${count(data.waitingCount)} waiting` : 'Nobody is waiting'}</h1>
+            <p>{data.answeredToday > 0 ? `${count(data.answeredToday)} answered today` : 'Longest wait first'}</p>
+          </div>
+          <button onClick={openWalkIn}>
             <Icon name="plus" />
             Walk-in
           </button>
@@ -121,13 +150,20 @@ export function Today({ me, id, openWalkIn }: { me: Me; id: string; openWalkIn: 
         {data.waitingCount > data.waiting.length && (
           <p className="more">{some(data.waitingCount - data.waiting.length, 'more student')} after these.</p>
         )}
-        {data.answeredToday > 0 && <p className="more">{`${some(data.answeredToday, 'student')} answered today`}</p>}
+        {data.scheduled.length > 0 && (
+          <>
+            <h2 title="Written, and not sent yet. It can still be taken back.">
+              Goes out later <small>{data.scheduled.length}</small>
+            </h2>
+            <ul>{data.scheduled.map((s) => row(s, 'later'))}</ul>
+          </>
+        )}
         {data.due.length > 0 && (
           <>
             <h2>
               Planned <small>{data.dueCount}</small>
             </h2>
-            <ul>{data.due.map((s) => row(s, true))}</ul>
+            <ul>{data.due.map((s) => row(s, 'due'))}</ul>
           </>
         )}
         {data.quiet.list.length > 0 && (
@@ -135,7 +171,7 @@ export function Today({ me, id, openWalkIn }: { me: Me; id: string; openWalkIn: 
             <h2 title="They asked, got an answer, and then stopped writing. Nothing is planned.">
               Gone quiet <small>{data.quiet.count}</small>
             </h2>
-            <ul>{data.quiet.list.map((s) => row(s, false, true))}</ul>
+            <ul>{data.quiet.list.map((s) => row(s, 'quiet'))}</ul>
           </>
         )}
         {data.parents.length > 0 && (

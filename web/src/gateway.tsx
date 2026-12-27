@@ -1,4 +1,4 @@
-import { Icon, Loading, clockTime, count, dayIn, dayOf, useOffice } from './bits.tsx'
+import { Icon, Loading, Tile, clockTime, count, dayIn, dayOf, useOffice } from './bits.tsx'
 import { SeatCost } from './slip.tsx'
 import type { gateway } from '../../core/gateway.ts'
 
@@ -61,7 +61,7 @@ export function Gateway() {
               <tr key={w.channel}>
                 <td>
                   <span className="way">
-                    <Icon name={w.channel} />
+                    <Tile channel={w.channel} />
                     <span>
                       <b>{w.name}</b>
                       <small>{w.carrier}</small>
@@ -88,6 +88,7 @@ export function Gateway() {
                   </span>
                   <small>
                     {`${count(w.came)} in, ${count(w.went)} out`}
+                    {w.pending > 0 && `, ${count(w.pending)} on the way`}
                     {w.failed > 0 && <em>{`, ${count(w.failed)} not delivered`}</em>}
                   </small>
                 </td>
@@ -112,7 +113,7 @@ export function Gateway() {
       <section>
         <h2>{`Messages and calls cost about ${rupees(d.cost)} in 30 days, ${rupees(d.perSeat)} for each counsellor`}</h2>
         <p className="hint">
-          {`Counted from what really went out: WhatsApp ${d.prices.whatsapp} rupees, SMS ${d.prices.sms}, a call minute ${d.prices.call}, before tax. This goes to Meta and the phone companies, with any CRM. EduCRM itself takes nothing for each person.`}
+          {`Counted from what really went out: WhatsApp ${d.prices.whatsapp} rupees, SMS ${d.prices.sms}, a call minute ${d.prices.call} with both legs, the counsellor’s and the student’s. All before tax. This goes to Meta and the phone companies, with any CRM. EduCRM itself takes nothing for each person.`}
         </p>
       </section>
       <SeatCost />

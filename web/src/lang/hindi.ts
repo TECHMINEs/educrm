@@ -599,7 +599,7 @@ export const words: Record<string, string> = {
   'Kept free for a day. Now send the question': 'एक दिन के लिए समय रखा गया। अब सवाल भेजें',
   'This time was just taken by somebody else. Please choose another.': 'यह समय अभी किसी और को मिल गया। दूसरा चुनें।',
   'Compare with': 'तुलना करें',
-  'No other course': 'कोई और कोर्स नहीं',
+  'No other': 'कोई और नहीं',
   'Shared room and meals': 'साझा कमरा और भोजन',
   'Language of the reply': 'जवाब की भाषा',
   'Put it into the reply': 'जवाब में डालें',

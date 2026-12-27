@@ -1,0 +1,589 @@
+import { useEffect, useRef, useState } from 'react'
+import type { Channel } from '../../core/types.ts'
+import { stillSays, estimate } from '../../core/estimate.ts'
+import type { Question } from '../../core/questions.ts'
+import { post } from './door.ts'
+import { Icon, Tile, act, channelName, clockTime, dayOf, howLong, tell, type Brief } from './bits.tsx'
+import { drafts, mayResume, type Priced } from './drafts.ts'
+import { CostOfAYear } from './slip.tsx'
+import { did } from './try.tsx'
+import type { File } from './student.tsx'
+
+/** Put into the box by something else on this page. A message that was taken back brings its receiver, its way and its file with it. */
+export type Drafted = {
+  text: string
+  n: number
+  back?: { channel: Channel; to: 'student' | 'parent'; sheet: number; estimate?: Priced }
+}
+const tomorrowAtTen = () => {
+  const india = 5.5 * 36e5
+  return Math.floor((Date.now() + india) / 864e5) * 864e5 - india + 864e5 + 10 * 36e5
+}
+const listed = (names: string[]) =>
+  names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? '')
+/** Whoever answers with the keyboard finds the next student's box ready to write in. */
+let byKeys = false
+addEventListener('pointerdown', () => (byKeys = false))
+
+/**
+ * Where an answer is written. From top to bottom: which questions are open, to whom and how it goes, the approved answer, the words, and what they settle.
+ * Nothing is sent that wasn't seen: a suggestion has to be put in first.
+ */
+export function Composer({
+  draft,
+  s,
+  send,
+  note,
+  next,
+  openNext,
+  light,
+  showMessage,
+}: {
+  draft: Drafted | null
+  s: File
+  send: (
+    c: Channel,
+    t: string,
+    to: 'student' | 'parent',
+    sheet: number,
+    at: number,
+    more: object,
+  ) => Promise<{ covers: number[] } | null>
+  note: (t: string) => Promise<boolean>
+  next?: Brief
+  openNext?: () => void
+  /** Marks the messages that the chosen question came from. */
+  light: (events: number[]) => void
+  showMessage: (event: number) => void
+}) {
+  const lastIn = s.events.filter((e) => e.direction === 'in').at(-1)
+  const [kept] = useState(() => drafts.message(s.id)),
+    fits = !kept || mayResume(kept, s.ways, s.parentWays)
+  // Whoever wrote last gets the answer, unless the counsellor chooses otherwise or had begun to write to somebody.
+  const [to, setTo] = useState<'student' | 'parent'>(kept ? kept.to : lastIn?.extra.parent ? 'parent' : 'student')
+  const usable = to === 'parent' ? s.parentWays : s.ways.filter((w) => !['call', 'video'].includes(w.channel)),
+    first = s.name.split(' ')[0] ?? ''
+  const start = usable.find((w) => w.ok && w.channel === lastIn?.channel) ?? usable.find((w) => w.ok)
+  const [channel, choose] = useState<Channel | 'note'>(
+      drafts.wasNote(s.id) ? 'note' : kept ? kept.channel : (start?.channel ?? 'note'),
+    ),
+    [message, setMessage] = useState(kept?.text ?? ''),
+    [remark, setRemark] = useState(drafts.note(s.id)),
+    [idea, setIdea] = useState(0),
+    [busy, setBusy] = useState(false),
+    [sheet, setSheet] = useState(kept?.sheet ?? 0),
+    /** The moment it goes out, not the word "tomorrow": what was begun last night means the same this morning. */
+    [later, setLater] = useState(kept?.later ?? 0),
+    [paused, setPaused] = useState(!fits),
+    [priced, setPriced] = useState<Priced | null>(kept?.priced ?? null),
+    [costs, setCosts] = useState(false),
+    /** What the office reads out of these words, and what the counsellor says instead, question by question. */
+    [heard, setHeard] = useState<{ text: string; ids: number[] } | null>(null),
+    [mine, setMine] = useState<Record<number, boolean>>({}),
+    [told, setTold] = useState('')
+  const isNote = channel === 'note',
+    text = isNote ? remark : message
+  const open = s.questions.filter((q) => !q.pending),
+    going = [...new Set(s.questions.filter((q) => q.pending).map((q) => q.name))],
+    groups = [...new Set(open.map((q) => q.topic))].map((topic) => ({
+      topic,
+      name: open.find((q) => q.topic === topic)!.name,
+      list: open.filter((q) => q.topic === topic),
+    }))
+  const setChannel = (c: Channel | 'note') => {
+    choose(c)
+    drafts.showNote(s.id, c === 'note')
+    if (c !== 'note') setPaused(false)
+  }
+  const write = (t: string) => {
+    setTold('')
+    if (isNote) setRemark(t)
+    else setMessage(t)
+  }
+  useEffect(() => {
+    drafts.keepNote(s.id, remark)
+  }, [remark])
+  const wayOf = useRef<Channel | null>(kept?.channel ?? null)
+  if (channel !== 'note') wayOf.current = channel
+  useEffect(() => {
+    if (wayOf.current) drafts.keepMessage(s.id, { text: message, to, channel: wayOf.current, sheet, later, priced })
+  }, [message, to, channel, sheet, later, priced])
+  // While somebody writes, the office says which questions the words are about. It is only ever a proposal, and when it is sent the words are read once more.
+  const asked = open.map((q) => q.id).join()
+  useEffect(() => {
+    if (!open.length || isNote || !message.trim()) return setHeard(null)
+    const t = setTimeout(() => {
+      void post<{ covers: number[] }>(`/api/students/${s.id}/covers`, { text: message }).then(
+        (r) => setHeard({ text: message, ids: r.covers }),
+        () => {},
+      )
+    }, 250)
+    return () => clearTimeout(t)
+  }, [message, isNote, asked])
+  const covers = (q: Question) => mine[q.id] ?? Boolean(heard?.ids.includes(q.id)),
+    settles = open.filter(covers),
+    left = open.length - settles.length
+  // The way can close while somebody writes: a STOP, a wrong number, a parent who has to agree first.
+  useEffect(() => {
+    if (!isNote && (message || sheet) && !usable.find((w) => w.channel === channel)?.ok) setPaused(true)
+  }, [s])
+  const box = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    if (!draft) return
+    setMessage(draft.text)
+    setTold('')
+    if (draft.back) {
+      setTo(draft.back.to)
+      setChannel(draft.back.channel)
+      setSheet(draft.back.sheet)
+      setPriced(draft.back.estimate ?? null)
+      setLater(0)
+    } else {
+      // Free words can't go by SMS where only registered texts arrive.
+      const free = usable.find((w) => w.ok && !(w.channel === 'sms' && s.smsTexts))
+      if (free && (isNote || (channel === 'sms' && s.smsTexts)))
+        setChannel(start && start.channel !== 'sms' ? start.channel : free.channel)
+    }
+    box.current?.focus()
+  }, [draft?.n])
+  const choosePerson = (who: 'student' | 'parent') => {
+    setTo(who)
+    setPaused(false)
+    const ways = who === 'parent' ? s.parentWays : s.ways.filter((w) => !['call', 'video'].includes(w.channel))
+    if (!isNote && !ways.find((w) => w.channel === channel)?.ok) setChannel(ways.find((w) => w.ok)?.channel ?? 'note')
+  }
+  // An SMS is one of the registered texts, so the words can be chosen but not changed.
+  const fixed = channel === 'sms' ? s.smsTexts : null,
+    choices = fixed ?? s.answers
+  useEffect(() => {
+    if (fixed && message && !paused && !fixed.some((t) => t.text === message)) setMessage('')
+  }, [channel])
+  // Each open question has its place in the row, also when there is no approved answer for it.
+  const ideas: { topic: string; name: string; text: string; other: string; hindi: boolean }[] = groups.length
+      ? [
+          ...groups.map((g) => ({
+            text: '',
+            other: '',
+            hindi: false,
+            ...s.suggestions.find((x) => x.topic === g.topic),
+            topic: g.topic,
+            name: g.name,
+          })),
+        ]
+      : s.suggestions.filter((x) => !going.includes(x.name)),
+    at = Math.min(idea, Math.max(0, ideas.length - 1)),
+    source = groups.find((g) => g.topic === ideas[at]?.topic)?.list
+  const way = usable.find((w) => w.channel === channel),
+    suggestion = fixed
+      ? (fixed.find((t) => t.topic && t.topic === ideas[at]?.topic) ??
+        (groups.length > 1 ? { topic: '', name: '', text: '' } : fixed[0]))
+      : ideas[at]
+  // The message itself is marked in the conversation. It is only quoted here when it is further back, or when there are two.
+  const quoted = Boolean(source && (source.length > 1 || source[0]!.event !== lastIn?.id))
+  // The office has every approved answer in both languages, so this is no machine translation.
+  const spoken = !fixed && ideas[at]?.other ? ideas[at]! : null,
+    [turned, setTurned] = useState(false),
+    shown = turned && spoken ? spoken.other : (suggestion?.text ?? '')
+  useEffect(() => {
+    if (byKeys) box.current?.focus()
+  }, [])
+  // The words that a question came from are marked in the conversation: the chosen one, or those that this reply settles.
+  const marked = isNote ? [] : (message.trim() ? settles : (source ?? [])).map((q) => q.event)
+  useEffect(() => {
+    light(marked)
+    return () => light([])
+  }, [marked.join()])
+  const answered = !s.waitingSince && s.events.filter((e) => e.direction !== 'office').at(-1)?.direction === 'out'
+  const offers = !text && !paused && !isNote && Boolean(suggestion) && Boolean(s.waitingSince || s.quiet),
+    onward = !text && !sheet && answered && Boolean(next && openNext)
+  /** The next question that this reply doesn't answer yet, if there is an approved answer for it. */
+  const more =
+    groups.length > 1 && !fixed
+      ? ideas.find((x) => x.text && groups.some((g) => g.topic === x.topic && !g.list.some(covers)))
+      : undefined
+  // A cost that was rewritten is no longer the office's figure, and the counsellor should know it before it goes out.
+  const cost = priced ? estimate(s.fees, priced.course, priced.room, Date.now()) : null,
+    approved = Boolean(cost && !('why' in cost) && cost.total === priced!.total && stillSays(message, cost))
+  const take = () => {
+    write(shown)
+    box.current?.focus()
+  }
+  const go = async () => {
+    if ((!text.trim() && (isNote || !sheet)) || busy || (paused && !isNote)) return
+    // A time that has passed while the draft lay here is no time any more.
+    if (!isNote && later && later < Date.now()) {
+      setLater(0)
+      tell('The time you had chosen has passed. Choose again when it should go.', 'bad')
+      return
+    }
+    setBusy(true)
+    if (isNote) {
+      if (await note(remark)) setRemark('')
+    } else {
+      const changed = Object.entries(mine).map(([id, yes]) => [Number(id), yes] as const),
+        r = await send(channel as Channel, message, to, sheet, later, {
+          choice: {
+            yes: changed.filter(([, yes]) => yes).map(([id]) => id),
+            no: changed.filter(([, yes]) => !yes).map(([id]) => id),
+          },
+          ...(priced && approved ? { estimate: priced } : {}),
+        })
+      if (r) {
+        const done = [...new Set(open.filter((q) => r.covers.includes(q.id)).map((q) => q.name))],
+          stay = [...new Set(open.filter((q) => !r.covers.includes(q.id)).map((q) => q.name))]
+        if (open.length)
+          setTold(
+            [
+              done.length && `${listed(done)} ${done.length > 1 ? 'are' : 'is'} answered once this has gone out.`,
+              stay.length && `${listed(stay)} ${stay.length > 1 ? 'stay' : 'stays'} open.`,
+            ]
+              .filter(Boolean)
+              .join(' '),
+          )
+        if (groups.length > 1) did('several')
+        setMine({})
+        setHeard(null)
+        setPriced(null)
+        setIdea(0)
+        setMessage('')
+        setSheet(0)
+        setLater(0)
+        drafts.forget(s.id)
+        drafts.keepNote(s.id, remark)
+      }
+    }
+    setBusy(false)
+  }
+  /** One pair of keys for the whole list: it takes the answer, sends it, and opens the next student. */
+  const step = () => (offers && !sheet && shown ? take() : onward ? openNext!() : void go())
+  const settled = (question: number) => act(() => post(`/api/students/${s.id}/settled`, { question }), 'Settled')
+  const effect = isNote
+    ? 'Only the office reads this. Numbers in it are hidden too.'
+    : priced && message && !approved
+      ? 'The cost was changed by hand. It is no longer the approved figure.'
+      : open.length && message.trim()
+        ? settles.length
+          ? `Answers ${listed([...new Set(settles.map((q) => q.name))])}${left ? `, ${left} left open` : ''}`
+          : `Answers none of the ${open.length === 1 ? 'open question' : `${open.length} questions`}: ${open.length === 1 ? 'it stays' : 'they stay'} open`
+        : priced && message
+          ? `Approved figures for ${s.fees.year}`
+          : offers && shown
+            ? 'Ctrl and Enter takes this answer'
+            : onward
+              ? 'Ctrl and Enter opens the next student'
+              : way?.price
+                ? `Costs about ${Math.round(way.price * 100)} paise`
+                : ''
+  const row =
+    !isNote &&
+    (ideas.filter((x) => x.topic !== 'again').length > 0 || going.length > 0) &&
+    (offers || Boolean(message.trim()) || going.length > 0)
+  return (
+    <div className={`composer ${isNote ? 'noting' : ''}`}>
+      {told && (
+        <p className="told" role="status">
+          <Icon name="check" size={16} />
+          <span>{told}</span>
+        </p>
+      )}
+      {paused && !isNote && (
+        <div className="notice pausedraft" role="alert">
+          <p>
+            <b>Draft paused. Confirm who should receive it.</b>{' '}
+            <span>{`It was for ${to === 'parent' ? `${first}’s parent` : first} on ${channelName[channel as Channel]}${way?.why ? `: ${way.why}` : ''}.`}</span>
+          </p>
+          <button
+            onClick={() => {
+              setMessage('')
+              setSheet(0)
+              setLater(0)
+              setChannel(start?.channel ?? 'note')
+            }}
+          >
+            Throw it away
+          </button>
+        </div>
+      )}
+      {onward && next && (
+        <button className="main nextone" onClick={openNext}>
+          {`Next: ${next.name}${next.waitingSince ? `, waiting ${howLong(Date.now() - next.waitingSince)}` : ''}`}
+          <Icon name="next" size={16} />
+        </button>
+      )}
+      {costs && !isNote && !fixed ? (
+        <CostOfAYear
+          fees={s.fees}
+          course={s.course}
+          room={s.questions.some((q) => q.topic === 'hostel') || s.topic === 'hostel'}
+          hindi={s.language === 'Hindi'}
+          first={first.startsWith('New') ? '' : first}
+          close={() => {
+            setCosts(false)
+            box.current?.focus()
+          }}
+          put={(t, p) => {
+            setTold('')
+            setMessage((old) => (old.trim() ? `${old.trim()}\n\n${t.replace(/^[^,\n]{0,40}, /, '')}` : t))
+            setPriced(p)
+            setCosts(false)
+            box.current?.focus()
+          }}
+        />
+      ) : (
+        row && (
+          <div className="asks" role="group" aria-label={message.trim() ? 'This reply answers' : 'Open questions'}>
+            {open.length > 0 && <b className="howmany">{`${open.length} open`}</b>}
+            {(message.trim() ? groups : ideas.filter((x) => x.topic !== 'again')).map((x) => {
+              const g = groups.find((y) => y.topic === x.topic),
+                n = g?.list.filter(covers).length ?? 0
+              if (!message.trim())
+                return (
+                  <button
+                    key={x.topic}
+                    className="chip"
+                    aria-pressed={ideas[at]?.topic === x.topic}
+                    onClick={() => setIdea(ideas.findIndex((y) => y.topic === x.topic))}
+                  >
+                    {x.name}
+                    {g && g.list.length > 1 && <small>{g.list.length}</small>}
+                  </button>
+                )
+              return (
+                <button
+                  key={x.topic}
+                  className="chip"
+                  aria-pressed={n === g!.list.length ? true : n ? 'mixed' : false}
+                  title={
+                    n ? 'This reply answers it. Press to keep it open' : 'Stays open. Press if this reply answers it'
+                  }
+                  onClick={() => setMine((m) => ({ ...m, ...Object.fromEntries(g!.list.map((q) => [q.id, n === 0])) }))}
+                >
+                  {n > 0 && <Icon name="check" size={14} />}
+                  {x.name}
+                  {g!.list.length > 1 && <small>{`${n} of ${g!.list.length}`}</small>}
+                </button>
+              )
+            })}
+            {going.map((name) => (
+              <span key={name} className="chip going" title="The answer is written and hasn’t gone out yet">
+                <Icon name="clock" size={14} />
+                <i>{name}</i>
+              </span>
+            ))}
+            {message.trim() && more ? (
+              <button
+                className="link"
+                onClick={() => {
+                  write(
+                    `${message.trim()}\n\n${more.text.replace(/^[^,]{0,40}, /, '').replace(/^./u, (x) => x.toUpperCase())}`,
+                  )
+                  box.current?.focus()
+                }}
+              >
+                {`Add the answer to ${more.name}`}
+              </button>
+            ) : (
+              offers &&
+              source &&
+              !quoted && (
+                <button className="link" onClick={() => void settled(source[0]!.id)}>
+                  Already answered
+                </button>
+              )
+            )}
+          </div>
+        )
+      )}
+      {/* Two questions under one name can have two answers, so each has its own tick. */}
+      {!isNote && message.trim() && !costs && groups.some((g) => g.list.length > 1) && (
+        <ul className="each">
+          {groups
+            .filter((g) => g.list.length > 1)
+            .flatMap((g) => g.list)
+            .map((q) => (
+              <li key={q.id}>
+                <label className="tick">
+                  <input
+                    type="checkbox"
+                    checked={covers(q)}
+                    onChange={(e) => setMine((m) => ({ ...m, [q.id]: e.target.checked }))}
+                  />
+                  <q translate="no">{q.text}</q>
+                </label>
+              </li>
+            ))}
+        </ul>
+      )}
+      <div className="write">
+        <div className="dest">
+          {isNote ? <Icon name="note" size={18} /> : <Tile channel={channel} size={24} />}
+          <select
+            className="pull by2"
+            aria-label="Send by"
+            value={channel}
+            onChange={(e) => setChannel(e.target.value as Channel | 'note')}
+          >
+            {usable.map((w) => (
+              <option key={w.channel} value={w.channel} disabled={!w.ok}>
+                {w.ok ? w.name : `${w.name}: ${w.why}`}
+              </option>
+            ))}
+            <option value="note">Note for the office</option>
+          </select>
+          {!isNote &&
+            (s.parentWays.length > 0 ? (
+              <select
+                className={`pull to ${to === 'parent' ? 'toparent' : ''}`}
+                aria-label="To"
+                value={to}
+                onChange={(e) => choosePerson(e.target.value as 'student')}
+              >
+                <option value="student">{`To ${first}`}</option>
+                <option value="parent">To the parent</option>
+              </select>
+            ) : (
+              <span className="to">{`To ${first}`}</span>
+            ))}
+          {!isNote && (
+            <select
+              className={`pull ${later ? 'chosen' : ''}`}
+              aria-label="Send when"
+              value={later ? 'later' : ''}
+              onChange={(e) => setLater(e.target.value === 'later' ? tomorrowAtTen() : 0)}
+            >
+              <option value="">Now</option>
+              <option value="later">{later ? `${dayOf(later)}, ${clockTime(later)}` : 'Tomorrow, 10 AM'}</option>
+            </select>
+          )}
+        </div>
+        {offers && !costs && suggestion && (
+          <div className="idea">
+            {source && quoted && (
+              <div className="sources">
+                {source.map((q) => (
+                  <p key={q.id}>
+                    <button className="link" title="Show it in the conversation" onClick={() => showMessage(q.event)}>
+                      <q translate="no">{q.text}</q>
+                    </button>{' '}
+                    <small>
+                      <i>{channelName[q.channel]}</i>, {clockTime(q.at)}
+                    </small>{' '}
+                    <button className="link quietlink" onClick={() => void settled(q.id)}>
+                      Already answered
+                    </button>
+                  </p>
+                ))}
+              </div>
+            )}
+            <p className="says" translate={shown ? 'no' : undefined}>
+              {shown || 'There is no approved answer for this. Please write it yourself.'}
+            </p>
+            <span className="does">
+              {shown && (
+                <button className="light" onClick={take}>
+                  Insert reply
+                </button>
+              )}
+              {['fees', 'hostel', 'scholarship'].includes(suggestion.topic) && !fixed && (
+                <button className="light" onClick={() => setCosts(true)}>
+                  Cost of a year
+                </button>
+              )}
+              {spoken && (
+                <button className="link" translate="no" onClick={() => setTurned(!turned)}>
+                  {spoken.hindi !== turned ? 'Show in English' : 'हिंदी में दिखाएँ'}
+                </button>
+              )}
+            </span>
+          </div>
+        )}
+        {sheet > 0 && !isNote && (
+          <p className="attached">
+            <Icon name="note" size={16} />
+            <b translate="no">{s.sheets.find((f) => f.id === sheet)?.name}</b>
+            <button className="link" onClick={() => setSheet(0)}>
+              Remove
+            </button>
+          </p>
+        )}
+        <textarea
+          ref={box}
+          rows={3}
+          value={text}
+          onChange={(e) => write(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' || !(e.metaKey || e.ctrlKey) || e.repeat) return
+            e.preventDefault()
+            byKeys = true
+            step()
+          }}
+          aria-label="Your message"
+          readOnly={Boolean(fixed)}
+          placeholder={
+            isNote
+              ? 'A note that only the office can read'
+              : fixed
+                ? fixed.length
+                  ? 'Choose a registered SMS text'
+                  : 'No SMS text is registered yet'
+                : `Write to ${to === 'parent' ? `${first}’s parent` : first} on ${channelName[channel as Channel]}`
+          }
+        />
+        <div className="below2">
+          {!isNote && choices.length > 0 && (
+            <select
+              className="pull"
+              aria-label="Approved answers"
+              value=""
+              onChange={(e) => {
+                if (e.target.value === 'cost') return setCosts(true)
+                write(choices[Number(e.target.value)]?.text ?? '')
+                box.current?.focus()
+              }}
+            >
+              <option value="" disabled>
+                {fixed ? 'SMS texts' : 'Answers'}
+              </option>
+              {!fixed && <option value="cost">Cost of a year</option>}
+              {choices.map((a, i) => (
+                <option key={a.text} value={i}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          )}
+          {(channel === 'whatsapp' || channel === 'email') && s.sheets.length > 0 && (
+            <select
+              className="pull"
+              aria-label="Send a file of the office"
+              value=""
+              onChange={(e) => setSheet(Number(e.target.value))}
+            >
+              <option value="" disabled>
+                Files
+              </option>
+              {s.sheets.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
+                </option>
+              ))}
+            </select>
+          )}
+          <p
+            className={`effect ${priced && message && !approved ? 'warn' : ''} ${effect.startsWith('Ctrl') ? 'keys' : ''}`}
+            aria-live="polite"
+          >
+            {effect}
+          </p>
+          <button
+            className="main"
+            disabled={(!text.trim() && !(sheet && !isNote)) || busy || (paused && !isNote)}
+            onClick={() => void go()}
+          >
+            {isNote ? 'Save note' : later ? 'Send later' : 'Send'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}

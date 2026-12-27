@@ -13,6 +13,7 @@ import {
   some,
   topicName,
   useOffice,
+  stageLook,
   type Brief,
 } from './bits.tsx'
 import { about } from './today.tsx'
@@ -40,7 +41,7 @@ export function Board({ me, id }: { me: Me; id: string }) {
     <div className="page">
       <header className="title">
         <h1>Stages</h1>
-        <p>Drag a student to the next stage, or open the file</p>
+        <p>Drag a student, or press the arrow to move one stage on</p>
       </header>
       <div className="board">
         {data.map((c) => (
@@ -64,25 +65,40 @@ export function Board({ me, id }: { me: Me; id: string }) {
               {c.stage} <b>{count(c.count)}</b>
             </h2>
             <ul>
-              {c.students.map((s) => (
-                <li key={s.id} draggable onDragStart={(e) => e.dataTransfer.setData('text', String(s.id))}>
-                  <button onClick={() => go(`stages/${s.id}`)}>
-                    <b>{s.name}</b>
-                    <small>{about(s)}</small>
-                    {s.needsParent ? (
-                      <small className="topic">Waiting for a parent</small>
-                    ) : s.waitingSince ? (
-                      <small className="topic">
-                        <i>Waiting</i> <Waiting since={s.waitingSince} />
-                      </small>
-                    ) : s.nextAt ? (
-                      <small className="topic">
-                        {s.nextStep}, {dayIn(s.nextAt)}
-                      </small>
-                    ) : null}
-                  </button>
-                </li>
-              ))}
+              {c.students.map((s) => {
+                const on = me.stages[me.stages.indexOf(c.stage) + 1]
+                return (
+                  <li key={s.id} draggable onDragStart={(e) => e.dataTransfer.setData('text', String(s.id))}>
+                    <button onClick={() => go(`stages/${s.id}`)}>
+                      <b>{s.name}</b>
+                      <small>{about(s)}</small>
+                      {s.needsParent ? (
+                        <small className="topic">Waiting for a parent</small>
+                      ) : s.waitingSince ? (
+                        <small className="topic">
+                          <i>Waiting</i> <Waiting since={s.waitingSince} />
+                        </small>
+                      ) : s.nextAt ? (
+                        <small className="topic">
+                          {s.nextStep}, {dayIn(s.nextAt)}
+                        </small>
+                      ) : null}
+                    </button>
+                    {on && on !== 'Closed' && (
+                      <button
+                        className="plain square on"
+                        aria-label={`Move ${s.name} on to ${on}`}
+                        title={`On to ${on}`}
+                        onClick={() =>
+                          void act(() => post(`/api/students/${s.id}/stage`, { stage: on }), `Moved to ${on}`)
+                        }
+                      >
+                        <Icon name="next" size={16} />
+                      </button>
+                    )}
+                  </li>
+                )
+              })}
             </ul>
             {c.count > c.students.length && (
               <button className="link" onClick={() => go(`students?${c.stage}`)}>
@@ -103,6 +119,7 @@ export function Students({ me, id }: { me: Me; id: string }) {
     [stage, setStage] = useState(start.startsWith('owner=') ? '' : start),
     [course, setCourse] = useState(''),
     [owner, setOwner] = useState(/^owner=(\d+)$/.exec(start)?.[1] ?? ''),
+    [only, setOnly] = useState(''),
     [page, setPage] = useState(0),
     [bring, setBring] = useState(false),
     [many, setMany] = useState(id === 'many')
@@ -114,7 +131,7 @@ export function Students({ me, id }: { me: Me; id: string }) {
     return () => clearTimeout(t)
   }, [text])
   const q = new URLSearchParams(
-    Object.entries({ text: asked, stage, course, owner, page: page ? String(page) : '' }).filter(([, v]) => v),
+    Object.entries({ text: asked, stage, course, owner, only, page: page ? String(page) : '' }).filter(([, v]) => v),
   )
   const { data, problem } = useOffice<{ total: number; page: number; pageSize: number; students: Brief[] }>(
     `/api/students${q.size ? `?${q}` : ''}`,
@@ -206,6 +223,19 @@ export function Students({ me, id }: { me: Me; id: string }) {
             </option>
           ))}
         </select>
+        <select
+          value={only}
+          aria-label="What is open"
+          onChange={(e) => {
+            setOnly(e.target.value)
+            setPage(0)
+          }}
+        >
+          <option value="">Open or not</option>
+          <option value="waiting">Waiting for an answer</option>
+          <option value="overdue">Next step is late</option>
+          <option value="noway">No way to write to them</option>
+        </select>
         {me.person.role !== 'counsellor' && (
           <Owner
             value={owner}
@@ -222,7 +252,7 @@ export function Students({ me, id }: { me: Me; id: string }) {
         <Empty>No student fits.</Empty>
       ) : (
         <>
-          <div className="tablebox">
+          <div className="tablebox students">
             <table>
               <thead>
                 <tr>
@@ -244,7 +274,9 @@ export function Students({ me, id }: { me: Me; id: string }) {
                     </td>
                     <td>{s.course}</td>
                     <td>{s.city}</td>
-                    <td>{s.stage}</td>
+                    <td>
+                      <span className={`stagetag ${stageLook(s.stage)}`}>{s.stage}</span>
+                    </td>
                     <td>{s.topic ? topicName[s.topic] : ''}</td>
                     <td>
                       {s.needsParent ? (

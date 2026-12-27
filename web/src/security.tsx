@@ -28,6 +28,8 @@ type Data = {
   opened: number
   kept: number
   unusual: { person: number; name: string; text: string; at: number; weight: number }[]
+  /** Since when a copy that was put back holds all outgoing post. */
+  paused: { at: number; copy: string } | null
   log: { ok: boolean; entries: number; brokenAt?: number; seal: string; full: number }
 }
 type Entry = {
@@ -84,6 +86,7 @@ export function Security() {
           Try to break in
         </button>
       </header>
+      {d.paused && <Resume since={d.paused.at} copy={d.paused.copy} />}
       {d.unusual.length > 0 && (
         <section className="unusual">
           <h2>Worth a look</h2>
@@ -231,11 +234,11 @@ export function Security() {
               className="code"
               value={photo}
               onChange={(e) => setPhoto(e.target.value.toUpperCase())}
-              placeholder="Six characters"
+              placeholder="The code"
               aria-label="Code from the photo"
-              maxLength={6}
+              maxLength={8}
             />
-            <button className="main" disabled={photo.length !== 6}>
+            <button className="main" disabled={photo.trim().length < 6}>
               Find the screen
             </button>
           </form>
@@ -280,6 +283,30 @@ export function Security() {
           )}
         </Dialog>
       )}
+    </div>
+  )
+}
+/** After a restore nothing goes out by itself: what the copy still wants to send may have been sent long ago. */
+function Resume({ since, copy }: { since: number; copy: string }) {
+  const [seen, setSeen] = useState(false)
+  return (
+    <div className="chain hold" role="alert">
+      <Icon name="lock" />
+      <p>
+        <b>Nothing goes out: this office runs from a copy</b>
+        <span>{`${copy} was put back ${dayIn(since)} at ${clockTime(since)}. Messages of that day may have gone out already, STOPs and closed files may be missing. Compare with the providers first.`}</span>
+        <label className="tick">
+          <input type="checkbox" checked={seen} onChange={(e) => setSeen(e.target.checked)} />
+          We compared the copy with what the providers sent
+        </label>
+      </p>
+      <button
+        className="main"
+        disabled={!seen}
+        onClick={() => void act(() => post('/api/resume', { checked: true }), 'Messages go out again')}
+      >
+        Let messages go out
+      </button>
     </div>
   )
 }

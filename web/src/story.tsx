@@ -148,7 +148,7 @@ export function Story({ demo, end }: { demo: DemoTools; end: (then?: 'student' |
         await pause(400)
         await press(w, '.foundone button', 'the student’s', 3000, 'email address')
         await pause(500)
-        if (!(await press(w, '.idea > button', '', 1500))) {
+        if (!(await press(w, '.idea .does button', 'Insert', 1500))) {
           // At night the first question has been answered already.
           const t = await until(() => w.document.querySelector<HTMLTextAreaElement>('.write textarea'))
           if (t) {

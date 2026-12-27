@@ -1,0 +1,884 @@
+/* The frame: the bar over everything, its menus, and the front door. */
+.below {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.below > .shell,
+.below > .frame {
+  flex: 1;
+  min-width: 0;
+}
+.shell,
+.frame {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  position: relative;
+}
+.topbar {
+  container: bar / inline-size;
+  flex: none;
+  position: relative;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 56px;
+  padding: 0 12px 0 16px;
+  background: var(--pine);
+  color: #d5e6de;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: 12px;
+  font: 500 19px/1 var(--serif);
+  color: #fff;
+}
+.gap {
+  flex: 1;
+}
+.topbar nav {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.topbar nav a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 9px;
+  color: #c3d9cf;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color 0.14s var(--ease),
+    color 0.14s var(--ease);
+}
+.topbar nav a .icon {
+  display: none;
+}
+.topbar nav a:hover {
+  background: #ffffff14;
+  color: #fff;
+}
+.topbar nav a[aria-current] {
+  background: #ffffff24;
+  color: #fff;
+}
+.topbar nav a b {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--marigold);
+  color: #2b1c00;
+  font-size: 13px;
+  line-height: 20px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.topbar :focus-visible {
+  outline-color: var(--marigold);
+}
+/* Everything that can be pressed in the bar is light on pine. */
+.baricon,
+.practising,
+.bestudent,
+.account > button,
+.seats button {
+  min-height: 36px;
+  border-color: transparent;
+  background: none;
+  color: #d5e6de;
+}
+.baricon {
+  width: 36px;
+  padding: 0;
+}
+.baricon:hover:not(:disabled),
+.practising:hover:not(:disabled),
+.bestudent:hover:not(:disabled),
+.account > button:hover:not(:disabled) {
+  background: #ffffff1c;
+  border-color: transparent;
+  color: #fff;
+}
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: 4px;
+}
+.practising {
+  gap: 7px;
+  padding: 0 10px;
+  border-color: #ffffff2e;
+  background: #ffffff0f;
+  font-weight: 400;
+  font-size: 14px;
+}
+.practising b {
+  color: #ffd48a;
+}
+.practising i {
+  font-variant-numeric: tabular-nums;
+  color: #a9c7bb;
+}
+.practising[aria-expanded='true'] {
+  background: #ffffff24;
+}
+.seats {
+  display: flex;
+  gap: 2px;
+}
+.seats button {
+  width: 36px;
+  padding: 0;
+  border-radius: 50%;
+}
+.seats .face {
+  border-radius: 50%;
+  opacity: 0.62;
+  transition: opacity 0.14s var(--ease);
+}
+.seats button:hover:not(:disabled) {
+  background: none;
+  border-color: transparent;
+}
+.seats button:hover .face,
+.seats [aria-pressed='true'] .face {
+  opacity: 1;
+}
+.seats button[aria-pressed='true'],
+.seats button[aria-pressed='true']:hover:not(:disabled) {
+  background: none;
+  box-shadow: 0 0 0 2px var(--marigold);
+}
+.bestudent {
+  background: #ffffff14;
+  font-size: 14px;
+}
+.bestudent[aria-pressed='true'],
+.bestudent[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--marigold);
+  border-color: var(--marigold);
+  color: #2b1c00;
+}
+.topbar button:disabled {
+  background: none;
+  color: #7f9d91;
+  border-color: transparent;
+}
+.account,
+.trybox {
+  position: relative;
+}
+.account > button {
+  gap: 8px;
+  padding: 0 8px;
+  font-size: 14px;
+}
+.account > button b {
+  font-weight: 500;
+}
+.panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 30;
+  width: 292px;
+  max-height: calc(100vh - 76px);
+  overflow: auto;
+  padding: 8px;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--float);
+  white-space: normal;
+}
+.account .panel > button {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 6px 12px;
+  min-height: 40px;
+  border-color: transparent;
+  background: none;
+  color: var(--ink);
+  font-weight: 400;
+}
+.account .panel > button:hover {
+  background: var(--hover);
+}
+.account .panel .icon {
+  color: var(--link);
+}
+.whois {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 0 12px;
+  align-items: center;
+  padding: 8px 12px 12px;
+}
+.whois .face {
+  grid-row: span 2;
+}
+.whois b {
+  align-self: end;
+}
+.whois > span {
+  align-self: start;
+  font-size: 14px;
+  color: var(--soft);
+}
+.where {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--greensoft);
+  font-size: 14px;
+}
+.where > span {
+  display: grid;
+}
+.where span span {
+  color: var(--soft);
+  font-size: 13px;
+}
+.trylist {
+  width: 380px;
+  padding: 18px 20px 14px;
+  display: grid;
+  gap: 12px;
+}
+.trylist h2 {
+  font: 500 20px/1.2 var(--serif);
+}
+.trylist h3 {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.trylist .choices button {
+  flex: 1;
+  padding-inline: 8px;
+}
+.trylist .place {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.trylist ol {
+  display: grid;
+  margin: -6px -10px 0;
+}
+.trylist li button {
+  width: 100%;
+  min-height: 38px;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 7px 10px;
+  border-color: transparent;
+  background: none;
+  font-weight: 400;
+  font-size: 14px;
+  line-height: 1.35;
+  white-space: normal;
+  text-align: left;
+}
+.trylist li button:hover:not(:disabled) {
+  background: var(--hover);
+  border-color: transparent;
+}
+.trylist li button span {
+  flex: 1;
+}
+.trylist li button > i {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--edge2);
+  border-radius: 50%;
+}
+.trylist li .icon:first-child {
+  color: var(--link);
+}
+.trylist li .icon:last-child {
+  color: var(--edge2);
+}
+.trylist .done span {
+  color: var(--soft);
+}
+.rev {
+  font-variant-numeric: tabular-nums;
+}
+/* The pages of one part */
+.tabs {
+  flex: none;
+  display: flex;
+  gap: 4px;
+  height: 44px;
+  padding: 0 20px;
+  overflow-x: auto;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+}
+.tabs a {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  color: var(--soft);
+  font-weight: 500;
+  font-size: 14px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.tabs a:hover {
+  color: var(--ink);
+}
+.tabs a[aria-current] {
+  color: var(--strong);
+  border-color: var(--green);
+}
+#page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  position: relative;
+}
+.view {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.view:has(.student) {
+  flex: 1;
+}
+.view[hidden] {
+  display: none;
+}
+.offline {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  background: var(--red);
+  color: #fff;
+  padding: 8px 20px;
+  font-weight: 500;
+}
+.covered {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  max-width: 440px;
+  margin: auto;
+  padding: 32px;
+  text-align: center;
+}
+.covered .icon {
+  color: var(--link);
+}
+.ringing {
+  position: sticky;
+  top: 0;
+  z-index: 9;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 20px;
+  background: var(--marigoldtint);
+  border-bottom: 1px solid color-mix(in srgb, var(--marigold) 60%, transparent);
+}
+.ringing > .icon {
+  color: var(--marigoldink);
+  animation: shake 0.9s infinite;
+}
+.ringing p {
+  margin-right: auto;
+}
+.ringing small {
+  display: block;
+}
+.ringing.plan {
+  background: var(--greentint);
+  border-color: var(--sentline);
+}
+.ringing.plan > .icon {
+  animation: none;
+  color: var(--link);
+}
+@keyframes shake {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0);
+  }
+  10%,
+  30%,
+  50% {
+    transform: rotate(-14deg);
+  }
+  20%,
+  40% {
+    transform: rotate(14deg);
+  }
+}
+[data-seat] .ringing.plan {
+  display: none;
+}
+/* Find */
+.findlist {
+  max-height: 46vh;
+  overflow: auto;
+  margin: 0 -10px;
+}
+.findlist button {
+  width: 100%;
+  justify-content: flex-start;
+  border: 0;
+  padding: 8px 12px;
+  min-height: 44px;
+  font-weight: 400;
+  background: none;
+}
+.findlist button small {
+  margin-left: auto;
+}
+.findlist [aria-selected='true'] button {
+  background: var(--greentint);
+}
+.findlist .icon {
+  color: var(--link);
+}
+/* This computer's code stands faintly on every page: a photo of the screen says whose it was. */
+.queue::after,
+.timeline::before,
+.file::after,
+#page:not(:has(.student))::after {
+  content: var(--code, '');
+  font: 500 11px/16px var(--mono);
+  letter-spacing: 0.08em;
+  color: var(--soft);
+}
+#page:not(:has(.student))::after {
+  position: sticky;
+  z-index: 2;
+  bottom: 0;
+  align-self: flex-end;
+  padding: 2px 10px;
+  background: var(--paper);
+  border-radius: 6px 0 0;
+}
+/* The front door */
+.door {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: grid;
+  align-items: center;
+  justify-items: end;
+  padding: 28px 48px;
+  overflow: auto;
+  background: var(--paper);
+}
+.door:has([data-light='night']) {
+  background: #1c2c4a;
+}
+.door:has([data-light='dusk']) {
+  background: #5b5478;
+}
+.front {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.front .words {
+  position: absolute;
+  z-index: 1;
+  left: 48px;
+  top: 40px;
+  display: grid;
+  gap: 14px;
+  color: #14262e;
+}
+.front[data-light='night'] .words,
+.front[data-light='dusk'] .words {
+  color: #fff;
+}
+.front h2 {
+  max-width: 17ch;
+  font: 500 clamp(34px, 3.7vw, 58px) / 1.06 var(--serif);
+  letter-spacing: -0.022em;
+}
+.front p {
+  max-width: 46ch;
+  font-size: 18px;
+  line-height: 1.5;
+}
+.front .rev {
+  font-size: 13px;
+  opacity: 0.85;
+}
+.front .building {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  min-width: 0;
+  max-height: none;
+  border-radius: 0;
+}
+.door > .doorcard:only-child {
+  justify-self: center;
+}
+.doorcard {
+  position: relative;
+  z-index: 2;
+  width: min(420px, 100%);
+  display: grid;
+  gap: 16px;
+  padding: 28px 28px 28px;
+  background: var(--card);
+  border-radius: 18px;
+  box-shadow: var(--float);
+}
+.doorcard h1 {
+  font-size: 26px;
+}
+.doorcard form {
+  display: grid;
+  gap: 12px;
+}
+.doorcard button.main {
+  justify-self: start;
+}
+.who {
+  display: grid;
+  gap: 8px;
+}
+.who button {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  justify-items: start;
+  text-align: left;
+  gap: 0 14px;
+  padding: 10px 14px;
+  border-color: var(--line);
+  border-radius: 12px;
+  white-space: normal;
+}
+.who button:hover:not(:disabled) {
+  border-color: var(--green);
+  background: var(--greensoft);
+}
+.who .face {
+  grid-row: span 3;
+  align-self: center;
+}
+.who span,
+.who small {
+  font-weight: 400;
+}
+.playstory {
+  width: 100%;
+  gap: 16px;
+  padding: 14px 18px;
+  border-radius: 12px;
+  text-align: left;
+  white-space: normal;
+}
+.playstory span {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+}
+.playstory b {
+  font-size: 16px;
+}
+.playstory small {
+  font-weight: 400;
+  color: inherit;
+  opacity: 0.88;
+}
+.orwho {
+  color: var(--soft);
+  font-size: 14px;
+}
+.stamp {
+  justify-self: start;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--redtint);
+  color: var(--redtext);
+  font-weight: 600;
+}
+.stamp.small {
+  flex: none;
+  padding: 2px 8px;
+  background: var(--greentint);
+  color: var(--strong);
+  font-size: 13px;
+}
+.opening {
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--lane);
+}
+.opening::-webkit-progress-bar {
+  background: var(--lane);
+}
+.opening::-webkit-progress-value {
+  background: var(--green);
+  border-radius: 4px;
+}
+.opening::-moz-progress-bar {
+  background: var(--green);
+  border-radius: 4px;
+}
+#root > .door {
+  padding-top: 76px;
+}
+@media (min-width: 881px) {
+  .front .words {
+    max-width: calc(100% - 560px);
+  }
+}
+@media (max-height: 780px) and (min-width: 881px) {
+  .door {
+    padding-block: 16px;
+  }
+  .front .words {
+    top: 28px;
+    gap: 10px;
+  }
+  .front h2 {
+    font-size: clamp(32px, 3.3vw, 46px);
+  }
+  .front p {
+    font-size: 16px;
+  }
+  .doorcard {
+    padding: 22px 24px 22px;
+    gap: 12px;
+  }
+  .playstory {
+    padding: 12px 16px;
+  }
+}
+/* A narrower bar first loses words, then signs, never a function. */
+@container bar (max-width: 1240px) {
+  .bestudent span,
+  .practising .wide {
+    display: none;
+  }
+  .bestudent {
+    width: 36px;
+    padding: 0;
+  }
+}
+@container bar (max-width: 1100px) {
+  .account > button > span {
+    display: none;
+  }
+  .topbar nav a {
+    padding: 0 10px;
+  }
+  .practising i {
+    display: none;
+  }
+}
+/* A manager has six groups, so the name makes room first. */
+@container bar (max-width: 1060px) {
+  .brand:has(+ nav a:nth-of-type(5)) span {
+    display: none;
+  }
+}
+@container bar (max-width: 860px) {
+  .brand span,
+  .seats {
+    display: none;
+  }
+  .brand {
+    margin-right: 4px;
+  }
+}
+@container bar (max-width: 760px) {
+  .topbar nav a {
+    padding: 0 8px;
+    font-size: 14px;
+  }
+  .topbar nav:has(a:nth-of-type(5)) a:not([aria-current]) {
+    display: none;
+  }
+  .tools {
+    gap: 4px;
+  }
+}
+@media (max-width: 880px) {
+  .door {
+    grid-template-columns: minmax(0, 480px);
+    justify-content: center;
+    justify-items: stretch;
+    align-content: start;
+    gap: 24px;
+    padding: 28px 16px 200px;
+  }
+  .front {
+    display: contents;
+  }
+  .front .building {
+    position: fixed;
+  }
+  .front .words {
+    position: relative;
+    left: 0;
+    top: 0;
+  }
+  .front h2 {
+    font-size: 32px;
+  }
+  .front p {
+    font-size: 16px;
+  }
+  .doorcard {
+    width: 100%;
+    padding: 24px 20px;
+  }
+}
+/* On a phone the pages stand under the thumb, the rest stays at the top. */
+@media (max-width: 720px) {
+  .topbar {
+    container-type: normal;
+    height: 52px;
+    padding: 0 6px 0 12px;
+    gap: 2px;
+  }
+  .topbar:has(nav) .brand span,
+  .topbar .seats,
+  .bestudent span,
+  .practising .wide,
+  .practising i,
+  .account > button > span {
+    display: none;
+  }
+  .bestudent {
+    width: 36px;
+    padding: 0;
+  }
+  .tools {
+    gap: 4px;
+    margin: 0;
+  }
+  .topbar:has(nav) {
+    position: static;
+  }
+  .topbar .brand {
+    margin-right: auto;
+  }
+  .topbar nav {
+    position: fixed;
+    z-index: 20;
+    inset: auto 0 0;
+    height: 58px;
+    padding: 4px 6px;
+    justify-content: space-around;
+    overflow-x: auto;
+    background: var(--card);
+    border-top: 1px solid var(--line);
+  }
+  .topbar nav a {
+    position: relative;
+    flex: 1 0 auto;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    height: 48px;
+    padding: 0 6px;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--soft);
+  }
+  .topbar nav a .icon {
+    display: block;
+  }
+  .topbar nav a:hover,
+  .topbar nav a[aria-current] {
+    background: none;
+    color: var(--strong);
+  }
+  .topbar nav a[aria-current] .icon {
+    box-shadow: 0 0 0 5px var(--greentint);
+    border-radius: 6px;
+    background: var(--greentint);
+  }
+  .topbar nav a b {
+    position: absolute;
+    top: 0;
+    left: calc(50% + 6px);
+    min-width: 18px;
+    padding: 0 5px;
+    font-size: 11px;
+    line-height: 17px;
+  }
+  .shell {
+    padding-bottom: 58px;
+  }
+  .panel {
+    position: fixed;
+    top: 56px;
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-height: calc(100vh - 128px);
+  }
+  .tabs {
+    padding: 0 8px;
+  }
+  .below {
+    flex-direction: column;
+  }
+  .withphone > .shell > :not(.topbar),
+  .withphone > .frame > :not(.topbar) {
+    display: none;
+  }
+  .withphone > .shell,
+  .withphone > .frame {
+    flex: none;
+    padding-bottom: 0;
+  }
+  .withphone .topbar nav {
+    display: none;
+  }
+  .tells {
+    top: 58px;
+  }
+}
+/* While somebody types on a phone, the keyboard gets the room. */
+@media (max-width: 720px) and (max-height: 520px) {
+  .shell:has(textarea:focus) {
+    padding-bottom: 0;
+  }
+  .shell:has(textarea:focus) .topbar {
+    display: none;
+  }
+}

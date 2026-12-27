@@ -196,7 +196,7 @@ export function eraseOld(o: Office, v: Visitor) {
 
 type Span = { person?: number; device?: number; from: number; to: number }
 function touched(o: Office, q: Span) {
-  if (!(q.from > 0 && q.to > q.from)) throw new Refused(400, 'time', 'Choose from when to when.')
+  if (!(q.from > 0 && q.to >= q.from)) throw new Refused(400, 'time', 'Choose from when to when.')
   const wheres = ['at BETWEEN ? AND ?'],
     values: unknown[] = [q.from, q.to]
   if (q.person) {

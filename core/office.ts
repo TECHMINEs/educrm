@@ -2251,6 +2251,14 @@ export class Office {
         .map((f) => ({ id: f.id, eventId: f.event_id, at: f.at, voice: f.type.startsWith('audio/') })),
       papers: this.paperStates(id).map((p) => ({ ...p, by: p.by ? names.get(p.by) : null })),
       questions,
+      // Which messages have had their answer, so that the timeline can say so.
+      settled: this.db
+        .all(
+          'SELECT DISTINCT event_id AS id FROM questions WHERE student_id = ? AND done_at IS NOT NULL AND event_id NOT IN (SELECT event_id FROM questions WHERE student_id = ? AND done_at IS NULL)',
+          id,
+          id,
+        )
+        .map((q) => q.id as number),
       fees: this.fees(),
       clash:
         s.next_kind && s.next_at > now && taken(this, s.owner_id, s.next_at, id)
@@ -3290,7 +3298,7 @@ export class Office {
         this.box(eventId, channel, id, whose, at + more.hold)
         this.wake(more.hold)
       } else this.queue(eventId, channel, id, text, this.sheetFor(JSON.stringify({ sheet }), id), whose)
-      return { eventId }
+      return { eventId, covers }
     })
   }
   /** Whoever wrote a message can take it back while it still waits here. One kept for later, everybody who works on this file can. */

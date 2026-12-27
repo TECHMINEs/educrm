@@ -171,6 +171,7 @@ export function makeApp(o: Office) {
         stage: c.req.query('stage'),
         owner: c.req.query('owner'),
         course: c.req.query('course'),
+        only: c.req.query('only'),
         page: Number(c.req.query('page') ?? 0) || 0,
       }),
     ),

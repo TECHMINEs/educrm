@@ -131,6 +131,13 @@ const paths: Record<string, ReactNode> = {
   ),
   phone: <path d="M6 2.5h8v15H6zM9 15h2" />,
   down: <path d="M5 8l5 5 5-5" />,
+  shield: (
+    <>
+      <path d="M10 2.500l6 2.200v4.600c0 3.900-2.500 6.700-6 8.200-3.500-1.500-6-4.300-6-8.200V4.700z" />
+      <path d="M7.300 9.900l1.900 1.900 3.600-3.900" />
+    </>
+  ),
+  more: <path d="M4.500 10h.01M10 10h.01M15.500 10h.01" strokeWidth="2.400" />,
 }
 export const Icon = ({ name, size = 18 }: { name: string; size?: number }) => (
   <svg
@@ -159,6 +166,12 @@ export const channelName: Record<Channel | 'office', string> = {
   walkin: 'Walk-in',
   office: 'Office',
 }
+/** Each of the seven channels has its own colour, everywhere it appears: in the timeline, in the queue, on the page Channels. */
+export const Tile = ({ channel, size = 36 }: { channel: string; size?: number }) => (
+  <span className="tile" data-channel={channel} style={{ width: size, height: size }}>
+    <Icon name={channel} size={Math.round(size * 0.5)} />
+  </span>
+)
 export const topicName: Record<string, string> = {
   fees: 'Fees',
   scholarship: 'Scholarship',
@@ -389,3 +402,29 @@ export function useCallNote(eventId: number) {
     },
   ] as const
 }
+
+/** A menu closes when somebody presses beside it or Escape, and the focus goes back to its button. */
+export function useOutside(open: boolean, close: () => void) {
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const out = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) close()
+    }
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      close()
+      box.current?.querySelector('button')?.focus()
+    }
+    addEventListener('pointerdown', out)
+    addEventListener('keydown', key)
+    return () => {
+      removeEventListener('pointerdown', out)
+      removeEventListener('keydown', key)
+    }
+  }, [open])
+  return box
+}
+
+/** The first and the last stage stand out, what lies between is quiet. */
+export const stageLook = (stage: string) => `s-${stage.toLowerCase().replace(/[^a-z]/g, '')}`

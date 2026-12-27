@@ -56,7 +56,7 @@ export function Results({ me, id }: { me: Me; id: string }) {
         <header className="title">
           <h1>Patterns in applications</h1>
           <p>What went together with an application, counted in your own office</p>
-          <Tabs now="wins" />
+          {me.person.role !== 'manager' && <Tabs now="wins" />}
         </header>
         <Wins />
       </div>
@@ -72,8 +72,8 @@ function Numbers({ me }: { me: Me }) {
   const head = (
     <header className="title">
       <h1>Results</h1>
-      <p>Students who arrived in this time. Counts only, no names.</p>
-      <Tabs now="" />
+      <p>Counts only, no names</p>
+      {me.person.role !== 'manager' && <Tabs now="" />}
       <div className="choices" role="group" aria-label="Time">
         {spans.map(([n, text]) => (
           <button key={n} aria-pressed={days === n} onClick={() => setDays(n)}>

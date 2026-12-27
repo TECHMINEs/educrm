@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Icon } from './bits.tsx'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Icon, useOutside } from './bits.tsx'
 
 /** Practice only: the things worth trying, ticked off as they really happen. */
 const things = [
@@ -27,7 +27,7 @@ export type Show = {
   story?: () => void
 }
 
-export function TryThese({ ready, show }: { ready: boolean; show: Show }) {
+export function TryThese({ ready, show, children }: { ready: boolean; show: Show; children?: ReactNode }) {
   const [done, setDone] = useState<Set<string>>(new Set()),
     [open, setOpen] = useState(false)
   useEffect(() => {
@@ -72,27 +72,35 @@ export function TryThese({ ready, show }: { ready: boolean; show: Show }) {
       show.go('office')
     }
   }
+  const box = useOutside(open, () => setOpen(false)),
+    n = list.filter(([k]) => done.has(k)).length
   return (
-    <div
-      className="trybox"
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') setOpen(false)
-      }}
-    >
-      <button aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Icon name="check" size={16} />
-        Things to try{ready || done.size ? `: ${list.filter(([k]) => done.has(k)).length} of ${list.length}` : ''}
+    <div className="trybox" ref={box}>
+      <button
+        className="practising"
+        aria-expanded={open}
+        aria-haspopup="true"
+        aria-label={`Practice office with made-up data. Things to try: ${n} of ${list.length}`}
+        onClick={() => setOpen(!open)}
+      >
+        <b>Practice</b>
+        <span className="wide">made-up data</span>
+        {(ready || done.size > 0) && <i>{`${n}/${list.length}`}</i>}
+        <Icon name="down" size={14} />
       </button>
       {open && (
-        <div className="trylist">
-          <h2>Two minutes, {list.length} things</h2>
-          <p className="hint">Each gets a tick when it has really happened.</p>
+        <div className="panel trylist">
+          <h2>Practice office</h2>
+          {children}
+          <h3>{`Things to try: ${n} of ${list.length}`}</h3>
           <ol>
             {list.map(([k, text]) => (
               <li key={k} className={done.has(k) ? 'done' : ''}>
-                {done.has(k) ? <Icon name="check" /> : <i />}
-                <p>{text}</p>
-                <button onClick={() => void take(k)}>Take me there</button>
+                <button onClick={() => void take(k)}>
+                  {done.has(k) ? <Icon name="check" /> : <i />}
+                  <span>{text}</span>
+                  <Icon name="next" size={14} />
+                </button>
               </li>
             ))}
           </ol>
