@@ -142,7 +142,9 @@ export function Floor({ me }: { me: Me }) {
           </dt>
           <dd>
             {count(d.questions.answered)}
-            <small>{`${count(d.questions.open)} still open, each followed by itself`}</small>
+            <small>
+              {d.questions.open ? `${count(d.questions.open)} still open, each followed by itself` : 'None is open'}
+            </small>
           </dd>
         </div>
         {d.log ? (

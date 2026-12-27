@@ -684,6 +684,12 @@ button.inenglish {
   background-color: var(--marigoldtint);
   font-weight: 600;
 }
+/* Safari and Firefox size a choice by its longest line. */
+@supports not (field-sizing: content) {
+  .pull {
+    max-width: 148px;
+  }
+}
 .idea {
   display: grid;
   gap: 8px;
