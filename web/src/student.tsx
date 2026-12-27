@@ -171,13 +171,20 @@ export function Student({
     if (left && !talk) setTalk({ event: left.id, video: left.kind === 'video', from: left.at })
   }, [left?.id])
   // Whoever comes from a list of things to do lands at the thing itself.
+  const here = Boolean(s)
   useEffect(() => {
-    if (!s || lookAt.id !== id) return
-    const { event, papers } = lookAt
-    lookAt.id = 0
-    if (papers) setSide(true)
-    if (event) setTimeout(() => showMessage(event), 60)
-  }, [Boolean(s), id])
+    const look = () => {
+      if (!here || lookAt.id !== id) return
+      const { event, papers } = lookAt
+      lookAt.id = 0
+      if (papers) setSide(true)
+      if (event) setTimeout(() => showMessage(event), 60)
+    }
+    look()
+    // The file can be open already, behind the list.
+    addEventListener('educrm-look', look)
+    return () => removeEventListener('educrm-look', look)
+  }, [here, id])
   // Somebody else took over while this file was open. From that moment on, nothing of it stays on this desk: no name, no draft, no note.
   const had = useRef(false),
     unsent = useRef(false)

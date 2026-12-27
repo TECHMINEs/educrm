@@ -46,7 +46,16 @@ type Reason =
 export type Rescue = {
   now: number
   /** The next deadline with something to do before it. null: nothing to show. */
-  next: { course: string; intake: string; at: number; last: boolean; madeUp: boolean } | null
+  next: {
+    course: string
+    intake: string
+    at: number
+    /** On how many days somebody is still here before it, today included. */
+    sessions: number
+    madeUp: boolean
+  } | null
+  /** How many files stand in each group. Counts only, no names. */
+  groups: Record<Group, number>
   files: number
   passed: number
   /** Only when somebody opens the list. Each name in it is written into the log. */
@@ -61,7 +70,8 @@ const order: Group[] = ['office', 'receipt', 'family', 'passed']
 export function rescueOf(o: Office, v: Visitor, open = false, page = 0): Rescue {
   const now = o.now(),
     near = (o.settings.cutoffs ?? []).filter((c) => c.at <= now + ahead)
-  if (!near.length) return { now, next: null, files: 0, passed: 0 }
+  if (!near.length)
+    return { now, next: null, groups: { office: 0, receipt: 0, family: 0, passed: 0 }, files: 0, passed: 0 }
   const scope = o.scope(v.person),
     found: Case[] = []
   for (const c of near)
@@ -85,10 +95,14 @@ export function rescueOf(o: Office, v: Visitor, open = false, page = 0): Rescue 
             course: first.course,
             intake: first.intake,
             at: first.at,
-            last: lastSession(o, now, first.at),
+            sessions: sessionsLeft(o, now, first.at),
             madeUp: o.settings.practice,
           }
         : null,
+      groups: Object.fromEntries(order.map((g) => [g, found.filter((x) => x.group === g).length])) as Record<
+        Group,
+        number
+      >,
       files: todo.length,
       passed: found.length - todo.length,
     }
@@ -104,12 +118,12 @@ export function rescueOf(o: Office, v: Visitor, open = false, page = 0): Rescue 
   )
   return { ...out, cases, more: Math.max(0, found.length - from - cases.length) }
 }
-/** Is this the last time that somebody is here before it? A deadline tomorrow at nine is due today. */
-function lastSession(o: Office, now: number, at: number) {
+/** A deadline tomorrow at nine is due today, and one on a Sunday was due on Saturday. */
+function sessionsLeft(o: Office, now: number, at: number) {
   let days = 0
   for (let d = startOfToday(now); d < at; d += day)
     if (openBetween(o.settings.hours, Math.max(now, d), Math.min(at, d + day)) > 0) days++
-  return days <= 1
+  return days
 }
 /** Everything that is open in one file, in one line with one thing to do. null: nothing is. */
 function caseOf(o: Office, s: any, c: Cutoff, now: number): Case | null {

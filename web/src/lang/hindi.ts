@@ -64,6 +64,11 @@ export const words: Record<string, string> = {
   'Walk-ins': 'सामने आए',
   Letterbox: 'पत्र-पेटी',
   // deadline
+  'for the office': 'ऑफ़िस के लिए',
+  'to check': 'देखने के लिए',
+  'with the family': 'परिवार के पास',
+  'past the deadline': 'समय के बाद',
+  'The office doesn’t open again before it': 'उससे पहले ऑफ़िस फिर नहीं खुलेगा',
   'Office action': 'ऑफ़िस को करना है',
   'Check delivery': 'पहुँचा या नहीं, देखें',
   'Waiting for the family': 'परिवार का इंतज़ार',

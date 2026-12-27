@@ -12,6 +12,13 @@ const headings: Record<Group, string> = {
   family: 'Waiting for the family',
   passed: 'Deadline passed, please review',
 }
+/** The same in the line of counts. */
+const short: Record<Group, string> = {
+  office: 'for the office',
+  receipt: 'to check',
+  family: 'with the family',
+  passed: 'past the deadline',
+}
 /** One sentence for each thing that is open. */
 function why(x: Case) {
   return x.reasons.map((r) => {
@@ -86,9 +93,20 @@ function Cases({ now, done }: { now: number; done?: () => void }) {
     lookAt.papers = Boolean(x.look.papers)
     done?.()
     go(`today/${x.id}`)
+    dispatchEvent(new Event('educrm-look'))
   }
   return (
     <>
+      <p className="pergroup">
+        {(['office', 'receipt', 'family', 'passed'] as const).map(
+          (g) =>
+            data.groups[g] > 0 && (
+              <span key={g}>
+                <b>{data.groups[g]}</b> <i>{short[g]}</i>
+              </span>
+            ),
+        )}
+      </p>
       {(['office', 'receipt', 'family', 'passed'] as const).map((g) => {
         const list = data.cases!.filter((x) => x.group === g)
         return (
@@ -141,7 +159,7 @@ export function Rescue({ place }: { place: 'team' | 'today' }) {
       <>
         <span translate="no">{`${n.course} ${n.intake}`}</span>
         <span>{`${howLong(n.at - now)} left`}</span>
-        {n.last && <span>Last open session</span>}
+        {n.sessions < 2 && <span>{n.sessions ? 'Last open session' : 'The office doesn’t open again before it'}</span>}
         {n.madeUp && <span>Made-up deadline</span>}
       </>
     )

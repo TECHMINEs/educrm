@@ -2,7 +2,7 @@ import { hidePassword } from './crypto.ts'
 import { fits, taken } from './slots.ts'
 import { madeUpCutoff } from './rescue.ts'
 import { practiceTexts } from './sms.ts'
-import { day, hour, minute, parentChecks, startOfToday, type Office, type Visitor } from './office.ts'
+import { day, hour, minute, parentChecks, startOfToday, unknownDelivery, type Office, type Visitor } from './office.ts'
 import { topics } from './words.ts'
 import { dateIn, opensNext } from './hours.ts'
 import { fromB64 } from './crypto.ts'
@@ -743,6 +743,52 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
     }
     o.settings.cutoffs = [madeUpCutoff(end)]
     o.keepSettings()
+    // Before a deadline, not everything waits for the office: one receipt is missing, and one family has to send a photo again.
+    const quiet = o.db
+        .all(
+          "SELECT id, owner_id FROM students s WHERE course = 'BBA' AND team_id = 1 AND owner_id <> 5 AND waiting_since IS NULL AND stage IN ('Contacted','Counselled','Applied','Documents') AND under18 = 0 AND age_known = 1 AND id <> ? ORDER BY owner_id = 6 DESC, last_at DESC",
+          planned ?? 0,
+        )
+        .filter(
+          (s) =>
+            o.facts(s.id).ways.find((w) => w.channel === 'whatsapp')?.ok &&
+            o.paperStates(s.id).every((p) => p.state === 'missing' || p.state === 'done') &&
+            o.db.get("SELECT 1 FROM contacts WHERE student_id = ? AND kind = 'phone' AND whose = 'student'", s.id),
+        ),
+      [unsure, again] = quiet
+    if (unsure) {
+      clock.at = end - 22 * minute
+      const before = o.deliver
+      o.deliver = (_, e) => o.notSent(e, unknownDelivery, true)
+      o.send(
+        at(unsure.owner_id),
+        unsure.id,
+        'whatsapp',
+        'Your form is complete except for the signature. Can you come by today?',
+      )
+      o.deliver = before
+    }
+    if (again) {
+      const c = o.db.get(
+        "SELECT value_enc FROM contacts WHERE student_id = ? AND kind = 'phone' AND whose = 'student' ORDER BY id LIMIT 1",
+        again.id,
+      )!
+      clock.at = end - 34 * minute
+      o.receive({
+        channel: 'whatsapp',
+        kind: 'message',
+        from: { phone: o.keys.unlock(c.value_enc, `contact:${again.id}`) },
+        text: 'Class 12 marksheet',
+        photos: [{ type: 'image/jpeg', data: fromB64(specimen) }],
+      })
+      clock.at = end - 26 * minute
+      const photo = o.paperStates(again.id).find((p) => p.kind === 'Class 12 marksheet')!.newest
+      if (photo) {
+        const { text } = o.paperAgain(at(again.owner_id), again.id, 'Class 12 marksheet', 'glare', photo)
+        o.send(at(again.owner_id), again.id, 'whatsapp', text)
+      }
+    }
+    clock.at = end
     // The copy goes by email, so it is asked for by somebody who has given one.
     const mailed =
       "AND id IN (SELECT student_id FROM contacts WHERE kind = 'email' AND whose = 'student' AND checked = 1 AND proven = 1)"

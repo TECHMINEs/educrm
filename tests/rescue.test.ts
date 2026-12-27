@@ -263,7 +263,8 @@ for (const [name, group, open, action, make, cutoff] of cases)
     // Nothing goes out, whoever looks.
     w.o.retry()
     assert.equal(w.out.length, before)
-    if (name === 'last-shift' || name === 'partial') assert.equal(r.next!.last, true)
+    if (name === 'last-shift' || name === 'partial') assert.equal(r.next!.sessions, 1)
+    if (x) assert.deepEqual([r.groups[x.group], Object.values(r.groups).reduce((a, b) => a + b)], [1, 1])
     if (x) assert.ok(!/98100|phone|_enc/.test(JSON.stringify(r)))
   })
 test('every name in the list is in the log, and the first line is not', () => {
@@ -328,5 +329,20 @@ test('the practice office has a made-up deadline within a day, whenever somebody
       r = rescueOf(w.office, boss, true)
     assert.ok(r.next!.madeUp && r.next!.at > t + 29 * minute && r.next!.at <= t + 24 * 60 * minute)
     assert.ok(r.files > 0 && r.cases!.length <= 12)
+    // The lead of the first team sees one of each kind.
+    const lead: Visitor = { ...boss, person: w.office.person(2)! },
+      { groups } = rescueOf(w.office, lead)
+    assert.ok(groups.office > 0 && groups.receipt === 1 && groups.family === 1, new Date(t).toISOString())
   }
+})
+test('on a day when nobody is here any more, it says so', () => {
+  const w = world(at('2026-12-29', '09:00'))
+  w.clock.at = now
+  assert.equal(rescueOf(w.o, w.boss).next!.sessions, 1)
+  w.clock.at = at('2026-12-28', '19:00')
+  assert.equal(rescueOf(w.o, w.boss).next!.sessions, 0)
+  w.o.set(w.boss, { cutoffs: [{ course: 'BBA', intake: '2027', at: at('2026-12-29', '12:00') }] })
+  assert.equal(rescueOf(w.o, w.boss).next!.sessions, 1)
+  w.clock.at = at('2026-12-28', '12:30')
+  assert.equal(rescueOf(w.o, w.boss).next!.sessions, 2)
 })
