@@ -40,13 +40,20 @@ export class Post {
       email: has(config.email?.host),
       webchat: has(url),
     }
-    office.show = (to, standing) => {
+    office.show = (to, standing, id) => {
       const [chat, key] = to.split('.')
       if (!this.url || !chat || !key) return
+      // By number and not by clock: two changes can fall into one millisecond.
       const at = office.now(),
+        version = (this.newest.get(chat) ?? 0) + 1,
         push = (tries: number) => {
-          // Only the newest state is worth sending again.
-          if (this.newest.get(chat) !== at) return
+          // Only the newest state is worth sending again, and only while they may still see it.
+          if (this.newest.get(chat) !== version || office.paused) return
+          if (tries && !standing.ended) {
+            const now = office.standingNow(id, to)
+            if (!now) return
+            standing = now
+          }
           let sealed: Sealed
           try {
             sealed = seal(key, { standing, at })
@@ -58,7 +65,7 @@ export class Post {
             if (tries < 6) setTimeout(() => push(tries + 1), 20_000 * 3 ** tries).unref()
           })
         }
-      this.newest.set(chat, at)
+      this.newest.set(chat, version)
       push(0)
     }
     office.deliver = (out, eventId) => {
@@ -242,7 +249,7 @@ export class Post {
       }
       if (out.file && out.channel === 'whatsapp' && this.config.whatsapp) {
         const answer = await sendFile(out, out.file, this.config.whatsapp)
-        return this.office.sent(eventId, idFrom('whatsapp', answer))
+        return this.taken(out, eventId, answer)
       }
       const request = writers[out.channel]?.(out, this.config)
       if (request) {
@@ -250,16 +257,41 @@ export class Post {
         const res = await fetch(url, { ...rest, signal: AbortSignal.timeout(20_000) }),
           answer = await res.json().catch(() => ({}))
         const wrong = errorIn(answer)
+        // A gateway in between that gives up says nothing about the message.
+        if (!res.ok && !wrong && [500, 502, 504].includes(res.status))
+          return this.office.notSent(eventId, unknownDelivery, true)
         if (!res.ok || wrong) throw new Error(`${out.channel}: ${res.status} ${wrong}`.trim())
-        return this.office.sent(eventId, idFrom(out.channel, answer))
+        return this.taken(out, eventId, answer)
       }
       if (this.practice) return this.office.sent(eventId, `practice-${eventId}`)
       throw new Error(`${out.channel} is not connected yet`)
     } catch (error) {
-      const e = error as Error
+      const e = error as Error & { code?: string; command?: string; cause?: { code?: string } }
       // No answer in time doesn't mean that it wasn't sent. It isn't sent twice by itself: a person decides.
-      if (e.name === 'TimeoutError') this.office.notSent(eventId, unknownDelivery, true)
+      if (!neverLeft(e)) this.office.notSent(eventId, unknownDelivery, true)
       else this.office.notSent(eventId, e.message)
     }
   }
+  /** Only a receipt with the provider's own number says that the message was taken. */
+  private taken(out: Outgoing, eventId: number, answer: unknown) {
+    const id = idFrom(out.channel, answer)
+    return id ? this.office.sent(eventId, String(id)) : this.office.notSent(eventId, unknownDelivery, true)
+  }
+}
+/**
+ * Did it certainly not go out? Then it may be tried again. An error of our own, a refusal, or a connection that never stood: yes.
+ * A line that broke after the message was handed over: nobody knows.
+ */
+export function neverLeft(e: Error & { code?: string; command?: string; cause?: { code?: string } }) {
+  if (e.name === 'TimeoutError' || e.name === 'AbortError') return false
+  const code = e.cause?.code ?? e.code ?? ''
+  if (
+    /^(?:ECONNREFUSED|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH|UND_ERR_CONNECT_TIMEOUT|EDNS|EAUTH|EENVELOPE|CERT_|ERR_TLS|DEPTH_ZERO|SELF_SIGNED|UNABLE_TO)/.test(
+      code,
+    )
+  )
+    return true
+  // The mail server speaks in steps. Before DATA, nothing was handed over.
+  if (e.command) return /^(?:CONN|EHLO|HELO|STARTTLS|AUTH|MAIL|RCPT)/i.test(e.command)
+  return !(e instanceof TypeError || /^(?:ECONNRESET|EPIPE|ESOCKET|ETIMEDOUT|ECONNECTION|UND_ERR)/.test(code))
 }

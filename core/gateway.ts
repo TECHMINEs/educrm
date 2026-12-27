@@ -50,7 +50,8 @@ export function gateway(o: Office) {
   // WhatsApp costs more when a student has been silent for a day.
   const late = o.db.get(
     `SELECT count(*) AS n FROM events e WHERE e.channel = 'whatsapp' AND e.direction = 'out' AND e.status IN ('sent','delivered','read') AND e.at >= ?
-       AND NOT EXISTS (SELECT 1 FROM events i WHERE i.student_id = e.student_id AND i.channel = 'whatsapp' AND i.direction = 'in' AND i.at BETWEEN e.at - ${day} AND e.at)`,
+       AND NOT EXISTS (SELECT 1 FROM events i WHERE i.student_id = e.student_id AND i.channel = 'whatsapp' AND i.direction = 'in' AND i.at > e.at - ${day} AND i.at <= e.at
+         AND coalesce(json_extract(i.extra, '$.parent'), 0) = coalesce(json_extract(e.extra, '$.parent'), 0))`,
     from,
   )!.n as number
   const list: Way[] = channels.map((channel) => {

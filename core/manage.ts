@@ -354,10 +354,12 @@ export function planShare(o: Office, v: Visitor, personId: number) {
     0,
     students.map((s) => s.id),
   )
-  const moved = new Map<number, number>()
+  const moved = new Map<number, number>(),
+    slots = new Map<number, number[]>()
   return students.map((s) => {
-    const pick = o.pickFor(s.id, people, moved)
+    const pick = o.pickFor(s.id, people, moved, slots)
     if (pick) {
+      if (s.next_kind) slots.set(pick.person.id, [...(slots.get(pick.person.id) ?? []), s.next_at])
       moved.set(s.id, pick.person.id)
       pick.person.open++
       if (s.waiting_since && !(s.under18 && !s.parent_ok_at)) pick.person.waiting++
@@ -760,6 +762,9 @@ export function savePerson(o: Office, v: Visitor, f: StaffForm) {
     old.id,
   )
   if (team !== old.team_id) o.db.run('UPDATE students SET team_id = ? WHERE owner_id = ?', team, old.id)
+  // A lead or manager has no list of their own, so nobody would look after these students any more.
+  const went =
+    old.role === 'counsellor' && f.role !== 'counsellor' ? handOn(o, old.id, old.team_id) : { moved: 0, left: 0 }
   if (f.password || f.role !== old.role) o.endSessions(old.id, f.password)
   o.log.write(
     o.now(),
@@ -768,7 +773,7 @@ export function savePerson(o: Office, v: Visitor, f: StaffForm) {
     `${name}${f.password ? ', new password' : ''}${f.role !== old.role ? `, now ${f.role}` : ''}`,
   )
   o.giveWaiting()
-  return { id: old.id }
+  return { id: old.id, ...went }
 }
 /** Somebody leaves: out at once, students go to colleagues, and what they did stays in the log under their name. */
 export function removePerson(o: Office, v: Visitor, id: number) {
@@ -778,14 +783,24 @@ export function removePerson(o: Office, v: Visitor, id: number) {
   return together(o.db, () => {
     o.db.run('UPDATE people SET left_at = ?, present = 0 WHERE id = ?', o.now(), id)
     o.endSessions(id)
-    let moved = 0
-    for (const s of o.db.all("SELECT id FROM students WHERE owner_id = ? AND stage NOT IN ('Enrolled','Closed')", id)) {
-      if (!o.give(s.id, o.now(), p.team_id)) o.give(s.id)
-      moved++
-    }
-    o.log.write(o.now(), who(v), 'removed person', `${p.name}. ${moved} students went to colleagues`)
-    return { moved }
+    const { moved, left } = handOn(o, id, p.team_id)
+    o.log.write(
+      o.now(),
+      who(v),
+      'removed person',
+      `${p.name}. ${moved} students went to colleagues${left ? `, ${left} found nobody with room` : ''}`,
+    )
+    return { moved, left }
   })
+}
+/** Everybody whom this person looks after gets somebody else, first in the same team. Whoever finds nobody stands under Team, without a counsellor. */
+function handOn(o: Office, id: number, team: number | null) {
+  let moved = 0,
+    left = 0
+  for (const s of o.db.all("SELECT id FROM students WHERE owner_id = ? AND stage NOT IN ('Enrolled','Closed')", id))
+    if (o.give(s.id, o.now(), team) || o.give(s.id)) moved++
+    else left++
+  return { moved, left }
 }
 
 // ─── Worth doing now ────────────────────────────────────────────────────────────────────────────

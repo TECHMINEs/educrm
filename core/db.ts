@@ -75,7 +75,7 @@ CREATE TABLE IF NOT EXISTS log (
 CREATE TABLE IF NOT EXISTS letters (id TEXT PRIMARY KEY, at INTEGER NOT NULL, tries INTEGER NOT NULL, state TEXT NOT NULL, sealed TEXT) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS questions (id INTEGER PRIMARY KEY, student_id INTEGER NOT NULL, event_id INTEGER NOT NULL, topic TEXT NOT NULL, subject TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL, done_at INTEGER, done_event INTEGER, done_by INTEGER, UNIQUE (event_id, topic, subject));
 CREATE INDEX IF NOT EXISTS questions_student ON questions (student_id, done_at);
-CREATE TABLE IF NOT EXISTS proposals (student_id INTEGER PRIMARY KEY, event_id INTEGER, kind TEXT NOT NULL, wish INTEGER NOT NULL, at INTEGER NOT NULL, made_at INTEGER NOT NULL, out_event INTEGER);
+CREATE TABLE IF NOT EXISTS proposals (student_id INTEGER PRIMARY KEY, event_id INTEGER, kind TEXT NOT NULL, wish INTEGER NOT NULL, at INTEGER NOT NULL, made_at INTEGER NOT NULL, out_event INTEGER, freed INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS paper_state (student_id INTEGER NOT NULL, kind TEXT NOT NULL, file_id INTEGER, sent_at INTEGER, reason TEXT, reason_at INTEGER, asked_by INTEGER, PRIMARY KEY (student_id, kind)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS listed (log_id INTEGER PRIMARY KEY, ids TEXT NOT NULL, mac TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS incidents (id INTEGER PRIMARY KEY, from_at INTEGER NOT NULL, person_id INTEGER NOT NULL DEFAULT 0, device_id INTEGER NOT NULL DEFAULT 0, known_at INTEGER NOT NULL, first_by INTEGER, told_at INTEGER, UNIQUE (from_at, person_id, device_id));
@@ -101,6 +101,7 @@ function bringUpToDate(db: Db) {
     ['outbox', 'to_print', 'TEXT'],
     ['outbox', 'attempt_at', 'INTEGER'],
     ['proposals', 'out_event', 'INTEGER'],
+    ['proposals', 'freed', 'INTEGER NOT NULL DEFAULT 0'],
     ['privacy_requests', 'event_id', 'INTEGER'],
     ['privacy_requests', 'outcome_enc', 'TEXT'],
   ] as const) {

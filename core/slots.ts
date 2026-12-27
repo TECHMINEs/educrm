@@ -17,7 +17,7 @@ export function taken(o: Office, owner: number | null, at: number, except: numbe
     o.db.get(
       `SELECT 1 FROM students WHERE owner_id = ? AND id <> ? AND next_kind IS NOT NULL AND next_at > ? AND next_at < ? AND stage NOT IN ('Closed') AND erased_at IS NULL
        UNION ALL
-       SELECT 1 FROM proposals p JOIN students s ON s.id = p.student_id LEFT JOIN events e ON e.id = p.out_event WHERE s.owner_id = ? AND s.id <> ? AND p.at > ? AND p.at < ?
+       SELECT 1 FROM proposals p JOIN students s ON s.id = p.student_id LEFT JOIN events e ON e.id = p.out_event WHERE s.owner_id = ? AND s.id <> ? AND p.freed = 0 AND p.at > ? AND p.at < ?
          AND ((p.out_event IS NULL AND p.made_at > ?) OR (e.at > ? AND e.status NOT IN ('stopped','failed'))) AND s.stage NOT IN ('Closed') AND s.erased_at IS NULL LIMIT 1`,
       owner,
       except,
