@@ -2644,7 +2644,10 @@ export class Office {
   /** An answer for each open question, the oldest first, and then for whatever else the last message says. */
   private suggestAll(s: any, events: Parameters<Office['suggest']>[1], questions: Question[]) {
     const now = this.suggest(s, events)
-    if (s.stage === 'Closed' || new Set(questions.map((q) => q.topic)).size < 2) return now
+    const topicsOpen = new Set(questions.map((q) => q.topic))
+    // One question, and the last words are about it: then what they say counts. A photo or "ok" after it hides no answer.
+    if (s.stage === 'Closed' || !topicsOpen.size || (topicsOpen.size === 1 && now.some((x) => topicsOpen.has(x.topic))))
+      return now
     const seen = new Set<string>(),
       out: typeof now = []
     for (const q of questions) {
@@ -3230,6 +3233,8 @@ export class Office {
     } = {},
   ) {
     text = text.trim()
+    if (this.student(v, id).stage === 'Closed')
+      throw new Refused(409, 'closedfile', 'This file is closed. Open it again before you write.')
     const sheet = more.sheet
       ? this.db.get('SELECT id, name FROM sheets WHERE id = ? AND gone_at IS NULL', more.sheet)
       : undefined

@@ -649,3 +649,13 @@ test('a report counts whoever listened to a voice message, and a strange filter 
   assert.equal(law.breach(w.o, w.manager, { from, to: w.clock.at + 1 }).opened, 1)
   assert.equal(manage.search(w.o, w.asha, { only: 'constructor' }).total, 1)
 })
+test('a word after a question hides no answer to it, and nothing is written into a closed file', () => {
+  const w = office(),
+    id = w.student('Is there a hostel?')
+  w.says('My marksheet')
+  assert.ok(w.o.open(w.asha, id).suggestions.some((x) => x.topic === 'hostel'))
+  w.o.move(w.asha, id, 'Closed', 'Not interested')
+  assert.throws(() => w.o.send(w.asha, id, 'whatsapp', 'Hello again'), refused('closedfile'))
+  w.o.move(w.asha, id, 'Contacted')
+  w.o.send(w.asha, id, 'whatsapp', 'Hello again')
+})

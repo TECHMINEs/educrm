@@ -67,11 +67,17 @@ export function Composer({
     fits = !kept || mayResume(kept, s.ways, s.parentWays)
   // Whoever wrote last gets the answer, unless the counsellor chooses otherwise or had begun to write to somebody.
   const [to, setTo] = useState<'student' | 'parent'>(kept ? kept.to : lastIn?.extra.parent ? 'parent' : 'student')
-  const usable = to === 'parent' ? s.parentWays : s.ways.filter((w) => !['call', 'video'].includes(w.channel)),
+  // Into a closed file nothing is written but a note.
+  const usable =
+      s.stage === 'Closed'
+        ? []
+        : to === 'parent'
+          ? s.parentWays
+          : s.ways.filter((w) => !['call', 'video'].includes(w.channel)),
     first = s.name.split(' ')[0] ?? ''
   const start = usable.find((w) => w.ok && w.channel === lastIn?.channel) ?? usable.find((w) => w.ok)
   const [channel, choose] = useState<Channel | 'note'>(
-      drafts.wasNote(s.id) ? 'note' : kept ? kept.channel : (start?.channel ?? 'note'),
+      drafts.wasNote(s.id) || s.stage === 'Closed' ? 'note' : kept ? kept.channel : (start?.channel ?? 'note'),
     ),
     [message, setMessage] = useState(kept?.text ?? ''),
     [remark, setRemark] = useState(drafts.note(s.id)),

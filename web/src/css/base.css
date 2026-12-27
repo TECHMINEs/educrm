@@ -765,6 +765,10 @@ dialog .dialog h2 {
   font-weight: 500;
   box-shadow: var(--float);
 }
+/* The newest word counts. */
+.tell:not(:last-child) {
+  display: none;
+}
 .tell .icon {
   color: var(--link);
 }
