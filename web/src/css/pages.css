@@ -292,6 +292,7 @@ td a:hover {
   text-decoration: underline;
 }
 td a + small {
+  white-space: nowrap;
   display: inline;
   margin-left: 8px;
 }
@@ -1122,6 +1123,7 @@ td.person > .letters {
   align-items: start;
 }
 .feeyear {
+  align-items: end;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 12px;
@@ -1292,6 +1294,21 @@ td.person > .letters {
   }
   .decide .tag {
     grid-column: 1 / -1;
+  }
+  .plainlist li {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    padding-block: 12px;
+  }
+  .plainlist li > span:not(.due) {
+    flex: 1 0 60%;
+  }
+  .find {
+    max-width: none;
+    flex-basis: 100%;
+  }
+  .filters > select {
+    flex: 1 1 40%;
   }
   .bars li {
     grid-template-columns: 92px 1fr 40px !important;

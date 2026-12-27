@@ -37,6 +37,12 @@
   font: 500 19px/1 var(--serif);
   color: #fff;
 }
+.mark {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 500 19px/1.2 var(--serif);
+}
 .gap {
   flex: 1;
 }
@@ -685,7 +691,21 @@
     padding: 12px 16px;
   }
 }
-/* A narrower bar first loses words, then signs, never a function. */
+/* A narrower bar first loses words, then signs, never a function. Whoever has many pages loses them sooner. */
+@container bar (max-width: 1480px) {
+  .topbar:has(nav a:nth-of-type(5)) :is(.bestudent span, .practising .wide) {
+    display: none;
+  }
+  .topbar:has(nav a:nth-of-type(5)) .bestudent {
+    width: 36px;
+    padding: 0;
+  }
+}
+@container bar (max-width: 1290px) {
+  .topbar:has(nav a:nth-of-type(5)) .account > button > span {
+    display: none;
+  }
+}
 @container bar (max-width: 1240px) {
   .bestudent span,
   .practising .wide {

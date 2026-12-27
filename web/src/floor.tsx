@@ -113,8 +113,9 @@ export function Floor({ me }: { me: Me }) {
   return (
     <div className="page floorpage">
       <header className="title">
-        <h1>{me.person.role === 'manager' ? 'Office' : `Team ${me.team ?? ''}`}</h1>
+        <h1>Office</h1>
         <p>
+          {me.person.role === 'lead' && me.team && <span>{`Team ${me.team}, `}</span>}
           {new Date().toLocaleDateString('en-IN', {
             weekday: 'long',
             day: 'numeric',

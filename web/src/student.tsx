@@ -488,13 +488,6 @@ export function Student({
             File
           </button>
         </div>
-        {s.stage !== 'Closed' && (
-          <i
-            className="road"
-            aria-hidden="true"
-            style={{ '--p': (me.stages.indexOf(s.stage) + 1) / (me.stages.length - 1) } as React.CSSProperties}
-          />
-        )}
       </header>
       {s.stage === 'Closed' && (
         <p className="closed">
