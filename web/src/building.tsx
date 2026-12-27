@@ -9,7 +9,7 @@ import post from './scene/post.webp'
 import server from './scene/server.webp'
 import stairs from './scene/stairs.webp'
 import tree from './scene/tree.webp'
-import { type Light, lightNow } from './scenery.tsx'
+import type { Light } from './scenery.tsx'
 
 export type Desk = {
   id: number
@@ -75,11 +75,8 @@ spot.channels = Object.fromEntries(channels.map(([k, x, y]) => [k, [x + 10, y + 
   [number, number]
 >
 
-const read = (): Light => {
-  const { look, sun } = document.documentElement.dataset
-  return look === 'dark' ? 'night' : sun === 'day' ? 'day' : lightNow()
-}
-/** The light in the picture is the light outside. The dark look is always the evening. */
+const read = (): Light => (document.documentElement.dataset.look === 'dark' ? 'night' : 'day')
+/** Classic is the day, Premium the evening. */
 export function useLight() {
   const [light, set] = useState(read)
   useEffect(() => {

@@ -523,7 +523,7 @@ export function Student({
           {s.stage !== 'Closed' && (
             <Stages me={me} s={s} move={(stage) => (stage === 'Closed' ? setAsk('close') : moveOn(id, stage))} />
           )}
-          {s.short && s.short.messages > 3 && (
+          {s.short && (
             <button
               className="square"
               aria-label="In short"

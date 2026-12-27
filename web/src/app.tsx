@@ -22,6 +22,7 @@ import { Guide, PageTour } from './guide.tsx'
 import { TryThese, did } from './try.tsx'
 import { Floor } from './floor.tsx'
 import { Results } from './results.tsx'
+import { ByItself } from './byitself.tsx'
 import { Gateway } from './gateway.tsx'
 import { Staff } from './staff.tsx'
 import { SettingsPage } from './settings.tsx'
@@ -61,6 +62,7 @@ const pages = {
   students: { name: 'Students', icon: 'students', roles: ['counsellor', 'lead', 'manager'], view: Students },
   results: { name: 'Results', icon: 'results', roles: ['lead', 'manager'], view: Results },
   channels: { name: 'Channels', icon: 'letterbox', roles: ['manager'], view: Gateway },
+  automations: { name: 'Automations', icon: 'settings', roles: ['manager'], view: ByItself },
   staff: { name: 'Staff', icon: 'staff', roles: ['manager'], view: Staff },
   settings: { name: 'Settings', icon: 'settings', roles: ['manager'], view: SettingsPage },
   security: { name: 'Security', icon: 'lock', roles: ['manager'], view: Security },
@@ -73,7 +75,7 @@ const groups: { name: string; pages: Page[] }[] = [
   { name: 'Office', pages: ['office'] },
   { name: 'Students', pages: ['today', 'week', 'stages', 'students'] },
   { name: 'Team', pages: ['team', 'staff'] },
-  { name: 'Results', pages: ['results', 'channels'] },
+  { name: 'Results', pages: ['results', 'channels', 'automations'] },
   { name: 'Security', pages: ['security', 'breakin', 'privacy'] },
   { name: 'Settings', pages: ['settings'] },
 ]
@@ -383,6 +385,7 @@ function Practice({
           guide: me ? guide : undefined,
         }}
       />
+      {!me && <LookButton />}
       {me && (
         <button className="showme" title="Show me how" aria-label="Show me how" onClick={guide}>
           <i aria-hidden="true">?</i>
@@ -411,6 +414,7 @@ export const Strip = ({ children }: { children?: ReactNode }) => (
             <Icon name="down" size={14} />
           </button>
         </div>
+        <LookButton />
       </div>
     )}
   </aside>
@@ -424,29 +428,32 @@ export const Bar = ({ children, tools }: { children?: ReactNode; tools?: ReactNo
       {isDemo && !children && <small className="demo-mark">Demo</small>}
     </p>
     {children}
-    {isDemo && !children && <small className="demo-note">Fictional students · Reload to reset the demo</small>}
-    {!children && <LookSwitch />}
     {!children && <span className="gap" />}
     {tools}
   </header>
 )
-/** Day or evening, already on the first page. A day that was chosen stays a day, also after sunset. */
-function LookSwitch() {
-  const light = useLight(),
-    evening = light === 'night' || light === 'dusk',
-    words = evening ? 'Light look' : 'Dark look'
+/** The two looks of the same program: Classic by day, Premium in the evening light. */
+export function Modes() {
+  const premium = useLight() === 'night'
   return (
-    <button
-      className="lookswitch"
-      aria-label={words}
-      title={words}
-      onClick={() => {
-        if (evening) document.documentElement.dataset.sun = 'day'
-        else delete document.documentElement.dataset.sun
-        setLook(!evening)
-      }}
-    >
-      <Icon name={evening ? 'sun' : 'moon'} size={18} />
+    <div className="modes" role="group" aria-label="Look">
+      <button aria-pressed={!premium} onClick={() => setLook(false)}>
+        Classic
+      </button>
+      <button aria-pressed={premium} onClick={() => setLook(true)}>
+        Premium
+      </button>
+    </div>
+  )
+}
+
+/** The same choice before anybody has signed in: one quiet button beside the others. */
+function LookButton() {
+  const premium = useLight() === 'night',
+    words = premium ? 'Classic look' : 'Premium look'
+  return (
+    <button className="lookswitch" aria-label={words} title={words} onClick={() => setLook(!premium)}>
+      <Icon name={premium ? 'sun' : 'moon'} size={17} />
     </button>
   )
 }
@@ -477,7 +484,6 @@ export function Front({ film }: { film?: ReactNode }) {
             No export, for anyone
           </li>
         </ul>
-        {isDemo && <p className="rev">Fictional students · Reload to reset the demo</p>}
       </div>
       <OfficeFilm light={light} />
       {film}
@@ -747,6 +753,7 @@ export function Choices({
           </button>
         ))}
       </div>
+      {guide && isDemo && <p className="madeup">Every student here is made up.</p>}
       {problem && <p className="problem">{problem}</p>}
     </>
   )
@@ -835,7 +842,17 @@ function Speak() {
 }
 /** Light or dark is the only thing besides the key that this browser remembers. */
 const setLook = (dark: boolean) => {
-  document.documentElement.dataset.look = dark ? 'dark' : 'light'
+  const change = () => {
+    document.documentElement.dataset.look = dark ? 'dark' : 'light'
+  }
+  // One soft change of the whole picture, where the browser can do that.
+  if (
+    document.startViewTransition &&
+    !matchMedia('(prefers-reduced-motion: reduce)').matches &&
+    document.readyState === 'complete'
+  )
+    document.startViewTransition(change)
+  else change()
   try {
     localStorage.setItem('look', dark ? 'dark' : 'light')
   } catch {
@@ -850,7 +867,6 @@ try {
 /** What belongs to the person and not to the work: who sits here, at which computer, light or dark, the password. */
 function Account({ me, change }: { me: Me; change: () => void }) {
   const [open, setOpen] = useState(false),
-    [dark, set] = useState(document.documentElement.dataset.look === 'dark'),
     box = useOutside(open, () => setOpen(false))
   return (
     <div className="account" ref={box}>
@@ -881,16 +897,7 @@ function Account({ me, change }: { me: Me; change: () => void }) {
               <b translate="no">{me.device}</b> <span>Registered, and on the office network</span>
             </span>
           </p>
-          <button
-            aria-pressed={dark}
-            onClick={() => {
-              setLook(!dark)
-              set(!dark)
-            }}
-          >
-            <Icon name={dark ? 'sun' : 'moon'} />
-            {dark ? 'Light look' : 'Dark look'}
-          </button>
+          <Modes />
           {!me.practice && (
             <button
               onClick={() => {

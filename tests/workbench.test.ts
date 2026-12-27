@@ -40,7 +40,11 @@ test('call-only absent counsellor appears in team cover count and office advice'
     about: { name: 'Ira', course: 'BBA', allowed: ['whatsapp', 'call'] },
   })
   o.assign(studentId, a.person.id, 'test', clock.at, null)
-  db.run("UPDATE students SET waiting_since = NULL, next_kind = 'call', next_at = ? WHERE id = ?", at + 3600_000, studentId)
+  db.run(
+    "UPDATE students SET waiting_since = NULL, next_kind = 'call', next_at = ? WHERE id = ?",
+    at + 3600_000,
+    studentId,
+  )
   setPresent(o, lead, a.person.id, false)
 
   const row = team(o, lead).people.find((p) => p.id === a.person.id)!
@@ -127,7 +131,10 @@ test('dayInWords counts unique enrolled students and labels prior-day waits trut
   o.move(a, studentId, 'Offer')
   o.move(a, studentId, 'Enrolled')
   const today = dayInWords(o, lead, 0)
-  assert.ok(today.lines.some((l) => l.includes('One student enrolled')), today.lines.join(' | '))
+  assert.ok(
+    today.lines.some((l) => l.includes('One student enrolled')),
+    today.lines.join(' | '),
+  )
   const yesterday = dayInWords(o, lead, 1)
   assert.ok(!yesterday.lines.some((l) => l.includes('when the day ended')), yesterday.lines.join(' | '))
   void y
@@ -149,12 +156,17 @@ test('incoming call pickup stores encrypted recording, logs playback, and blocks
   o.pickup(a, studentId, eventId)
   assert.equal(o.ringing(a), null)
   // Minimal valid RIFF/WAVE header bytes.
-  const wav = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x41, 0x56, 0x45, 0x66, 0x6d, 0x74, 0x20])
+  const wav = new Uint8Array([
+    0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x41, 0x56, 0x45, 0x66, 0x6d, 0x74, 0x20,
+  ])
   const { fileId } = o.attachRecording(a, studentId, eventId, toB64(wav), 14)
   assert.ok(fileId > 0)
   const back = o.photo(a, studentId, fileId)
   assert.equal(back.type, 'audio/wav')
-  assert.equal(db.get("SELECT count(*) AS n FROM log WHERE action = 'played call recording' AND student_id = ?", studentId)!.n, 1)
+  assert.equal(
+    db.get("SELECT count(*) AS n FROM log WHERE action = 'played call recording' AND student_id = ?", studentId)!.n,
+    1,
+  )
   o.endCall(a, studentId, eventId, 'Talked', 'Discussed BBA fees', 14, undefined, 'announced')
   const ev = o.open(a, studentId).events.find((e) => e.id === eventId)!
   assert.equal(ev.extra.recorded, true)
@@ -206,5 +218,34 @@ test('DLT SMS slot template carries proposed 11:15 AM slot and links confirmatio
     text: 'YES',
   })
   assert.equal(o.open(a, studentId).offer?.proposed?.state, 'agreed')
+  db.close()
+})
+
+test('every decision is handed on, not only the first three', () => {
+  const { o, db, clock, add } = setup()
+  const away = add('Asha'),
+    here = add('Neha'),
+    manager = o.person(o.addPerson({ name: 'Meera', role: 'manager', team_id: null, password: 'fixture-only' }))!
+  const ask = (phone: string, owner: number) => {
+    const { studentId } = o.receive({
+      channel: 'whatsapp',
+      kind: 'message',
+      from: { phone },
+      text: 'What is the fee?',
+      about: { name: 'Ira', course: 'BBA', allowed: ['whatsapp'] },
+    })
+    o.assign(studentId, owner, 'test', clock.at, null)
+    return studentId
+  }
+  ask('9300100001', away.person.id)
+  db.run('UPDATE students SET waiting_since = ? WHERE id = ?', at - 5 * 3600_000, ask('9300100002', here.person.id))
+  for (const phone of ['9300100003', '9300100004', '9300100005'])
+    db.run("UPDATE students SET stage = 'Documents', waiting_since = NULL WHERE id = ?", ask(phone, here.person.id))
+  db.run('UPDATE people SET present = 0 WHERE id = ?', away.person.id)
+  o.paused = { at, copy: 'fixture' }
+  const buttons = advise(o, { ...here, person: manager }).map((a) => a.button)
+  assert.equal(buttons[0], 'Check it')
+  for (const b of ['Review handover', 'Open the file', 'Write to them']) assert.ok(buttons.includes(b), b)
+  assert.ok(buttons.length > 3)
   db.close()
 })

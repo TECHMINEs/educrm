@@ -173,7 +173,8 @@ function ShareOut({ who, close }: { who: Person; close: () => void }) {
   const { data, problem, load } = useOffice<Plan>(`/api/team/${who.id}/share?review=1`),
     [busy, setBusy] = useState(false),
     [changed, setChanged] = useState('')
-  const moves = data?.moves ?? []
+  const moves = data?.moves ?? [],
+    placed = moves.filter((m) => m.to).length
   return (
     <Dialog title={`Review handover for ${who.name}`} close={close} wide>
       <p>
@@ -210,7 +211,7 @@ function ShareOut({ who, close }: { who: Person; close: () => void }) {
       )}
       <button
         className="main"
-        disabled={busy || !data || !moves.length}
+        disabled={busy || !data || !placed}
         onClick={async () => {
           if (busy || !data) return
           setBusy(true)
@@ -238,7 +239,7 @@ function ShareOut({ who, close }: { who: Person; close: () => void }) {
         }}
       >
         <Icon name="check" />
-        {busy ? 'Assigning…' : moves.length ? `Assign ${some(moves.length, 'student')}` : 'Share them out'}
+        {busy ? 'Assigning…' : placed ? `Assign ${some(placed, 'student')}` : 'Share them out'}
       </button>
     </Dialog>
   )

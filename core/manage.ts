@@ -18,6 +18,7 @@ import { loads, toPerson } from './allocate.ts'
 import { together } from './db.ts'
 import { oldFiles } from './law.ts'
 import { wentQuiet } from './quiet.ts'
+import { askedByMany, filterOf, needs } from './work.ts'
 import { quickly, quickMatters } from './wins.ts'
 import { unusual, unusualLately } from './unusual.ts'
 import { topics } from './words.ts'
@@ -177,14 +178,13 @@ export function search(
     values.push(Number(q.owner))
   }
   const only: Record<string, string> = {
-    waiting: `s.waiting_since IS NOT NULL AND ${canAnswer}`,
-    overdue: `s.next_at < ${Math.floor(o.now())} AND s.stage NOT IN ('Enrolled','Closed')`,
     // No channel is left that they allow and for which there is a checked contact, or a parent has to agree first. A call or a visit has to open a way.
     noway: `s.stage NOT IN ('Enrolled','Closed') AND (s.under18 = 1 AND s.parent_ok_at IS NULL OR NOT EXISTS (SELECT 1 FROM consents c JOIN contacts k ON k.student_id = c.student_id AND k.whose = 'student' AND k.checked = 1 AND k.wrong_at IS NULL
       AND k.kind = CASE c.channel WHEN 'email' THEN 'email' WHEN 'webchat' THEN 'chat' ELSE 'phone' END WHERE c.student_id = s.id AND c.whose = 'student' AND c.allowed <> 0 AND c.channel IN ('whatsapp','sms','email','webchat')))`,
   }
-  const wanted = q.only && Object.hasOwn(only, q.only) ? q.only : ''
-  if (wanted) wheres.push(only[wanted]!)
+  const filter = !q.only ? null : Object.hasOwn(only, q.only) ? only[q.only]! : filterOf(o, v, q.only),
+    wanted = filter ? q.only! : ''
+  if (filter) wheres.push(filter)
   const page = Math.max(0, Math.min(200, q.page ?? 0)),
     text = (q.text ?? '').trim().toLowerCase()
   // How many stand in each stage, with everything else that was chosen. The stage itself comes after that.
@@ -420,8 +420,7 @@ export function shareOut(o: Office, v: Visitor, personId: number, expected?: str
     const { p, students } = leftBehind(o, v, personId)
     if (expected) {
       const current = computeShare(o, p, students).digest
-      if (current !== expected)
-        throw new Refused(409, 'changed', 'Availability changed. Review again.')
+      if (current !== expected) throw new Refused(409, 'changed', 'Availability changed. Review again.')
     }
     if (p.present) setPresent(o, v, personId, false)
     let moved = 0,
@@ -699,6 +698,8 @@ export function floor(o: Office, v: Visitor, since: number) {
     )!.n as number
   return {
     advice: advise(o, v),
+    needs: needs(o, v),
+    asked: askedByMany(o, v),
     /** Questions of students, one by one: answered since this morning, and still open. */
     questions: {
       answered: asked('q.done_at >= ?', startOfDay(o.now())),
@@ -862,7 +863,7 @@ const lasting = (ms: number) => {
   const m = Math.round(ms / minute)
   return m < 60 ? `${m} minutes` : m < 48 * 60 ? `${Math.round(m / 60)} hours` : `${Math.round(m / 1440)} days`
 }
-/** At most three sentences, the most pressing first. Simple questions to the office's own data, so everybody can check them. */
+/** One sentence for each thing to decide, the most pressing first. Simple questions to the office's own data, so everybody can check them. */
 export function advise(o: Office, v: Visitor): Advice[] {
   const now = o.now(),
     scope = o.scope(v.person),
@@ -982,5 +983,5 @@ export function advise(o: Office, v: Visitor): Advice[] {
       button: 'Check it',
       go: 'security',
     })
-  return out.slice(0, 3)
+  return out
 }

@@ -1427,36 +1427,6 @@ textarea {
 .front:is([data-light='night'], [data-light='dusk']) .promises .icon {
   color: #9de3cb;
 }
-.demo-note {
-  margin-inline-start: 6px;
-  font-size: 13px;
-  color: #cfe3dc;
-}
-.topbar .lookswitch {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  min-height: 40px;
-  padding: 0;
-  border: 1px solid #ffffff2e;
-  border-radius: 50%;
-  background: #ffffff14;
-  color: #fff;
-}
-.topbar .lookswitch:hover:not(:disabled) {
-  background: #ffffff2b;
-  color: #fff;
-}
-@media (max-width: 1120px) {
-  .demo-note {
-    display: none;
-  }
-}
-@media (min-width: 881px) and (min-height: 501px) {
-  .front .rev {
-    display: none;
-  }
-}
 @media (min-width: 881px) and (min-height: 501px) {
   .front::before {
     content: '';
@@ -1514,9 +1484,6 @@ textarea {
   );
 }
 
-.topbar .lookswitch {
-  margin-inline-start: 8px;
-}
 @media (min-width: 881px) and (min-height: 501px) {
   .front:is([data-light='night'], [data-light='dusk']) ~ .doorcard:has(.startguide) {
     background: color-mix(in srgb, var(--card) 95%, transparent);
@@ -1530,5 +1497,39 @@ textarea {
     gap: 5px;
     padding: 2px 10px 2px 7px;
     font-size: 12px;
+  }
+}
+
+.practicebar .lookswitch {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid #ffffff33;
+  border-radius: 7px;
+  background: #ffffff0c;
+  color: #eef6f7;
+}
+.practicebar .lookswitch:hover:not(:disabled) {
+  background: #ffffff24;
+  border-color: #ffffff4d;
+  color: #fff;
+}
+.madeup {
+  font-size: 13px;
+  text-align: center;
+  color: var(--soft);
+}
+@media (max-width: 720px) {
+  .frame:has(.door) .practicebar:not(:has(.seats)) {
+    width: 124px;
+    max-width: 124px;
+  }
+  .practicebar .lookswitch {
+    width: 36px;
+    height: 36px;
   }
 }

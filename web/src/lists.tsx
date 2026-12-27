@@ -159,7 +159,7 @@ export function Students({ me, id }: { me: Me; id: string }) {
     [stage, setStage] = useState(/^(?:owner|only)=/.test(start) ? '' : start),
     [course, setCourse] = useState(''),
     [owner, setOwner] = useState(/^owner=(\d+)$/.exec(start)?.[1] ?? ''),
-    [only, setOnly] = useState(/^only=(\w+)$/.exec(start)?.[1] ?? ''),
+    [only, setOnly] = useState(/^only=([\w:]+)$/.exec(start)?.[1] ?? ''),
     [page, setPage] = useState(0),
     /** Who works here, for the column that says who has a student. */
     [people, setPeople] = useState<Map<number, string>>(new Map()),
@@ -299,6 +299,13 @@ export function Students({ me, id }: { me: Me; id: string }) {
           <option value="">Open or not</option>
           <option value="waiting">Waiting for an answer</option>
           <option value="overdue">Next step is late</option>
+          <option value="first">New, without a first answer</option>
+          <option value="nobody">Without a counsellor</option>
+          <option value="papers">Documents missing</option>
+          <option value="quiet">Gone quiet</option>
+          {only.startsWith('asks:') && (
+            <option value={only}>{`Asks: ${topicName[only.slice(5)] ?? 'something'}`}</option>
+          )}
           <option value="noway">No way to write to them</option>
         </select>
         {me.person.role !== 'counsellor' && (

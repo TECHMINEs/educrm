@@ -1,0 +1,188 @@
+/* The switch between the two looks */
+.modes {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  margin-inline-start: 8px;
+  padding: 3px;
+  border: 1px solid #ffffff2e;
+  border-radius: 99px;
+  background: #ffffff12;
+}
+.modes button {
+  min-height: 28px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  color: #d5e6de;
+  font-size: 13px;
+  font-weight: 550;
+}
+.modes button:hover:not(:disabled) {
+  background: #ffffff1f;
+  color: #fff;
+}
+.modes button[aria-pressed='true'],
+.modes button[aria-pressed='true']:hover:not(:disabled) {
+  background: #fff;
+  color: #102f32;
+}
+.account .panel .modes {
+  display: flex;
+  margin: 4px 0;
+  border-color: var(--line);
+  background: var(--paper);
+}
+.account .panel .modes button {
+  flex: 1;
+  justify-content: center;
+  color: var(--ink);
+}
+.account .panel .modes button[aria-pressed='true'] {
+  background: var(--green);
+  color: #fff;
+}
+.decide > .moredecisions {
+  margin: 10px 18px 14px;
+}
+@media (max-width: 360px) {
+  .frame:has(.door) .demo-mark {
+    display: none;
+  }
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.32s;
+  animation-timing-function: var(--ease);
+}
+
+/* Premium: the same rooms, in the evening. Deep pine, light from the edges, surfaces like dark glass. Order, words and places stay as they are in Classic. */
+:root[data-look='dark'] {
+  --paper: #0a1517;
+  --card: #122125;
+  --line: #ffffff17;
+  --hair: #ffffff0f;
+  --ink: #f0f7f5;
+  --soft: #a9bfbd;
+  --pine: #0b1d21;
+  --pine2: #08171a;
+  --green: #0f7a62;
+  --greendark: #0c6753;
+  --greentint: #143f36;
+  --greensoft: #11302b;
+  --link: #7fe3c3;
+  --strong: #c8f5e6;
+  --edge: #ffffff2b;
+  --edge2: #7d9793;
+  --hover: #ffffff0f;
+  --rowhover: #ffffff0a;
+  --lane: #0e1b1e;
+  --track: #ffffff1f;
+  --sentline: #2f7362;
+  --marigold: #ffc266;
+  --r: 10px;
+  --r2: 18px;
+  --lift: inset 0 1px #ffffff0f, 0 1px 2px #0005;
+  --rise: inset 0 1px #ffffff14, 0 18px 40px -26px #000c;
+  --float: inset 0 1px #ffffff1a, 0 30px 80px -24px #000e;
+}
+[data-look='dark'] .shell {
+  background:
+    radial-gradient(900px 520px at 100% -8%, #1a8f7336, transparent 70%),
+    radial-gradient(760px 520px at -6% 104%, #6f5bd62b, transparent 70%),
+    radial-gradient(620px 380px at 62% 112%, #ffb84a14, transparent 70%), var(--paper);
+}
+[data-look='dark'] :is(#page, .queue, .student, .aside, .today) {
+  background-color: transparent;
+}
+[data-look='dark'] #page {
+  background-image: none;
+}
+[data-look='dark'] .topbar {
+  background: linear-gradient(90deg, #0b2125, #0c292a);
+  box-shadow: 0 1px #ffffff14;
+}
+[data-look='dark'] .topbar nav a[aria-current] {
+  background: linear-gradient(180deg, #ffffff2b, #ffffff14);
+  box-shadow: inset 0 1px #ffffff24;
+}
+[data-look='dark'] :is(.kpis > *, .decide, .write, .board section, .live .scene) {
+  border-color: var(--line);
+  box-shadow: var(--rise);
+}
+[data-look='dark'] .kpis > * {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(160deg, #1a2f33, #101e22 70%);
+}
+[data-look='dark'] .kpis > *::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: linear-gradient(90deg, #7fe3c3, transparent 70%);
+}
+[data-look='dark'] .kpis > .warn::before {
+  background: linear-gradient(90deg, #ffc266, transparent 70%);
+}
+[data-look='dark'] .kpis dd {
+  letter-spacing: -0.03em;
+}
+[data-look='dark'] .kpis > .warn dd {
+  color: #ffd08a;
+}
+[data-look='dark'] .decide {
+  background: linear-gradient(180deg, #15272b, #101e22);
+}
+[data-look='dark'] button.main:not(:disabled):not(.danger) {
+  border-color: transparent;
+  background: linear-gradient(180deg, #14957a, #0c705a);
+  box-shadow:
+    inset 0 1px #ffffff38,
+    0 10px 24px -14px #18c79b;
+}
+[data-look='dark'] button.main:not(:disabled):not(.danger):hover {
+  background: linear-gradient(180deg, #178f76, #0b6853);
+}
+[data-look='dark'] .queue li button[aria-current='true'] {
+  background: linear-gradient(90deg, #17705a5c, #ffffff0a);
+}
+[data-look='dark'] .panel,
+[data-look='dark'] dialog {
+  border: 1px solid #ffffff1f;
+  background: #14252a;
+}
+
+/* Movement: short, the same curve everywhere, and only what the graphics card moves by itself. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-look='dark'] :is(button, .kpis > *, .topbar nav a) {
+    transition:
+      background-color 0.18s var(--ease),
+      border-color 0.18s var(--ease),
+      color 0.18s var(--ease),
+      transform 0.18s var(--ease),
+      opacity 0.18s var(--ease);
+  }
+  [data-look='dark'] button:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  [data-look='dark'] .kpis > :has(a):hover {
+    transform: translateY(-2px);
+  }
+  [data-look='dark'] .view > .page {
+    animation: arrive 0.3s var(--ease);
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+:root[data-look='dark'] .practicebar .seats button[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--greentint);
+  color: var(--strong);
+  border-color: var(--edge);
+}

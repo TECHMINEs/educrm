@@ -3,6 +3,7 @@ import { go, type Me } from './app.tsx'
 import { get } from './door.ts'
 import { Icon, Loading, channelName, clockTime, count, dayIn, some } from './bits.tsx'
 import { Building, type Desk, fly } from './building.tsx'
+import { AskedByMany, Needs, type Asked, type Need } from './needs.tsx'
 import type { Channel } from '../../core/types.ts'
 
 type Data = {
@@ -21,6 +22,8 @@ type Data = {
   refused: number
   lastRefused: { id: number; at: number; detail: string } | null
   advice: { text: string; button: string; go: string }[]
+  needs: Need[]
+  asked: Asked[]
   questions: { answered: number; open: number }
   nobody: { waiting: number; late: number }
   log: { ok: boolean; entries: number; full: number } | null
@@ -51,7 +54,8 @@ export function Floor({ me }: { me: Me }) {
   const [d, setD] = useState<Data | null>(null),
     [problem, setProblem] = useState(''),
     [chosen, setChosen] = useState<Desk | null>(null),
-    [line, setLine] = useState<ReactNode>(null)
+    [line, setLine] = useState<ReactNode>(null),
+    [all, setAll] = useState(false)
   const air = useRef<SVGGElement>(null),
     seen = useRef({ last: 0, refused: 0 })
   useEffect(() => {
@@ -153,9 +157,7 @@ export function Floor({ me }: { me: Me }) {
           </dt>
           <dd>
             {count(d.questions.answered)}
-            <small>
-              {d.questions.open ? `${count(d.questions.open)} open, tracked individually` : 'None open'}
-            </small>
+            <small>{d.questions.open ? `${count(d.questions.open)} open, tracked individually` : 'None open'}</small>
           </dd>
         </div>
         {d.log ? (
@@ -213,7 +215,7 @@ export function Floor({ me }: { me: Me }) {
         <section className="decide">
           <h2>Needs a decision</h2>
           <ul>
-            {d.advice.map((a) => {
+            {(all ? d.advice : d.advice.slice(0, 3)).map((a) => {
               const [name, look] = kinds[a.go.split(/[/?]/)[0]!] ?? ['Office', '']
               return (
                 <li key={a.go + a.button}>
@@ -226,8 +228,17 @@ export function Floor({ me }: { me: Me }) {
               )
             })}
           </ul>
+          {d.advice.length > 3 && (
+            <button className="link moredecisions" aria-expanded={all} onClick={() => setAll(!all)}>
+              {all ? 'Show the first three' : `Show all ${d.advice.length}`}
+            </button>
+          )}
         </section>
       )}
+      <div className="needsrow">
+        <Needs list={d.needs} />
+        <AskedByMany list={d.asked} me={me} />
+      </div>
       <section className="live">
         <header>
           <h2>The office, live</h2>

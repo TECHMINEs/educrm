@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import { Refused, canAnswer, type Office, type Visitor } from './office.ts'
+import { askedByMany, byItself, needs } from './work.ts'
 import * as manage from './manage.ts'
 import * as law from './law.ts'
 import { gateway } from './gateway.ts'
@@ -255,9 +256,7 @@ export function makeApp(o: Office) {
   act('takeback', (v, id, b) => o.takeBack(v, id, num(b.event)))
   act('call', (v, id, b) => o.call(v, id, Boolean(b.video)))
   act('pickup', (v, id, b) => o.pickup(v, id, num(b.event)))
-  act('recording', (v, id, b) =>
-    o.attachRecording(v, id, num(b.event), String(b.data ?? ''), Number(b.seconds) || 0),
-  )
+  act('recording', (v, id, b) => o.attachRecording(v, id, num(b.event), String(b.data ?? ''), Number(b.seconds) || 0))
   act('endcall', (v, id, b) =>
     o.endCall(
       v,
@@ -477,6 +476,8 @@ export function makeApp(o: Office) {
   )
   app.get('/api/wins', only('lead', 'manager'), (c) => c.json(wins(o, c.get('visitor'))))
   app.get('/api/gateway', only('manager'), (c) => c.json(gateway(o)))
+  app.get('/api/byitself', only('manager'), (c) => c.json(byItself(o)))
+  app.get('/api/needs', (c) => c.json({ needs: needs(o, c.get('visitor')), asked: askedByMany(o, c.get('visitor')) }))
   app.get('/api/security', only('manager'), (c) => c.json(manage.security(o)))
   app.post('/api/resume', only('manager'), (c) => {
     if (c.get('body').checked !== true)
