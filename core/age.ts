@@ -10,6 +10,8 @@ const yes = 'yes y yeah yep haan han ha haa ji हाँ हां जी'.split
     "i am im i'm my age is main mai mein hu hun hoon hai h ka ki ke years year yrs yr old saal sal now today abhi only मैं मेरी उम्र हूँ हूं है का की साल अभी meri umar umr aaj आज sir maam ma'am".split(
       ' ',
     )
+const teens = ['sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'],
+  spelled = /\b(?:sixteen|seventeen|eighteen|nineteen|twenty)\b/g
 export function under18In(text: string): boolean | null {
   const t = text
     .toLowerCase()
@@ -17,6 +19,9 @@ export function under18In(text: string): boolean | null {
     .replace(/[०-९]/g, (d) => String('०१२३४५६७८९'.indexOf(d)))
     .replace(/[,.!।]+/g, ' ')
     .replace(/\s+/g, ' ')
+    .replace(spelled, (x) => String(16 + teens.indexOf(x)))
+    // "17 years 11 months" is seventeen.
+    .replace(/^(.*\b\d\d (?:years?|yrs?|saal|साल)) (?:and |aur )?\d{1,2} (?:months?|mahine|महीने)\b/, '$1')
     .trim()
   if (!t || t.length > 60 || t.includes('?')) return null
   // Said outright.
@@ -25,6 +30,10 @@ export function under18In(text: string): boolean | null {
   if (/^(?:abhi )?18 (?:se kam|se chhota|se chhoti|से कम|से छोटा|से छोटी)(?: hu| hun| hoon| hai| हूँ| हूं| है)?$/.test(t))
     return true
   if (/^(?:yes )?(?:i am |i'm |im )?(?:18 ?\+|18 plus|18 (?:or|and) (?:older|above|over)|(?:over|above) 18)$/.test(t))
+    return false
+  if (/^(?:main |mai )?(?:abhi )?18 (?:saal )?(?:ka|ki) (?:nahi|nahin|nhi) (?:hua|hui)(?: hu| hun| hoon)?$/.test(t))
+    return true
+  if (/^(?:haan |ji )?(?:main |mai )?18 (?:saal )?(?:ka|ki) ho (?:gaya|gayi|chuka|chuki)(?: hu| hun| hoon)?$/.test(t))
     return false
   let age: number | null = null,
     said: boolean | null = null

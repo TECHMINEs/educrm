@@ -178,7 +178,7 @@ const sameTime = (text: string, at: number) => {
 /** The day that these words name isn't the day of the offer: "11:15 on Wednesday works", when Tuesday was offered. */
 const otherDay = (text: string, at: number, now: number) => {
   const means = whenIn(text, now)
-  return means !== null && namesDay(text) && startOfToday(means) !== startOfToday(at)
+  return means !== null && namesDay(text, now) && startOfToday(means) !== startOfToday(at)
 }
 /**
  * Do these words offer exactly this moment? Whoever changes the day, the hour or AM into PM by hand sends their own words.

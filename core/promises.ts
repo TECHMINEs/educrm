@@ -25,32 +25,151 @@ const weekdays: [RegExp, number][] = (
 /** Parts of a day, and the hour that people mean by them. */
 const parts: [RegExp, number][] = [
   [word('mornings?|subah|savere|सुबह|सवेरे'), 10],
-  [word('noon|lunch ?time|dopahar|दोपहर'), 13],
+  [word('noon'), 12],
+  [word('lunch ?time|dopahar|दोपहर'), 13],
   [word('afternoons?'), 15],
   [word('evenings?|sha+m|शाम'), 18],
   [word('nights?|tonight|raat|रात'), 20],
 ]
 
+/** Hours in words. "do" and "sat" mean other things too, so they count only beside "baje", "am" or "o'clock". */
+const hourWords: Record<string, number> = {}
+;[
+  'one ek एक',
+  'two do दो',
+  'three teen tin तीन',
+  'four char chaar चार',
+  'five paanch panch पाँच पांच',
+  'six chhe chhah che छह छः छे',
+  'seven saat sat सात',
+  'eight aath ath आठ',
+  'nine nau नौ',
+  'ten das दस',
+  'eleven gyarah gyara ग्यारह',
+  'twelve barah bara बारह',
+].forEach((x, i) => x.split(' ').forEach((w) => (hourWords[w] = i + 1)))
+const hourWord = `(\\d{1,2}|${Object.keys(hourWords)
+    .sort((a, b) => b.length - a.length)
+    .join('|')})`,
+  toHour = (x: string) => hourWords[x] ?? Number(x),
+  back = (h: string) => (toHour(h) === 1 ? 12 : toHour(h) - 1),
+  baje = "(?:baje|bje|bajey|बजे|o'?clock)"
+const spoken = (
+  [
+    [`(?:sa+dh?e|साढ़े|साढ़े) ${hourWord}(?: ${baje})?`, (_, h) => `${toHour(h!)}:30 baje`],
+    [`(?:sa?wa|sava|सवा) ${hourWord}(?: ${baje})?`, (_, h) => `${toHour(h!)}:15 baje`],
+    [`(?:paune|pone|पौने) ${hourWord}(?: ${baje})?`, (_, h) => `${back(h!)}:45 baje`],
+    [`(?:dedh|डेढ़|डेढ़) ${baje}`, () => '1:30 baje'],
+    [`(?:dhai|dhaai|ढाई) ${baje}`, () => '2:30 baje'],
+    [`half past ${hourWord}`, (_, h) => `${toHour(h!)}:30 baje`],
+    [`quarter past ${hourWord}`, (_, h) => `${toHour(h!)}:15 baje`],
+    [`quarter to ${hourWord}`, (_, h) => `${back(h!)}:45 baje`],
+    // "Between 4 and 5 pm" begins at four, "11 to 1 pm" in the morning.
+    [
+      `${hourWord} ?(?:and|to|se|से|-|–) ?${hourWord} ?(am|pm|${baje})`,
+      (_, a, z, half) => `${toHour(a!)} ${half === 'pm' && toHour(a!) > toHour(z!) && toHour(a!) < 12 ? 'am' : half} `,
+    ],
+    [`${hourWord} ?(am|pm|${baje})`, (_, h, half) => `${toHour(h!)} ${half}`],
+    ['12 noon', () => '12 pm'],
+    // "5 ke baad": from five on. "10 ke baad" and "12 ke baad" are about the class.
+    [`([1-9]) (?:ke baad|k baad|के बाद)`, (_, h) => `after ${h}`],
+  ] as [string, (...m: string[]) => string][]
+).map(([x, f]): [RegExp, (...m: string[]) => string] => [new RegExp(`${B}${x}${E}`, 'giu'), f])
+const months = [
+    'jan(?:uary)?|जनवरी',
+    'feb(?:ruary)?|फ़रवरी|फ़रवरी|फरवरी',
+    'mar(?:ch)?|मार्च',
+    'apr(?:il)?|अप्रैल',
+    // "One or two may come" is no date.
+    'may(?! (?:be|i|we|you|he|she|they|come|join|not|also|have|need)\\b)|मई',
+    'june?|जून',
+    'july?|जुलाई',
+    'aug(?:ust)?|अगस्त',
+    'sept?(?:ember)?|सितंबर|सितम्बर',
+    'oct(?:ober)?|अक्टूबर|अक्तूबर',
+    'nov(?:ember)?|नवंबर|नवम्बर',
+    'dec(?:ember)?|दिसंबर|दिसम्बर',
+  ].map((x) => `(?:${x})`),
+  anyMonth = months.join('|'),
+  dates = [
+    new RegExp(`${B}(\\d{1,2})(?:st|nd|rd|th)?,?(?: of)? (${anyMonth})(?:,? (\\d{4}))?${E}`, 'iu'),
+    new RegExp(`${B}(${anyMonth}) (\\d{1,2})(?:st|nd|rd|th)?(?:,? (\\d{4}))?(?![:.]\\d)${E}`, 'iu'),
+  ],
+  // "On the 31st", "31 tarikh ko". "The 12th" alone is a class.
+  dayAlone = new RegExp(
+    `${B}(?:on (?:the )?(\\d{1,2})(?:st|nd|rd|th)|(\\d{1,2}) ?(?:tarikh|tareekh|तारीख़|तारीख़|तारीख))${E}`,
+    'iu',
+  )
+/** A date in these words: how many days from today, and the words without it. A day of the past is no plan. */
+function dateIn(t: string, now: number): { days: number | null; rest: string } {
+  const today = startOfToday(now),
+    here = new Date(today + 12 * hour),
+    from = (y: number, m: number, d: number) => {
+      const noon = new Date(Date.UTC(y, m, d, 12))
+      return noon.getUTCDate() === d ? Math.round((startOfToday(noon.getTime()) - today) / day) : null
+    }
+  for (const [i, x] of dates.entries()) {
+    const m = x.exec(t)
+    if (!m) continue
+    const d = Number(m[i ? 2 : 1]),
+      month = months.findIndex((y) => new RegExp(`^${y}$`, 'iu').test(m[i ? 1 : 2]!)),
+      year = m[3] ? Number(m[3]) : here.getUTCFullYear()
+    let days = from(year, month, d)
+    // In December, "2 January" is the next one. "20 December" on the 28th has been.
+    if (days !== null && days < -180 && !m[3]) days = from(year + 1, month, d)
+    return { days: days !== null && days >= 0 && days < 370 ? days : null, rest: t.replace(m[0], ' ') }
+  }
+  const m = dayAlone.exec(t)
+  if (!m) return { days: null, rest: t }
+  const d = Number(m[1] ?? m[2])
+  let days = from(here.getUTCFullYear(), here.getUTCMonth(), d)
+  if (days === null || days < 0) days = from(here.getUTCFullYear(), here.getUTCMonth() + 1, d)
+  return { days, rest: t.replace(m[0], ' ') }
+}
+/** "In 15 minutes", "2 ghante baad", "aadhe ghante mein": minutes from now. "It took 2 hours" is none. */
+function soon(t: string): number | null {
+  const n = `(\\d{1,2}|an?|${Object.keys(hourWords).join('|')}|half an|aadh[ae]|आधे|आधा)`,
+    unit = '(minutes?|mins?|minat|मिनट|hours?|hrs?|ghant[ae]|घंट[ेा]|घण्टे)',
+    m =
+      new RegExp(`${B}(?:in|after) ${n} ?${unit}${E}`, 'iu').exec(t) ??
+      new RegExp(`${B}${n} ?${unit} ?(?:baad|bad|mein|me|main|later|बाद|में)${E}`, 'iu').exec(t)
+  if (!m) return null
+  const many = /^(?:half|aadh|आध)/.test(m[1]!) ? 0.5 : /^an?$/.test(m[1]!) ? 1 : toHour(m[1]!)
+  return many * (/^(?:m|म)/.test(m[2]!) ? 1 : 60)
+}
+const plainly = (text: string) =>
+  text
+    .toLowerCase()
+    .normalize('NFKC')
+    .replace(/[०-९]/g, (d) => String(d.charCodeAt(0) - 0x966))
+
 /** A day stands in these words, not only an hour. */
-export const namesDay = (text: string) =>
+export const namesDay = (text: string, now = Date.now()) =>
   word('today|aaj|आज|tomorrow|tomorow|tmrw|tmr|tom|kal|कल|day after tomorrow|parso|parson|परसों').test(text) ||
-  weekdays.some(([x]) => x.test(text))
+  weekdays.some(([x]) => x.test(text)) ||
+  dateIn(plainly(text), now).days !== null
 
 /** The moment that a sentence means, from now on. null when it names none. */
 export function whenIn(text: string, now: number): number | null {
-  const t = text
-      .toLowerCase()
-      .normalize('NFKC')
-      .replace(/[०-९]/g, (d) => String(d.charCodeAt(0) - 0x966)),
+  const date = dateIn(plainly(text), now),
+    t = spoken.reduce((x, [from, to]) => x.replace(from, to), date.rest),
     today = startOfToday(now),
     weekday = new Date(today + 12 * hour).getUTCDay()
-  let days: number | null = null
-  if (word('day after tomorrow|parso|parson|परसों').test(t)) days = 2
+  let days = date.days
+  const wait = days === null ? soon(date.rest) : null
+  if (wait) return Math.ceil((now + wait * minute) / (5 * minute)) * 5 * minute
+  if (days !== null) {
+    // A date says it all.
+  } else if (word('day after tomorrow|parso|parson|परसों').test(t)) days = 2
   else if (word('tomorrow|tomorow|tmrw|tmr|tom|kal|कल').test(t)) days = 1
   else if (word('today|aaj|tonight|आज').test(t)) days = 0
   else if (word('next week|agle hafte|अगले हफ़्ते|अगले हफ्ते').test(t)) days = 7
-  const named = weekdays.find(([x]) => x.test(t))
-  if (named && days === null) days = (named[1] - weekday + 7) % 7
+  const named = days === null ? weekdays.find(([x]) => x.test(t)) : undefined
+  if (named) {
+    days = (named[1] - weekday + 7) % 7
+    // On a Monday, "next Monday" isn't today.
+    if (!days && word('next|agle|agla|अगले|अगला').test(t)) days = 7
+  }
   const part = parts.find(([x]) => x.test(t))?.[1]
   // "at 5", "5 pm", "5:30", "11 baje", "after 6". A bare number, as in "2 seats", is no time.
   const clock =

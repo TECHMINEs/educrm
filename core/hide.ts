@@ -350,6 +350,20 @@ function addresses(text: string): Found[] {
       .replace(new RegExp(`\\s+(?:${atWords}|@)\\s+|\\s*@\\s*`, 'u'), '@')
       .replace(new RegExp(`\\s*(?<![\\p{L}\\p{M}])(?:${dotWords})(?![\\p{L}\\p{M}])\\s*`, 'gu'), '.')
       .replace(/\s/g, '')
+  // "riya gmail com": the signs left out. A host and its end one after the other stand in no other sentence.
+  add(
+    'email',
+    /(?<![\p{L}\p{M}\d._%+-])[\p{L}\d._%+-]{2,64}\s{1,3}(?:gmail|yahoo|ymail|outlook|hotmail|rediffmail|icloud)[\s.]{1,3}(?:com|in|co)(?![\p{L}\d])/giu,
+    (s) =>
+      s
+        .toLowerCase()
+        .replace(/^(\S+)\s+/, '$1@')
+        .replace(/\s+/g, '.'),
+  )
+  // Every letter by itself: r i y a @ g m a i l . c o m
+  add('email', /(?<![\p{L}\d])(?:[a-z\d._] ){2,40}@(?: [a-z\d.]){4,40}(?![\p{L}\d])/giu, (s) =>
+    s.replace(/\s/g, '').toLowerCase(),
+  )
   // In brackets a word needs no space around it: name[at]example[dot]com.
   const boxed = (w: string) => String.raw`\s{0,3}[([{<]\s{0,2}(?:${w})\s{0,2}[)\]}>]\s{0,3}`,
     aloud = (w: string) => String.raw`\s{1,3}(?:${w})\s{1,3}`,

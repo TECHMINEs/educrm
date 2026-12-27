@@ -814,7 +814,7 @@ export function advise(o: Office, v: Visitor): Advice[] {
     )!.n as number
     if (wish)
       out.push({
-        text: `${several(wish, 'request about personal data is', 'requests about personal data are')} open.`,
+        text: `${several(o.db.get('SELECT count(*) AS n FROM privacy_requests WHERE done_at IS NULL')!.n as number, 'request about personal data is', 'requests about personal data are')} open.`,
         button: 'Answer',
         go: 'privacy',
       })

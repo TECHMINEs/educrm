@@ -49,9 +49,9 @@ const times = String.raw`before|after|until|till|unless|between|during|while|tod
 
 /** Everything ends where they wrote it, when a message is nothing but this. */
 const bare =
-  /^(?:\W*(?:please|pls|plz|kindly|ok|sir|mam|maam|hi|hello)\W+)*\W*(?:stop\W*$|stop\s+(?:all|it|this|now|please|sending)\b|unsubscribe|mat\s+bhej\w*|band\s+(?:kar\w*|kr\w*)|(?:do ?n[o'’]?t|do not|never|no more)\s+send\s*(?:me\s*)?(?:any\w*|more|these|this|such|it)?\W*$|रोको|रोकें|रुको|बंद\s*कर|मत\s+भेज)/iu
+  /^(?:\W*(?:please|pls|plz|kindly|ok|sir|mam|maam|hi|hello)\W+)*\W*(?:s+t+o+p+\W*$|stop\s+(?:all|it|this|now|please|sending)\b|unsubscribe|mat\s+bhej\w*|band\s+(?:kar\w*|kr\w*)|(?:do ?n[o'’]?t|do not|never|no more)\s+send\s*(?:me\s*)?(?:any\w*|more|these|this|such|it)?\W*$|रोको|रोकें|रुको|बंद\s*कर|मत\s+भेज)/iu
 const everywhere =
-  /\b(?:remove (?:me|my (?:number|name|contact))|take me off|unsubscribe (?:me )?(?:from )?all|stop all\b(?!\w))|\b(?:list|number|naam|contact)\s+(?:se|ko)?\s*(?:hata|nikal|delete)\w*|(?:सूची|लिस्ट|नंबर|नाम)[^.!?]{0,20}(?:हटा|निकाल)/iu
+  /\bleave (?:me|us) alone\b|\b(?:remove (?:me|my (?:number|name|contact))|take me off|unsubscribe (?:me )?(?:from )?all|stop all\b(?!\w))|\b(?:list|number|naam|contact)\s+(?:se|ko)?\s*(?:hata|nikal|delete)\w*|(?:सूची|लिस्ट|नंबर|नाम)[^.!?]{0,20}(?:हटा|निकाल)/iu
 const again =
   /^\W*(?:start|unstop|resume|subscribe)\W*$|\byou (?:can|may) (?:message|msg|text|write|contact)(?: to)? me\b|\bmsg kar sakte\b/iu
 
