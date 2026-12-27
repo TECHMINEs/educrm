@@ -179,7 +179,10 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
       )
       const [city, spoken] = pick(cities),
         language = pick(spoken),
-        name = `${pick(first)} ${pick(last)}`
+        name = `${pick(first)} ${pick(last)}`.replace(/^(Riya Sharma|Ira Kapoor|Ananya Agarwal)$/, (x) =>
+          // These three have a part of their own to play, so chance makes no second one.
+          x.replace(/ .*/, ' Banerjee'),
+        )
       const course = pick(['BBA', 'BBA', 'BCA', 'BCA', 'B.Com', 'B.Tech CSE', 'B.Tech CSE', 'MBA', 'BA Design'])
       const under18 = course !== 'MBA' && chance(0.16)
       const hasParent = under18 && chance(0.85)

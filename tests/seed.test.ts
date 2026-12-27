@@ -36,3 +36,22 @@ for (const [when, at] of [
     assert.ok(w.office.canReach(copy.student.id, 'email'))
     assert.ok(w.office.log.check().ok)
   })
+
+test('the three students that the practice tasks speak of exist once, on every day and at every hour', () => {
+  for (const at of [
+    '2026-12-27T08:11',
+    '2026-12-27T21:00',
+    '2026-12-28T18:40',
+    '2026-12-31T23:50',
+    '2027-01-03T10:00',
+  ]) {
+    const w = makeOffice()
+    w.clock.at = Date.parse(`${at}:00+05:30`)
+    seed(w.office, w.clock, 420)
+    const names = w.db
+      .all('SELECT id, name_enc FROM students')
+      .map((s) => w.office.keys.unlock(s.name_enc, `name:${s.id}`))
+    for (const name of ['Riya Sharma', 'Ira Kapoor', 'Ananya Agarwal'])
+      assert.equal(names.filter((n) => n === name).length, 1, `${name}, ${at}`)
+  }
+})
