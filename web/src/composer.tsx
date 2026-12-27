@@ -123,12 +123,17 @@ export function Composer({
       name: open.find((q) => q.topic === topic)!.name,
       list: open.filter((q) => q.topic === topic),
     })),
-    /** "Fees" is enough for one course. Where two are asked about, each question says whose. */
-    called = (q: Question) =>
-      q.subject &&
-      (q.subject !== s.course || new Set(open.filter((x) => x.topic === q.topic).map((x) => x.subject)).size > 1)
-        ? `${say(q.name)} ${q.subject}`
-        : q.name
+    /** "Fees" is enough for the course of the application. For another one, or where several are open, it says whose: "Fees (BCA, MBA)". */
+    called = (list: Question[]) =>
+      groups.flatMap((g) => {
+        const of = list.filter((q) => q.topic === g.topic),
+          whose = [...new Set(of.map((q) => q.subject || s.course))]
+        if (!of.length) return []
+        return g.list.some((q) => q.subject && q.subject !== s.course) ||
+          new Set(g.list.map((q) => q.subject || s.course)).size > 1
+          ? [`${say(g.name)} (${whose.join(', ')})`]
+          : [g.name]
+      })
   const setChannel = (c: Channel | 'note') => {
     choose(c)
     drafts.showNote(s.id, c === 'note')
@@ -245,6 +250,10 @@ export function Composer({
         (groups.length > 1 ? { topic: '', name: '', text: '' } : fixed[0]))
       : ideas[at]
   // The message itself is marked in the conversation. It is only quoted here when it is further back, or when there are two.
+  // One message about two courses is quoted once.
+  const quotes = [...new Map((source ?? []).map((q) => [`${q.event}.${q.part}`, q])).keys()].map((k) => ({
+    list: (source ?? []).filter((q) => `${q.event}.${q.part}` === k),
+  }))
   const quoted = Boolean(source && (source.length > 1 || source[0]!.part || source[0]!.event !== lastIn?.id))
   // The office has every approved answer in both languages, so this is no machine translation.
   const spoken = !fixed && ideas[at]?.other ? ideas[at]! : null,
@@ -333,8 +342,8 @@ export function Composer({
           ...(priced && message.includes(rupees(priced.total)) ? { estimate: priced } : {}),
         })
       if (r) {
-        const done = [...new Set(open.filter((q) => r.covers.includes(q.id)).map(called))],
-          stay = [...new Set(open.filter((q) => !r.covers.includes(q.id)).map(called))]
+        const done = called(open.filter((q) => r.covers.includes(q.id))),
+          stay = called(open.filter((q) => !r.covers.includes(q.id)))
         if (open.length)
           setTold(
             [
@@ -380,7 +389,7 @@ export function Composer({
         ? !settles.length && to !== 'parent' && heard?.text !== message
           ? '…'
           : settles.length
-            ? `Answers ${listed([...new Set(settles.map(called))])}${left ? `, ${left} left open` : ''}`
+            ? `Answers ${listed(called(settles))}${left ? `, ${left} left open` : ''}`
             : to === 'parent'
               ? 'For the parent. The student’s questions stay open'
               : open.length === 1
@@ -606,16 +615,26 @@ export function Composer({
             )}
             {source && quoted && (
               <div className="sources">
-                {source.map((q) => (
-                  <p key={q.id}>
-                    <button className="link" title="Show it in the conversation" onClick={() => showMessage(q.event)}>
-                      <q translate="no">{q.part || q.text}</q>
+                {quotes.map((x) => (
+                  <p key={x.list[0]!.id}>
+                    <button
+                      className="link"
+                      title="Show it in the conversation"
+                      onClick={() => showMessage(x.list[0]!.event)}
+                    >
+                      <q translate="no">{x.list[0]!.part || x.list[0]!.text}</q>
                     </button>{' '}
-                    {source.length > 1 && q.subject && <b translate="no">{q.subject}</b>}
                     <small>
-                      <i>{channelName[q.channel]}</i>, {clockTime(q.at)}
+                      <i>{channelName[x.list[0]!.channel]}</i>, {clockTime(x.list[0]!.at)}
                     </small>{' '}
-                    <button className="link quietlink" onClick={() => void settled(q.id)}>
+                    <button
+                      className="link quietlink"
+                      onClick={() =>
+                        void act(async () => {
+                          for (const q of x.list) await post(`/api/students/${s.id}/settled`, { question: q.id })
+                        }, 'Settled')
+                      }
+                    >
                       Already answered
                     </button>
                   </p>

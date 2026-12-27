@@ -2803,7 +2803,7 @@ export class Office {
           text: threadAgain(first === 'New' ? '' : first, s.topic, s.language === 'Hindi'),
           other: threadAgain(first === 'New' ? '' : first, s.topic, s.language !== 'Hindi'),
           hindi: s.language === 'Hindi',
-          courses: [],
+          courses: [] as string[],
           sure: 100,
         },
       ]
@@ -3491,7 +3491,8 @@ export class Office {
       read = whose === 'student' ? this.covers(id, sheet ? `${text}\n${sheet.name}` : text) : [],
       covers = more.covers ?? [...read.filter((q) => !more.choice?.no.includes(q)), ...(more.choice?.yes ?? [])],
       draft = this.db.get('SELECT * FROM proposals WHERE student_id = ? AND out_event IS NULL', id),
-      offer = draft && offers(text, draft.at, this.now()) ? draft : null
+      offer = draft && offers(text, draft.at, this.now()) ? draft : null,
+      unlinked = Boolean(draft && !offer && /\d[:.]\d\d|\d ?[ap]m/i.test(text))
     // The time was only kept for ten minutes. Somebody else may have been offered it since.
     if (offer) this.mustBeFree(this.db.get('SELECT * FROM students WHERE id = ?', id), offer.at)
     return together(this.db, () => {
@@ -3520,6 +3521,8 @@ export class Office {
       settle(this, id, covers, eventId, v.person.id, true)
       // The offered time stands in these words, so this is the message that offers it.
       if (offer) this.db.run('UPDATE proposals SET out_event = ? WHERE student_id = ?', eventId, id)
+      // They name another time, so the one that was kept free is free again, and nothing waits for an answer to it.
+      else if (draft && unlinked) this.db.run('DELETE FROM proposals WHERE student_id = ?', id)
       this.answered(id, at)
       const later = (more.hold ?? 0) > minute,
         about = [
@@ -3534,7 +3537,7 @@ export class Office {
         this.wake(more.hold)
       } else this.queue(eventId, channel, id, text, this.sheetFor(JSON.stringify({ sheet }), id), whose)
       // `unlinked`: a time was kept free, and these words name another one.
-      return { eventId, covers, unlinked: Boolean(draft && !offer && /\d[:.]\d\d|\d ?[ap]m/i.test(text)) }
+      return { eventId, covers, unlinked }
     })
   }
   /** Whoever wrote a message can take it back while it still waits here. One kept for later, everybody who works on this file can. */

@@ -545,7 +545,9 @@ test('a yes belongs to the offered time, and to nothing else', () => {
   const digits = offered('2026-12-29T13:15:00+05:30')
   digits.o.send(digits.asha, digits.id, 'whatsapp', 'Hi Riya, would 11:15 AM on Tuesday work for you?')
   digits.says('Yes')
-  assert.equal(digits.state(), 'draft')
+  // Another time was sent, so nothing waits for an answer, and the one that was kept is free again.
+  assert.equal(digits.state(), undefined)
+  assert.throws(digits.book, refused('plan'))
 })
 test('a time that was only kept for ten minutes is not offered twice', () => {
   const w = office(),

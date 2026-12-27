@@ -164,21 +164,21 @@
 }
 /* How a figure came about, for whoever wants to know. */
 .counted {
-  margin-top: 6px;
-  font:
-    400 13px/1.45 'IBM Plex Sans Variable',
-    'IBM Plex Sans Devanagari',
-    sans-serif;
-  letter-spacing: 0;
-  white-space: normal;
+  margin-top: -8px;
+  font-size: 14px;
 }
 .counted summary {
+  width: fit-content;
   cursor: pointer;
   color: var(--link);
 }
 .counted p {
-  margin-top: 6px;
+  max-width: 92ch;
+  margin-top: 8px;
   color: var(--soft);
+}
+.counted b {
+  color: var(--ink);
 }
 /* What the office page puts first */
 .page > .decide {

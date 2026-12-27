@@ -286,6 +286,15 @@ export const words: Record<string, string> = {
   'Switch between light and dark': 'हल्का या गहरा रंग',
   'Lock this computer': 'यह कंप्यूटर लॉक करें',
   'Nothing fits.': 'कुछ नहीं मिला।',
+  'Looking…': 'खोज रहे हैं…',
+  'The search didn’t answer. Please try again.': 'खोज से जवाब नहीं आया। कृपया फिर कोशिश करें।',
+  'You had begun to write. Shall this take its place?': 'आपने लिखना शुरू किया था। क्या इसे उसकी जगह रखें?',
+  'Use this': 'इसे रखें',
+  'Keep my words': 'मेरे शब्द रखें',
+  'Sent. The time in it is not the one that was kept free, so a yes has to be planned by hand.':
+    'भेज दिया। इसमें लिखा समय वह नहीं है जो खाली रखा गया था, इसलिए हाँ आने पर योजना ख़ुद बनानी होगी।',
+  'The comparison is the wrong way round. It can’t go out like this.': 'तुलना उल्टी लिखी है। यह ऐसे नहीं जा सकती।',
+  'How is the usual wait counted?': 'आम इंतज़ार कैसे गिना जाता है?',
   'The office server doesn’t answer. What you wrote stays here until it is back.':
     'ऑफ़िस का सर्वर जवाब नहीं दे रहा। आपका लिखा यहीं रहेगा।',
   'The office server doesn’t answer. Nothing was sent.': 'ऑफ़िस का सर्वर जवाब नहीं दे रहा। कुछ भेजा नहीं गया।',
@@ -870,6 +879,21 @@ export const patterns: [RegExp, string][] = [
   [/^Calling (.+)$/, '$1 को फ़ोन जा रहा है'],
   [/^Said no to (.+)$/, '$1 के लिए मना किया'],
   [/^Hasn't agreed to (.+)$/, '$1 के लिए हाँ नहीं की'],
+  [/^Asked about (.+)\. The application stays (.+)\.$/, '$1 के बारे में पूछा है। आवेदन $2 का ही रहेगा।'],
+  [/^Show the last by (.+)\. Press again for the one before$/, '$1 का आख़िरी संदेश दिखाएँ। फिर दबाएँ तो उससे पहले का'],
+  [/^Show the last by (.+)$/, '$1 का आख़िरी संदेश दिखाएँ'],
+  [
+    /^From the first message to the first answer by a person, nights and Sundays included\. Half of the ([\d,]+) answered students waited less\.$/,
+    'पहले संदेश से किसी व्यक्ति के पहले जवाब तक, रात और रविवार भी गिनकर। जवाब पाए $1 छात्रों में से आधों ने इससे कम इंतज़ार किया।',
+  ],
+  [
+    /^([\d,]+) students? ha(?:s|ve) no answer yet and can’t be in it\.$/,
+    '$1 छात्रों को अभी जवाब नहीं मिला, इसलिए वे इसमें नहीं हैं।',
+  ],
+  [
+    /^of it, while the office was open\. That is what more people at the desks could change; the rest is nights and Sundays\. Counted by the hours that stand in Settings today\.$/,
+    'इसमें से, जब ऑफ़िस खुला था। ज़्यादा लोग होने से यही घट सकता है; बाक़ी रात और रविवार है। आज सेटिंग में लिखे समय से गिना गया।',
+  ],
   [/^Not yet\. (.+)\.$/, 'अभी नहीं। $1।'],
   [/^([\w -]+): (.+)$/, '$1: $2'],
   [/^(\d+) of (\d+)$/, '$2 में से $1'],

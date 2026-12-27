@@ -774,7 +774,7 @@ button.inenglish {
   color: var(--link);
 }
 .idea .says {
-  max-height: 88px;
+  max-height: 114px;
   overflow: auto;
   white-space: pre-line;
 }
@@ -1319,7 +1319,7 @@ button.inenglish {
     padding-bottom: 12px;
   }
   .idea .says {
-    max-height: 66px;
+    max-height: 92px;
   }
 }
 @media (max-width: 720px) {

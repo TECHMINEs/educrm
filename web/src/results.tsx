@@ -133,20 +133,6 @@ function Numbers({ me }: { me: Me }) {
           <dd>
             {wait === null ? 'None yet' : howLong(wait)}
             {wait !== null && earlier !== null && <small>{howLong(earlier)} before that</small>}
-            {wait !== null && (
-              <details className="counted">
-                <summary>How is this counted?</summary>
-                <p>
-                  {`From the first message to the first answer by a person, nights and Sundays included. Half of the ${count(d.now.answered)} answered students waited less.`}
-                </p>
-                {d.now.arrived > d.now.answered && (
-                  <p>{`${some(d.now.arrived - d.now.answered, 'student has', 'students have')} no answer yet and can’t be in it.`}</p>
-                )}
-                {d.now.whileOpen !== null && (
-                  <p>{`While the office was open, it was ${howLong(Math.max(6e4, d.now.whileOpen))}, by the hours that stand in Settings today.`}</p>
-                )}
-              </details>
-            )}
           </dd>
         </div>
         <div>
@@ -154,6 +140,24 @@ function Numbers({ me }: { me: Me }) {
           <dd>{count(d.waiting)}</dd>
         </div>
       </dl>
+      {wait !== null && (
+        <details className="counted">
+          <summary>How is the usual wait counted?</summary>
+          <p>
+            {`From the first message to the first answer by a person, nights and Sundays included. Half of the ${count(d.now.answered)} answered students waited less.`}
+            {d.now.arrived > d.now.answered &&
+              ` ${some(d.now.arrived - d.now.answered, 'student has', 'students have')} no answer yet and can’t be in it.`}
+          </p>
+          {d.now.whileOpen !== null && (
+            <p>
+              <b>{howLong(Math.max(6e4, d.now.whileOpen))}</b>{' '}
+              {
+                'of it, while the office was open. That is what more people at the desks could change; the rest is nights and Sundays. Counted by the hours that stand in Settings today.'
+              }
+            </p>
+          )}
+        </details>
+      )}
       {!d.now.arrived ? (
         <Empty>No student arrived in this time.</Empty>
       ) : (
