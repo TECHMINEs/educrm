@@ -196,6 +196,7 @@ export function eraseOld(o: Office, v: Visitor) {
 
 type Span = { person?: number; device?: number; from: number; to: number }
 function touched(o: Office, q: Span) {
+  if (!(q.from > 0 && q.to > q.from)) throw new Refused(400, 'time', 'Choose from when to when.')
   const wheres = ['at BETWEEN ? AND ?'],
     values: unknown[] = [q.from, q.to]
   if (q.person) {
@@ -211,19 +212,26 @@ function touched(o: Office, q: Span) {
   const opened = new Set(
       o.db
         .all(
-          `SELECT DISTINCT student_id AS id FROM log WHERE ${where} AND student_id IS NOT NULL AND action IN ('opened student','opened photo','heard message','saw name')`,
+          `SELECT DISTINCT student_id AS id FROM log WHERE ${where} AND student_id IS NOT NULL AND action IN ('opened student','opened photo','heard message','saw name','compared files','read earlier')`,
           ...values,
         )
         .map((s) => s.id as number),
     ),
     listed = new Set<number>()
+  // An entry whose list is missing, was changed or can't be read says that somebody saw a list, and not whom. The report has to admit that.
   let damaged = 0
   for (const x of o.db.all(
-    `SELECT log_id, ids, mac FROM listed WHERE log_id IN (SELECT id FROM log WHERE ${where} AND action = 'saw list')`,
+    `SELECT l.id, x.ids, x.mac FROM log l LEFT JOIN listed x ON x.log_id = l.id WHERE l.action = 'saw list' AND l.id IN (SELECT id FROM log WHERE ${where})`,
     ...values,
   )) {
-    if (o.keys.fingerprint('listed', `${x.log_id}:${x.ids}`) !== x.mac) damaged++
-    for (const id of JSON.parse(x.ids) as number[]) if (!opened.has(id)) listed.add(id)
+    let ids: unknown = null
+    try {
+      ids = x.ids === null ? null : JSON.parse(x.ids)
+    } catch {
+      /* counted below */
+    }
+    if (!Array.isArray(ids) || o.keys.fingerprint('listed', `${x.id}:${x.ids}`) !== x.mac) damaged++
+    if (Array.isArray(ids)) for (const id of ids) if (Number.isInteger(id) && !opened.has(id)) listed.add(id)
   }
   return { where, values, opened: [...opened], listed: [...listed], students: [...opened, ...listed], damaged }
 }

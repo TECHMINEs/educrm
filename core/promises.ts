@@ -88,7 +88,7 @@ const promised = says([
   ],
   [
     'find',
-    `(?:${will}) (?:\\w+ ){0,2}(?:find out|check|ask|confirm|look into)\\b|\\b(?:pata|check|confirm|puch) ?(?:kar(?:ke)?|ke)? ?(?:batata|batati|bataunga|bataungi|batayenge|bataenge|karunga|karungi|karenge)\\b|(?:पता|पूछ) ?कर(?:के)? (?:बताऊँगा|बताऊँगी|बताऊंगा|बताऊंगी|बताएँगे|बताएंगे)`,
+    `(?:${will}) (?:\\w+ ){0,2}(?:find out|check|ask|confirm|look into|look (?:it|this|that) up)\\b|\\b(?:pata|check|confirm|puch) ?(?:kar(?:ke)?|ke)? ?(?:batata|batati|bataunga|bataungi|batayenge|bataenge|karunga|karungi|karenge)\\b|(?:पता|पूछ) ?कर(?:के)? (?:बताऊँगा|बताऊँगी|बताऊंगा|बताऊंगी|बताएँगे|बताएंगे)`,
   ],
   [
     'send',
@@ -96,9 +96,14 @@ const promised = says([
   ],
   [
     'write',
-    `(?:${will}) (?:\\w+ ){0,2}(?:write|get back|reply|answer|update|let you know|tell you|inform)\\b|\\b(?:bataunga|bataungi|batayenge|bataenge|bata dunga|bata dungi)\\b|(?:बताऊँगा|बताऊँगी|बताऊंगा|बताऊंगी|बताएँगे|बताएंगे|लिखूँगा|लिखूँगी)`,
+    `(?:${will}) (?:\\w+ ){0,2}(?:write|get back|come back|reply|answer|update|let you know|tell you|inform)\\b|\\b(?:bataunga|bataungi|batayenge|bataenge|bata dunga|bata dungi)\\b|(?:बताऊँगा|बताऊँगी|बताऊंगा|बताऊंगी|बताएँगे|बताएंगे|लिखूँगा|लिखूँगी)`,
   ],
 ])
+/** What is left of a reply without its promises and its questions back. "I will check the fee" says nothing about the fee yet. */
+export const withoutPromises = (text: string) =>
+  first(text)
+    .filter((line) => !/\?\s*$/.test(line) && !promised.some(([, x]) => x.test(line)))
+    .join(' ')
 /** A student who names a time for coming. */
 const comes =
   /\b(?:i|we|me and|my (?:father|mother|parents))\b[^.!?]{0,40}\b(?:come|coming|visit|visiting|reach)\b|\b(?:can|could|may) (?:i|we) (?:come|visit)\b|\b(?:aa|a) ?(?:unga|ungi|enge|yenge|rahe|raha|rahi|sakte|sakta|sakti)\b|\baa(?:na|ne)\b|(?:आऊँगा|आऊँगी|आऊंगा|आऊंगी|आएँगे|आएंगे|आ सकते|आ रहे)/iu

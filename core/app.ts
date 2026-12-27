@@ -218,17 +218,27 @@ export function makeApp(o: Office) {
   app.get('/api/students/:id', (c) =>
     c.json(o.open(c.get('visitor'), num(c.req.param('id')), String(c.req.query('view') ?? ''))),
   )
+  app.get('/api/students/:id/earlier/:event', (c) =>
+    c.json(o.earlier(c.get('visitor'), num(c.req.param('id')), num(c.req.param('event')))),
+  )
   const act = (path: string, work: (v: Visitor, id: number, b: any) => unknown) =>
     app.post(`/api/students/:id/${path}`, (c) =>
       c.json((work(c.get('visitor'), num(c.req.param('id')), c.get('body')) as object) ?? { ok: true }),
     )
+  const ids = (x: unknown) => (Array.isArray(x) ? x.map(Number).filter(Number.isSafeInteger).slice(0, 200) : [])
   act('send', (v, id, b) =>
     o.send(v, id, b.channel as Channel, String(b.text ?? ''), b.to === 'parent' ? 'parent' : 'student', {
       sheet: Number(b.sheet) || undefined,
       // Seven seconds to change one's mind, or until a time within the next week.
       covers: Array.isArray(b.covers) ? b.covers.map(Number).filter(Number.isSafeInteger) : undefined,
+      choice: b.choice ? { yes: ids(b.choice.yes), no: ids(b.choice.no) } : undefined,
       estimate: b.estimate
-        ? { course: String(b.estimate.course), room: b.estimate.room === true, total: Number(b.estimate.total) }
+        ? {
+            course: String(b.estimate.course),
+            room: b.estimate.room === true,
+            total: Number(b.estimate.total),
+            other: b.estimate.other ? String(b.estimate.other) : undefined,
+          }
         : undefined,
       hold: Math.max(7000, Math.min(7 * 24 * 36e5, (Number(b.at) || 0) - o.now())),
     }),
@@ -291,7 +301,15 @@ export function makeApp(o: Office) {
     o.next(v, id, String(b.step ?? ''), Number(b.at) || null, b.kind === 'call' || b.kind === 'visit' ? b.kind : null),
   )
   act('notyet', (v, id) => o.notYet(v, id))
-  act('plan', (v, id, b) => o.settlePlan(v, id, Number(b.event) || 0, Boolean(b.take), b.agreed === true))
+  act('plan', (v, id, b) =>
+    o.settlePlan(
+      v,
+      id,
+      Number(b.event) || 0,
+      Boolean(b.take),
+      b.agreed === 'reply' || b.agreed === 'call' ? { how: b.agreed, at: Number(b.at) || undefined } : undefined,
+    ),
+  )
   act('contact', (v, id, b) => o.saveFound(v, id, num(b.found), b.whose === 'parent' ? 'parent' : 'student'))
   act('check', (v, id, b) => o.checkContact(v, id, num(b.contact), Boolean(b.theirs)))
   act('age', (v, id) => o.askAge(v, id))
@@ -429,6 +447,12 @@ export function makeApp(o: Office) {
   app.get('/api/wins', only('lead', 'manager'), (c) => c.json(wins(o, c.get('visitor'))))
   app.get('/api/gateway', only('manager'), (c) => c.json(gateway(o)))
   app.get('/api/security', only('manager'), (c) => c.json(manage.security(o)))
+  app.post('/api/resume', only('manager'), (c) => {
+    if (c.get('body').checked !== true)
+      throw new Refused(400, 'checked', 'First enter every STOP and every deletion since the backup again.')
+    o.resume(c.get('visitor'))
+    return c.json({ ok: true })
+  })
   app.post('/api/devices/code', only('manager'), (c) => {
     const v = c.get('visitor'),
       name = String(c.get('body').name ?? '')

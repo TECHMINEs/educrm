@@ -397,7 +397,13 @@ test('a new office is set up once, on the server itself, with the code from its 
     text: 'what is the fee',
     about: { name: 'Riya S', course: 'BSc' },
   }).studentId
-  assert.equal((await c.ask('GET', `/api/students/${id}`)).data.suggestions[0].text, 'Hello Riya, BSc is ₹90,000.')
+  const first = async () => (await c.ask('GET', `/api/students/${id}`)).data.suggestions[0].text
+  // Nobody has said for which year this fee is, so it isn't told to anybody.
+  assert.equal(await first(), 'Hi Riya, I will confirm the current fee for BSc with the office and write to you.')
+  for (const feesUntil of ['2027-02-31', '31 July'])
+    assert.equal((await c.ask('POST', '/api/settings', { feeYear: '2027-28', feesUntil })).status, 400)
+  assert.equal((await c.ask('POST', '/api/settings', { feeYear: '2027-28', feesUntil: '2027-07-31' })).status, 200)
+  assert.equal(await first(), 'Hello Riya, BSc is ₹90,000.')
 })
 test('joining a look-alike file, or a number in a stranger’s message, does not bring in a stranger’s contact', () => {
   const { o, asha, student } = office(),

@@ -2,10 +2,14 @@ import { day, hour, minute, type Office } from './office.ts'
 import { isOpen } from './hours.ts'
 
 /**
- * One counsellor can talk with one family at a time. A time is taken by an appointment, or for a day by one that was offered and not answered yet.
+ * One counsellor can talk with one family at a time. A time is taken by an appointment, for a day by one that was really offered, and for ten minutes while somebody writes that offer.
  * Whoever asks learns only that it is taken, never by whom.
  */
 export const heldFor = 24 * 36e5
+export const draftFor = 10 * 6e4
+/** The whole call lies within the office hours, also its end. The same rule for a time that is offered, chosen or typed. */
+export const fits = (o: Office, at: number) =>
+  isOpen(o.settings.hours, at) && isOpen(o.settings.hours, at + (o.settings.callMinutes - 1) * minute)
 export function taken(o: Office, owner: number | null, at: number, except: number): boolean {
   if (!owner) return false
   const length = o.settings.callMinutes * minute
@@ -13,7 +17,8 @@ export function taken(o: Office, owner: number | null, at: number, except: numbe
     o.db.get(
       `SELECT 1 FROM students WHERE owner_id = ? AND id <> ? AND next_kind IS NOT NULL AND next_at > ? AND next_at < ? AND stage NOT IN ('Closed') AND erased_at IS NULL
        UNION ALL
-       SELECT 1 FROM proposals p JOIN students s ON s.id = p.student_id WHERE s.owner_id = ? AND s.id <> ? AND p.at > ? AND p.at < ? AND p.made_at > ? AND s.stage NOT IN ('Closed') AND s.erased_at IS NULL LIMIT 1`,
+       SELECT 1 FROM proposals p JOIN students s ON s.id = p.student_id LEFT JOIN events e ON e.id = p.out_event WHERE s.owner_id = ? AND s.id <> ? AND p.at > ? AND p.at < ?
+         AND ((p.out_event IS NULL AND p.made_at > ?) OR (e.at > ? AND e.status NOT IN ('stopped','failed'))) AND s.stage NOT IN ('Closed') AND s.erased_at IS NULL LIMIT 1`,
       owner,
       except,
       at - length,
@@ -22,6 +27,7 @@ export function taken(o: Office, owner: number | null, at: number, except: numbe
       except,
       at - length,
       at + length,
+      o.now() - draftFor,
       o.now() - heldFor,
     ),
   )
@@ -36,8 +42,7 @@ export function nearest(o: Office, owner: number | null, wish: number, except: n
       if (
         found.length < n &&
         at > o.now() + 5 * minute &&
-        isOpen(o.settings.hours, at) &&
-        isOpen(o.settings.hours, at + step - minute) &&
+        fits(o, at) &&
         (i * step < 7 * day || at > wish) &&
         !taken(o, owner, at, except)
       )

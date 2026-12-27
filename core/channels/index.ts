@@ -1,4 +1,5 @@
 import { fromB64, hmacHex, same } from '../crypto.ts'
+import { routeProblem } from '../form.ts'
 import { Refused } from '../office.ts'
 import type { Envelope, Outgoing, Status } from '../types.ts'
 
@@ -207,6 +208,15 @@ export const readers: Record<string, (m: Incoming, c: Config) => Read> = {
     const f = JSON.parse(m.raw),
       s = (v: unknown, n: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : undefined)
     const chat = s(f.chat, 200)
+    // The student's page never sends such a form. Whoever wrote it by hand gets no file that nobody can answer.
+    if (f.form) {
+      const wrong = routeProblem({
+        phone: s(f.phone, 20) ?? '',
+        email: s(f.email, 120) ?? '',
+        allowed: Array.isArray(f.allowed) ? f.allowed.map(String) : [],
+      })
+      if (wrong) throw new Refused(400, 'form', `A form without a way to answer it: ${wrong}`)
+    }
     return {
       statuses: [],
       envelopes: [

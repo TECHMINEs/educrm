@@ -70,7 +70,10 @@ const letters = letterKeys(key)
 
 if (after('--restore')) {
   restore(after('--restore')!, new (await import('../core/crypto.ts')).Keys(key).backup, dataPath)
+  // A STOP or a deletion that came after this copy is missing in it, so the office starts without sending.
+  new Office({ db: openDb(dataPath), key }).restored(after('--restore')!.split('/').at(-1)!)
   console.log(`Restored to ${folder}`)
+  console.log('Nothing is sent until a manager has entered every STOP and deletion since then, on the page Security.')
   process.exit()
 }
 if (has('--letterbox-keys')) {

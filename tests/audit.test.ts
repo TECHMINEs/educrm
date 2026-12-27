@@ -209,7 +209,7 @@ test('A4: who has not said their age is no adult: at the desk, on the form, for 
   assert.equal(read({ under18: false }).under18, false)
   const w = office(),
     id = w.student()
-  w.o.send(w.asha, id, 'whatsapp', 'Hi')
+  w.o.send(w.asha, id, 'whatsapp', 'BBA costs ₹1,85,000 a year.')
   w.o.sent(w.out.at(-1)!.event)
   const many = { stage: 'Contacted', channel: 'whatsapp' as const, text: 'Hi {name}' }
   assert.deepEqual(w.o.writeToMany(w.lead, many, true).left, [
@@ -277,7 +277,8 @@ test('A6: joining files redirects nothing, loses no plan and no stage, and a no 
   const w = office(),
     keep = w.student('9810012345'),
     drop = w.student('9810012346')
-  w.o.next(w.asha, drop, 'Call at eleven', w.clock.at + day, 'call')
+  // Tomorrow is a Sunday, and the office is closed.
+  w.o.next(w.asha, drop, 'Call at eleven', w.clock.at + 2 * day, 'call')
   w.o.move(w.asha, drop, 'Applied')
   w.o.paper(w.asha, keep, 'ID card', null, true)
   w.o.paper(w.asha, drop, 'ID card', null, true)

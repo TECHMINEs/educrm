@@ -14,12 +14,18 @@ export const phoneFits = (x: string) => {
 }
 export const emailFits = (x: string) => /^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/.test(x.trim())
 export const needsPhone = (allowed: string[]) => allowed.some((c) => ['whatsapp', 'sms', 'call'].includes(c))
-export function formProblem(f: FormFields): string {
+/** Can the office answer at all? Asked on the page, and once more in the office, where anybody's letter can arrive. */
+export function routeProblem(f: Pick<FormFields, 'phone' | 'email' | 'allowed'>): string {
   if (!f.allowed.length) return 'Choose at least one way for the answer.'
   if (needsPhone(f.allowed) && !phoneFits(f.phone)) return 'Please give a phone number that we can answer.'
   if (f.allowed.includes('email') && !emailFits(f.email)) return 'For an answer by email we need your email address.'
   if (f.allowed.includes('video') && !f.allowed.some((c) => ['webchat', 'whatsapp', 'email'].includes(c)))
     return 'The link to a video call has to reach you. Please choose chat, WhatsApp or email too.'
+  return ''
+}
+export function formProblem(f: FormFields): string {
+  const route = routeProblem(f)
+  if (route) return route
   if (f.phone.trim() && !phoneFits(f.phone)) return 'Please check the phone number.'
   if (f.under18 === null) return 'Please say whether you are 18 or older.'
   if (f.under18 && !phoneFits(f.parentPhone)) return 'We need the phone number of a parent, because we ask them first.'

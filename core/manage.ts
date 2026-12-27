@@ -1,3 +1,4 @@
+import { inForce } from './estimate.ts'
 import { openIds } from './questions.ts'
 import {
   canAnswer,
@@ -38,25 +39,7 @@ export function sawList(o: Office, v: Visitor, what: string, page = 0, ids: numb
     o.log.write(now, who(v), 'alarm', 'Turned more than 40 pages of students in an hour')
     throw new Refused(429, 'limit', 'You have turned 40 pages in the last hour. Search by name instead.')
   }
-  // Which students stood in the list is kept beside the entry, by number only. A list that only refreshes is the same look; a list with somebody new in it is another one.
-  const last = o.db.get(
-      "SELECT l.id, x.ids FROM log l LEFT JOIN listed x ON x.log_id = l.id WHERE l.person_id = ? AND l.action = 'saw list' AND l.at > ? AND l.detail = ? AND l.device_id = ? ORDER BY l.id DESC LIMIT 1",
-      v.person.id,
-      now - minute,
-      what,
-      v.deviceId,
-    ),
-    known = new Set<number>(last?.ids ? JSON.parse(last.ids) : [])
-  if (last && ids.every((id) => known.has(id))) return
-  o.log.write(now, who(v), 'saw list', what)
-  const entry = o.db.get('SELECT max(id) AS id FROM log')!.id as number,
-    list = JSON.stringify([...new Set(ids)].sort((a, b) => a - b))
-  o.db.run(
-    'INSERT INTO listed (log_id, ids, mac) VALUES (?,?,?)',
-    entry,
-    list,
-    o.keys.fingerprint('listed', `${entry}:${list}`),
-  )
+  o.noteList(v, what, ids)
 }
 
 export function queue(o: Office, v: Visitor) {
@@ -715,6 +698,18 @@ export function advise(o: Office, v: Visitor): Advice[] {
       go: `students/${late.id}`,
     })
   if (v.person.role === 'manager') {
+    if (o.paused)
+      out.push({
+        text: 'A backup was brought back. Nothing goes out until you have checked it.',
+        button: 'Check it',
+        go: 'security',
+      })
+    if (o.settings.courses.length && !inForce(o.fees(), now))
+      out.push({
+        text: 'No fee is told to students: the year of your fees is missing or over.',
+        button: 'Enter it',
+        go: 'settings',
+      })
     const odd = unusualLately(o)[0]
     if (odd && odd.weight >= 60)
       out.unshift({ text: `${odd.name}: ${odd.text}`, button: 'Look into it', go: 'security' })

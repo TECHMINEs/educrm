@@ -47,7 +47,14 @@ function office(at = '2026-12-28T10:00:00+05:30') {
       o.assign(id, to.person.id, 'test', w.clock.at, null)
       return id
     },
-    open = (id: number, v = asha) => [...new Set(o.open(v, id).questions.map((q) => q.name))],
+    open = (id: number, v = asha) => [
+      ...new Set(
+        o
+          .open(v, id)
+          .questions.filter((q) => !q.pending)
+          .map((q) => q.name),
+      ),
+    ],
     waits = (v = asha) => manage.queue(o, v).waiting.map((s) => s.id)
   return { ...w, o, out, asha, bala, lead, manager, says, student, open, waits }
 }
@@ -88,13 +95,17 @@ test('a reply about one question leaves the others open, for whoever has the fil
   assert.deepEqual([w.open(id, w.bala), w.waits(w.bala)], [[], []])
   assert.ok(w.o.open(w.bala, id).short!.asked.every((a) => !a.open))
 })
-test('one question alone is answered by any reply; small talk and a wish for a call are no questions', () => {
+test('a promise to find out answers nothing, and the counsellor can say otherwise; small talk and a wish for a call are no questions', () => {
   const w = office(),
     id = w.student('What is the BBA fee?')
   w.says('ok thank you')
   w.says('Please call me back')
   assert.deepEqual(w.open(id), ['Fees'])
   w.o.send(w.asha, id, 'whatsapp', 'Let me look that up and come back to you.')
+  assert.deepEqual([w.open(id), w.waits()], [['Fees'], [id]])
+  w.o.send(w.asha, id, 'whatsapp', 'As we said at the desk.', 'student', {
+    choice: { yes: w.o.open(w.asha, id).questions.map((q) => q.id), no: [] },
+  })
   assert.deepEqual([w.open(id), w.waits()], [[], []])
   // A photo with its name under it is an answer.
   w.o.receive({
@@ -174,14 +185,14 @@ test('two families can’t both have eleven: the second gets the nearest free ti
   assert.match(text, /Would 11:15 AM on Tuesday, 29 December work for you\?/)
   assert.equal(standingOf(w.o, aman)!.appointment, null)
   assert.equal(offer(aman).at, eleven)
-  assert.equal(offer(aman).proposed!.agreed, false)
+  assert.equal(offer(aman).proposed!.state, 'draft')
   // Meanwhile the time is kept: nobody else gets it, for a day.
   const kabir = w.student('Please call me tomorrow at 11:15 AM', '9810012347')
   assert.equal(offer(kabir).busy, true)
   w.o.send(w.asha, aman, 'whatsapp', text)
   w.says('Yes', '9810012346')
-  assert.equal(offer(aman).proposed!.agreed, true)
-  w.o.settlePlan(w.asha, aman, second, true, true)
+  assert.equal(offer(aman).proposed!.state, 'agreed')
+  w.o.settlePlan(w.asha, aman, second, true, { how: 'reply', at: eleven + 15 * minute })
   assert.deepEqual(standingOf(w.o, aman)!.appointment, { what: 'call', at: eleven + 15 * minute })
   assert.equal(w.o.open(w.asha, aman).offer, null)
 })
@@ -207,7 +218,7 @@ test('an appointment is in nobody’s way for itself, for another counsellor, af
   w.clock.at += day + minute
   w.o.next(w.asha, b, 'Call', four + 30 * minute, 'call')
   assert.equal(w.o.open(w.asha, d).offer!.busy, true)
-  assert.throws(() => w.o.settlePlan(w.asha, d, 0, true, true), refused('busy'))
+  assert.throws(() => w.o.settlePlan(w.asha, d, 0, true, { how: 'call' }), refused('busy'))
 })
 test('a student who changes hands keeps the promised time, and the new counsellor sees that it clashes', () => {
   const w = office(),
@@ -221,7 +232,7 @@ test('a student who changes hands keeps the promised time, and the new counsello
   assert.deepEqual([clash.at, clash.free.length], [eleven, 2])
   w.o.propose(w.bala, a, 0, clash.free[1]!)
   assert.equal(standingOf(w.o, a)!.appointment!.at, eleven)
-  w.o.settlePlan(w.bala, a, 0, true, true)
+  w.o.settlePlan(w.bala, a, 0, true, { how: 'call' })
   assert.deepEqual([standingOf(w.o, a)!.appointment!.at, w.o.open(w.bala, a).clash], [clash.free[1], null])
 })
 test('times are offered only while the office is open', () => {
@@ -282,7 +293,7 @@ test('a changed fee stops a cost that was worked out before, also one that waits
   const w = office(),
     id = w.student('What is the BBA fee?'),
     cost = { course: 'BBA', room: true, total: 281000 },
-    text = 'Together: ₹2,81,000',
+    text = inText(estimate(w.o.fees(), 'BBA', true, w.clock.at) as Estimate, 'Riya', false),
     first = w.o.send(w.asha, id, 'whatsapp', text, 'student', { estimate: cost }).eventId,
     waits = w.o.send(w.asha, id, 'whatsapp', text, 'student', { estimate: cost, hold: hour }).eventId
   w.o.set(w.manager, { courses: [{ name: 'BBA', fee: '₹1,95,000' }] })
@@ -293,7 +304,8 @@ test('a changed fee stops a cost that was worked out before, also one that waits
   assert.equal(w.out.length, 0)
   const e = w.o.open(w.asha, id).events
   assert.match(e.find((x) => x.id === waits)!.problem!, /approved fee has changed/)
-  assert.deepEqual(e.find((x) => x.id === first)!.extra.estimate, { ...cost, year: '2027-28' })
+  const kept = e.find((x) => x.id === first)!.extra.estimate
+  assert.deepEqual([kept.year, kept.until, kept.total, kept.lines.length], ['2027-28', '2027-07-31', 281000, 2])
   // The hostel answer takes its price from the same place.
   w.o.set(w.manager, { room: '₹99,000' })
   w.says('Is there a hostel?')

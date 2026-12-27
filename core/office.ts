@@ -6,13 +6,13 @@ import { askAgeText, under18In } from './age.ts'
 import { choose, loads, toPerson } from './allocate.ts'
 import { copyOf } from './copy.ts'
 import { shorten } from './short.ts'
-import { planIn, type Plan } from './promises.ts'
+import { planIn, whenIn, withoutPromises, type Plan } from './promises.ts'
 import { standingOf, type Standing } from './standing.ts'
 import { isQuiet, threadAgain, usualHours } from './quiet.ts'
 import { Reader } from './reader.ts'
-import { hear, nameOf, openIds, openOnes, reopen, settle, type Question } from './questions.ts'
-import { askForTime, clockIn, heldFor, nearest, taken } from './slots.ts'
-import { estimate, type Prices } from './estimate.ts'
+import { accepted, hear, nameOf, openIds, openOnes, reopen, settle, type Question } from './questions.ts'
+import { askForTime, clockIn, draftFor, fits, heldFor, nearest, taken } from './slots.ts'
+import { endOf, inForce, quote, sameQuote, stillSays, type Prices, type Quote } from './estimate.ts'
 import { askAgain, isReason } from './again.ts'
 import { closedText, standsAlone, topics } from './words.ts'
 import { fillSms, gaps, readSms, type SmsText } from './sms.ts'
@@ -40,7 +40,7 @@ export const startOfToday = (at: number) => Math.floor((at + 5.5 * hour) / day) 
 
 /** An answer the person can act on, with the reason that goes into the log. */
 export class Refused extends Error {
-  status: 400 | 401 | 403 | 404 | 409 | 429
+  status: 400 | 401 | 403 | 404 | 409 | 429 | 503
   code: string
   constructor(status: Refused['status'], code: string, message: string) {
     super(message)
@@ -128,6 +128,21 @@ const contactFor: Record<Channel, 'phone' | 'email' | 'chat'> = {
   video: 'phone',
   walkin: 'phone',
 }
+/** "Actually I can't", "please cancel", "nahi ho payega". */
+const noWords =
+  /(?<![\p{L}\p{M}])(?:no|nope|not|can'?t|can’t|cannot|won'?t|won’t|cancel|another|instead|different|busy|stop|nahi+n?|nhi|mat|नहीं|नही|मत|रद्द|कैंसल|दूसरा)(?![\p{L}\p{M}])/iu
+/** A yes with a word more: "11:15 is fine", "haan chalega". */
+const fineWords =
+  /^\W*(?:(?:yes|ok(?:ay)?|haa?n|ji|हाँ|हां|जी)\W+)?(?:(?:that|this|it|the time|\d{1,2}[:.]\d\d(?: ?[ap]m)?)\W+(?:is |will be |works?|suits?)?\W*)?(?:fine|perfect|good|great|works?|suits?|done|confirmed|chalega|chalegi|theek|thik|चलेगा|ठीक|पक्का)(?:\W+(?:for|with) (?:me|us)|\W+(?:hai|rahega|है|रहेगा))?[\s.!👍🙏]*$/iu
+const confirmFee = (hindi: boolean) =>
+  hindi
+    ? 'नमस्ते {name}, {course} की इस साल की फ़ीस मैं दफ़्तर से पक्की करके आपको लिखूँगा।'
+    : 'Hi {name}, I will confirm the current fee for {course} with the office and write to you.'
+const clockOnly = (at: number) => {
+  const m = Math.round(((at + 5.5 * hour) % day) / minute)
+  return `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, '0')}`
+}
+export const unknownDelivery = 'Nobody knows whether this arrived. Check it before you send it again'
 const yesWords = /^\s*(?:(?:ok|okay|yes|y|haan?|han|ji|theek hai|agreed?|i agree|हाँ|हां|जी|ठीक है)[\s,.!]*)+$/i
 
 export type Deliver = (out: Outgoing, eventId: number) => void
@@ -190,7 +205,10 @@ export class Office {
     this.settings = { ...defaults, ...options.settings }
     prepare(this.db)
     const kept = this.db.get("SELECT value FROM settings WHERE key = 'office'")
-    if (kept) Object.assign(this.settings, JSON.parse(kept.value))
+    // An office from before this rule never said for which year its fees are. It has to say so before a fee goes out.
+    if (kept) Object.assign(this.settings, { feeYear: '', feesUntil: '', room: '' }, JSON.parse(kept.value))
+    const paused = this.db.get("SELECT value FROM settings WHERE key = 'paused'")
+    if (paused) this.paused = JSON.parse(paused.value)
     this.startedAt = this.now()
     this.rememberStages()
     if (!this.db.get('SELECT 1 FROM questions LIMIT 1')) this.recallQuestions()
@@ -414,6 +432,38 @@ export class Office {
     return { where: 's.owner_id = ?', values: [p.id] }
   }
 
+  /**
+   * After a backup was brought back, nothing goes out by itself: a STOP or a deletion that came after the backup is missing in it.
+   * A manager enters those again and then lets the office send. What was written before the backup is never sent on its own.
+   */
+  paused: { at: number; copy: string } | null = null
+  restored(copy: string) {
+    this.paused = { at: this.now(), copy }
+    this.db.run(
+      "INSERT INTO settings (key, value) VALUES ('paused', ?) ON CONFLICT DO UPDATE SET value = excluded.value",
+      JSON.stringify(this.paused),
+    )
+    this.log.write(this.now(), { address: 'server' }, 'brought back backup', copy)
+  }
+  resume(v: Visitor) {
+    this.needs(v, 'manager')
+    if (!this.paused) throw new Refused(409, 'paused', 'Nothing is held back.')
+    together(this.db, () => {
+      for (const r of this.db.all(
+        "SELECT o.event_id, e.student_id, e.at FROM outbox o JOIN events e ON e.id = o.event_id WHERE o.sent_at IS NULL AND o.next_try > 0 AND e.status IN ('held','queued','retry','')",
+      ))
+        this.stop(r, 'Written before the backup was brought back. Please look at it and send it again')
+      this.db.run("DELETE FROM settings WHERE key = 'paused'")
+      this.log.write(
+        this.now(),
+        who(v),
+        'let the office send again',
+        'STOPs and deletions since the backup were entered',
+      )
+    })
+    this.paused = null
+  }
+
   // ─── What a manager can set ───────────────────────────────────────────────────────────────────
 
   private keep(s: Partial<Settings>) {
@@ -528,7 +578,7 @@ export class Office {
     if (b.feeYear !== undefined) next.feeYear = text(b.feeYear, 20)
     if (b.feesUntil !== undefined) {
       next.feesUntil = text(b.feesUntil, 10)
-      if (next.feesUntil && !/^\d{4}-\d\d-\d\d$/.test(next.feesUntil))
+      if (next.feesUntil && !endOf(next.feesUntil))
         throw new Refused(400, 'fees', 'Choose until when these fees are valid.')
     }
     if (b.callMinutes !== undefined) {
@@ -806,26 +856,58 @@ export class Office {
     )
     return this.db.get('SELECT max(id) AS id FROM people')!.id as number
   }
-  /** The faint code on the screen. It changes every five minutes and leads back to one person at one computer. */
+  /** The code on the screen. It changes every five minutes and leads back to one person at one computer, for as long as the log is kept. */
   screenCode(v: Visitor) {
-    const from = Math.floor(this.now() / (5 * minute)) * 5 * minute
-    const row = this.db.get(
-      'SELECT code FROM screen_codes WHERE person_id = ? AND device_id = ? AND from_at = ?',
-      v.person.id,
-      v.deviceId,
-      from,
-    )
-    if (row) return row.code as string
+    const from = Math.floor(this.now() / (5 * minute)) * 5 * minute,
+      mine = () =>
+        this.db.get(
+          'SELECT code FROM screen_codes WHERE person_id = ? AND device_id = ? AND from_at = ? ORDER BY rowid LIMIT 1',
+          v.person.id,
+          v.deviceId,
+          from,
+        )?.code as string | undefined,
+      known = mine()
+    if (known) return known
     const alphabet = 'ACDEFHJKMNPRTUVWXY3479'
-    const code = [...random(6)].map((b) => alphabet[b % alphabet.length]).join('')
-    this.db.run(
-      'INSERT INTO screen_codes (code, person_id, device_id, from_at) VALUES (?,?,?,?)',
-      code,
-      v.person.id,
-      v.deviceId,
-      from,
-    )
-    return code
+    // A code that was ever used keeps its owner. If chance picks one again, the next is tried; any other fault of the database is not hidden.
+    for (let i = 0; i < 12; i++) {
+      const code = [...random(7)].map((b) => alphabet[b % alphabet.length]).join('')
+      this.db.run(
+        'INSERT INTO screen_codes (code, person_id, device_id, from_at) VALUES (?,?,?,?) ON CONFLICT (code) DO NOTHING',
+        code,
+        v.person.id,
+        v.deviceId,
+        from,
+      )
+      if (mine() === code) return code
+    }
+    throw new Refused(503, 'code', 'This screen got no code, so nothing can be shown. Please try again.')
+  }
+
+  /** Which students stood on a screen with name, course and city is kept beside the log entry, by number only. The same look that only refreshes is one entry; somebody new in it, or another computer, makes another. */
+  noteList(v: Visitor, what: string, ids: number[]) {
+    const now = this.now(),
+      last = this.db.get(
+        "SELECT l.id, x.ids FROM log l LEFT JOIN listed x ON x.log_id = l.id WHERE l.person_id = ? AND l.action = 'saw list' AND l.at > ? AND l.detail = ? AND l.device_id = ? ORDER BY l.id DESC LIMIT 1",
+        v.person.id,
+        now - minute,
+        what,
+        v.deviceId,
+      ),
+      known = new Set<number>(last?.ids ? JSON.parse(last.ids) : [])
+    if (last && ids.every((id) => known.has(id))) return
+    // Both or neither: an entry without its list would hide who was seen.
+    together(this.db, () => {
+      this.log.write(now, who(v), 'saw list', what)
+      const entry = this.db.get('SELECT max(id) AS id FROM log')!.id as number,
+        list = JSON.stringify([...new Set(ids)].sort((a, b) => a - b))
+      this.db.run(
+        'INSERT INTO listed (log_id, ids, mac) VALUES (?,?,?)',
+        entry,
+        list,
+        this.keys.fingerprint('listed', `${entry}:${list}`),
+      )
+    })
   }
 
   // ─── The gateway: every channel comes in here ─────────────────────────────────────────────────
@@ -969,20 +1051,50 @@ export class Office {
     const said = wishes(text, channel)
     return this.reader.asks(text).filter((t) => t !== 'callme' || !said.unsure)
   }
-  /** Which open questions a reply answers. One question alone is answered by any reply; with several, only those that the words are about. */
+  /**
+   * Which open questions a reply answers. Only what the words show counts, however few questions there are: "I will check" answers nothing,
+   * and neither does a word about something else. When in doubt a question stays open, and the counsellor can say otherwise.
+   */
   covers(id: number, text: string): number[] {
     const open = openIds(this, id)
-    if (new Set(open.map((q) => q.topic)).size < 2) return open.map((q) => q.id)
+    if (!open.length) return []
     const s = this.db.get('SELECT * FROM students WHERE id = ?', id)!,
-      about = new Set(this.reader.asks(text)),
-      bare = (x: string) => x.replace(/^[^,]{0,40}, /, '')
+      said = withoutPromises(text),
+      // "It costs so much, and yes, there is a hostel" answers two things in one sentence.
+      about = new Set(
+        [said, said.split(/[,;]\s+|\s+(?:and|aur|और|तथा)\s+/iu).join('. ')].flatMap((x) => this.reader.asks(x)),
+      ),
+      bare = (x: string) => x.replace(/^[^,]{0,40}, /, ''),
+      asked = (event: number) => {
+        const e = this.db.get('SELECT body_enc FROM events WHERE id = ?', event)
+        return e ? this.readable(e.body_enc, `event:${id}`, '') : ''
+      }
     // An approved answer inside the reply counts, whatever else stands around it.
     for (const q of open) {
-      const source = this.db.get('SELECT body_enc FROM events WHERE id = ?', q.event_id),
-        a = this.approved(s, source ? this.readable(source.body_enc, `event:${id}`, '') : '').find(
-          (x) => x.topic === q.topic,
-        )
+      const a = this.approved(s, asked(q.event_id)).find((x) => x.topic === q.topic && !x.holding)
       if (a && (text.includes(bare(a.text)) || text.includes(bare(a.other)))) about.add(q.topic)
+    }
+    // Short answers that name no topic: a sum, a date, or "Yes" to the only question there is.
+    const only = new Set(open.map((q) => q.topic)).size === 1 ? open[0]! : null
+    if (only) {
+      if (
+        ['fees', 'hostel', 'scholarship', 'payment'].includes(only.topic) &&
+        /(?:₹|\brs\.?) ?\d|\d,\d{2,3}|\b\d{4,}\b|\d ?%/iu.test(said)
+      )
+        about.add(only.topic)
+      if (only.topic === 'deadline' && whenIn(said, this.now())) about.add(only.topic)
+      if (
+        only.topic === 'deadline' &&
+        /\b\d{1,2}(?:st|nd|rd|th)? ?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|\b(?:january|february|march|april|june|july|august|september|october|november|december)\b|जनवरी|फ़रवरी|मार्च|अप्रैल|जून|जुलाई/iu.test(
+          said,
+        )
+      )
+        about.add(only.topic)
+      if (
+        /^\W*(?:yes|no|haa?n|ji|nahi+n?|हाँ|हां|जी|नहीं)(?![\p{L}\p{M}])/iu.test(said) &&
+        /\?|\bkya\b|क्या/iu.test(asked(only.event_id))
+      )
+        about.add(only.topic)
     }
     return open.filter((q) => about.has(q.topic)).map((q) => q.id)
   }
@@ -1026,7 +1138,7 @@ export class Office {
     const { closed, hours } = this.settings,
       now = this.now()
     // SMS costs more than it is worth here, and needs its own approved wording.
-    if (!closed.on || isOpen(hours, now) || !['whatsapp', 'email', 'webchat'].includes(channel)) return
+    if (this.paused || !closed.on || isOpen(hours, now) || !['whatsapp', 'email', 'webchat'].includes(channel)) return
     const s = this.db.get('SELECT * FROM students WHERE id = ?', studentId)!
     if (s.stage === 'Closed' || wishes(text, channel).no.length) return
     // After a day, WhatsApp wants a paid template. The server was off then, and a person answers now.
@@ -1071,7 +1183,7 @@ export class Office {
         read[0].sure > 0.95 &&
         standsAlone.includes(read[0].topic) &&
         read[0].topic,
-      answer = clear && this.approved(s, text).find((a) => a.topic === clear)?.text
+      answer = clear && this.approved(s, text).find((a) => a.topic === clear && !a.holding)?.text
     const body = answer
       ? `${said}\n\n${closedText.also[language]} ${answer.replace(/^(Hi|Hello|नमस्ते)[^,]{0,40}, */, '').replace(/^./u, (x) => x.toUpperCase())}`
       : said
@@ -2030,26 +2142,30 @@ export class Office {
       needsParent: Boolean(row.under18 && !row.parent_ok_at),
     }
   }
-  /** `view` names one look at a file. The page refreshes itself while somebody reads, and that is the same look for a quarter of an hour at most. */
-  open(v: Visitor, id: number, view = '') {
-    const s = this.student(v, id),
-      now = this.now()
-    const since = now - hour
-    const opened = this.db.all(
-      'SELECT DISTINCT student_id AS id FROM log WHERE person_id = ? AND action = ? AND at > ?',
-      v.person.id,
-      'opened student',
-      since,
-    )
-    const limit = this.settings.opensPerHour[v.person.role]
-    if (opened.length >= limit && !opened.some((o) => o.id === id)) {
-      this.log.write(now, who(v), 'alarm', `Tried to open more than ${limit} students in an hour`, id)
+  /** So many different files in an hour, and no more. Comparing two files counts like opening them. */
+  private mayOpen(v: Visitor, ...ids: number[]) {
+    const now = this.now(),
+      opened = this.db.all(
+        "SELECT DISTINCT student_id AS id FROM log WHERE person_id = ? AND action IN ('opened student','compared files') AND at > ?",
+        v.person.id,
+        now - hour,
+      ),
+      limit = this.settings.opensPerHour[v.person.role]
+    const fresh = ids.filter((id) => !opened.some((o) => o.id === id))
+    if (fresh.length && opened.length + fresh.length > limit) {
+      this.log.write(now, who(v), 'alarm', `Tried to open more than ${limit} students in an hour`, fresh.at(-1))
       throw new Refused(
         429,
         'limit',
         `You have opened ${limit} students in the last hour. Ask your team lead if you need more.`,
       )
     }
+  }
+  /** `view` names one look at a file. The page refreshes itself while somebody reads, and that is the same look for a quarter of an hour at most. */
+  open(v: Visitor, id: number, view = '') {
+    const s = this.student(v, id),
+      now = this.now()
+    this.mayOpen(v, id)
     const look = view && `${v.person.id}.${v.deviceId}.${id}.${view.slice(0, 40)}`
     if (!look || now - (this.looks.get(look) ?? 0) > 15 * minute) {
       this.log.write(now, who(v), 'opened student', `Screen ${this.screenCode(v)}`, id)
@@ -2076,29 +2192,13 @@ export class Office {
         .map((c) => [c.channel, { allowed: this.stands({ allowed: c.allowed, at: c.at }), at: c.at, how: c.how }]),
     )
     const names = new Map(this.db.all('SELECT id, name FROM people').map((p) => [p.id, p.name]))
-    const events = this.db
-      .all('SELECT * FROM events WHERE student_id = ? ORDER BY at DESC, id DESC LIMIT 200', id)
-      .reverse()
-      .map((e) => ({
-        id: e.id,
-        at: e.at,
-        channel: e.channel,
-        direction: e.direction,
-        kind: e.kind,
-        person: e.person_id ? names.get(e.person_id) : null,
-        text: this.readable(e.body_enc, `event:${id}`),
-        extra: JSON.parse(e.extra),
-        goesAt:
-          e.status === 'held'
-            ? (this.db.get('SELECT next_try FROM outbox WHERE event_id = ?', e.id)?.next_try as number)
-            : null,
-        problem:
-          e.status === 'stopped'
-            ? (this.db.get('SELECT problem FROM outbox WHERE event_id = ?', e.id)?.problem as string)
-            : null,
-        status: e.status,
-      }))
-    const questions = openOnes(this, id, (e) => this.readable(e.body_enc, `event:${id}`))
+    const events = this.eventsOf(id, names)
+    const questions = openOnes(this, id, (e) => this.readable(e.body_enc, `event:${id}`)),
+      family = this.family(s, v),
+      twins = this.twins(s, v)
+    // Whoever is named beside this file was seen too.
+    const beside = [...twins, ...family.filter((f) => f.mine)].map((x) => x.id)
+    if (beside.length) this.noteList(v, `Beside ${s.ref}`, beside)
     const found = this.db.all(
       'SELECT id, event_id, kind FROM found_contacts WHERE student_id = ? AND saved_at IS NULL',
       id,
@@ -2119,6 +2219,7 @@ export class Office {
       contacts,
       consents,
       events,
+      more: this.hasMore(id, events[0]),
       found,
       ways: this.ways(s, contacts, consents),
       short: shorten(
@@ -2155,10 +2256,61 @@ export class Office {
         s.next_kind && s.next_at > now && taken(this, s.owner_id, s.next_at, id)
           ? { at: s.next_at as number, free: nearest(this, s.owner_id, s.next_at, id) }
           : null,
-      family: this.family(s, v),
-      twins: this.twins(s, v),
+      family,
+      twins,
     }
   }
+  /** Two hundred entries at once, the newest or those before a certain one. */
+  private eventsOf(id: number, names: Map<any, any>, before?: { at: number; id: number }) {
+    return this.db
+      .all(
+        `SELECT * FROM events WHERE student_id = ? ${before ? 'AND (at < ? OR (at = ? AND id < ?))' : ''} ORDER BY at DESC, id DESC LIMIT 200`,
+        id,
+        ...(before ? [before.at, before.at, before.id] : []),
+      )
+      .reverse()
+      .map((e) => {
+        const box =
+          ['held', 'stopped', 'failed'].includes(e.status) &&
+          this.db.get('SELECT next_try, problem FROM outbox WHERE event_id = ?', e.id)
+        return {
+          id: e.id,
+          at: e.at,
+          channel: e.channel,
+          direction: e.direction,
+          kind: e.kind,
+          person: e.person_id ? names.get(e.person_id) : null,
+          text: this.readable(e.body_enc, `event:${id}`),
+          extra: JSON.parse(e.extra),
+          goesAt: e.status === 'held' && box ? (box.next_try as number) : null,
+          // Only the office's own words. What a provider said is for the manager.
+          problem: box && (e.status === 'stopped' || box.problem === unknownDelivery) ? (box.problem as string) : null,
+          status: e.status,
+        }
+      })
+  }
+  /** What was said before the part that a file shows. Reading on is a look of its own. */
+  earlier(v: Visitor, id: number, before: number) {
+    this.student(v, id)
+    const e = this.db.get('SELECT at, id FROM events WHERE id = ? AND student_id = ?', before, id)
+    if (!e) throw new Refused(404, 'message', 'This message was not found.')
+    this.mayOpen(v, id)
+    const names = new Map(this.db.all('SELECT id, name FROM people').map((p) => [p.id, p.name])),
+      events = this.eventsOf(id, names, { at: e.at, id: e.id })
+    this.log.write(this.now(), who(v), 'read earlier', `${events.length} entries`, id)
+    return { events, more: this.hasMore(id, events[0]) }
+  }
+  private hasMore = (id: number, first?: { at: number; id: number }) =>
+    Boolean(
+      first &&
+      this.db.get(
+        'SELECT 1 FROM events WHERE student_id = ? AND (at < ? OR (at = ? AND id < ?)) LIMIT 1',
+        id,
+        first.at,
+        first.at,
+        first.id,
+      ),
+    )
   /** The best answer to their last words, without opening the whole file. The practice office is built with it. */
   firstAnswer(v: Visitor, id: number): string | undefined {
     const s = this.student(v, id),
@@ -2187,28 +2339,22 @@ export class Office {
       const appointment = kind === 'call' || kind === 'visit'
       return {
         busy: appointment && taken(this, s.owner_id, at, s.id),
-        closed: appointment && !isOpen(this.settings.hours, at),
+        closed: appointment && !fits(this, at),
         free: appointment ? nearest(this, s.owner_id, at, s.id) : [],
       }
     }
     // Another time was proposed. It stays here until somebody settles it, however much is written in between.
     const p = this.db.get('SELECT * FROM proposals WHERE student_id = ?', s.id)
-    if (p && p.at > this.now()) {
-      const since = events.filter((e) => e.direction === 'in' && e.at >= p.made_at && !e.extra.parent)
+    if (p && p.at > this.now())
       return {
         what: p.kind as Plan['what'],
         at: p.wish as number,
         said: '',
         event: (p.event_id as number) ?? 0,
         ours: false,
-        proposed: {
-          at: p.at as number,
-          agreed: since.some((e) => yesWords.test(e.text)),
-          lapsed: p.made_at < this.now() - heldFor,
-        },
+        proposed: { at: p.at as number, state: this.offerState(p) },
         ...around(p.at, p.kind),
       }
-    }
     // Only the last word of each side counts, and only while it is fresh. A plan that was made after it settles it.
     const planned = events.filter((e) => e.extra.planned).at(-1)?.id ?? 0
     for (const e of events
@@ -2226,7 +2372,33 @@ export class Office {
     }
     return null
   }
-  /** Asks the student whether another time suits them. The time is kept free for a day; an appointment it becomes only with their yes. */
+  /**
+   * How far an offered time is. A yes counts only as an answer to this very offer: it has gone out, and the reply came later, from the same person on the same channel.
+   * The last clear word wins, so "Actually I can't" takes a yes back. Whatever isn't clear is for a person to read.
+   */
+  private offerState(p: any): 'draft' | 'going' | 'offered' | 'agreed' | 'declined' | 'check' | 'lapsed' {
+    const out = p.out_event && this.db.get('SELECT * FROM events WHERE id = ?', p.out_event)
+    if (!out || ['stopped', 'failed'].includes(out.status))
+      return !out && p.made_at < this.now() - draftFor ? 'lapsed' : 'draft'
+    if (!['sent', 'delivered', 'read'].includes(out.status)) return 'going'
+    const toParent = Boolean(JSON.parse(out.extra).parent)
+    let state: 'offered' | 'agreed' | 'declined' | 'check' = 'offered'
+    for (const e of this.db.all(
+      "SELECT * FROM events WHERE student_id = ? AND id > ? AND direction = 'in' AND kind IN ('message','form') ORDER BY at, id",
+      p.student_id,
+      out.id,
+    )) {
+      const extra = JSON.parse(e.extra)
+      if (Boolean(extra.parent) !== toParent || extra.claims) continue
+      const text = this.readable(e.body_enc, `event:${p.student_id}`, '')
+      if (noWords.test(text)) state = 'declined'
+      else if (yesWords.test(text) || fineWords.test(text)) state = e.channel === out.channel ? 'agreed' : 'check'
+      // Another time in the reply is another wish.
+      else if (whenIn(text, e.at)) state = 'check'
+    }
+    return state === 'offered' && out.at < this.now() - heldFor ? 'lapsed' : state
+  }
+  /** Asks the student whether another time suits them. While the question is written, the time is kept free for ten minutes, and for a day once it went out. An appointment it becomes only with their yes. */
   propose(v: Visitor, id: number, eventId: number, at: number) {
     const s = this.student(v, id),
       e = eventId
@@ -2244,7 +2416,7 @@ export class Office {
     return together(this.db, () => {
       this.mustBeFree(s, at)
       this.db.run(
-        'INSERT INTO proposals (student_id, event_id, kind, wish, at, made_at) VALUES (?,?,?,?,?,?) ON CONFLICT DO UPDATE SET at = excluded.at, made_at = excluded.made_at',
+        'INSERT INTO proposals (student_id, event_id, kind, wish, at, made_at) VALUES (?,?,?,?,?,?) ON CONFLICT DO UPDATE SET at = excluded.at, made_at = excluded.made_at, out_event = NULL',
         id,
         eventId || null,
         wish.kind,
@@ -2263,9 +2435,13 @@ export class Office {
     if (!(at > this.now())) throw new Refused(400, 'past', 'This time has passed.')
     if (taken(this, s.owner_id, at, s.id))
       throw new Refused(409, 'busy', 'This time was just taken by somebody else. Please choose another.')
+    if (!fits(this, at)) throw new Refused(409, 'closed', 'The office is closed then. Please choose another time.')
   }
-  /** Takes the offer into the plan, or puts it aside for good. The time is read again here; the screen only says yes or no. `agreed`: the student said yes to the time that was proposed. */
-  settlePlan(v: Visitor, id: number, eventId: number, take: boolean, agreed = false) {
+  /**
+   * Takes the offer into the plan, or puts it aside for good. The time is read again here; the screen only says yes or no.
+   * `agreed`: the student said yes to the time that was proposed, in a reply that the office can read, or on the phone. `at`: the time that stood on the screen.
+   */
+  settlePlan(v: Visitor, id: number, eventId: number, take: boolean, agreed?: { how: 'reply' | 'call'; at?: number }) {
     const s = this.student(v, id),
       p = this.db.get('SELECT * FROM proposals WHERE student_id = ?', id),
       e = eventId
@@ -2280,10 +2456,27 @@ export class Office {
       plan = agreed && p ? { what: p.kind as Plan['what'], at: p.at as number } : read
     if (agreed && !p) throw new Refused(404, 'plan', 'There is nothing to plan any more.')
     if (!plan && !p) throw new Refused(404, 'plan', 'There is nothing to plan any more.')
+    if (agreed && p) {
+      if (agreed.at !== undefined && agreed.at !== p.at)
+        throw new Refused(409, 'newer', 'Another time has been offered meanwhile. Please look again.')
+      if (agreed.how === 'reply' && this.offerState(p) !== 'agreed')
+        throw new Refused(409, 'check', 'There is no clear yes to this time. Please read the latest reply.')
+    }
     together(this.db, () => {
       if (take && plan) {
         const appointment = plan.what === 'call' || plan.what === 'visit'
         if (appointment) this.mustBeFree(s, plan.at)
+        // A yes on the phone leaves no message, so who heard it is written down.
+        if (agreed?.how === 'call')
+          this.addEvent({
+            studentId: id,
+            at: this.now(),
+            channel: 'office',
+            direction: 'office',
+            kind: 'plan',
+            personId: v.person.id,
+            body: `Agreed on the phone: ${clockIn(plan.at, false)}`,
+          })
         const first = this.name(s).split(' ')[0]!,
           name = first === 'New' ? 'the student' : first
         this.next(
@@ -2400,16 +2593,19 @@ export class Office {
     const scope = this.scope(v.person)
     const name = this.name(s).toLowerCase()
     if (name.startsWith('new student')) return []
-    return this.db
-      .all(
-        `SELECT * FROM students s WHERE ${scope.where} AND s.id <> ? AND s.erased_at IS NULL AND s.course = ? AND s.city = ? LIMIT 50`,
-        ...scope.values,
-        s.id,
-        s.course,
-        s.city,
-      )
-      .filter((o) => this.name(o).toLowerCase() === name)
-      .map((o) => this.brief(o))
+    return (
+      this.db
+        .all(
+          `SELECT * FROM students s WHERE ${scope.where} AND s.id <> ? AND s.erased_at IS NULL AND s.course = ? AND s.city = ? LIMIT 50`,
+          ...scope.values,
+          s.id,
+          s.course,
+          s.city,
+        )
+        .filter((o) => this.name(o).toLowerCase() === name)
+        // Only what the question needs: who it could be.
+        .map((o) => ({ id: o.id as number, ref: o.ref as string, name: this.name(o) }))
+    )
   }
   /** An answer for each open question, the oldest first, and then for whatever else the last message says. */
   private suggestAll(s: any, events: Parameters<Office['suggest']>[1], questions: Question[]) {
@@ -2486,7 +2682,7 @@ export class Office {
     )
   }
   /** Was this one of the approved answers, sent as it is? Then it can be counted which of them bring a reply. */
-  private usedAnswer(id: number, text: string): { used?: string } {
+  private usedAnswer(id: number, text: string): { used?: string; rates?: string } {
     const s = this.db.get('SELECT * FROM students WHERE id = ?', id)!,
       last = this.db.get(
         "SELECT body_enc FROM events WHERE student_id = ? AND direction = 'in' ORDER BY at DESC, id DESC LIMIT 1",
@@ -2494,9 +2690,11 @@ export class Office {
       ),
       first = this.name(s).split(' ')[0]!,
       used = this.approved(s, last ? this.readable(last.body_enc, `event:${id}`, '') : '').find(
-        (a) => a.text === text || a.other === text,
+        (a) => !a.holding && (a.text === text || a.other === text),
       )?.topic
-    if (used) return { used }
+    // Fees, rooms and dates in it can change before it goes out.
+    if (used)
+      return { used, ...(['fees', 'hostel', 'deadline', 'eligibility'].includes(used) ? { rates: this.rates() } : {}) }
     const again = [true, false].map((h) => threadAgain(first === 'New' ? '' : first, s.topic, h))
     return isQuiet(s, this.now()) && again.includes(text) ? { used: 'again' } : {}
   }
@@ -2516,7 +2714,7 @@ export class Office {
       values = {
         '{name}': first.startsWith('New') ? 'student' : first,
         '{course}': s.course,
-        '{fee}': /\d/.test(course?.fee ?? '') ? course!.fee : '',
+        '{fee}': /\d/.test(course?.fee ?? '') && inForce(this.fees(), this.now()) ? course!.fee : '',
         '{date}': this.settings.lastDate,
       }
     return this.settings.smsTexts.flatMap((t) => {
@@ -2548,7 +2746,9 @@ export class Office {
     const named = this.coursesIn(lastText),
       course = named.length === 1 ? named[0] : this.settings.courses.find((c) => c.name === s.course),
       hindi = s.language === 'Hindi' || /\p{Script=Devanagari}/u.test(lastText),
-      first = this.name(s).split(' ')[0]!
+      first = this.name(s).split(' ')[0]!,
+      // One rule for every place where a fee is said.
+      holds = inForce(this.fees(), this.now())
     const fill = (x: string, hindi: boolean) =>
       x
         .replaceAll('{name}', first.startsWith('New') ? '' : first)
@@ -2561,16 +2761,20 @@ export class Office {
         .replace('नमस्ते ,', 'नमस्ते,')
     // A gap that can't be filled, such as a course without a fee, leaves the whole answer out.
     const known = {
-      '{fee}': /\d/.test(course?.fee ?? ''),
+      '{fee}': /\d/.test(course?.fee ?? '') && holds,
       '{needs}': course?.needs,
       '{date}': this.settings.lastDate,
-      '{room}': /\d/.test(this.settings.room),
+      '{room}': /\d/.test(this.settings.room) && holds,
     }
     return topics
       .filter((t) => course || !['fees', 'eligibility', 'deadline'].includes(t.key))
       .map((t) => {
         const say = (h: boolean) => this.settings.answers[t.key]?.[h ? 'hindi' : 'english'] ?? (h ? t.hindi : t.answer)
-        return { topic: t.key, name: t.name, text: say(hindi), other: say(!hindi), hindi }
+        const a = { topic: t.key, name: t.name, text: say(hindi), other: say(!hindi), hindi, holding: false }
+        // Fees that no longer hold are not said. What can be said is that somebody will find out, and that answers nothing yet.
+        return !holds && /\{fee\}|\{room\}/.test(a.text)
+          ? { ...a, text: confirmFee(hindi), other: confirmFee(!hindi), holding: true }
+          : a
       })
       .filter((a) => Object.entries(known).every(([gap, value]) => value || !a.text.includes(gap)))
       .map((a) => ({ ...a, text: fill(a.text, hindi), other: fill(a.other, !hindi) }))
@@ -2593,6 +2797,12 @@ export class Office {
   }
   /** Which contact a message goes to is decided once, when it is written. Later it goes there or nowhere. */
   private box(eventId: number, channel: Channel, studentId: number, whose: string, next: number) {
+    if (this.paused)
+      throw new Refused(
+        409,
+        'paused',
+        'A backup was brought back, so nothing goes out yet. A manager has to check it on the page Security.',
+      )
     this.db.run(
       'INSERT INTO outbox (event_id, channel, whose, next_try, to_print) VALUES (?,?,?,?,?)',
       eventId,
@@ -2611,7 +2821,7 @@ export class Office {
     more: Partial<Outgoing> = {},
     whose = 'student',
   ) {
-    // If the server stops before the provider answers, the message is tried again from here.
+    // If the provider doesn't answer within two minutes, nobody knows whether it went out. `retry` then says so instead of sending it twice.
     this.box(eventId, channel, studentId, whose, this.now() + 2 * minute)
     this.pass(eventId, channel, studentId, text, more, whose)
   }
@@ -2642,6 +2852,8 @@ export class Office {
       if (!registered) return this.notSent(eventId, 'This SMS text is no longer registered')
       more = { ...more, registered }
     }
+    // Written down before it leaves: whoever finds this mark without an answer knows that it may have arrived.
+    this.db.run('UPDATE outbox SET attempt_at = ? WHERE event_id = ?', this.now(), eventId)
     this.deliver(
       { channel, to, text, late, ref: this.db.get('SELECT ref FROM students WHERE id = ?', studentId)!.ref, ...more },
       eventId,
@@ -2713,6 +2925,7 @@ export class Office {
   /** The provider has taken it. Only now is it a first answer, only now is the student contacted, and only now is a copy of their data on its way. */
   private reachedThem(eventId: number) {
     const now = this.now()
+    accepted(this, eventId)
     this.db.run('UPDATE privacy_requests SET done_at = ? WHERE event_id = ? AND done_at IS NULL', now, eventId)
     const e = this.db.get(
       `SELECT e.student_id, s.stage FROM events e JOIN students s ON s.id = e.student_id WHERE e.id = ? AND ${realAnswer}`,
@@ -2740,7 +2953,7 @@ export class Office {
         ? [1, 5, 15, 60, 240][o.tries]
         : undefined
     this.db.run(
-      'UPDATE outbox SET tries = tries + 1, problem = ?, next_try = ? WHERE event_id = ?',
+      'UPDATE outbox SET tries = tries + 1, problem = ?, next_try = ?, attempt_at = NULL WHERE event_id = ?',
       problem.slice(0, 200),
       pause ? this.now() + pause * minute : 0,
       eventId,
@@ -2760,12 +2973,7 @@ export class Office {
     const s = this.db.get('SELECT * FROM students WHERE id = ?', r.student_id)
     if (!s || s.erased_at) return 'The file is gone'
     const extra = JSON.parse(r.extra)
-    if (extra.estimate)
-      try {
-        this.sameFigures(extra.estimate)
-      } catch {
-        return 'The approved fee has changed since it was written'
-      }
+    if (!this.stillApproved(extra)) return 'The approved fee has changed since it was written'
     if (r.kind === 'askparent') {
       if (s.parent_ok_at) return 'A parent has agreed already'
       const said = this.db.get(
@@ -2827,12 +3035,17 @@ export class Office {
     )
   }
   retry() {
+    if (this.paused) return
     for (const r of this.db.all(
-      "SELECT o.id, o.event_id, o.channel, o.whose, o.tries, o.next_try, o.to_print, e.kind, e.status, e.at, e.student_id, e.body_enc, e.extra FROM outbox o JOIN events e ON e.id = o.event_id WHERE o.sent_at IS NULL AND o.next_try > 0 AND o.next_try <= ? AND e.kind IN ('message','askparent','askage','notice','copy') ORDER BY o.next_try LIMIT 60",
+      "SELECT o.id, o.event_id, o.channel, o.whose, o.tries, o.next_try, o.to_print, o.attempt_at, e.kind, e.status, e.at, e.student_id, e.body_enc, e.extra FROM outbox o JOIN events e ON e.id = o.event_id WHERE o.sent_at IS NULL AND o.next_try > 0 AND o.next_try <= ? AND e.kind IN ('message','askparent','askage','notice','copy') ORDER BY o.next_try LIMIT 60",
       this.now(),
     )) {
       r.later = r.status === 'held' && r.next_try - r.at > minute
       r.length = this.readable(r.body_enc, `event:${r.student_id}`, '').length
+      if (r.attempt_at) {
+        this.notSent(r.event_id, unknownDelivery, true)
+        continue
+      }
       const no = this.mayGo(r)
       if (no) {
         this.stop(r, no)
@@ -2858,9 +3071,12 @@ export class Office {
     // Whatever this didn't cover is still open, and so they still wait.
     this.stillWaits(id)
   }
-  /** The approved figures can change while somebody writes, or while a message waits. An old one never goes out unseen. */
-  private sameFigures(e: { course: string; room: boolean; total: number }) {
-    const now = estimate(this.fees(), e.course, e.room, this.now())
+  /** The approved figures can change while somebody writes, or while a message waits. What goes out is worked out here once more, item by item, and kept with the message. */
+  private checkedQuote(
+    e: { course: string; room: boolean; total: number; other?: string },
+    text: string,
+  ): Quote | null {
+    const now = quote(this.fees(), e.course, e.room, e.other ?? '', this.now())
     if ('why' in now) throw new Refused(409, 'price', now.why)
     if (now.total !== e.total)
       throw new Refused(
@@ -2868,6 +3084,39 @@ export class Office {
         'price',
         'The approved fee has changed since you worked this out. Please look at it again.',
       )
+    // Without being told, the comparison is found in the words themselves.
+    if (!e.other)
+      for (const c of this.settings.courses)
+        if (
+          c.name !== e.course &&
+          new RegExp(`(?<![\\p{L}\\p{N}])${c.name.replace(/[^\p{L}\p{N} ]/gu, '\\$&')}(?![\\p{L}\\p{N}])`, 'u').test(
+            text,
+          )
+        ) {
+          const both = quote(this.fees(), e.course, e.room, c.name, this.now())
+          if (!('why' in both)) return stillSays(text, both) ? both : null
+        }
+    // Whoever changes a figure by hand sends their own words, and no longer the office's figure.
+    return stillSays(text, now) ? now : null
+  }
+  /** Is what this message promises still what the office approves? */
+  private stillApproved(extra: any): boolean {
+    if (extra.estimate) {
+      const q = extra.estimate as Quote,
+        now = quote(this.fees(), q.course, q.room, q.other ?? '', this.now())
+      if ('why' in now || !q.lines || !sameQuote(q, now)) return false
+    }
+    return !extra.rates || extra.rates === this.rates()
+  }
+  /** One mark for everything that the approved answers are filled in with. If anything in it changes, an answer that waits is looked at again. */
+  private rates() {
+    const { feeYear, feesUntil, room, lastDate, courses, answers } = this.settings
+    return this.keys
+      .fingerprint(
+        'rates',
+        JSON.stringify([inForce(this.fees(), this.now()), feeYear, feesUntil, room, lastDate, courses, answers]),
+      )
+      .slice(0, 16)
   }
   private way(v: Visitor, id: number, channel: Channel) {
     const s = this.student(v, id)
@@ -2937,8 +3186,10 @@ export class Office {
       hold?: number
       /** The questions that this answers. Left out, the office works it out from the words. */
       covers?: number[]
+      /** Ticks that the counsellor changed by hand. Everything else is read from the words as they are sent, not as they were a moment ago. */
+      choice?: { yes: number[]; no: number[] }
       /** A cost in this message, as it stood on the screen. */
-      estimate?: { course: string; room: boolean; total: number }
+      estimate?: { course: string; room: boolean; total: number; other?: string }
     } = {},
   ) {
     text = text.trim()
@@ -2997,12 +3248,12 @@ export class Office {
           : 'Together with your last messages, this makes a private phone number, so it was not sent. Students reach you here.',
       )
     }
-    if (more.estimate) this.sameFigures(more.estimate)
-    const s = this.db.get('SELECT waiting_since FROM students WHERE id = ?', id)!,
-      covers =
-        whose === 'student'
-          ? (more.covers ?? this.covers(id, text))
-          : (more.covers ?? openIds(this, id).map((q) => q.id))
+    const promise = more.estimate ? this.checkedQuote(more.estimate, text) : null,
+      s = this.db.get('SELECT waiting_since FROM students WHERE id = ?', id)!,
+      // A message to a parent answers a question of the student only if somebody says so.
+      read = whose === 'student' ? this.covers(id, sheet ? `${text}\n${sheet.name}` : text) : [],
+      covers = more.covers ?? [...read.filter((q) => !more.choice?.no.includes(q)), ...(more.choice?.yes ?? [])],
+      offer = this.db.get('SELECT * FROM proposals WHERE student_id = ? AND out_event IS NULL', id)
     return together(this.db, () => {
       const at = this.now()
       const eventId = this.addEvent({
@@ -3017,12 +3268,15 @@ export class Office {
           ...(whose === 'parent' ? { parent: true } : {}),
           ...(sheet ? { sheet: { id: sheet.id, name: sheet.name } } : {}),
           ...(more.hold ? { before: [s.waiting_since] } : {}),
-          ...(more.estimate ? { estimate: { ...more.estimate, year: this.settings.feeYear } } : {}),
+          ...(promise ? { estimate: promise } : {}),
           ...(whose === 'student' ? this.usedAnswer(id, text) : {}),
         },
         status: more.hold ? 'held' : '',
       })
-      settle(this, id, covers, eventId, v.person.id)
+      settle(this, id, covers, eventId, v.person.id, true)
+      // The offered time stands in these words, so this is the message that offers it.
+      if (offer && text.includes(clockOnly(offer.at)))
+        this.db.run('UPDATE proposals SET out_event = ? WHERE student_id = ?', eventId, id)
       this.answered(id, at)
       const later = (more.hold ?? 0) > minute,
         about = [
@@ -3394,7 +3648,7 @@ export class Office {
     const s = this.student(v, id)
     if (step.trim() && at && kind) this.mustBeFree(s, at)
     this.db.run(
-      'UPDATE students SET next_step_enc = ?, next_at = ?, next_kind = ? WHERE id = ?',
+      'UPDATE students SET next_step_enc = ?, next_at = ?, next_kind = ?, remind_at = NULL WHERE id = ?',
       step.trim() ? this.keys.lock(hideContacts(step.slice(0, 200)).text, `next:${id}`) : '',
       step.trim() ? at : null,
       step.trim() ? kind : null,
@@ -3405,13 +3659,18 @@ export class Office {
   }
   /** A name that comes up by itself is a view too. Once for each is enough. */
   private sawName(v: Visitor, id: number, why: 'Caller' | 'Reminder') {
+    // The same screen that asks every few seconds is one look. Another computer, or a new sign-in, is another.
+    const began =
+      (this.db.get('SELECT started_at FROM sessions WHERE print = ?', v.sessionPrint)?.started_at as number) ?? 0
     if (
       !this.db.get(
-        "SELECT 1 FROM log WHERE person_id = ? AND student_id = ? AND action = 'saw name' AND detail = ? AND at > ?",
+        "SELECT 1 FROM log WHERE person_id = ? AND device_id = ? AND student_id = ? AND action = 'saw name' AND detail = ? AND at > ? AND at >= ?",
         v.person.id,
+        v.deviceId,
         id,
         why,
         this.now() - 20 * minute,
+        began,
       )
     )
       this.log.write(this.now(), who(v), 'saw name', why, id)
@@ -3420,7 +3679,7 @@ export class Office {
   dueNow(v: Visitor) {
     const now = this.now(),
       all = this.db.all(
-        "SELECT * FROM students WHERE owner_id = ? AND next_at > ? AND next_at <= ? AND stage <> 'Closed' AND erased_at IS NULL ORDER BY next_at DESC LIMIT 20",
+        "SELECT *, coalesce(remind_at, next_at) AS due FROM students WHERE owner_id = ? AND next_at IS NOT NULL AND coalesce(remind_at, next_at) > ? AND coalesce(remind_at, next_at) <= ? AND stage <> 'Closed' AND erased_at IS NULL ORDER BY due DESC LIMIT 20",
         v.person.id,
         now - 20 * minute,
         now,
@@ -3431,17 +3690,20 @@ export class Office {
       ? {
           id: s.id as number,
           at: s.next_at as number,
+          /** When the reminder rings. An appointment stays where both sides expect it. */
+          due: s.due as number,
+          appointment: Boolean(s.next_kind),
           name: this.name(s),
           step: this.readable(s.next_step_enc, `next:${s.id}`),
           more: all.length - 1,
         }
       : null
   }
-  /** Not now, but in a quarter of an hour. */
+  /** The reminder comes again in a quarter of an hour. The time that was agreed with the student doesn't move. */
   notYet(v: Visitor, id: number) {
     const s = this.student(v, id)
     if (!s.next_at) throw new Refused(409, 'next', 'Nothing is planned for this student any more.')
-    this.db.run('UPDATE students SET next_at = ? WHERE id = ?', this.now() + 15 * minute, id)
+    this.db.run('UPDATE students SET remind_at = ? WHERE id = ?', this.now() + 15 * minute, id)
     this.log.write(this.now(), who(v), 'set next step', 'in 15 minutes', id)
   }
   saveFound(v: Visitor, id: number, foundId: number, whose: 'student' | 'parent') {
@@ -3581,6 +3843,22 @@ export class Office {
   /** What joining two files would settle, in words, before anybody presses the button. Nothing in it is a full contact. */
   joinPreview(v: Visitor, keep: number, drop: number) {
     if (keep === drop) throw new Refused(400, 'same', 'These are the same file.')
+    // It shows plan, age, consent and stage of both. That is a look into two files, and counts as two.
+    for (const id of [keep, drop]) this.student(v, id)
+    this.mayOpen(v, keep, drop)
+    together(this.db, () => {
+      for (const [id, other] of [
+        [keep, drop],
+        [drop, keep],
+      ] as const)
+        this.log.write(
+          this.now(),
+          who(v),
+          'compared files',
+          `With ${this.db.get('SELECT ref FROM students WHERE id = ?', other)!.ref}`,
+          id,
+        )
+    })
     const a = this.student(v, keep),
       b = this.student(v, drop),
       say: string[] = [],

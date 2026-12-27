@@ -19,7 +19,10 @@ export type Way = {
   carrier: string
   state: State
   came: number
+  /** Taken by a provider. What waits, is tried again or failed isn't in it, and costs nothing here. */
   went: number
+  arrived: number
+  pending: number
   lastIn: number | null
   lastOut: number | null
   failed: number
@@ -34,8 +37,9 @@ export function gateway(o: Office) {
     rows = new Map(
       o.db
         .all(
-          `SELECT channel, sum(direction = 'in') AS came, sum(direction = 'out' AND status NOT IN ('held','stopped')) AS went,
-             max(CASE WHEN direction = 'in' THEN at END) AS lastIn, max(CASE WHEN direction = 'out' AND status NOT IN ('held','stopped','failed','retry') THEN at END) AS lastOut,
+          `SELECT channel, sum(direction = 'in') AS came, sum(direction = 'out' AND (status IN ('sent','delivered','read') OR kind = 'visit')) AS went,
+             sum(direction = 'out' AND status IN ('delivered','read')) AS arrived, sum(direction = 'out' AND status IN ('','held','queued','retry') AND kind NOT IN ('call','video')) AS pending,
+             max(CASE WHEN direction = 'in' THEN at END) AS lastIn, max(CASE WHEN direction = 'out' AND status IN ('sent','delivered','read') THEN at END) AS lastOut,
              sum(direction = 'out' AND status = 'failed') AS failed,
              sum(CASE WHEN kind = 'call' THEN (coalesce(json_extract(extra, '$.seconds'), 0) + 59) / 60 ELSE 0 END) AS minutes
            FROM events WHERE at >= ? AND channel <> 'office' GROUP BY channel`,
@@ -45,7 +49,7 @@ export function gateway(o: Office) {
     )
   // WhatsApp costs more when a student has been silent for a day.
   const late = o.db.get(
-    `SELECT count(*) AS n FROM events e WHERE e.channel = 'whatsapp' AND e.direction = 'out' AND e.status NOT IN ('held','stopped','failed') AND e.at >= ?
+    `SELECT count(*) AS n FROM events e WHERE e.channel = 'whatsapp' AND e.direction = 'out' AND e.status IN ('sent','delivered','read') AND e.at >= ?
        AND NOT EXISTS (SELECT 1 FROM events i WHERE i.student_id = e.student_id AND i.channel = 'whatsapp' AND i.direction = 'in' AND i.at BETWEEN e.at - ${day} AND e.at)`,
     from,
   )!.n as number
@@ -65,6 +69,8 @@ export function gateway(o: Office) {
       state: own ? 'own' : o.settings.practice ? 'practice' : (o.connected[channel] ?? 'off'),
       came: (r?.came as number) ?? 0,
       went,
+      arrived: (r?.arrived as number) ?? 0,
+      pending: (r?.pending as number) ?? 0,
       lastIn: (r?.lastIn as number) ?? null,
       lastOut: (r?.lastOut as number) ?? null,
       failed: (r?.failed as number) ?? 0,

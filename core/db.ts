@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS students (
   language TEXT NOT NULL DEFAULT 'English', source TEXT NOT NULL, stage TEXT NOT NULL DEFAULT 'New', closed_reason TEXT, closed_at INTEGER,
   owner_id INTEGER REFERENCES people(id), team_id INTEGER REFERENCES teams(id), given_why TEXT NOT NULL DEFAULT '',
   created_at INTEGER NOT NULL, first_reply_at INTEGER, waiting_since INTEGER, last_at INTEGER NOT NULL, last_channel TEXT,
-  next_step_enc TEXT NOT NULL DEFAULT '', next_at INTEGER, next_kind TEXT, age_known INTEGER NOT NULL DEFAULT 0, under18 INTEGER NOT NULL DEFAULT 0, parent_said_at INTEGER, parent_ok_at INTEGER, parent_checked TEXT, topic TEXT, erased_at INTEGER);
+  next_step_enc TEXT NOT NULL DEFAULT '', next_at INTEGER, next_kind TEXT, remind_at INTEGER, age_known INTEGER NOT NULL DEFAULT 0, under18 INTEGER NOT NULL DEFAULT 0, parent_said_at INTEGER, parent_ok_at INTEGER, parent_checked TEXT, topic TEXT, erased_at INTEGER);
 CREATE INDEX IF NOT EXISTS students_owner ON students (owner_id, waiting_since);
 CREATE INDEX IF NOT EXISTS students_team ON students (team_id, last_at);
 CREATE INDEX IF NOT EXISTS students_last ON students (last_at);
@@ -64,9 +64,10 @@ CREATE TABLE IF NOT EXISTS files (id INTEGER PRIMARY KEY, student_id INTEGER NOT
 CREATE INDEX IF NOT EXISTS files_student ON files (student_id);
 CREATE TABLE IF NOT EXISTS sheets (id INTEGER PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL, size INTEGER NOT NULL, data_enc TEXT NOT NULL, added_by INTEGER, at INTEGER NOT NULL, gone_at INTEGER);
 CREATE TABLE IF NOT EXISTS papers (student_id INTEGER NOT NULL, kind TEXT NOT NULL, file_id INTEGER, checked_by INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (student_id, kind));
-CREATE TABLE IF NOT EXISTS outbox (id INTEGER PRIMARY KEY, event_id INTEGER NOT NULL, channel TEXT NOT NULL, whose TEXT NOT NULL DEFAULT 'student', tries INTEGER NOT NULL DEFAULT 0, next_try INTEGER NOT NULL, sent_at INTEGER, problem TEXT, to_print TEXT);
+CREATE TABLE IF NOT EXISTS outbox (id INTEGER PRIMARY KEY, event_id INTEGER NOT NULL, channel TEXT NOT NULL, whose TEXT NOT NULL DEFAULT 'student', tries INTEGER NOT NULL DEFAULT 0, next_try INTEGER NOT NULL, sent_at INTEGER, problem TEXT, to_print TEXT, attempt_at INTEGER);
 CREATE TABLE IF NOT EXISTS put_away (id INTEGER PRIMARY KEY, student_id INTEGER NOT NULL, data_enc TEXT NOT NULL, at INTEGER NOT NULL, erase_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS screen_codes (code TEXT PRIMARY KEY, person_id INTEGER NOT NULL, device_id INTEGER NOT NULL, from_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS screen_codes_owner ON screen_codes (person_id, device_id, from_at);
 CREATE TABLE IF NOT EXISTS privacy_requests (id INTEGER PRIMARY KEY, student_id INTEGER NOT NULL, kind TEXT NOT NULL, asked_at INTEGER NOT NULL, due_at INTEGER NOT NULL, done_at INTEGER, done_by INTEGER, event_id INTEGER, outcome_enc TEXT);
 CREATE TABLE IF NOT EXISTS log (
   id INTEGER PRIMARY KEY, at INTEGER NOT NULL, person_id INTEGER, device_id INTEGER, address TEXT NOT NULL, action TEXT NOT NULL,
@@ -74,7 +75,7 @@ CREATE TABLE IF NOT EXISTS log (
 CREATE TABLE IF NOT EXISTS letters (id TEXT PRIMARY KEY, at INTEGER NOT NULL, tries INTEGER NOT NULL, state TEXT NOT NULL, sealed TEXT) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS questions (id INTEGER PRIMARY KEY, student_id INTEGER NOT NULL, event_id INTEGER NOT NULL, topic TEXT NOT NULL, at INTEGER NOT NULL, done_at INTEGER, done_event INTEGER, done_by INTEGER, UNIQUE (event_id, topic));
 CREATE INDEX IF NOT EXISTS questions_student ON questions (student_id, done_at);
-CREATE TABLE IF NOT EXISTS proposals (student_id INTEGER PRIMARY KEY, event_id INTEGER, kind TEXT NOT NULL, wish INTEGER NOT NULL, at INTEGER NOT NULL, made_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS proposals (student_id INTEGER PRIMARY KEY, event_id INTEGER, kind TEXT NOT NULL, wish INTEGER NOT NULL, at INTEGER NOT NULL, made_at INTEGER NOT NULL, out_event INTEGER);
 CREATE TABLE IF NOT EXISTS paper_state (student_id INTEGER NOT NULL, kind TEXT NOT NULL, file_id INTEGER, sent_at INTEGER, reason TEXT, reason_at INTEGER, asked_by INTEGER, PRIMARY KEY (student_id, kind)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS listed (log_id INTEGER PRIMARY KEY, ids TEXT NOT NULL, mac TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS incidents (id INTEGER PRIMARY KEY, from_at INTEGER NOT NULL, person_id INTEGER NOT NULL DEFAULT 0, device_id INTEGER NOT NULL DEFAULT 0, known_at INTEGER NOT NULL, first_by INTEGER, told_at INTEGER, UNIQUE (from_at, person_id, device_id));
@@ -93,10 +94,13 @@ function bringUpToDate(db: Db) {
     ['closed_at', 'INTEGER'],
     ['parent_said_at', 'INTEGER'],
     ['parent_checked', 'TEXT'],
+    ['remind_at', 'INTEGER'],
   ])
     if (!students.has(name)) db.run(`ALTER TABLE students ADD COLUMN ${name} ${type}`)
   for (const [table, name, type] of [
     ['outbox', 'to_print', 'TEXT'],
+    ['outbox', 'attempt_at', 'INTEGER'],
+    ['proposals', 'out_event', 'INTEGER'],
     ['privacy_requests', 'event_id', 'INTEGER'],
     ['privacy_requests', 'outcome_enc', 'TEXT'],
   ] as const) {

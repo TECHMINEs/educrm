@@ -649,7 +649,7 @@ test('the day in words counts what really happened, for the own team only', () =
   give(id, asha)
   says('Is there a hostel?', '9810012346')
   clock.at += 10 * minute
-  o.send(asha, id, 'whatsapp', 'Hello')
+  o.send(asha, id, 'whatsapp', 'The BBA fee is ₹1,85,000 a year.')
   const day0 = dayInWords(o, manager, 0).lines.join(' ')
   assert.match(
     day0,
@@ -685,7 +685,7 @@ test('what wins students: the two groups are counted right, chance is named, and
   clock.at += minute
   for (let i = 0; i < 10; i++) says('ok thank you', `98100${10000 + i}`)
   clock.at = from + 3 * hour
-  for (const id of ids.slice(30)) o.send(asha, id, 'whatsapp', 'Hello, in my own words')
+  for (const id of ids.slice(30)) o.send(asha, id, 'whatsapp', 'In my own words: BBA costs ₹1,85,000 a year')
   for (const id of [...ids.slice(0, 24), ...ids.slice(30, 36)]) o.move(asha, id, 'Applied')
   // One of them is closed later. It still applied once.
   o.move(asha, ids[0]!, 'Closed', 'Joined another college')
