@@ -146,3 +146,37 @@ test('the search takes words in any order, courses, cities by both names and the
   const [, bala] = [asha, world().bala]
   assert.deepEqual(search(o, { ...bala, person: { ...bala.person, id: 99 } }, { text: 'riya' }).students, [])
 })
+test('a messy list still gives the right course, language, city and number', () => {
+  const { o, boss } = world()
+  const done = o.bringIn(
+    boss,
+    'Fair',
+    ['whatsapp'],
+    [
+      { name: 'RIYA SHARMA', phone: '9810012345.0', course: 'btech', city: 'gurugram', language: 'hindi' },
+      {
+        name: 'kabir das',
+        phone: '9810012346 / 9810012347',
+        course: 'Bachelor of Computer Applications',
+        city: ' NEW DELHI ',
+        language: 'हिंदी',
+      },
+      { name: 'Ira McDonald', phone: '98100-12348', course: 'mba' },
+      { name: 'S. Rao', phone: '+91 98100 12349', course: 'Law' },
+      { name: 'Nobody', phone: '9.81001E+09' },
+    ],
+  )
+  assert.deepEqual([done.added, done.unusable], [4, ['Nobody']])
+  assert.deepEqual(
+    o.db.all('SELECT * FROM students ORDER BY id').map((s) => {
+      const b = o.brief(s)
+      return [b.name, b.course, b.city, b.language].join(' | ')
+    }),
+    [
+      'Riya Sharma | B.Tech CSE | Gurgaon | Hindi',
+      'Kabir Das | BCA | New Delhi | Hindi',
+      'Ira McDonald | MBA |  | English',
+      'S. Rao | Law |  | English',
+    ],
+  )
+})

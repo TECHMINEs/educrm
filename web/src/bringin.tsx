@@ -39,6 +39,8 @@ const columns: Record<string, RegExp> = {
   city: /city|town|district|location/i,
   language: /lang/i,
 }
+/** The father's number isn't the student's, and his name isn't theirs. */
+const family = /father|mother|parent|guardian|sibling|emergency|पिता|माता|अभिभावक/i
 const ways = [
   ['whatsapp', 'WhatsApp'],
   ['call', 'Call'],
@@ -57,18 +59,22 @@ export function BringIn({ close }: { close: () => void }) {
   const table = readTable(text),
     head = table[0] ?? [],
     where = Object.fromEntries(
-      Object.entries(columns).map(([k, r]) => [k, head.findIndex((h) => r.test(h))]),
+      Object.entries(columns).map(([k, r]) => [k, head.findIndex((h) => r.test(h) && !family.test(h))]),
     ) as Record<string, number>
   // "Parent's name" must not win over "Name".
   const exact = head.findIndex((h) => /^(?:student(?:'s)? |full )?name$/i.test(h))
   if (exact >= 0) where.name = exact
+  const last = head.findIndex((h) => /^(?:last ?name|surname)$/i.test(h))
   const good = where.name! >= 0 && (where.phone! >= 0 || where.email! >= 0),
     rows = good
       ? table.slice(1).map((r) =>
           Object.fromEntries(
             Object.entries(where)
               .filter(([, i]) => i >= 0)
-              .map(([k, i]) => [k, r[i] ?? '']),
+              .map(([k, i]) => [
+                k,
+                k === 'name' && last >= 0 && last !== i ? `${r[i] ?? ''} ${r[last] ?? ''}`.trim() : (r[i] ?? ''),
+              ]),
           ),
         )
       : []

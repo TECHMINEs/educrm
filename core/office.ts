@@ -5,6 +5,7 @@ import { acrossMessages, cleanEmail, cleanPhone, findContacts, hideContacts, mas
 import { askAgeText, under18In } from './age.ts'
 import { choose, loads, toPerson } from './allocate.ts'
 import { copyOf } from './copy.ts'
+import { cityOf, languageOf, numbersIn, shortDegree, wellCased } from './tidy.ts'
 import { shorten } from './short.ts'
 import { namesDay, planIn, whenIn, withoutPromises, type Plan } from './promises.ts'
 import { standingOf, type Standing } from './standing.ts'
@@ -1429,7 +1430,10 @@ export class Office {
     if (rows.length > 200) throw new Refused(400, 'list', 'Send 200 at a time.')
     together(this.db, () => {
       for (const r of rows) {
-        const phone = r.phone ? cleanPhone(String(r.phone)) : null,
+        const phone =
+            numbersIn(String(r.phone ?? ''))
+              .map(cleanPhone)
+              .find(Boolean) ?? null,
           email = r.email ? cleanEmail(String(r.email)) : null,
           name = String(r.name ?? '')
             .trim()
@@ -1782,12 +1786,21 @@ export class Office {
       'INSERT INTO students (id, ref, name_enc, source, created_at, last_at) VALUES (?,?,?,?,?,?)',
       id,
       `S-${id}`,
-      this.keys.lock(hideContacts((e.about?.name ?? '').slice(0, 80)).text || `New student ${id}`, `name:${id}`),
+      this.keys.lock(
+        hideContacts(wellCased((e.about?.name ?? '').slice(0, 80))).text || `New student ${id}`,
+        `name:${id}`,
+      ),
       e.about?.source ?? channelNames[e.channel],
       at,
       at,
     )
     return id
+  }
+  /** "mba", "btech" and "Bachelor of Computer Applications" are courses of this college. The fee and the counsellor hang on the name. */
+  private courseCalled(x: string) {
+    const said = shortDegree(x.slice(0, 80)),
+      found = this.coursesIn(said)
+    return found.length === 1 ? found[0]!.name : hideContacts(said.slice(0, 60)).text
   }
   private learn(id: number, e: Envelope) {
     const a = e.about ?? {},
@@ -1795,15 +1808,19 @@ export class Office {
     if (a.name && this.keys.unlock(s.name_enc, `name:${id}`).startsWith('New student '))
       this.db.run(
         'UPDATE students SET name_enc = ? WHERE id = ?',
-        this.keys.lock(hideContacts(a.name.slice(0, 80)).text, `name:${id}`),
+        this.keys.lock(hideContacts(wellCased(a.name.slice(0, 80))).text, `name:${id}`),
         id,
       )
     if (a.course && !s.course)
-      this.db.run('UPDATE students SET course = ? WHERE id = ?', hideContacts(a.course.slice(0, 60)).text, id)
+      this.db.run('UPDATE students SET course = ? WHERE id = ?', this.courseCalled(a.course), id)
     if (a.city && !s.city)
-      this.db.run('UPDATE students SET city = ? WHERE id = ?', hideContacts(a.city.slice(0, 60)).text, id)
+      this.db.run('UPDATE students SET city = ? WHERE id = ?', hideContacts(cityOf(a.city.slice(0, 60))).text, id)
     if (a.language)
-      this.db.run('UPDATE students SET language = ? WHERE id = ?', hideContacts(a.language.slice(0, 30)).text, id)
+      this.db.run(
+        'UPDATE students SET language = ? WHERE id = ?',
+        hideContacts(languageOf(a.language.slice(0, 30))).text,
+        id,
+      )
     if (a.under18 !== undefined && !s.age_known)
       this.db.run('UPDATE students SET under18 = ?, age_known = 1 WHERE id = ?', a.under18 ? 1 : 0, id)
   }
