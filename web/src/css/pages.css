@@ -1382,10 +1382,10 @@ td.person > .letters {
     grid-template-columns: minmax(0, 1fr);
     padding: 16px 14px 32px;
   }
-  /* A table that is wider than the phone moves by itself, not the page. */
-  :is(.pair, .stack) > section > table {
-    display: block;
-    overflow-x: auto;
+  /* Headings may take two lines, so that small tables fit without moving sideways. */
+  :is(.pair, .stack) > section > table :is(th, td) {
+    padding-inline: 6px;
+    white-space: normal;
   }
   .title .choices {
     max-width: 100%;
