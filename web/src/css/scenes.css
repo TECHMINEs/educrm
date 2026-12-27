@@ -106,7 +106,6 @@
   display: block;
   width: 100%;
   min-width: 880px;
-  max-height: calc(100vh - 300px);
   font-family: inherit;
   border-radius: 10px;
 }

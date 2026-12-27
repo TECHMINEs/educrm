@@ -539,6 +539,7 @@
   line-height: 1.5;
 }
 .front .rev {
+  max-width: none;
   font-size: 13px;
   opacity: 0.85;
 }
