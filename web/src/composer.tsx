@@ -109,8 +109,10 @@ export function Composer({
   }
   const write = (t: string) => {
     setTold('')
-    if (isNote) setRemark(t)
-    else setMessage(t)
+    if (isNote) return setRemark(t)
+    setMessage(t)
+    // With the words goes the cost that stood in them.
+    if (!t.trim()) setPriced(null)
   }
   useEffect(() => {
     drafts.keepNote(s.id, remark)
@@ -123,7 +125,8 @@ export function Composer({
   // While somebody writes, the office says which questions the words are about. It is only ever a proposal, and when it is sent the words are read once more.
   const asked = open.map((q) => q.id).join()
   useEffect(() => {
-    if (!open.length || isNote || !message.trim()) return setHeard(null)
+    // What a parent is told answers no question of the student, unless the counsellor says so.
+    if (!open.length || isNote || to === 'parent' || !message.trim()) return setHeard(null)
     const t = setTimeout(() => {
       void post<{ covers: number[] }>(`/api/students/${s.id}/covers`, { text: message }).then(
         (r) => setHeard({ text: message, ids: r.covers }),
@@ -131,7 +134,7 @@ export function Composer({
       )
     }, 250)
     return () => clearTimeout(t)
-  }, [message, isNote, asked])
+  }, [message, isNote, asked, to])
   const covers = (q: Question) => mine[q.id] ?? Boolean(heard?.ids.includes(q.id)),
     settles = open.filter(covers),
     left = open.length - settles.length
@@ -223,6 +226,7 @@ export function Composer({
     approved = Boolean(cost && !('why' in cost) && cost.total === priced!.total && stillSays(message, cost))
   const take = () => {
     write(shown)
+    setPriced(null)
     box.current?.focus()
   }
   const go = async () => {
@@ -284,9 +288,11 @@ export function Composer({
       : open.length && message.trim()
         ? settles.length
           ? `Answers ${listed([...new Set(settles.map((q) => q.name))])}${left ? `, ${left} left open` : ''}`
-          : open.length === 1
-            ? 'Doesn’t answer the open question'
-            : `Answers none of the ${open.length} questions: they stay open`
+          : to === 'parent'
+            ? 'For the parent. The student’s questions stay open'
+            : open.length === 1
+              ? 'Doesn’t answer the open question'
+              : `Answers none of the ${open.length} questions: they stay open`
         : priced && message
           ? `Approved figures for ${s.fees.year}`
           : offers && shown
@@ -560,6 +566,7 @@ export function Composer({
               onChange={(e) => {
                 if (e.target.value === 'cost') return setCosts(true)
                 write(choices[Number(e.target.value)]?.text ?? '')
+                setPriced(null)
                 box.current?.focus()
               }}
             >
