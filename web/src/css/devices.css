@@ -698,6 +698,9 @@
       flex: none;
       overflow: visible;
     }
+    .middle > .inshort {
+      flex: none;
+    }
     .composer {
       gap: 6px;
       padding-bottom: 8px;

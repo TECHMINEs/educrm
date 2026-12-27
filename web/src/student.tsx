@@ -11,6 +11,7 @@ import {
   act,
   channelName,
   clockTime,
+  dateOf,
   dayIn,
   dayOf,
   howLong,
@@ -1539,41 +1540,60 @@ function Slots({ times, day, pick }: { times: number[]; day: number; pick: (at: 
   )
 }
 function InShort({ s, short, close }: { s: File; short: Short; close: () => void }) {
-  /** Where the last jump on each channel ended. The next press goes one further back, and after the first message it begins again. */
-  const at = useRef<Record<string, number>>({}),
-    jump = (c: string) => {
-      const on = s.events.filter((e) => e.channel === c && e.direction !== 'office'),
-        before = on.filter((e) => e.id < (at.current[c] ?? Infinity)),
-        to = before.at(-1) ?? on.at(-1)
-      if (!to) return tell('This message is further back. Press “Earlier messages”.')
-      at.current[c] = to.id
-      showMessage(to.id)
-    }
+  /** The way this student took through the channels, in the order in which it happened, by day. */
+  const days: { day: string; steps: Event[] }[] = []
+  for (const e of s.events) {
+    if (e.direction === 'office' || e.status === 'stopped') continue
+    const day = dateOf(e.at)
+    if (days.at(-1)?.day !== day) days.push({ day, steps: [] })
+    days.at(-1)!.steps.push(e)
+  }
+  const path = useRef<HTMLOListElement>(null)
+  const whole = useRef<HTMLElement>(null)
+  // On a phone the whole column scrolls, and somebody who reads the latest message is far below the place where this opens.
+  useEffect(() => whole.current?.scrollIntoView({ block: 'nearest' }), [])
+  // The latest day is what somebody looks for first. Earlier ones are to the left.
+  useEffect(() => {
+    if (path.current) path.current.scrollLeft = path.current.scrollWidth
+  }, [s.id, s.events.length])
   const still = short.asked.filter((a) => a.open),
     done = short.asked.filter((a) => !a.open)
   return (
-    <section className="inshort" aria-label="In short">
+    <section className="inshort" ref={whole} aria-label="In short">
       <header>
         <h2>In short</h2>
         <small>{`${short.messages} messages and calls since ${dayIn(short.since)}`}</small>
-        <span className="ways">
-          {short.channels.map((c) => (
-            <button
-              key={c}
-              className="tint"
-              data-channel={c}
-              title={`Show the last by ${channelName[c]}. Press again for the one before`}
-              aria-label={`Show the last by ${channelName[c]}`}
-              onClick={() => jump(c)}
-            >
-              <Icon name={c} size={16} />
-            </button>
-          ))}
+        <span className="key" aria-hidden="true">
+          <i className="in" /> <span>Student</span> <i className="out" /> <span>Office</span>
         </span>
         <button className="plain square" aria-label="Close" onClick={close}>
           <Icon name="x" size={16} />
         </button>
       </header>
+      <ol className="path" ref={path} aria-label="Everything that happened, by day">
+        {days.map((d) => (
+          <li key={d.day}>
+            <span>
+              {d.steps.map((e) => {
+                const label = `${channelName[e.channel as Channel]} from the ${e.direction === 'in' ? 'student' : 'office'}, ${d.day}, ${clockTime(e.at)}`
+                return (
+                  <button
+                    key={e.id}
+                    className={e.direction}
+                    data-channel={e.channel}
+                    title={label}
+                    aria-label={label}
+                    onClick={() => showMessage(e.id)}
+                  >
+                    <Icon name={e.channel} size={15} />
+                  </button>
+                )
+              })}
+            </span>
+            <small>{d.day}</small>
+          </li>
+        ))}
+      </ol>
       <dl>
         {still.length > 0 && (
           <div className="open">

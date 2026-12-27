@@ -286,6 +286,7 @@ export const words: Record<string, string> = {
   'Switch between light and dark': 'हल्का या गहरा रंग',
   'Lock this computer': 'यह कंप्यूटर लॉक करें',
   'Nothing fits.': 'कुछ नहीं मिला।',
+  'Everything that happened, by day': 'जो कुछ हुआ, दिन के हिसाब से',
   'Looking…': 'खोज रहे हैं…',
   'The search didn’t answer. Please try again.': 'खोज से जवाब नहीं आया। कृपया फिर कोशिश करें।',
   'You had begun to write. Shall this take its place?': 'आपने लिखना शुरू किया था। क्या इसे उसकी जगह रखें?',
@@ -880,8 +881,8 @@ export const patterns: [RegExp, string][] = [
   [/^Said no to (.+)$/, '$1 के लिए मना किया'],
   [/^Hasn't agreed to (.+)$/, '$1 के लिए हाँ नहीं की'],
   [/^Asked about (.+)\. The application stays (.+)\.$/, '$1 के बारे में पूछा है। आवेदन $2 का ही रहेगा।'],
-  [/^Show the last by (.+)\. Press again for the one before$/, '$1 का आख़िरी संदेश दिखाएँ। फिर दबाएँ तो उससे पहले का'],
-  [/^Show the last by (.+)$/, '$1 का आख़िरी संदेश दिखाएँ'],
+  [/^(.+) from the student, (\d+ \w+), (.+)$/, '$1, छात्र की ओर से, $2, $3'],
+  [/^(.+) from the office, (\d+ \w+), (.+)$/, '$1, ऑफ़िस की ओर से, $2, $3'],
   [
     /^From the first message to the first answer by a person, nights and Sundays included\. Half of the ([\d,]+) answered students waited less\.$/,
     'पहले संदेश से किसी व्यक्ति के पहले जवाब तक, रात और रविवार भी गिनकर। जवाब पाए $1 छात्रों में से आधों ने इससे कम इंतज़ार किया।',
