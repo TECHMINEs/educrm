@@ -8,6 +8,7 @@ import { generate } from 'selfsigned'
 import { makeApp } from '../core/app.ts'
 import { clearOut, openParcel } from '../core/law.ts'
 import { Office, day, minute, type Settings } from '../core/office.ts'
+import { otherSide } from '../core/practice-reply.ts'
 import { practicePassword, seed } from '../core/seed.ts'
 import type { Config } from '../core/channels/index.ts'
 import { isOpen } from '../core/hours.ts'
@@ -115,6 +116,15 @@ if (has('--seed-only')) {
 }
 
 const post = new Post(office, file.channels ?? {}, file.letterbox ?? '', letters, practice)
+if (practice) {
+  // The made-up students read what they get, and write back.
+  const send = office.deliver,
+    opened = Date.now()
+  office.deliver = (out, eventId) => {
+    send(out, eventId)
+    if (office.connected[out.channel] !== 'on') otherSide(office, out, eventId, opened)
+  }
+}
 if (file.letterbox) {
   let news = Date.now()
   const collect = async () => {
@@ -181,6 +191,8 @@ const types: Record<string, string> = {
   '.woff2': 'font/woff2',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.mp4': 'video/mp4',
   '.webmanifest': 'application/manifest+json',
 }
 /** The page may load and talk to nothing but this server, so a script that slips in has nowhere to send anything. */

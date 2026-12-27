@@ -2,44 +2,88 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLang } from './lang/lang.ts'
 
 /** Practice only: the first minute, done by the visitor. One thing at a time is pointed at, and pressing that thing is what goes on. */
-type Step = { say: string; why: string; at: () => Element | null | undefined; done: () => boolean }
-type Chapter = { person: number; page: string; steps: Step[]; end: string; endWhy: string; next?: string }
+type Step = { say: () => string; why: () => string; at: () => Element | null | undefined; done: () => boolean }
+type Chapter = {
+  person: number
+  page: string
+  steps: Step[]
+  end: () => string
+  endWhy: () => string
+  next?: string
+}
 
 const all = (s: string) => [...document.querySelectorAll<HTMLElement>(s)]
 const withText = (s: string, t: string) => all(s).find((e) => e.textContent?.includes(t))
-const ira = () => Boolean(withText('h1, h2', 'Ira Kapoor'))
+/** Whom the guide takes and what is answered. It looks at who is really waiting: somebody may have been answered already. */
+let taken: { name: string; topic: string; many: number } | null = null
+/** Those with whom it could not go on. */
+const passed = new Set<string>()
+const answerable = [
+  'Hostel',
+  'Last date',
+  'Fees',
+  'Scholarship',
+  'Documents',
+  'Jobs after',
+  'Visit campus',
+  'Campus visit',
+]
+function take() {
+  const rows = all('.queue ul:first-of-type li button').map((b) => {
+    const open = [...b.querySelectorAll('small i')].map((i) => (i.textContent ?? '').replace(/^, /, ''))
+    return {
+      name: b.querySelector('b')?.textContent ?? '',
+      topic: answerable.find((t) => open.includes(t)) ?? '',
+      many: Number(b.querySelector('small em')?.textContent ?? 1),
+    }
+  })
+  // Several questions show most. Otherwise whoever has waited longest and can be answered at once.
+  return (taken = rows.filter((x) => x.topic && !passed.has(x.name)).sort((a, b) => b.many - a.many)[0] ?? null)
+}
+const first = () => taken?.name.split(' ')[0] ?? 'The student'
+const box = () => all('.write textarea')[0] as HTMLTextAreaElement | undefined
+let written = false
 const chapters: Chapter[] = [
   {
     person: 5,
     page: 'today',
     steps: [
       {
-        say: 'Open Ira Kapoor',
-        why: 'You are Asha, a counsellor. These students wait for an answer, the longest wait first.',
-        at: () => withText('.queue li button', 'Ira Kapoor'),
-        done: ira,
+        say: () => (taken ? `Open ${taken.name}` : 'Looking who is waiting'),
+        why: () => 'You are Asha, a counsellor. These students wait for an answer, the longest wait first.',
+        at: () => (taken ?? take()) && withText('.queue li button', taken!.name),
+        done: () => Boolean(taken && withText('.head h1', taken.name)),
       },
       {
-        say: 'Choose “Hostel”',
-        why: 'Ira asked three things on three channels. They are all here. Answer one of them.',
-        at: () => withText('.asks .chip', 'Hostel'),
-        done: () => withText('.asks .chip', 'Hostel')?.getAttribute('aria-pressed') === 'true',
+        say: () => `Choose “${taken?.topic}”`,
+        why: () =>
+          (taken?.many ?? 1) > 1
+            ? `${first()} asked ${taken!.many} things. They are all here, whichever way they came. Answer one of them.`
+            : `This is what ${first()} asked.`,
+        at: () => withText('.asks .chip', taken!.topic),
+        done: () => withText('.asks .chip', taken!.topic)?.getAttribute('aria-pressed') === 'true',
       },
       {
-        say: 'Press “Insert reply”',
-        why: 'An answer that the college has approved is ready. You could also write your own.',
+        say: () => 'Press “Insert reply”',
+        why: () => 'An answer that the college has approved is ready. You could also write your own.',
         at: () => withText('button', 'Insert reply'),
-        done: () => all('.composer textarea, textarea').some((t) => (t as HTMLTextAreaElement).value.trim() !== ''),
+        done: () => (written = Boolean(box()?.value.trim())),
       },
       {
-        say: 'Press “Send”',
-        why: 'It goes to Ira on WhatsApp. You never see her number.',
+        say: () => 'Press “Send”',
+        why: () => `It goes to ${first()}. You never see a phone number.`,
         at: () => all('button.main').find((b) => b.textContent?.trim() === 'Send'),
-        done: () => all('.told').length > 0,
+        // Sent is what was written and is gone from the box, with the line that says so.
+        done: () => written && !box()?.value.trim() && all('.told').length > 0,
       },
     ],
-    end: 'Ira has her answer',
-    endWhy: 'Her two other questions stay open, so nobody forgets them. That is a counsellor’s whole day.',
+    end: () => (taken ? `${first()} has an answer` : 'Everybody has an answer'),
+    endWhy: () =>
+      !taken
+        ? 'Nobody is waiting for something that can be answered at once. Press “Be the student” above and write a question yourself.'
+        : taken.many > 1
+          ? `Watch: ${first()} writes back in a few seconds. What was not answered yet stays open, so nobody forgets it.`
+          : `Watch: ${first()} writes back in a few seconds. That is a counsellor’s whole day.`,
     next: 'Next: the team lead',
   },
   {
@@ -47,14 +91,14 @@ const chapters: Chapter[] = [
     page: 'team',
     steps: [
       {
-        say: 'Press “Show the files”',
-        why: 'You are Rohit, who leads the team. Some families may miss a deadline, although they were answered.',
+        say: () => 'Press “Show the files”',
+        why: () => 'You are Rohit, who leads the team. Some families may miss a deadline, although they were answered.',
         at: () => document.querySelector('.rescueline') ?? withText('button', 'Show the files'),
         done: () => all('.rescued li').length > 0,
       },
     ],
-    end: 'Nobody is missed',
-    endWhy: 'Each line says who is stuck, why, and the one thing to do about it.',
+    end: () => 'Nobody is missed',
+    endWhy: () => 'Each line says who is stuck, why, and the one thing to do about it.',
     next: 'Next: the manager',
   },
   {
@@ -62,14 +106,15 @@ const chapters: Chapter[] = [
     page: 'breakin',
     steps: [
       {
-        say: 'Press “Run all twelve”',
-        why: 'You are Meera, the manager. Attack your own office and see whether anybody gets in.',
+        say: () => 'Press “Run all twelve”',
+        why: () => 'You are Meera, the manager. Attack your own office and see whether anybody gets in.',
         at: () => withText('button', 'Run all twelve'),
         done: () => Boolean(withText('h1, h2, h3, p, b', 'none got in')),
       },
     ],
-    end: 'Nobody got in',
-    endWhy: 'That is all of EduCRM: answer every student, miss nobody, keep the data in the office. Look around now.',
+    end: () => 'Nobody got in',
+    endWhy: () =>
+      'That is all of EduCRM: answer every student, miss nobody, keep the data in the office. Look around now.',
   },
 ]
 
@@ -358,18 +403,42 @@ export function Guide({
   }, [person, chapter])
   const c = chapters[chapter]!,
     s = c.steps[step]
+  // Each time it begins with whoever is waiting now.
+  useState(() => {
+    taken = null
+    written = false
+    passed.clear()
+  })
   // Whoever is ahead of the guide isn't sent back.
-  const box = useBox(s?.at, `${chapter}.${step}`, () => {
+  const [round, again] = useState(0)
+  const box = useBox(s?.at, `${chapter}.${step}.${round}`, () => {
     if (!s!.done()) return false
     setStep((n) => n + 1)
     return true
   })
+  // What it wants to show may not be there: everybody is answered, or nothing is due. Then it says so instead of standing still.
+  useEffect(() => {
+    if (!s || box) return
+    const t = setTimeout(
+      () => {
+        if (chapter || !taken) return setStep(c.steps.length)
+        // This student has nothing left that can be shown. Somebody else has.
+        passed.add(taken.name)
+        taken = null
+        written = false
+        setStep(0)
+        again((n) => n + 1)
+      },
+      chapter ? 4000 : 1800,
+    )
+    return () => clearTimeout(t)
+  }, [chapter, step, !box, round])
   const total = c.steps.length
   return (
     <Tip box={s ? box : null}>
       <small>{s ? `${['Counsellor', 'Team lead', 'Manager'][chapter]}, step ${step + 1} of ${total}` : 'Done'}</small>
-      <b>{s ? s.say : c.end}</b>
-      <p>{s ? s.why : c.endWhy}</p>
+      <b>{s ? s.say() : c.end()}</b>
+      <p>{s ? s.why() : c.endWhy()}</p>
       <span className="row">
         {!s && c.next && (
           <button

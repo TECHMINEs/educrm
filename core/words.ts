@@ -443,7 +443,7 @@ export const topics: Topic[] = [
   },
   {
     key: 'visit',
-    name: 'Visit campus',
+    name: 'Campus visit',
     answer:
       'Hi {name}, you are welcome any day from Monday to Saturday, 10 to 5. Which day suits you? I will meet you at the gate.',
     hindi: 'नमस्ते {name}, आप सोमवार से शनिवार, 10 से 5 बजे के बीच कभी भी आ सकते हैं। कौन सा दिन ठीक रहेगा?',
@@ -508,7 +508,7 @@ export const topics: Topic[] = [
   },
   {
     key: 'course',
-    name: 'About the course',
+    name: 'The course',
     answer:
       'Hi {name}, {course} comes with an internship each summer. I can send the full list of subjects. What do you want to do after it?',
     hindi: 'नमस्ते {name}, {course} में हर गर्मी में इंटर्नशिप है। क्या हम विषयों की पूरी सूची भेजें?',

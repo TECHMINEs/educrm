@@ -133,13 +133,6 @@
 .building .inside .sub {
   fill: #5a4a37;
 }
-.building[data-light='night'] .shut text,
-.building[data-light='dusk'] .shut text {
-  fill: #fff;
-}
-.building .shut .desk .nm {
-  fill: #33271a;
-}
 .building .sign {
   fill: #fff;
   font-family: var(--serif);
@@ -176,24 +169,8 @@
 .building[data-light='dusk'] .route {
   stroke: #ffe3ad;
 }
-.building .slab {
-  fill: #f7eedd;
-}
-.building[data-light='dusk'] .slab {
-  fill: #e9cda6;
-}
-.building[data-light='night'] .slab {
-  fill: #c2a071;
-}
-.building .wallline {
-  stroke: #cdb48d;
-  stroke-width: 5;
-}
-.building[data-light='night'] .wallline {
-  stroke: #a08055;
-}
-.building .cone {
-  opacity: 0.5;
+.building .inside .onpine {
+  fill: #e6f5ee;
 }
 .desk {
   cursor: pointer;
@@ -201,21 +178,21 @@
 }
 .desk .hit {
   fill: transparent;
-  transition: fill 0.14s var(--ease);
+  stroke: transparent;
+  stroke-width: 4;
+  transition: stroke 0.14s var(--ease);
 }
 .desk:hover .hit {
-  fill: #ffffff8c;
+  stroke: #f2a93b99;
 }
 .desk.on .hit,
 .desk:focus-visible .hit {
-  fill: #ffffffa6;
-  stroke: #0d5c42;
-  stroke-width: 2;
+  stroke: var(--marigold);
 }
 .place3 {
   cursor: pointer;
 }
-.building .place3:hover text {
+.building .place3:hover text:not(.onpine) {
   fill: #0d5c42;
 }
 .led {

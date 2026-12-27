@@ -3,6 +3,7 @@ import { makeApp } from '../core/app.ts'
 import { random } from '../core/crypto.ts'
 import type { Db } from '../core/db.ts'
 import { Office } from '../core/office.ts'
+import { otherSide } from '../core/practice-reply.ts'
 import { seeding } from '../core/seed.ts'
 import { forgetDevice, registerDevice, thisDevice, useDoor, type Send } from '../web/src/door.ts'
 
@@ -108,16 +109,10 @@ export async function startDemo(
     }
   progress(1)
   clock.at = 0
+  const opened = Date.now()
   office.deliver = (out, eventId) => {
     setTimeout(() => office.sent(eventId, `practice-${eventId}`), 0)
-    // A made-up student has the phone in hand.
-    if (['whatsapp', 'sms', 'email'].includes(out.channel))
-      for (const [status, ms] of [
-        ['delivered', 1500],
-        ['read', 4000],
-      ] as const)
-        if (status !== 'read' || out.channel === 'whatsapp')
-          setTimeout(() => office.status({ channel: out.channel, providerId: `practice-${eventId}`, status }), ms)
+    otherSide(office, out, eventId, opened)
   }
   office.wake = (ms) => void setTimeout(() => office.retry(), ms + 50)
   setInterval(() => office.retry(), 3000)

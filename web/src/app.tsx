@@ -99,7 +99,7 @@ export const go = (path: string) => {
 export function App({ demo, seat, early }: { demo?: DemoTools; seat?: boolean; early?: Early }) {
   const [story, setStory] = useState(early === 'story'),
     [wanted, setWanted] = useState(early),
-    [guide, setGuide] = useState(false),
+    [guide, setGuide] = useState(0),
     [tour, setTour] = useState(0)
   const [gate, setGate] = useState<Gate>('loading'),
     [me, setMe] = useState<Me | null>(null),
@@ -155,17 +155,17 @@ export function App({ demo, seat, early }: { demo?: DemoTools; seat?: boolean; e
   }
   /** The first minute, pointed out step by step. */
   const startGuide = async () => {
-    setGuide(false)
+    setGuide(0)
     setPhone('')
     // The guide speaks English and points at English words.
     setLang('en')
     if (place !== 'office') await move('office')
     await signIn(5, 'practice')
     go('today')
-    setGuide(true)
+    setGuide(Date.now())
   }
   const signOut = async () => {
-    setGuide(false)
+    setGuide(0)
     document.title = 'EduCRM'
     dispatchEvent(new Event('educrm-locked'))
     // The screen is empty at once, also when the office doesn't answer.
@@ -236,7 +236,7 @@ export function App({ demo, seat, early }: { demo?: DemoTools; seat?: boolean; e
           // On the first page of a counsellor it is the first minute, on every other page that page.
           if (me?.person.role === 'counsellor' && /^#\/?(today.*)?$/.test(location.hash)) return void act(startGuide)
           setLang('en')
-          setGuide(false)
+          setGuide(0)
           setTour((n) => n + 1)
         }}
       />
@@ -272,14 +272,15 @@ export function App({ demo, seat, early }: { demo?: DemoTools; seat?: boolean; e
             }}
           />
         )}
-        {guide && gate === 'in' && me && (
+        {guide > 0 && gate === 'in' && me && (
           <Guide
+            key={guide}
             person={me.person.id}
             sit={async (id, page) => {
               await signIn(id, 'practice')
               go(page)
             }}
-            close={() => setGuide(false)}
+            close={() => setGuide(0)}
           />
         )}
         {phone && me && <Phone me={me} close={() => setPhone('')} seen={() => setPhone('behind')} />}
@@ -636,7 +637,7 @@ function Register({ why, registered, demo }: { why: string; registered: () => vo
             className="code"
           />
         </label>
-        <p className="hint">The manager makes it under Security, Registered computers, Add one.</p>
+        {demo && <p className="hint">The manager makes it under Security, Registered computers, Add one.</p>}
         {problem && <p className="problem">{problem}</p>}
         <button className={demo ? '' : 'main'} disabled={code.length < 8}>
           Register

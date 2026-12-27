@@ -1011,6 +1011,10 @@
 .rescueline span {
   text-wrap: balance;
 }
+/* Two questions with one answer: the words stand once, and the second question under the first. */
+.idea .sources p + p > b {
+  visibility: hidden;
+}
 .idea .sources p > b {
   font-weight: 600;
   color: var(--strong);

@@ -625,9 +625,8 @@ mark {
 .face {
   flex: none;
   display: block;
-}
-.face .behind {
-  fill: #f3e3c3;
+  border-radius: 50%;
+  background: #f3e3c3 url('../scene/faces.webp') 0 0 / 500% 400% no-repeat;
 }
 .face.away {
   filter: grayscale(1);

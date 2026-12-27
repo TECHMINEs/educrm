@@ -19,7 +19,7 @@ const length = 12
 
 /**
  * The office of the first page. A message flies from its channel into the letterbox, is locked, passes the gate and the server and lands on one desk;
- * the answer flies back. A stranger's phone is turned away. The model it was filmed from is tools/scene/office.swift.
+ * the answer flies back. A stranger's phone is turned away. The model it was filmed from is tools/scene/film/main.swift.
  */
 export function OfficeFilm({ light }: { light: Light }) {
   const dark = light === 'night' || light === 'dusk',

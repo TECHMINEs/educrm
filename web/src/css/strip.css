@@ -283,3 +283,12 @@
   background: var(--marigold);
   color: #2b1c00;
 }
+[data-look='dark'] .practicebar :is(.seats button, .bestudent, .practising):hover:not(:disabled) {
+  background: #55431c;
+  border-color: #8a7033;
+  color: #fff;
+}
+[data-look='dark'] .practicebar .seats button[aria-pressed='true']:hover:not(:disabled) {
+  background: #f3dcae;
+  color: #2b1c00;
+}
