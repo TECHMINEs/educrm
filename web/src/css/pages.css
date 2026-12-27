@@ -1289,7 +1289,8 @@ td.person > .letters {
 /* Less room */
 @media (max-width: 1180px) {
   .pair,
-  .pair:has(.days) {
+  .pair:has(.days),
+  .stack {
     grid-template-columns: minmax(0, 1fr);
   }
   .factors > li {
@@ -1377,7 +1378,20 @@ td.person > .letters {
 }
 @media (max-width: 720px) {
   .page {
+    grid-template-columns: minmax(0, 1fr);
     padding: 16px 14px 32px;
+  }
+  /* A table that is wider than the phone moves by itself, not the page. */
+  :is(.pair, .stack) > section > table {
+    display: block;
+    overflow-x: auto;
+  }
+  .title .choices {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .title .choices button {
+    padding-inline: 10px;
   }
   .title > p {
     flex-basis: 100%;
