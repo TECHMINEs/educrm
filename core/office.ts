@@ -2552,11 +2552,12 @@ export class Office {
     )) {
       const extra = JSON.parse(e.extra)
       if (Boolean(extra.parent) !== toParent || extra.claims || e.at < sent) continue
-      const text = this.readable(e.body_enc, `event:${p.student_id}`, '').replace(noTrouble, '')
+      const whole = this.readable(e.body_enc, `event:${p.student_id}`, ''),
+        text = whole.replace(noTrouble, '')
       if (laterWords.test(text)) state = 'check'
       else if (noWords.test(text)) state = 'declined'
-      // Nothing but "No problem" is a yes.
-      else if (!text.trim()) state = e.channel === out.channel && !askedSince(e.at) ? 'agreed' : 'check'
+      // Nothing but "No problem" is a yes. A photo without any words is none.
+      else if (whole.trim() && !text.trim()) state = e.channel === out.channel && !askedSince(e.at) ? 'agreed' : 'check'
       else if (yesWords.test(text) || fineWords.test(text)) {
         const same = sameTime(text, p.at)
         state =

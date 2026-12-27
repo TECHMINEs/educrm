@@ -234,6 +234,18 @@ test('only a yes to the very time that was sent becomes an appointment', () => {
   ])
     assert.ok(!offered(replies).saved, replies.join(' / '))
 })
+test('a photo or a voice message without words is no yes', () => {
+  for (const extra of [{ photos: [{ type: 'image/jpeg', data: new Uint8Array(400) }] }, { media: ['m1'] }, {}]) {
+    const w = world(),
+      id = w.hear('Please call me tomorrow at 11 AM'),
+      event = w.o.open(w.asha, id).offer!.event
+    w.o.send(w.asha, id, 'whatsapp', w.o.propose(w.asha, id, event, eleven15).text)
+    w.clock.at += 60_000
+    w.o.receive({ channel: 'whatsapp', kind: 'message', from: { phone: '9810020001' }, text: '', ...extra })
+    assert.throws(() => w.o.settlePlan(w.asha, id, event, true, { how: 'reply', at: eleven15 }))
+    assert.equal(w.o.open(w.asha, id).offer!.proposed!.state, 'offered')
+  }
+})
 test('words that were changed by hand offer nothing, and whoever sent them is told', () => {
   for (const [from, to] of [
     ['Tuesday, 29 December', 'Wednesday, 30 December'],
