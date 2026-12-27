@@ -28,6 +28,18 @@ const listed = (all: string[]) => {
 let byKeys = false
 addEventListener('pointerdown', () => (byKeys = false))
 
+/** The question that was just chosen comes into view, where the conversation scrolls by itself. The box below has to find its new height first. */
+const reveal = (event: number) =>
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      const li = document.querySelector(`.timeline [data-event="${event}"]`),
+        list = li?.closest('.timeline')
+      if (!li || !list || list.scrollHeight <= list.clientHeight + 4) return
+      const at = li.getBoundingClientRect(),
+        room = list.getBoundingClientRect()
+      if (at.top < room.top + 12 || at.bottom > room.bottom - 12) list.scrollTop += at.top - room.top - 20
+    }),
+  )
 /** Where the cursor stood when a new message of the same student rebuilt the box in the middle of a sentence. */
 let writing: { student: number; from: number; to: number } | null = null
 
@@ -388,7 +400,10 @@ export function Composer({
                     key={x.topic}
                     className="chip"
                     aria-pressed={ideas[at]?.topic === x.topic}
-                    onClick={() => setIdea(ideas.findIndex((y) => y.topic === x.topic))}
+                    onClick={() => {
+                      setIdea(ideas.findIndex((y) => y.topic === x.topic))
+                      if (g) reveal(g.list[0]!.event)
+                    }}
                   >
                     {x.name}
                     {g && g.list.length > 1 && <small>{g.list.length}</small>}
