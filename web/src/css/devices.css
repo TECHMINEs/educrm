@@ -125,6 +125,15 @@
   }
 }
 
+/* A team lead has seven pages in the bar. */
+@container bar (max-width: 1060px) {
+  .topbar nav:has(a:nth-of-type(7)) a {
+    gap: 5px;
+    padding: 0 6px;
+    font-size: 14px;
+  }
+}
+
 /* Under a finger: everything is large enough to hit, and a phone doesn't zoom in when somebody starts to write. */
 @media (pointer: coarse) {
   button:not(.link, .baricon, .days button, .queue li button),
@@ -833,5 +842,22 @@
   .storydesk,
   .storydesk.right {
     margin: 8px;
+  }
+}
+
+/* The week: its arrows stay beside its name. */
+@media (max-width: 860px) {
+  .page > .title:has(.turn) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .page > .title:has(.turn) > p {
+    grid-row: 2;
+    margin: 0;
+  }
+  .page > .title:has(.turn) > .turn {
+    grid-row: 1 / span 2;
+    grid-column: 2;
   }
 }

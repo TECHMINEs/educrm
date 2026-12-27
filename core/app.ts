@@ -10,6 +10,7 @@ import { practiceMoment } from './practice-day.ts'
 import { fromB64 } from './crypto.ts'
 import { specimen, specimenVoice } from './specimen.ts'
 import { attacks, runAttack } from './attacks.ts'
+import { weekOf } from './week.ts'
 import { closedReasons, stages, channelNames, type Channel, type Envelope } from './types.ts'
 
 /** What the server knows about a request from outside HTTP. It never trusts a forwarded address. */
@@ -164,6 +165,7 @@ export function makeApp(o: Office) {
   })
   app.get('/api/queue', (c) => c.json(manage.queue(o, c.get('visitor'))))
   app.get('/api/board', (c) => c.json(manage.board(o, c.get('visitor'))))
+  app.get('/api/week', (c) => c.json(weekOf(o, c.get('visitor'), Number(c.req.query('away')))))
   app.get('/api/students', (c) =>
     c.json(
       manage.search(o, c.get('visitor'), {

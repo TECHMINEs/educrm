@@ -50,6 +50,7 @@ const paths: Record<string, ReactNode> = {
       <path d="M2.4 16.4c.3-3 2.2-4.6 5-4.6s4.7 1.6 5 4.6M12.6 4.5a2.7 2.7 0 0 1 0 5.1M14.4 12.2c1.9.6 3 2 3.2 4.2" />
     </>
   ),
+  week: <path d="M3 5h14v12H3zM3 8.6h14M7 3v3.4M13 3v3.4M7.7 8.6V17M12.3 8.6V17" />,
   board: <path d="M3 3.5h3.8v13H3zM8.1 3.5h3.8v9H8.1zM13.2 3.5H17v6h-3.8z" />,
   team: (
     <>

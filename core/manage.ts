@@ -121,6 +121,43 @@ export function queue(o: Office, v: Visitor) {
   return lists
 }
 
+/** Cities with an old and a new name. Whoever writes one finds both. */
+const sameCity: Record<string, string> = {
+  gurugram: 'gurgaon',
+  bangalore: 'bengaluru',
+  bombay: 'mumbai',
+  calcutta: 'kolkata',
+  madras: 'chennai',
+  allahabad: 'prayagraj',
+  trivandrum: 'thiruvananthapuram',
+  baroda: 'vadodara',
+}
+/** "B.Tech", "b tech" and "BTech" are one word, and "D'Souza" is "dsouza". */
+const wordsOf = (x: string) =>
+  x
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f.'’]/g, '')
+    .replace(/(?<![a-z])([bm]) (?=(?:tech|com|sc|ed|des|arch|pharm|a|ba|ca)(?![a-z]))/g, '$1')
+    .split(/[^\p{L}\p{M}\p{N}]+/u)
+    .filter(Boolean)
+    .map((w) => sameCity[w] ?? w)
+/**
+ * Every word has to begin a word of the name, the city or the course, or be the number of the file: "sharma riya", "btech gurgaon", "1024".
+ * 0: no. 2: all of them stand in the name. A phone number finds nobody, so that nobody can try numbers out.
+ */
+function fitsWords(asked: string[], name: string, s: { city: string; course: string; ref: string }) {
+  if (!asked.length) return 0
+  const called = wordsOf(name),
+    about = [...wordsOf(s.city), ...wordsOf(s.course)],
+    ref = s.ref.toLowerCase().split('-'),
+    begins = (list: string[], w: string) => list.some((x) => x.startsWith(w)),
+    // From three letters on, the middle of a name counts too: "souza" finds D'Souza.
+    named = (w: string) => called.some((x) => x.startsWith(w) || (w.length > 2 && x.includes(w)))
+  if (asked.every(named)) return 2
+  return asked.every((w) => named(w) || begins(about, w) || ref.includes(w) || ref.join('') === w) ? 1 : 0
+}
+
 export function search(
   o: Office,
   v: Visitor,
@@ -184,16 +221,15 @@ export function search(
     )
     return { total, page, pageSize, students, stages: count(by as { stage: string; n: number }[]) }
   }
+  const asked = wordsOf(text)
   // Names are encrypted, so they are matched here, in memory, and only within what this person may see.
   const named = o.db
     .all(`SELECT s.* FROM students s WHERE ${all.join(' AND ')} ORDER BY s.last_at DESC`, ...allValues)
-    .filter(
-      (s) =>
-        s.ref.toLowerCase() === text ||
-        o.name(s).toLowerCase().includes(text) ||
-        s.city.toLowerCase().startsWith(text) ||
-        s.course.toLowerCase() === text,
-    )
+    .map((s) => ({ s, fits: fitsWords(asked, o.name(s), s as never) }))
+    .filter((x) => x.fits)
+    // Whoever is called that comes before whoever only lives there or asked for that course.
+    .sort((a, b) => b.fits - a.fits)
+    .map((x) => x.s)
   const found = q.stage ? named.filter((s) => s.stage === q.stage) : named,
     students = found.slice(page * pageSize, (page + 1) * pageSize).map((s) => o.brief(s))
   saw(students)

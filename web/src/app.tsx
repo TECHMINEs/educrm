@@ -10,6 +10,7 @@ import {
   revision,
   type Stopped,
 } from './door.ts'
+import { Week } from './week.tsx'
 import { Dialog, Icon, Tells, act, count, setMark, tell, useOffice, useOutside, clockTime } from './bits.tsx'
 import { Today, pick } from './today.tsx'
 import { Board, Students } from './lists.tsx'
@@ -54,6 +55,7 @@ const pages = {
   office: { name: 'Office', icon: 'office', roles: ['lead', 'manager'], view: Floor },
   today: { name: 'Today', icon: 'today', roles: ['counsellor', 'lead', 'manager'], view: Today },
   team: { name: 'Team', icon: 'team', roles: ['lead', 'manager'], view: Team },
+  week: { name: 'Week', icon: 'week', roles: ['counsellor', 'lead', 'manager'], view: Week },
   stages: { name: 'Stages', icon: 'board', roles: ['counsellor', 'lead', 'manager'], view: Board },
   students: { name: 'Students', icon: 'students', roles: ['counsellor', 'lead', 'manager'], view: Students },
   results: { name: 'Results', icon: 'results', roles: ['lead', 'manager'], view: Results },
@@ -68,7 +70,7 @@ type Page = keyof typeof pages
 /** A manager has twelve pages. They stand in six groups; the pages of a group are tabs under the bar. */
 const groups: { name: string; pages: Page[] }[] = [
   { name: 'Office', pages: ['office'] },
-  { name: 'Students', pages: ['today', 'stages', 'students'] },
+  { name: 'Students', pages: ['today', 'week', 'stages', 'students'] },
   { name: 'Team', pages: ['team', 'staff'] },
   { name: 'Results', pages: ['results', 'channels'] },
   { name: 'Security', pages: ['security', 'breakin', 'privacy'] },

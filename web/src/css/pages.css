@@ -658,6 +658,132 @@ td.person > .letters {
   font-size: 14px;
 }
 /* Stages side by side */
+.turn {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+.weeksum {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-bottom: 12px;
+  font-size: 14px;
+  color: var(--soft);
+}
+.weeksum .link {
+  font-size: 14px;
+}
+/* Seven days side by side. A closed day without a plan is narrow. */
+.sevendays {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.page:has(.sevendays) {
+  max-width: 1480px;
+}
+.sevendays section {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 340px;
+  padding: 10px 6px 8px;
+  background: var(--lane);
+  border-radius: var(--r2);
+}
+.sevendays .shut.none {
+  flex-grow: 0.55;
+  background: none;
+  border: 1px dashed var(--line);
+}
+.sevendays .isnow {
+  box-shadow: inset 0 3px 0 var(--green);
+}
+.sevendays h2 {
+  display: block;
+  padding: 0 6px 8px;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sevendays h2 b {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--soft);
+}
+.sevendays .off {
+  padding: 0 6px 8px;
+  font-size: 13px;
+  color: var(--soft);
+}
+.sevendays ul {
+  display: grid;
+  gap: 6px;
+}
+.sevendays li > button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 1px;
+  padding: 8px;
+  border-color: var(--line);
+  border-radius: 8px;
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+  box-shadow: var(--lift);
+}
+.sevendays .when {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--soft);
+}
+.sevendays time {
+  margin: 0;
+  padding: 0;
+}
+.sevendays li b {
+  overflow-wrap: anywhere;
+}
+.sevendays .waits {
+  background: none;
+  border: 1px dashed var(--soft);
+  box-shadow: none;
+}
+.sevendays .gone > button {
+  background: none;
+  box-shadow: none;
+}
+.sevendays .state {
+  color: var(--ink);
+  font-weight: 500;
+}
+.sevendays .bad {
+  color: var(--redtext);
+}
+@media (max-width: 860px) {
+  .sevendays {
+    display: grid;
+    gap: 10px;
+  }
+  .sevendays section {
+    min-height: 0;
+    padding: 10px;
+  }
+  .sevendays h2 b {
+    display: inline;
+  }
+  .sevendays .none .off {
+    padding-bottom: 0;
+  }
+}
 .board {
   display: grid;
   grid-template-columns: repeat(7, minmax(158px, 1fr));

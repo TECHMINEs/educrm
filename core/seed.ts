@@ -1,4 +1,5 @@
 import { hidePassword } from './crypto.ts'
+import { fits, taken } from './slots.ts'
 import { practiceTexts } from './sms.ts'
 import { day, hour, minute, parentChecks, startOfToday, type Office, type Visitor } from './office.ts'
 import { topics } from './words.ts'
@@ -727,6 +728,18 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
       if (planned) o.db.run('UPDATE students SET waiting_since = NULL WHERE id = ?', planned)
     }
     if (planned) o.next(at(5), planned, 'Call after coaching', startOfToday(end) + 17 * hour)
+    // Some plans are calls and visits at a fixed time, one family at a time. Around eleven stays free for Riya and Ananya.
+    for (const x of o.db.all(
+      "SELECT id, owner_id, next_at, next_step_enc FROM students WHERE next_at > ? AND next_kind IS NULL AND id <> ? AND stage <> 'Closed' ORDER BY id",
+      end,
+      planned ?? 0,
+    )) {
+      const step = o.brief(o.db.get('SELECT * FROM students WHERE id = ?', x.id)).nextStep,
+        kind = /^Call|^Talk/.test(step) ? 'call' : /visit/.test(step) ? 'visit' : null,
+        clock = ((x.next_at + 5.5 * hour) % day) / hour
+      if (kind && (clock < 10 || clock > 12) && fits(o, x.next_at) && !taken(o, x.owner_id, x.next_at, x.id))
+        o.db.run('UPDATE students SET next_kind = ? WHERE id = ?', kind, x.id)
+    }
     // The copy goes by email, so it is asked for by somebody who has given one.
     const mailed =
       "AND id IN (SELECT student_id FROM contacts WHERE kind = 'email' AND whose = 'student' AND checked = 1 AND proven = 1)"

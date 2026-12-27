@@ -1,0 +1,116 @@
+import { useState } from 'react'
+import type { Week as Plan } from '../../core/week.ts'
+import type { Me } from './app.tsx'
+import { go } from './app.tsx'
+import { Icon, Loading, clockTime, dateOf, useOffice } from './bits.tsx'
+import { Student } from './student.tsx'
+
+const weekday = (t: number) => new Date(t).toLocaleDateString('en-IN', { weekday: 'long', timeZone: 'Asia/Kolkata' })
+const names = { call: 'Call', visit: 'Visit', step: 'To do' } as const
+const signs = { call: 'call', visit: 'walkin', step: 'note' } as const
+
+/** The week at one look: who is called, who comes, what else is planned, and what waits for a yes. */
+export function Week({ me, id }: { me: Me; id: string }) {
+  const [away, setAway] = useState(0),
+    // A counsellor has a handful of plans. In a whole office, the calls and visits are what has an hour of its own.
+    [every, setEvery] = useState(me.person.role === 'counsellor'),
+    { data, problem } = useOffice<Plan>(`/api/week?away=${away}`)
+  if (id)
+    return (
+      <div className="single">
+        <button className="plain" onClick={() => go('week')}>
+          <Icon name="back" />
+          The week
+        </button>
+        <Student key={id} me={me} id={Number(id)} />
+      </div>
+    )
+  if (!data) return <Loading problem={problem} />
+  const today = data.days.find((d) => data.now >= d.at && data.now < d.at + 864e5),
+    all = data.days.flatMap((d) => d.list),
+    calls = all.filter((x) => x.what === 'call' && !x.asked).length,
+    visits = all.filter((x) => x.what === 'visit').length,
+    waits = all.filter((x) => x.asked).length
+  return (
+    <div className="page">
+      <header className="title">
+        <h1>{away === 0 ? 'This week' : away === 1 ? 'Next week' : away === -1 ? 'Last week' : 'Week'}</h1>
+        <p>{`${dateOf(data.from)} to ${dateOf(data.days[6]!.at)}`}</p>
+        <span className="turn">
+          <button
+            className="square"
+            aria-label="The week before"
+            title="The week before"
+            onClick={() => setAway(away - 1)}
+          >
+            <Icon name="back" size={16} />
+          </button>
+          {away !== 0 && <button onClick={() => setAway(0)}>This week</button>}
+          <button
+            className="square"
+            aria-label="The week after"
+            title="The week after"
+            onClick={() => setAway(away + 1)}
+          >
+            <Icon name="next" size={16} />
+          </button>
+        </span>
+      </header>
+      <div className="weeksum">
+        <span className="choices">
+          <button aria-pressed={!every} onClick={() => setEvery(false)}>
+            Calls and visits
+          </button>
+          <button aria-pressed={every} onClick={() => setEvery(true)}>
+            Everything
+          </button>
+        </span>
+        <span>{calls === 1 ? '1 call' : `${calls} calls`}</span>
+        <span>{visits === 1 ? '1 visit' : `${visits} visits`}</span>
+        {waits > 0 && <span>{waits === 1 ? '1 time waits for a yes' : `${waits} times wait for a yes`}</span>}
+        {data.before > 0 && (
+          <button className="link" onClick={() => setAway(away - 1)}>
+            {data.before === 1 ? '1 plan from before' : `${data.before} plans from before`}
+          </button>
+        )}
+      </div>
+      <div className="sevendays">
+        {data.days
+          .map((d) => ({ ...d, list: d.list.filter((x) => every || x.what !== 'step') }))
+          .map((d) => (
+            <section
+              key={d.date}
+              className={`${d.at === today?.at ? 'isnow' : ''} ${d.open ? '' : 'shut'} ${d.list.length ? '' : 'none'}`}
+              aria-label={`${weekday(d.at)}, ${dateOf(d.at)}`}
+            >
+              <h2>
+                <span>{weekday(d.at)}</span> <b>{dateOf(d.at)}</b>
+              </h2>
+              {!d.open && <p className="off">{d.off ? <span translate="no">{d.off}</span> : 'Closed'}</p>}
+              <ul>
+                {d.list.map((x) => (
+                  <li key={`${x.id}.${x.asked}`} className={x.at < data.now ? 'gone' : ''}>
+                    <button className={x.asked ? 'waits' : ''} onClick={() => go(`week/${x.id}`)}>
+                      <span className="when">
+                        <span className="tint" data-channel={signs[x.what]} title={names[x.what]}>
+                          <Icon name={signs[x.what]} size={13} />
+                        </span>
+                        <time>{clockTime(x.at)}</time>
+                      </span>
+                      <b translate="no">{x.name}</b>
+                      {x.step ? <small translate="no">{x.step}</small> : <small>{x.course}</small>}
+                      {me.person.role !== 'counsellor' && x.owner && <small translate="no">{x.owner}</small>}
+                      {x.asked && <small className="state">Waits for a yes</small>}
+                      {x.clash && <small className="state bad">Two at the same time</small>}
+                      {x.closed && !x.asked && <small className="state">Office closed then</small>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {d.open && !d.list.length && <p className="off">Nothing planned</p>}
+            </section>
+          ))}
+      </div>
+    </div>
+  )
+}
