@@ -4,6 +4,7 @@ import {
   Empty,
   Icon,
   Loading,
+  Tile,
   Waiting,
   channelName,
   clockTime,
@@ -154,7 +155,9 @@ export function Today({ me, id, openWalkIn }: { me: Me; id: string; openWalkIn: 
         <header>
           <div>
             <h1>{data.waitingCount ? `${count(data.waitingCount)} waiting` : 'Nobody is waiting'}</h1>
-            <p>{data.answeredToday > 0 ? `${count(data.answeredToday)} answered today` : 'Longest wait first'}</p>
+            {(data.waitingCount > 0 || data.answeredToday > 0) && (
+              <p>{data.answeredToday > 0 ? `${count(data.answeredToday)} answered today` : 'Longest wait first'}</p>
+            )}
           </div>
           <button onClick={openWalkIn}>
             <Icon name="plus" />
@@ -213,7 +216,23 @@ export function Today({ me, id, openWalkIn }: { me: Me; id: string; openWalkIn: 
         />
       ) : (
         <section className="student nobody">
-          <Empty>Choose a student on the left.</Empty>
+          {data.open || data.quiet.count || data.parentsCount ? (
+            <Empty>Choose a student on the left.</Empty>
+          ) : (
+            <div className="firstday">
+              <p className="ways">
+                {['whatsapp', 'call', 'sms', 'email', 'webchat', 'video', 'walkin'].map((c) => (
+                  <Tile key={c} channel={c} />
+                ))}
+              </p>
+              <h2>No students yet</h2>
+              <p>Whoever writes, calls or fills in the form appears here by itself.</p>
+              <button className="main" onClick={openWalkIn}>
+                <Icon name="plus" size={16} />
+                Someone is at the desk
+              </button>
+            </div>
+          )}
         </section>
       )}
     </div>

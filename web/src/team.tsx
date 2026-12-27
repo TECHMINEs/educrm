@@ -58,7 +58,18 @@ export function Team({ me }: { me: Me }) {
           </ul>
         </section>
       )}
-      <section>
+      {!people.length && (
+        <div className="firstday">
+          <h2>No counsellors yet</h2>
+          <p>New students go to them by language, course and room for more.</p>
+          {me.person.role === 'manager' && (
+            <button className="main" onClick={() => go('staff')}>
+              Add the first one
+            </button>
+          )}
+        </div>
+      )}
+      <section hidden={!people.length}>
         <h2>Counsellors</h2>
         <div className="tablebox">
           <table className="loads">
@@ -114,7 +125,7 @@ export function Team({ me }: { me: Me }) {
           </table>
         </div>
       </section>
-      <section>
+      <section hidden={!people.length}>
         <h2>Waiting for more than an hour</h2>
         {data.late.length ? (
           <ul className="plainlist">

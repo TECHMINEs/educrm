@@ -252,7 +252,14 @@ export function Students({ me, id }: { me: Me; id: string }) {
       {!data ? (
         <Loading problem={problem} />
       ) : !data.students.length ? (
-        <Empty>No student fits.</Empty>
+        q.size ? (
+          <Empty>No student fits.</Empty>
+        ) : (
+          <div className="firstday">
+            <h2>No students yet</h2>
+            <p>Whoever writes, calls or fills in the form appears here by itself.</p>
+          </div>
+        )
       ) : (
         <>
           <div className="tablebox students">

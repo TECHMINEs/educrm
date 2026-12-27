@@ -655,6 +655,12 @@ export const words: Record<string, string> = {
   ', by itself, the office was closed': ', अपने आप, दफ़्तर बंद था',
   'Everybody who waits or was promised something for today goes to a colleague who is here: same language first, then the same course, then whoever has the shortest list. The whole history goes along.':
     'जो इंतज़ार में हैं या जिनसे आज का वादा है, वे सब यहाँ मौजूद सहकर्मी को मिलेंगे: पहले वही भाषा, फिर वही कोर्स, फिर सबसे छोटी सूची। पूरी बातचीत साथ जाती है।',
+  'No students yet': 'अभी कोई छात्र नहीं',
+  'Whoever writes, calls or fills in the form appears here by itself.':
+    'जो लिखते, फ़ोन करते या फ़ॉर्म भरते हैं, वे अपने आप यहाँ आ जाते हैं।',
+  'Someone is at the desk': 'कोई सामने आया है',
+  'No counsellors yet': 'अभी कोई काउंसलर नहीं',
+  'New students go to them by language, course and room for more.': 'नए छात्र भाषा, कोर्स और जगह के हिसाब से उन्हें मिलते हैं।',
 }
 /** For words with something changing in them. $1 is translated too, where hindi.ts knows it. */
 export const patterns: [RegExp, string][] = [

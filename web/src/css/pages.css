@@ -423,6 +423,34 @@ td.person > .letters {
 .stagetag.s-closed {
   color: var(--soft);
 }
+.page [hidden] {
+  display: none !important;
+}
+/* Nothing here yet: what will come, and what to do first. */
+.firstday {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  max-width: 440px;
+  margin: 24px auto;
+  padding: 32px 24px;
+  text-align: center;
+}
+.firstday h2 {
+  font: 500 22px/1.25 var(--serif);
+}
+.firstday > p:not(.ways) {
+  color: var(--soft);
+  text-wrap: balance;
+}
+.firstday .ways {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.firstday .main {
+  margin-top: 8px;
+}
 .filters {
   display: flex;
   gap: 10px;

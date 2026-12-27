@@ -27,7 +27,10 @@
 }
 .queue h1 {
   font-size: 22px;
-  white-space: nowrap;
+  line-height: 1.12;
+}
+.queue header button {
+  flex: none;
 }
 .queue header p {
   font-size: 13px;
