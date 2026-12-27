@@ -658,6 +658,131 @@ td.person > .letters {
   font-size: 14px;
 }
 /* Stages side by side */
+/* Deadline rescue: one line that opens where it stands. */
+.rescue > header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.rescue > header > div {
+  flex: 1;
+  min-width: 0;
+}
+.rescue > header > .icon {
+  flex: none;
+  color: var(--soft);
+}
+.page > .rescue.atteam {
+  gap: 4px;
+  padding: 14px 18px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--marigold);
+  border-radius: var(--r2);
+}
+.rescue .about {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  font-size: 14px;
+  color: var(--soft);
+}
+.rescued h3 {
+  margin: 14px 0 2px;
+  font: 600 14px/1.4 var(--sans, inherit);
+}
+.rescued li {
+  display: grid;
+  grid-template-columns: minmax(110px, 150px) minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.rescued .whose small {
+  display: block;
+}
+.rescued .why {
+  font-size: 14px;
+}
+.rescued .items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  font-size: 13px;
+  color: var(--soft);
+}
+.rescued .items b {
+  color: var(--ink);
+}
+.rescued .items i {
+  font-style: normal;
+}
+.rescued .left {
+  font-size: 13px;
+  color: var(--soft);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.rescued li > button {
+  min-width: 132px;
+}
+.rescue .turning {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.rescueline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% - 20px);
+  min-height: 40px;
+  margin: 0 10px 8px;
+  padding: 6px 10px;
+  background: var(--marigoldtint);
+  border-color: transparent;
+  color: var(--marigoldink);
+  font-size: 13px;
+  text-align: left;
+  white-space: normal;
+}
+.rescueline .icon {
+  flex: none;
+}
+.cutoffs {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.cutoff {
+  display: grid;
+  grid-template-columns: 130px minmax(120px, 1fr) 150px 120px auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+.cutoff small {
+  grid-column: 1 / -1;
+}
+@media (max-width: 720px) {
+  .rescue > header {
+    flex-wrap: wrap;
+  }
+  .rescued li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .rescued .why {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .rescued li > button {
+    grid-column: 1 / -1;
+  }
+  .cutoff {
+    grid-template-columns: 1fr 1fr;
+  }
+}
 .turn {
   display: flex;
   gap: 6px;

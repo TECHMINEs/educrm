@@ -20,6 +20,7 @@ import { cityOf, languageOf, numbersIn, shortDegree, wellCased } from './tidy.ts
 import { shorten } from './short.ts'
 import { namesDay, planIn, whenIn, withoutPromises, type Plan } from './promises.ts'
 import { standingOf, type Standing } from './standing.ts'
+import type { Cutoff } from './rescue.ts'
 import { isQuiet, threadAgain, usualHours } from './quiet.ts'
 import { Reader } from './reader.ts'
 import { accepted, hear, nameOf, openIds, openOnes, reopen, settle, type Question } from './questions.ts'
@@ -87,6 +88,8 @@ export type Settings = {
   room: string
   feeYear: string
   feesUntil: string
+  /** Until when a course can be applied for, to the minute, each entered by a manager. */
+  cutoffs?: Cutoff[]
   /** How long a counsellor is taken by one call or visit. */
   callMinutes: number
   answers: Record<string, { english: string; hindi: string }>
@@ -566,6 +569,7 @@ export class Office {
       room,
       feeYear,
       feesUntil,
+      cutoffs,
       callMinutes,
       ownNumbers,
       answers,
@@ -586,6 +590,7 @@ export class Office {
         room,
         feeYear,
         feesUntil,
+        cutoffs,
         callMinutes,
         ownNumbers,
         answers,
@@ -666,6 +671,31 @@ export class Office {
     if (b.lastDate !== undefined) next.lastDate = text(b.lastDate, 40)
     if (b.room !== undefined) next.room = text(b.room, 30)
     if (b.feeYear !== undefined) next.feeYear = text(b.feeYear, 20)
+    if (b.cutoffs !== undefined) {
+      const known = (next.courses ?? this.settings.courses).map((c) => c.name),
+        list = new Map<string, Cutoff>()
+      for (const c of Array.isArray(b.cutoffs) ? b.cutoffs.slice(0, 60) : []) {
+        const at = Number(c?.at),
+          course = text(c?.course, 60),
+          intake = text(c?.intake, 60)
+        if (
+          !known.includes(course) ||
+          !Number.isFinite(at) ||
+          at < this.now() - 366 * day ||
+          at > this.now() + 1100 * day
+        )
+          throw new Refused(400, 'cutoff', 'A deadline needs a course, a date and a time.')
+        if (list.has(course))
+          throw new Refused(400, 'cutoff', `There are two deadlines for ${course}. Keep the next one.`)
+        const old = this.settings.cutoffs?.find((x) => x.course === course)
+        // Whoever changed it last stands beside it.
+        list.set(
+          course,
+          old?.at === at && old.intake === intake ? old : { course, intake, at, by: v.person.name, set: this.now() },
+        )
+      }
+      next.cutoffs = [...list.values()].sort((x, y) => x.at - y.at)
+    }
     if (b.feesUntil !== undefined) {
       next.feesUntil = text(b.feesUntil, 10)
       if (next.feesUntil && !endOf(next.feesUntil))
@@ -1591,17 +1621,9 @@ export class Office {
         : order.indexOf(s.status) <= order.indexOf(e.status)
     )
       return
-    const answers = this.db.all('SELECT id FROM questions WHERE done_event = ?', e.id).map((q) => q.id as number)
     this.db.run('UPDATE events SET status = ? WHERE id = ?', s.status, e.id)
     this.changed(e.id)
     if (s.status === 'failed') {
-      // What it answered is kept, in case the provider corrects itself.
-      if (answers.length)
-        this.db.run(
-          "UPDATE events SET extra = json_set(extra, '$.answered', json(?)) WHERE id = ?",
-          JSON.stringify(answers),
-          e.id,
-        )
       this.waitsAgain(e.student_id, e.at, e.id)
       this.firstReply(e.student_id)
     } else if (e.status === 'failed') {
@@ -1621,6 +1643,14 @@ export class Office {
     )
   }
   private waitsAgain(studentId: number, at: number, eventId: number) {
+    // What it answered is kept with it: for a receipt that comes late, and for whoever has to look whether it arrived.
+    const answers = this.db.all('SELECT id FROM questions WHERE done_event = ?', eventId).map((q) => q.id as number)
+    if (answers.length)
+      this.db.run(
+        "UPDATE events SET extra = json_set(extra, '$.answered', json(?)) WHERE id = ?",
+        JSON.stringify(answers),
+        eventId,
+      )
     reopen(this, eventId)
     this.db.run(
       "UPDATE students SET waiting_since = coalesce(waiting_since, ?) WHERE id = ? AND stage <> 'Closed'",

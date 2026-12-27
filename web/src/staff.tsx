@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { roleName, type Me } from './app.tsx'
 import { post } from './door.ts'
-import { Dialog, Icon, Loading, act, some, useOffice } from './bits.tsx'
+import { Dialog, Icon, Loading, act, some, tell, useOffice } from './bits.tsx'
 import { Face } from './people.tsx'
 import { languages } from './walkin.tsx'
 
@@ -185,8 +185,14 @@ export function Staff({ me }: { me: Me }) {
           <button
             className="main danger"
             onClick={async () => {
-              if (await act(() => post(`/api/staff/${leaving.id}/remove`), `${leaving.name} is removed`))
+              await act(async () => {
+                const r = await post<{ moved: number; left: number }>(`/api/staff/${leaving.id}/remove`)
                 setLeaving(null)
+                tell(
+                  `${leaving.name} is removed${r.moved ? `. ${some(r.moved, 'student')} went to colleagues` : ''}${r.left ? `. ${r.left} found nobody with room and stand under Team` : ''}`,
+                  r.left ? 'bad' : 'good',
+                )
+              })
             }}
           >
             Remove

@@ -1,5 +1,6 @@
 import { hidePassword } from './crypto.ts'
 import { fits, taken } from './slots.ts'
+import { madeUpCutoff } from './rescue.ts'
 import { practiceTexts } from './sms.ts'
 import { day, hour, minute, parentChecks, startOfToday, type Office, type Visitor } from './office.ts'
 import { topics } from './words.ts'
@@ -740,6 +741,8 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
       if (kind && (clock < 10 || clock > 12) && fits(o, x.next_at) && !taken(o, x.owner_id, x.next_at, x.id))
         o.db.run('UPDATE students SET next_kind = ? WHERE id = ?', kind, x.id)
     }
+    o.settings.cutoffs = [madeUpCutoff(end)]
+    o.keepSettings()
     // The copy goes by email, so it is asked for by somebody who has given one.
     const mailed =
       "AND id IN (SELECT student_id FROM contacts WHERE kind = 'email' AND whose = 'student' AND checked = 1 AND proven = 1)"

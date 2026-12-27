@@ -15,6 +15,7 @@ type Data = {
   room: string
   feeYear: string
   feesUntil: string
+  cutoffs: { course: string; intake: string; at: number; by?: string; set?: number }[]
   callMinutes: number
   ownNumbers: string[]
   answers: Answer[]
@@ -42,7 +43,7 @@ const clock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${S
 /** The areas of this page, one at a time. Beside each stand the values that belong to it, so that the list can show where something is not saved yet. */
 const areas = [
   ['college', 'College', 'office', ['college', 'lastDate', 'ownNumbers']],
-  ['fees', 'Courses and fees', 'results', ['courses', 'feeYear', 'feesUntil', 'room', 'callMinutes']],
+  ['fees', 'Courses and fees', 'results', ['courses', 'feeYear', 'feesUntil', 'cutoffs', 'room', 'callMinutes']],
   ['hours', 'Hours and holidays', 'clock', ['hours', 'closed']],
   ['answers', 'Suggested answers', 'webchat', ['answers']],
   ['sms', 'SMS texts', 'sms', ['smsTexts']],
@@ -120,6 +121,7 @@ export function SettingsPage({ id }: { me: Me; id: string }) {
           room: f.room,
           feeYear: f.feeYear,
           feesUntil: f.feesUntil,
+          cutoffs: f.cutoffs,
           callMinutes: f.callMinutes,
           ownNumbers: f.ownNumbers,
           hours: f.hours,
@@ -245,6 +247,76 @@ export function SettingsPage({ id }: { me: Me; id: string }) {
             />
           </label>
         </div>
+        <fieldset className="cutoffs">
+          <legend>Deadlines for applications</legend>
+          <p className="hint">
+            Exact, in Indian time. A day before, the office sees which families still wait for something. Without a
+            deadline here, there is no countdown.
+          </p>
+          {f.cutoffs.map((c, i) => {
+            const india = new Date(c.at + 5.5 * 36e5).toISOString(),
+              change = (x: Partial<typeof c>) =>
+                put({ cutoffs: f.cutoffs.map((o, k) => (k === i ? { ...o, ...x } : o)) }),
+              when = (day: string, time: string) => {
+                const t = Date.parse(`${day}T${time}:00+05:30`)
+                if (!Number.isNaN(t)) change({ at: t })
+              }
+            return (
+              <div key={i} className="cutoff">
+                <select aria-label="Course" value={c.course} onChange={(e) => change({ course: e.target.value })}>
+                  {f.courses.map((x) => (
+                    <option key={x.name}>{x.name}</option>
+                  ))}
+                </select>
+                <input
+                  aria-label="Intake"
+                  placeholder="2027, first round"
+                  value={c.intake}
+                  onChange={(e) => change({ intake: e.target.value })}
+                />
+                <input
+                  type="date"
+                  aria-label="Day"
+                  value={india.slice(0, 10)}
+                  onChange={(e) => when(e.target.value, india.slice(11, 16))}
+                />
+                <input
+                  type="time"
+                  aria-label="Time"
+                  value={india.slice(11, 16)}
+                  onChange={(e) => when(india.slice(0, 10), e.target.value)}
+                />
+                <button
+                  className="plain square"
+                  aria-label={`Remove the deadline for ${c.course}`}
+                  onClick={() => put({ cutoffs: f.cutoffs.filter((_, k) => k !== i) })}
+                >
+                  <Icon name="x" size={16} />
+                </button>
+                {c.by && <small>{`Set by ${c.by}`}</small>}
+              </div>
+            )
+          })}
+          <button
+            className="small"
+            disabled={f.cutoffs.length >= f.courses.length}
+            onClick={() =>
+              put({
+                cutoffs: [
+                  ...f.cutoffs,
+                  {
+                    course: f.courses.find((x) => !f.cutoffs.some((c) => c.course === x.name))!.name,
+                    intake: '',
+                    at: Date.parse(`${today}T18:00:00+05:30`) + 7 * 864e5,
+                  },
+                ],
+              })
+            }
+          >
+            <Icon name="plus" size={16} />
+            Deadline
+          </button>
+        </fieldset>
       </section>
       <section hidden={at !== 'hours'}>
         <header>

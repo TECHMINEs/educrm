@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { moveOn } from './lists.tsx'
 import type { Channel } from '../../core/types.ts'
 import type { Short } from '../../core/short.ts'
 import type { Me } from './app.tsx'
@@ -169,6 +170,14 @@ export function Student({
   useEffect(() => {
     if (left && !talk) setTalk({ event: left.id, video: left.kind === 'video', from: left.at })
   }, [left?.id])
+  // Whoever comes from a list of things to do lands at the thing itself.
+  useEffect(() => {
+    if (!s || lookAt.id !== id) return
+    const { event, papers } = lookAt
+    lookAt.id = 0
+    if (papers) setSide(true)
+    if (event) setTimeout(() => showMessage(event), 60)
+  }, [Boolean(s), id])
   // Somebody else took over while this file was open. From that moment on, nothing of it stays on this desk: no name, no draft, no note.
   const had = useRef(false),
     unsent = useRef(false)
@@ -487,15 +496,7 @@ export function Student({
         </div>
         <div className="acts">
           {s.stage !== 'Closed' && (
-            <Stages
-              me={me}
-              s={s}
-              move={(stage) =>
-                stage === 'Closed'
-                  ? setAsk('close')
-                  : void act1('stage', { stage }, `${s.name.split(' ')[0]} is now in ${stage}`)
-              }
-            />
+            <Stages me={me} s={s} move={(stage) => (stage === 'Closed' ? setAsk('close') : moveOn(id, stage))} />
           )}
           {s.short && s.short.messages > 3 && (
             <button
@@ -1027,6 +1028,8 @@ function Stages({ me, s, move }: { me: Me; s: File; move: (stage: string) => voi
   )
 }
 
+/** Where somebody wants to look in the file that opens next. */
+export const lookAt = { id: 0, event: 0, papers: false }
 /** Brings a message into view and marks it for a moment, so that the eye finds it. */
 const showMessage = (event: number) => {
   const li = document.querySelector(`.timeline [data-event="${event}"]`)

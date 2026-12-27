@@ -11,6 +11,7 @@ import { fromB64 } from './crypto.ts'
 import { specimen, specimenVoice } from './specimen.ts'
 import { attacks, runAttack } from './attacks.ts'
 import { weekOf } from './week.ts'
+import { rescueOf } from './rescue.ts'
 import { closedReasons, stages, channelNames, type Channel, type Envelope } from './types.ts'
 
 /** What the server knows about a request from outside HTTP. It never trusts a forwarded address. */
@@ -165,6 +166,9 @@ export function makeApp(o: Office) {
   })
   app.get('/api/queue', (c) => c.json(manage.queue(o, c.get('visitor'))))
   app.get('/api/board', (c) => c.json(manage.board(o, c.get('visitor'))))
+  app.get('/api/deadline', (c) =>
+    c.json(rescueOf(o, c.get('visitor'), c.req.query('open') === '1', Number(c.req.query('page')))),
+  )
   app.get('/api/week', (c) =>
     c.json(weekOf(o, c.get('visitor'), Number(c.req.query('away')), c.req.query('every') !== '0')),
   )
@@ -416,6 +420,7 @@ export function makeApp(o: Office) {
       room: o.settings.room,
       feeYear: o.settings.feeYear,
       feesUntil: o.settings.feesUntil,
+      cutoffs: o.settings.cutoffs ?? [],
       callMinutes: o.settings.callMinutes,
       ownNumbers: o.settings.ownNumbers,
       answers: o.answers(),

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Rescue } from './rescue.tsx'
 import { go, type Me } from './app.tsx'
 import { post } from './door.ts'
 import { Dialog, Empty, Icon, Loading, Waiting, act, howLong, some, tell, useOffice, type Brief } from './bits.tsx'
@@ -69,6 +70,7 @@ export function Team({ me }: { me: Me }) {
           )}
         </div>
       )}
+      <Rescue place="team" />
       <section hidden={!people.length}>
         <h2>Counsellors</h2>
         <div className="tablebox cards">

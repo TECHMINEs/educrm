@@ -14,6 +14,7 @@ import {
   topicName,
   useOffice,
   stageLook,
+  tell,
   type Brief,
 } from './bits.tsx'
 import { about } from './today.tsx'
@@ -24,6 +25,15 @@ import { Student } from './student.tsx'
 import { finger } from './touch.ts'
 
 /** Every stage beside the next. Drag a student on, or open the file and press the stage. */
+/** Whether somebody may start without all documents is for the college to say. Here it is only pointed out. */
+export const moveOn = (id: number, stage: string) =>
+  void act(async () => {
+    const { missing } = await post<{ missing: number }>(`/api/students/${id}/stage`, { stage })
+    tell(
+      missing ? `Enrolled. ${some(missing, 'document is', 'documents are')} still missing` : `Moved to ${stage}`,
+      missing ? 'bad' : 'good',
+    )
+  })
 export function Board({ me, id }: { me: Me; id: string }) {
   const { data, problem } = useOffice<{ stage: string; count: number; students: Brief[] }[]>('/api/board')
   const [over, setOver] = useState('')
@@ -62,8 +72,7 @@ export function Board({ me, id }: { me: Me; id: string }) {
               e.preventDefault()
               setOver('')
               const s = Number(e.dataTransfer.getData('text'))
-              if (s && !c.students.some((x) => x.id === s))
-                void act(() => post(`/api/students/${s}/stage`, { stage: c.stage }), `Moved to ${c.stage}`)
+              if (s && !c.students.some((x) => x.id === s)) moveOn(s, c.stage)
             }}
           >
             <h2>
@@ -94,9 +103,7 @@ export function Board({ me, id }: { me: Me; id: string }) {
                         className="plain square on"
                         aria-label={`Move ${s.name} on to ${on}`}
                         title={`On to ${on}`}
-                        onClick={() =>
-                          void act(() => post(`/api/students/${s.id}/stage`, { stage: on }), `Moved to ${on}`)
-                        }
+                        onClick={() => moveOn(s.id, on)}
                       >
                         <Icon name="next" size={16} />
                       </button>

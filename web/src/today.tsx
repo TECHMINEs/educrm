@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useState } from 'react'
+import { Rescue } from './rescue.tsx'
 import { go, type Me } from './app.tsx'
 import {
   Empty,
@@ -165,6 +166,7 @@ export function Today({ me, id, openWalkIn }: { me: Me; id: string; openWalkIn: 
             Walk-in
           </button>
         </header>
+        <Rescue place="today" />
         {data.waiting.length ? (
           <ul>{data.waiting.map((s) => row(s))}</ul>
         ) : (
