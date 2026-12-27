@@ -212,7 +212,18 @@ export const readers: Record<string, (m: Incoming, c: Config) => Read> = {
   /** A lead from a portal or an advertising form, in the usual spellings. Without a clear yes to being contacted, nobody writes. */
   leads(m, c) {
     secretFits(m.headers['x-path-secret'], c.leads?.secret)
-    const raw = m.raw.trim().startsWith('{') ? JSON.parse(m.raw) : Object.fromEntries(new URLSearchParams(m.raw))
+    const sent = m.raw.trim().startsWith('{') ? JSON.parse(m.raw) : Object.fromEntries(new URLSearchParams(m.raw)),
+      // "Phone Number", "phoneNumber" and "phone-number" are one. Some portals wrap everything in "data" or "lead".
+      inner = [sent.data, sent.lead].find((x) => x && typeof x === 'object' && !Array.isArray(x)),
+      raw: Record<string, any> = {}
+    for (const [k, v] of Object.entries({ ...sent, ...inner }))
+      raw[
+        k
+          .replace(/([a-z])([A-Z])/g, '$1_$2')
+          .toLowerCase()
+          .replace(/[^\p{L}\p{N}]+/gu, '_')
+          .replace(/^_+|_+$/g, '')
+      ] ??= v
     // Google and Meta send a list of questions with their answers.
     for (const q of raw.user_column_data ?? raw.field_data ?? [])
       raw[String(q.column_id ?? q.name).toLowerCase()] = q.string_value ?? q.values?.[0]
@@ -227,13 +238,29 @@ export const readers: Record<string, (m: Incoming, c: Config) => Read> = {
         {
           channel: 'webchat',
           kind: 'form',
-          from: { phone: f('phone', 'mobile', 'phone_number', 'contact'), email: f('email', 'email_id') },
+          from: {
+            phone: f(
+              'phone',
+              'mobile',
+              'phone_number',
+              'mobile_number',
+              'mobile_no',
+              'phone_no',
+              'contact',
+              'contact_number',
+              'whatsapp_number',
+              'whatsapp',
+            ),
+            email: f('email', 'email_id', 'email_address', 'e_mail'),
+          },
           providerId: f('id', 'lead_id', 'leadgen_id'),
           text: f('message', 'query', 'comments') ?? '',
           about: {
-            name: f('name', 'full_name', 'student_name'),
-            course: f('course', 'program'),
-            city: f('city'),
+            name:
+              f('name', 'full_name', 'student_name', 'candidate_name') ??
+              ([f('first_name'), f('last_name', 'surname')].filter(Boolean).join(' ') || undefined),
+            course: f('course', 'program', 'course_name', 'program_name', 'course_interested', 'stream'),
+            city: f('city', 'location', 'town'),
             language: f('language'),
             allowed: agreed ? ['whatsapp', 'call', 'sms', 'email'] : [],
             source: f('source', 'portal', 'campaign_name') ?? 'Portal',

@@ -15,6 +15,7 @@ import {
 import { askAgeText, under18In } from './age.ts'
 import { choose, loads, toPerson } from './allocate.ts'
 import { copyOf } from './copy.ts'
+import { onlyCourtesy } from './courtesy.ts'
 import { cityOf, languageOf, numbersIn, shortDegree, wellCased } from './tidy.ts'
 import { shorten } from './short.ts'
 import { namesDay, planIn, whenIn, withoutPromises, type Plan } from './promises.ts'
@@ -1089,7 +1090,9 @@ export class Office {
       const sends = Boolean(e.photos?.length || e.media?.length) && !/\?/.test(raw)
       if (raw && this.tracks && !sends && !claims && !fromParent && (e.kind === 'message' || e.kind === 'form'))
         this.keepQuestions(studentId, eventId, at, text, e.channel)
-      const finished = e.channel === 'walkin' || (e.kind === 'call' && !extra.missed) || e.kind === 'video'
+      const courtesy = e.kind === 'message' && this.closesTalk(studentId, eventId, raw)
+      if (courtesy) this.db.run("UPDATE events SET extra = json_set(extra, '$.courtesy', 1) WHERE id = ?", eventId)
+      const finished = courtesy || e.channel === 'walkin' || (e.kind === 'call' && !extra.missed) || e.kind === 'video'
       this.db.run(
         `UPDATE students SET last_at = max(last_at, ?), last_channel = ?, topic = coalesce(?, topic), waiting_since = ${finished ? 'waiting_since' : 'coalesce(waiting_since, ?)'} WHERE id = ?`,
         ...[at, e.channel, topic ?? null, ...(finished ? [] : [at]), studentId],
@@ -1117,7 +1120,7 @@ export class Office {
         `${channelNames[e.channel]}${late > 5 * minute ? `, sent ${late > day ? `${Math.floor(late / day)} days` : late > hour ? `${Math.floor(late / hour)} hours` : `${Math.floor(late / minute)} minutes`} earlier` : ''}`,
         studentId,
       )
-      if (!claims && (e.kind === 'message' || e.kind === 'form'))
+      if (!claims && !courtesy && (e.kind === 'message' || e.kind === 'form'))
         this.whileClosed(studentId, e.channel, raw, fromParent)
       if (!claims && e.channel === 'webchat') this.showStanding(studentId)
       return { studentId, eventId, created, repeated: false }
@@ -1125,6 +1128,19 @@ export class Office {
   }
   /** Off while the practice office is built: its past is made up in one go, and only what is open at the end counts. */
   tracks = true
+  /** Thanks for an answer that a person gave, while nothing else is open: nobody has to write back. */
+  private closesTalk(id: number, event: number, text: string) {
+    const s = this.db.get('SELECT waiting_since FROM students WHERE id = ?', id)!
+    if (s.waiting_since !== null || openIds(this, id).length) return false
+    if (this.db.get('SELECT 1 FROM proposals WHERE student_id = ?', id)) return false
+    const last = this.db.get(
+      "SELECT body_enc, kind FROM events WHERE student_id = ? AND id < ? AND direction = 'out' AND json_extract(extra, '$.auto') IS NULL AND status NOT IN ('stopped','failed','held') ORDER BY at DESC, id DESC LIMIT 1",
+      id,
+      event,
+    )
+    if (!last) return false
+    return onlyCourtesy(text, last.kind === 'askage' || this.readable(last.body_enc, `event:${id}`, '?').includes('?'))
+  }
   /** Only clear topics, and nothing that they said no to. */
   private asksIn(text: string, channel: Channel) {
     const said = wishes(text, channel)
@@ -1694,7 +1710,7 @@ export class Office {
         id,
       )!.at,
       first = this.db.get(
-        "SELECT min(at) AS at FROM events WHERE student_id = ? AND direction = 'in' AND at > ? AND (kind IN ('message','form') OR json_extract(extra, '$.missed') = 1)",
+        "SELECT min(at) AS at FROM events WHERE student_id = ? AND direction = 'in' AND at > ? AND json_extract(extra, '$.courtesy') IS NULL AND (kind IN ('message','form') OR json_extract(extra, '$.missed') = 1)",
         id,
         Math.max(out ?? 0, after),
       )!.at
