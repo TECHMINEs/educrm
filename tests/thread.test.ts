@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ownWords } from '../core/thread.ts'
+import { readers } from '../core/channels/index.ts'
+import { hmacHex } from '../core/crypto.ts'
+import { hideContacts } from '../core/hide.ts'
 
 test('an email is read without the thread below it, in the forms of Gmail, Outlook and phones', () => {
   for (const [mail, want] of [
@@ -46,4 +49,35 @@ test('nothing that somebody wrote is lost', () => {
   ownWords(long)
   ownWords(`${'a\n'.repeat(9000)}`)
   assert.ok(performance.now() - t < 1000)
+})
+test('WhatsApp messages that are no text still say what they are', () => {
+  const read = (m: object) => {
+    const raw = JSON.stringify({
+      entry: [
+        { changes: [{ value: { messages: [{ from: '919810012345', id: 'w1', timestamp: '1798434000', ...m }] } }] },
+      ],
+    })
+    return readers.whatsapp!(
+      { provider: 'whatsapp', headers: { 'x-hub-signature-256': `sha256=${hmacHex('s', raw)}` }, raw },
+      { whatsapp: { appSecret: 's' } } as never,
+    ).envelopes.map((e) => e.text)
+  }
+  assert.deepEqual(read({ type: 'reaction', reaction: { emoji: '👍' } }), ['👍'])
+  assert.deepEqual(read({ type: 'reaction', reaction: { message_id: 'x' } }), [])
+  assert.deepEqual(read({ type: 'location', location: { name: 'Sector 62' } }), ['Sent a location: Sector 62'])
+  assert.deepEqual(
+    read({ type: 'document', document: { filename: 'marks.pdf', mime_type: 'application/pdf', caption: 'see' } }),
+    ['see\nSent a file: marks.pdf'],
+  )
+  assert.deepEqual(read({ type: 'image', image: { id: 'i', caption: 'my marksheet' } }), ['my marksheet'])
+  assert.deepEqual(read({ type: 'unsupported' }), ['Sent something that WhatsApp doesn’t pass on'])
+  assert.deepEqual(read({ type: 'contacts', contacts: 'odd' }), ['Sent a contact'])
+  // The father's card: his number is there, and nobody sees it.
+  const [card] = read({
+    type: 'contacts',
+    contacts: [{ name: { formatted_name: 'Papa' }, phones: [{ phone: '+91 98100 99999' }] }],
+  })
+  const hidden = hideContacts(card!)
+  assert.equal(hidden.found[0]!.value, '+919810099999')
+  assert.equal(hidden.text, 'Sent a contact: Papa, [number hidden]')
 })

@@ -51,6 +51,42 @@ export function fieldsIn(raw: string): Record<string, string> {
   }
   return out
 }
+const things: Record<string, string> = {
+  sticker: 'a sticker',
+  video: 'a video',
+  location: 'a location',
+  document: 'a file',
+  contacts: 'a contact',
+  order: 'an order',
+}
+/** What WhatsApp messages say that aren't text. A number on a contact card is hidden like any other, and can be saved as the parent's. */
+function named(x: any): string | undefined {
+  const text = (v: unknown) =>
+      String(v ?? '')
+        .trim()
+        .slice(0, 200),
+    caption = text(x[x.type]?.caption)
+  if (x.type === 'reaction') return text(x.reaction?.emoji)
+  if (x.type === 'document' && !/^image\//.test(x.document?.mime_type ?? '')) {
+    const file = text(x.document?.filename)
+    return [caption, `Sent a file${file ? `: ${file}` : ''}`].filter(Boolean).join('\n')
+  }
+  if (x.type === 'location') {
+    const place = [text(x.location?.name), text(x.location?.address)].filter(Boolean).join(', ')
+    return place ? `Sent a location: ${place}` : undefined
+  }
+  if (x.type === 'contacts')
+    return (
+      (Array.isArray(x.contacts) ? x.contacts : [])
+        .slice(0, 5)
+        .map(
+          (p: any) =>
+            `Sent a contact: ${[text(p?.name?.formatted_name), ...(p?.phones ?? []).slice(0, 3).map((n: any) => text(n?.phone))].filter(Boolean).join(', ')}`,
+        )
+        .join('\n') || undefined
+    )
+  return caption || undefined
+}
 export const readers: Record<string, (m: Incoming, c: Config) => Read> = {
   /** WhatsApp Business Platform, Cloud API. Meta signs the body with the app secret. */
   whatsapp(m, c) {
@@ -72,8 +108,10 @@ export const readers: Record<string, (m: Incoming, c: Config) => Read> = {
             x.button?.text ??
             x.interactive?.button_reply?.title ??
             x.interactive?.list_reply?.title ??
-            x[x.type]?.caption ??
-            `Sent ${photo ? 'a photo' : voice ? 'a voice message' : `a ${x.type}`}`
+            named(x) ??
+            `Sent ${photo ? 'a photo' : voice ? 'a voice message' : (things[x.type] ?? 'something that WhatsApp doesn’t pass on')}`
+          // A reaction that was taken back says nothing.
+          if (x.type === 'reaction' && !x.reaction?.emoji) continue
           out.envelopes.push({
             channel: 'whatsapp',
             kind: 'message',

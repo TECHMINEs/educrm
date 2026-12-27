@@ -67,6 +67,8 @@ Written as a counsellor who wants to cheat, as families who write the way they s
 | "2 January at 3:30" was offered as today, "on the 31st" as tomorrow, "साढ़े चार बजे" as nothing | Dates, also over New Year, hours in words, "in 15 minutes" and "between 4 and 5" are read as they are meant |
 | "STOPP" and "leave me alone" ended nothing | The first is a STOP, the second ends every way |
 | "mba" or "Bachelor of Computer Applications" in a list was no course of the college, so there was no fee and no fitting counsellor. "hindi" gave English answers | One form for courses, cities, languages and names, on every channel |
+| An email in the form of Gmail in Hindi or of Outlook brought our own questions back as the student's, and an answer below the quote was lost | Only what they wrote is read, above, below or between the quotes. When nothing is left, everything stays |
+| A contact card on WhatsApp was lost, and a 👍 came as "Sent a reaction" | The card is there with its number hidden, to be saved as the parent's. Files, places and signs say what they are |
 | In a list, the parent's number could be taken for the student's when its column came first | Columns about the family are left out. The first lines are shown before anything is brought in |
 | "sharma riya", "btech gurgaon" and "1024" found nobody | Words in any order, courses, old and new names of cities, and the number of the file. A phone number still finds nobody, on purpose |
 
