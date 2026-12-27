@@ -600,7 +600,7 @@ button.inenglish {
   font-size: 14px;
   font-weight: 500;
   border: 1px solid var(--edge);
-  border-radius: 9px;
+  border-radius: 10px;
   background: var(--card);
 }
 .chip small {

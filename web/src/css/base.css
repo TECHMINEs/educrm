@@ -397,7 +397,7 @@ input[type='checkbox'] {
   min-height: 18px;
   height: 18px;
   padding: 0;
-  border-radius: 5px;
+  border-radius: 6px;
   border-color: var(--edge2);
   background: var(--card) center / 14px no-repeat;
   cursor: pointer;
@@ -489,7 +489,7 @@ time {
 mark {
   background: var(--tag);
   color: var(--tagink);
-  border-radius: 5px;
+  border-radius: 6px;
   padding: 1px 7px;
   font-size: 13px;
   white-space: nowrap;
@@ -527,7 +527,7 @@ mark {
 .due.late {
   color: var(--marigoldink);
   background: var(--marigoldtint);
-  border-radius: 5px;
+  border-radius: 6px;
   padding: 1px 7px;
   font-weight: 600;
 }

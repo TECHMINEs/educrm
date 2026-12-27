@@ -1334,7 +1334,7 @@ td.person > .letters {
     font-size: 14px;
   }
   .board li small {
-    font-size: 12.5px;
+    font-size: 13px;
   }
 }
 @media (max-width: 1040px) {
