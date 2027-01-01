@@ -1326,6 +1326,22 @@ td.person > .letters {
 .chain b {
   font-size: 16px;
 }
+.chain > div {
+  display: grid;
+  flex: 1;
+  gap: 6px;
+}
+.chain ul {
+  display: grid;
+  gap: 4px;
+  max-width: 82ch;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 14px;
+}
+.chain ul b {
+  font-size: inherit;
+}
 .chain span {
   max-width: 82ch;
   color: var(--soft);

@@ -6,5 +6,5 @@
   "durable_objects": { "bindings": [{ "name": "LETTERS", "class_name": "Letters" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Letters"] }],
   // The two public keys come from: npm start -- --letterbox-keys. They are not secret.
-  "vars": { "OFFICE_KEY": "", "OFFICE_SIGN": "", "WHATSAPP_VERIFY": "", "COLLEGE": "", "COURSES": "BBA, BCA" }
+  "vars": { "OFFICE_KEY": "", "OFFICE_SIGN": "", "WHATSAPP_VERIFY": "", "COLLEGE": "", "COURSES": "BBA, BCA" },
 }

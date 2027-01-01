@@ -1,3 +1,4 @@
+import { day, hour, minute, startOfToday } from './time.ts'
 import { prepare, together, type Db } from './db.ts'
 import { Keys, fromB64, hash, hidePassword, passwordFits, random, signatureFits, toB64, toSign } from './crypto.ts'
 import { Log, type Who } from './log.ts'
@@ -23,6 +24,11 @@ import { standingOf, type Standing } from './standing.ts'
 import type { Cutoff } from './rescue.ts'
 import { isQuiet, threadAgain, usualHours } from './quiet.ts'
 import { Reader } from './reader.ts'
+import type { Caught } from './since.ts'
+import { agreedTo } from './list.ts'
+import { whoIsHere, whyNow } from './desk.ts'
+import { isOff } from './leave.ts'
+import { applicationsOf, markOfOffer } from './offers.ts'
 import { accepted, hear, nameOf, openIds, openOnes, reopen, settle, type Question } from './questions.ts'
 import { askForTime, clockIn, draftFor, fits, heldFor, nearest, shortSlot, taken } from './slots.ts'
 import {
@@ -55,13 +61,6 @@ import {
   type Status,
 } from './types.ts'
 
-export const minute = 60_000,
-  hour = 60 * minute,
-  day = 24 * hour
-
-/** India is five and a half hours ahead of UTC all year. */
-export const startOfToday = (at: number) => Math.floor((at + 5.5 * hour) / day) * day - 5.5 * hour
-
 /** An answer the person can act on, with the reason that goes into the log. */
 export class Refused extends Error {
   status: 400 | 401 | 403 | 404 | 409 | 429 | 503
@@ -72,6 +71,7 @@ export class Refused extends Error {
     this.code = code
   }
 }
+export { day, hour, minute, startOfToday }
 export type Settings = {
   college: string
   network: string[]
@@ -100,6 +100,10 @@ export type Settings = {
   /** Who answers questions about personal data, and how to reach them (Rules 3 and 9). Students read it before they send anything. */
   privacy: string
   /** The companies that carry messages, as a student who asks for a copy reads them (section 11). */
+  /** After so many office minutes without a first answer, a new student may go to a colleague. `pass`: by itself, or only shown to the team lead. */
+  firstAnswer: { minutes: number; pass: boolean }
+  /** This office advises for several universities: it has their offers, and applications for each student. */
+  universities: boolean
   helpers: string[]
   /** The registered SMS texts. null: any text may go out, as outside India. */
   smsTexts: SmsText[] | null
@@ -133,6 +137,8 @@ export const defaults: Settings = {
   hours: { days: [1, 2, 3, 4, 5, 6], from: 570, to: 1110 },
   closed: { on: false, answer: false, english: closedText.english, hindi: closedText.hindi },
   privacy: 'Neha Kapoor, privacy@aravalli.example',
+  firstAnswer: { minutes: 15, pass: false },
+  universities: false,
   helpers: [
     'Meta: WhatsApp messages',
     'Exotel: calls through the office number',
@@ -226,6 +232,10 @@ const yesWords = /^\s*(?:(?:ok|okay|yes|y|haan?|han|ji|theek hai|agreed?|i agree
 
 export type Deliver = (out: Outgoing, eventId: number) => void
 export type Options = { db: Db; key: Uint8Array; settings?: Partial<Settings>; now?: () => number }
+/** An approved answer that stands in a message, and what it rested on at that moment. */
+export type Took = { topic: string; mark: string }
+/** What set off that a student got a counsellor: the rules by themselves, somebody who shared out a list, or somebody who chose. */
+export type Given = 'rule' | 'pass' | 'shared' | 'hand'
 export type Visitor = { person: Person; deviceId: number; address: string; sessionPrint: string }
 /** How somebody made sure that a parent is an adult and the parent. The first also stands for a yes given at the desk. */
 export const parentChecks = ['Showed an ID at the desk', 'Showed an ID on video', 'DigiLocker document'] as const
@@ -538,17 +548,46 @@ export class Office {
   }
 
   /**
-   * After a backup was brought back, nothing goes out by itself: a STOP or a deletion that came after the backup is missing in it.
-   * A manager enters those again and then lets the office send. What was written before the backup is never sent on its own.
+   * After a backup was brought back, nothing goes out by itself. Every STOP and deletion that the office had noted since was entered again
+   * (`caught`, from since.ts); a manager looks at what can't be known and then lets the office send. What was written before the backup is never sent on its own.
    */
-  paused: { at: number; copy: string } | null = null
-  restored(copy: string) {
-    this.paused = { at: this.now(), copy }
+  paused: { at: number; copy: string; caught?: Caught } | null = null
+  restored(copy: string, caught?: Caught) {
+    this.paused = { at: this.now(), copy, caught }
     this.db.run(
       "INSERT INTO settings (key, value) VALUES ('paused', ?) ON CONFLICT DO UPDATE SET value = excluded.value",
       JSON.stringify(this.paused),
     )
-    this.log.write(this.now(), { address: 'server' }, 'brought back backup', copy)
+    this.log.write(
+      this.now(),
+      { address: 'server' },
+      'brought back backup',
+      `${copy}: ${caught?.knownTo ? `${caught.stops} refusals, ${caught.deletions} deletions, ${caught.computers} computers entered again` : 'no file with later decisions'}`,
+    )
+  }
+  /** A refusal that a copy didn't know. It holds for everybody with this contact, as it did when it was said. null: nobody here has it. */
+  sayNoAgain(n: { prints: string[]; channel: Channel; whose: string; at: number; how: string }): number | null {
+    const ids = new Set(
+      n.prints.flatMap((p) =>
+        this.db
+          .all('SELECT student_id FROM contacts WHERE print = ? AND whose = ?', p, n.whose)
+          .map((c) => c.student_id as number),
+      ),
+    )
+    if (!ids.size) return null
+    let changed = 0
+    for (const id of ids) {
+      const now = this.db.get(
+        'SELECT allowed FROM consents WHERE student_id = ? AND channel = ? AND whose = ?',
+        id,
+        n.channel,
+        n.whose,
+      )
+      if (now?.allowed === 0) continue
+      this.setConsent(id, n.channel, n.whose, 0, n.at, n.how, { anyway: true })
+      changed++
+    }
+    return changed
   }
   resume(v: Visitor) {
     this.needs(v, 'manager')
@@ -559,12 +598,7 @@ export class Office {
       ))
         this.stop(r, 'Written before the backup was brought back. Please look at it and send it again')
       this.db.run("DELETE FROM settings WHERE key = 'paused'")
-      this.log.write(
-        this.now(),
-        who(v),
-        'let the office send again',
-        'STOPs and deletions since the backup were entered',
-      )
+      this.log.write(this.now(), who(v), 'let the office send again', 'What the copy did not know was looked at')
     })
     this.paused = null
     const late = [...this.behind]
@@ -594,6 +628,8 @@ export class Office {
       smsTexts,
       privacy,
       helpers,
+      firstAnswer,
+      universities,
     } = this.settings
     this.db.run(
       "INSERT INTO settings (key, value) VALUES ('office', ?) ON CONFLICT DO UPDATE SET value = excluded.value",
@@ -615,6 +651,8 @@ export class Office {
         smsTexts,
         privacy,
         helpers,
+        firstAnswer,
+        universities,
       }),
     )
   }
@@ -721,6 +759,13 @@ export class Office {
       if (!(next.callMinutes >= 5 && next.callMinutes <= 120))
         throw new Refused(400, 'minutes', 'A call takes between 5 and 120 minutes.')
     }
+    if (b.universities !== undefined) next.universities = b.universities === true
+    if (b.firstAnswer !== undefined) {
+      const minutes = Math.round(Number(b.firstAnswer?.minutes))
+      if (!(minutes >= 5 && minutes <= 480))
+        throw new Refused(400, 'minutes', 'Choose between 5 and 480 minutes for a first answer.')
+      next.firstAnswer = { minutes, pass: b.firstAnswer?.pass === true }
+    }
     if (b.privacy !== undefined) next.privacy = text(b.privacy, 120)
     if (b.helpers !== undefined)
       next.helpers = (Array.isArray(b.helpers) ? b.helpers : [])
@@ -796,7 +841,7 @@ export class Office {
   private comeBack(): number {
     let n = 0
     for (const r of this.db.all(
-      "SELECT o.event_id, e.student_id, e.at, e.extra FROM outbox o JOIN events e ON e.id = o.event_id WHERE o.sent_at IS NULL AND o.next_try > 0 AND e.kind = 'message' AND e.status IN ('held','queued','retry') AND (json_extract(e.extra, '$.rates') IS NOT NULL OR json_extract(e.extra, '$.estimate') IS NOT NULL)",
+      "SELECT o.event_id, e.student_id, e.at, e.extra FROM outbox o JOIN events e ON e.id = o.event_id WHERE o.sent_at IS NULL AND o.next_try > 0 AND e.kind = 'message' AND e.status IN ('held','queued','retry') AND (json_extract(e.extra, '$.rates') IS NOT NULL OR json_extract(e.extra, '$.estimate') IS NOT NULL OR json_extract(e.extra, '$.took') IS NOT NULL)",
     ))
       if (!this.stillApproved(JSON.parse(r.extra))) {
         this.stop(r, 'The approved fee has changed since it was written')
@@ -836,6 +881,16 @@ export class Office {
 
   // ─── Computers and people ─────────────────────────────────────────────────────────────────────
 
+  /**
+   * The computer that the office has to let in by itself, because nobody can do it from inside: the very first one, one after all others were
+   * blocked, and the one on which the office came back from a backup, where no other may reach it. The code stands only in the window of the
+   * server. Whoever sits there has the key of the office anyway, and still needs a password.
+   */
+  firstComputer(): string {
+    if (!this.db.get('SELECT 1 FROM people LIMIT 1')) return 'Server'
+    if (this.paused) return 'New office computer'
+    return this.db.get('SELECT 1 FROM devices WHERE hidden = 0 AND blocked_at IS NULL') ? '' : "Manager's computer"
+  }
   makeDeviceCode(name: string, by: Who | null) {
     const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
     const code = [...random(8)].map((b) => alphabet[b % alphabet.length]).join('')
@@ -1550,7 +1605,10 @@ export class Office {
         contact.id,
       )
   }
-  /** A list from a school fair or a portal. Somebody has to say that these students agreed, and to what. Students we know already are left as they are. */
+  /**
+   * A list from a school fair or a portal. Somebody has to say that these students agreed, and to what. Students we know already are left as they are.
+   * Every row has one outcome, and all outcomes together are the list. With `trial` nothing is written, so that the numbers are seen first.
+   */
   bringIn(
     v: Visitor,
     list: string,
@@ -1563,15 +1621,36 @@ export class Office {
       city?: string
       language?: string
       under18?: boolean
+      agreed?: string
     }[],
+    trial = false,
   ) {
     const at = this.now(),
-      done = { added: 0, known: 0, unusable: [] as string[] },
+      done = {
+        added: 0,
+        known: 0,
+        /** Without a phone number or address that can be read. */
+        unusable: [] as string[],
+        /** Rows without a name, counted from 1. */
+        nameless: [] as number[],
+        /** With a contact, and with none for a channel that they agreed to. There is no reason to keep somebody whom nobody may write to. */
+        noWay: [] as string[],
+        /** The list itself says that they didn't agree, or says it so that nobody can tell. */
+        noYes: [] as string[],
+        /** New, and with the phone or address of somebody else: brothers and sisters. Each has an own file. Counted among the new ones. */
+        family: 0,
+        /** Known here for one course, and on this list for another. Their file stays as it is, and a person decides. */
+        otherCourse: [] as { id: number; ref: string; name: string; here: string; there: string }[],
+      },
+      // Two rows of one list can be the same person.
+      seen = new Map<string, string[]>(),
       label = hideContacts(list.trim().slice(0, 60)).text
     if (!label) throw new Refused(400, 'list', 'Say where this list comes from.')
-    if (rows.length > 200) throw new Refused(400, 'list', 'Send 200 at a time.')
+    // Looking at a whole list at once finds everybody who stands in it twice.
+    if (rows.length > (trial ? 5000 : 200))
+      throw new Refused(400, 'list', trial ? 'Bring in 5,000 students at a time.' : 'Send 200 at a time.')
     together(this.db, () => {
-      for (const r of rows) {
+      for (const [i, r] of rows.entries()) {
         const phone =
             numbersIn(String(r.phone ?? ''))
               .map(cleanPhone)
@@ -1584,21 +1663,35 @@ export class Office {
           done.unusable.push(name.slice(0, 30) || 'no name')
           continue
         }
-        if (
-          [
-            ['phone', phone],
-            ['email', email],
-          ].some(
-            ([k, x]) =>
-              x &&
-              this.holders(this.keys.fingerprint(k!, x)).some(
-                (h) => !name || sameName(this.name({ id: h.student_id, name_enc: h.name_enc }), name),
-              ),
-          )
-        ) {
-          done.known++
+        if (!name) {
+          done.nameless.push(i + 1)
           continue
         }
+        const prints = [
+            ['phone', phone],
+            ['email', email],
+          ].flatMap(([k, x]) => (x ? [this.keys.fingerprint(k!, x)] : [])),
+          here = prints
+            .flatMap((p) => this.holders(p))
+            .find((h) => sameName(this.name({ id: h.student_id, name_enc: h.name_enc }), name))
+        if (here || prints.some((p) => seen.get(p)?.some((n) => sameName(n, name)))) {
+          done.known++
+          if (here) this.alsoOnList(v, here.student_id, r.course, label, done.otherCourse, trial)
+          continue
+        }
+        const theirs = typeof r.agreed === 'string' ? agreedTo(r.agreed, allowed) : allowed
+        if (!theirs.length && allowed.length) {
+          done.noYes.push(name.slice(0, 30))
+          continue
+        }
+        if (!theirs.some((c) => (contactFor[c] === 'phone' ? phone : contactFor[c] === 'email' ? email : false))) {
+          done.noWay.push(name.slice(0, 30))
+          continue
+        }
+        if (prints.some((p) => seen.has(p) || this.holders(p).length)) done.family++
+        for (const p of prints) seen.set(p, [...(seen.get(p) ?? []), name])
+        done.added++
+        if (trial) continue
         const e: Envelope = {
           channel: 'webchat',
           kind: 'form',
@@ -1617,7 +1710,7 @@ export class Office {
         if (email) this.addContact(id, 'email', email, 'student', at)
         this.learn(id, e)
         for (const c of channels)
-          if (c !== 'walkin') this.setConsent(id, c, 'student', allowed.includes(c) ? 1 : 0, at, `List: ${label}`)
+          if (c !== 'walkin') this.setConsent(id, c, 'student', theirs.includes(c) ? 1 : 0, at, `List: ${label}`)
         this.keepRefusals(id)
         this.addEvent({
           studentId: id,
@@ -1630,11 +1723,48 @@ export class Office {
         })
         this.db.run('UPDATE students SET waiting_since = ? WHERE id = ?', at, id)
         this.give(id, at)
-        done.added++
       }
-      this.log.write(at, who(v), 'brought in list', `${label}: ${done.added} new, ${done.known} known`)
+      const held = done.unusable.length + done.nameless.length + done.noWay.length + done.noYes.length
+      if (!trial)
+        this.log.write(
+          at,
+          who(v),
+          'brought in list',
+          `${label}: ${done.added} new, ${done.known} known${held ? `, ${held} left out` : ''}`,
+        )
     })
     return done
+  }
+  /** The list names another course than the file. That can be a second wish or an old list, so it is written down and nothing is changed. */
+  private alsoOnList(
+    v: Visitor,
+    id: number,
+    said: unknown,
+    label: string,
+    found: { id: number; ref: string; name: string; here: string; there: string }[],
+    trial: boolean,
+  ) {
+    const s = this.db.get('SELECT * FROM students WHERE id = ?', id)!,
+      there = said ? this.courseCalled(String(said)) : ''
+    if (!there || !s.course || there === s.course || s.erased_at) return
+    found.push({ id, ref: s.ref, name: this.name(s), here: s.course, there })
+    const body = `Also on the list “${label}”, for ${there}. The file stays ${s.course}`
+    if (
+      trial ||
+      this.db
+        .all("SELECT * FROM events WHERE student_id = ? AND kind = 'list'", id)
+        .some((e) => this.readable(e.body_enc, `event:${id}`) === body)
+    )
+      return
+    this.addEvent({
+      studentId: id,
+      at: this.now(),
+      channel: 'office',
+      direction: 'office',
+      kind: 'list',
+      personId: v.person.id,
+      body,
+    })
   }
   status(s: Status) {
     const e = this.db.get(
@@ -1660,14 +1790,40 @@ export class Office {
     if (s.status === 'failed') {
       this.waitsAgain(e.student_id, e.at, e.id)
       this.firstReply(e.student_id)
-    } else if (e.status === 'failed') {
-      // It arrived after all. Questions that somebody settled by hand meanwhile stay as they are.
-      const kept = JSON.parse(this.db.get('SELECT extra FROM events WHERE id = ?', e.id)!.extra).answered ?? []
-      settle(this, e.student_id, kept, e.id, null)
-      this.countWaiting(e.student_id)
-      this.stillWaits(e.student_id)
-      this.firstReply(e.student_id)
-    }
+    } else if (e.status === 'failed') this.arrivedAfterAll(e.id, e.student_id)
+  }
+  /** Questions that somebody settled by hand meanwhile stay as they are. */
+  private arrivedAfterAll(eventId: number, studentId: number) {
+    const kept = JSON.parse(this.db.get('SELECT extra FROM events WHERE id = ?', eventId)!.extra).answered ?? []
+    settle(this, studentId, kept, eventId, null)
+    this.countWaiting(studentId)
+    this.stillWaits(studentId)
+    this.firstReply(studentId)
+  }
+  /** Nobody knew whether it arrived, and now a person does: the student said so, or the provider's own page. It is never sent again by itself. */
+  nowKnown(v: Visitor, id: number, eventId: number, arrived: boolean) {
+    this.student(v, id)
+    const e = this.db.get(
+      "SELECT e.status, o.problem FROM events e JOIN outbox o ON o.event_id = e.id WHERE e.id = ? AND e.student_id = ? AND e.direction = 'out'",
+      eventId,
+      id,
+    )
+    if (e?.status !== 'failed' || e.problem !== unknownDelivery)
+      throw new Refused(409, 'known', 'What became of this message is known already.')
+    together(this.db, () => {
+      this.db.run(
+        'UPDATE outbox SET problem = ?, sent_at = ? WHERE event_id = ?',
+        arrived ? null : 'It did not arrive',
+        arrived ? this.now() : null,
+        eventId,
+      )
+      if (arrived) {
+        this.db.run("UPDATE events SET status = 'delivered' WHERE id = ?", eventId)
+        this.arrivedAfterAll(eventId, id)
+      }
+      this.changed(eventId)
+      this.log.write(this.now(), who(v), 'found out about message', arrived ? 'It arrived' : 'It did not arrive', id)
+    })
   }
   /** The first answer that really reached the provider and wasn't given back. */
   private firstReply(id: number) {
@@ -1824,6 +1980,8 @@ export class Office {
         done: Boolean(p),
         state,
         reason: state === 'again' ? (k!.reason as string) : null,
+        /** When it was asked for once more, so that a second time with the same words is known as a new one. */
+        ...(state === 'again' ? { asked: k!.reason_at as number } : {}),
         photo: (p?.file_id ?? k?.file_id ?? null) as number | null,
         newest: (k?.file_id ?? null) as number | null,
         /** It is in order, and since then another photo has come. The one that was accepted counts until somebody looks. */
@@ -2442,17 +2600,17 @@ export class Office {
     return pick && busy ? { ...pick, why: `${pick.why}, but has another appointment at that time` } : pick
   }
   /** Finds a counsellor for a new student and writes down why. */
-  give(id: number, at = this.now(), teamId: number | null = null) {
-    const pick = this.pickFor(id, loads(this.db, teamId))
+  give(id: number, at = this.now(), teamId: number | null = null, how: Given = 'rule') {
+    const pick = this.pickFor(id, loads(this.db, teamId, this.now()))
     if (!pick && teamId) return null
     if (!pick) {
       this.db.run("UPDATE students SET owner_id = NULL, team_id = NULL, given_why = 'Nobody has room' WHERE id = ?", id)
       return null
     }
-    this.assign(id, pick.person.id, pick.why, at, null)
+    this.assign(id, pick.person.id, pick.why, at, null, how)
     return pick
   }
-  assign(id: number, personId: number, why: string, at: number, by: Visitor | null) {
+  assign(id: number, personId: number, why: string, at: number, by: Visitor | null, how: Given = by ? 'hand' : 'rule') {
     const p = this.person(personId)!
     this.db.run('UPDATE students SET owner_id = ?, team_id = ?, given_why = ? WHERE id = ?', p.id, p.team_id, why, id)
     this.addEvent({
@@ -2463,6 +2621,7 @@ export class Office {
       kind: 'given',
       personId: by?.person.id ?? null,
       body: `Given to ${p.name}: ${why}`,
+      extra: { how, to: p.id },
     })
     this.log.write(this.now(), by ? who(by) : { address: 'gateway' }, 'student given', `${p.name}: ${why}`, id)
     this.showStanding(id)
@@ -2604,11 +2763,17 @@ export class Office {
       // Something was promised or asked for a certain time, and nobody has planned it yet.
       offer: this.offer(s, events),
       quiet: isQuiet(s, now) && isAdult(s),
+      // The same reason that stands in the list.
+      why: whyNow(this, s),
+      // null: this office applies nowhere else, and the file shows nothing of it.
+      applications: this.settings.universities ? applicationsOf(this, v, id) : null,
       // When somebody usually writes is a study of their habits, so it is made for adults only.
       usual: !isAdult(s)
         ? null
         : usualHours(events.filter((e) => e.direction === 'in' && e.kind !== 'visit').map((e) => e.at)),
       suggestions: this.suggestAll(s, events, questions),
+      // Whoever has an answer in the box sees when the office changes it.
+      marks: Object.fromEntries(topics.map((t) => [t.key, this.markOf(t.key)])),
       answers: this.answersFor(s, events.filter((e) => e.direction === 'in').at(-1)?.text ?? '', questions),
       smsTexts: this.smsFor(s),
       sheets: this.sheets().map((f) => ({ id: f.id, name: f.name })),
@@ -2633,6 +2798,7 @@ export class Office {
               free: nearest(this, s.owner_id, s.next_at, id),
               // A holiday that was entered after it was agreed. It stands until the family has another time.
               closed: !fits(this, s.next_at),
+              off: isOff(this, s.owner_id, s.next_at),
             }
           : null,
       family,
@@ -2643,7 +2809,8 @@ export class Office {
   private eventsOf(id: number, names: Map<any, any>, before?: { at: number; id: number }) {
     return this.db
       .all(
-        `SELECT * FROM events WHERE student_id = ? ${before ? 'AND (at < ? OR (at = ? AND id < ?))' : ''} ORDER BY at DESC, id DESC LIMIT 200`,
+        // An office that applies nowhere else reads nothing about it, also when it was switched on before.
+        `SELECT * FROM events WHERE student_id = ? ${this.settings.universities ? '' : "AND kind <> 'application'"} ${before ? 'AND (at < ? OR (at = ? AND id < ?))' : ''} ORDER BY at DESC, id DESC LIMIT 200`,
         id,
         ...(before ? [before.at, before.at, before.id] : []),
       )
@@ -2664,6 +2831,7 @@ export class Office {
           goesAt: e.status === 'held' && box ? (box.next_try as number) : null,
           // Only the office's own words. What a provider said is for the manager.
           problem: box && (e.status === 'stopped' || box.problem === unknownDelivery) ? (box.problem as string) : null,
+          ...(box && e.status === 'failed' && box.problem === unknownDelivery ? { unsure: true } : {}),
           status: e.status,
         }
       })
@@ -2840,6 +3008,8 @@ export class Office {
   /** Looked at once more at the moment it is saved. Two people can press the same button. */
   private mustBeFree(s: any, at: number) {
     if (!(at > this.now())) throw new Refused(400, 'past', 'This time has passed.')
+    if (isOff(this, s.owner_id, at))
+      throw new Refused(409, 'off', `${this.person(s.owner_id)!.name} has a day off then. Please choose another time.`)
     if (taken(this, s.owner_id, at, s.id))
       throw new Refused(409, 'busy', 'This time was just taken by somebody else. Please choose another.')
     if (!fits(this, at)) throw new Refused(409, 'closed', 'The office is closed then. Please choose another time.')
@@ -3060,6 +3230,7 @@ export class Office {
           other: threadAgain(first === 'New' ? '' : first, s.topic, s.language !== 'Hindi'),
           hindi: s.language === 'Hindi',
           courses: [] as string[],
+          mark: '',
           sure: 100,
         },
       ]
@@ -3135,8 +3306,7 @@ export class Office {
     const course = this.settings.courses.find((c) => c.name === s.course),
       first = this.name(s).split(' ')[0]!,
       proposal = this.db.get('SELECT at FROM proposals WHERE student_id = ? AND freed = 0', s.id) as
-        | { at: number }
-        | undefined,
+        { at: number } | undefined,
       base = {
         '{name}': first.startsWith('New') ? 'student' : first,
         '{course}': s.course,
@@ -3231,7 +3401,15 @@ export class Office {
       .filter((t) => course || !['fees', 'eligibility', 'deadline'].includes(t.key))
       .map((t) => {
         const say = (h: boolean) => this.settings.answers[t.key]?.[h ? 'hindi' : 'english'] ?? (h ? t.hindi : t.answer)
-        const a = { topic: t.key, name: t.name, text: say(hindi), other: say(!hindi), hindi, holding: false }
+        const a = {
+          topic: t.key,
+          name: t.name,
+          text: say(hindi),
+          other: say(!hindi),
+          hindi,
+          holding: false,
+          mark: this.markOf(t.key),
+        }
         // Fees that no longer hold are not said. What can be said is that somebody will find out, and that answers nothing yet.
         return !holds && /\{fee\}|\{room\}/.test(a.text)
           ? { ...a, text: confirmFee(hindi), other: confirmFee(!hindi), holding: true }
@@ -3636,8 +3814,35 @@ export class Office {
         now = quote(this.fees(), q.course, q.room, q.other ?? '', this.now())
       if ('why' in now || !q.lines || !sameQuote(q, now)) return false
     }
-    return !extra.rates || extra.rates === this.rates()
+    return (!extra.rates || extra.rates === this.rates()) && !this.outOfDate(extra.took)
   }
+  /** What one approved answer rests on: its words, and only those figures that stand in them. A message carries the mark of each answer that was put into it. */
+  markOf(topic: string): string {
+    if (topic.startsWith('offer:')) return markOfOffer(this, Number(topic.slice(6)))
+    const t = topics.find((x) => x.key === topic)
+    if (!t) return ''
+    const says = [
+        this.settings.answers[topic]?.english ?? t.answer,
+        this.settings.answers[topic]?.hindi ?? t.hindi,
+      ].join('\n'),
+      { courses, room, lastDate } = this.settings,
+      has = (gap: string) => says.includes(gap)
+    return this.keys
+      .fingerprint(
+        'answer',
+        JSON.stringify([
+          says,
+          has('{fee}') || has('{room}') ? inForce(this.fees(), this.now()) : 0,
+          has('{fee}') ? courses.map((c) => [c.name, c.fee]) : 0,
+          has('{needs}') ? courses.map((c) => [c.name, c.needs ?? '']) : 0,
+          has('{room}') ? room : 0,
+          has('{date}') ? lastDate : 0,
+        ]),
+      )
+      .slice(0, 16)
+  }
+  /** The first of these answers that the office words differently by now. */
+  private outOfDate = (took?: Took[]) => took?.find((t) => this.markOf(t.topic) !== t.mark)
   /** One mark for everything that the approved answers are filled in with. If anything in it changes, an answer that waits is looked at again. */
   private rates() {
     // The answers as they are used, so that saving them unchanged changes nothing.
@@ -3722,6 +3927,8 @@ export class Office {
       choice?: { yes: number[]; no: number[] }
       /** A cost in this message, as it stood on the screen. */
       estimate?: { course: string; room: boolean; total: number; other?: string }
+      /** The approved answers that were put into this message, also when words were added to them. */
+      took?: Took[]
     } = {},
   ) {
     text = text.trim()
@@ -3784,6 +3991,15 @@ export class Office {
           : 'Together with your last messages, this makes a private phone number, so it was not sent. Students reach you here.',
       )
     }
+    const old = this.outOfDate(more.took)
+    if (old)
+      throw new Refused(
+        409,
+        'answer',
+        old.topic.startsWith('offer:')
+          ? 'The figures of a university in this message have changed since you put them in, so this was not sent.'
+          : `The approved answer about ${nameOf(old.topic).toLowerCase()} has changed since you put it in, so this was not sent.`,
+      )
     const promise = more.estimate ? this.checkedQuote(more.estimate, text) : null,
       s = this.db.get('SELECT waiting_since FROM students WHERE id = ?', id)!,
       // A message to a parent answers a question of the student only if somebody says so.
@@ -3809,6 +4025,7 @@ export class Office {
           ...(sheet ? { sheet: { id: sheet.id, name: sheet.name } } : {}),
           ...(more.hold ? { before: [s.waiting_since] } : {}),
           ...(promise ? { estimate: promise } : {}),
+          ...(more.took?.length ? { took: more.took } : {}),
           ...(whose === 'student' ? this.usedAnswer(id, text) : {}),
           // A registered text is filled in with a fee or a date, and both can change before it goes out.
           ...(texts && this.settings.smsTexts?.some((t) => t.topic !== 'callme' && /\{(?:fee|date)\}/.test(t.text))
@@ -4168,6 +4385,14 @@ export class Office {
       if (c && !c.proven) this.db.run('UPDATE contacts SET wrong_at = ?, checked = 0 WHERE id = ?', this.now(), c.id)
     }
     this.log.write(this.now(), who(v), 'ended call', outcome, id)
+  }
+  /** The visitor was spoken to, or has left. */
+  met(v: Visitor, id: number) {
+    this.student(v, id)
+    const visit = whoIsHere(this, id)
+    if (!visit) return
+    this.db.run("UPDATE events SET extra = json_set(extra, '$.met', ?) WHERE id = ?", v.person.id, visit.id)
+    this.log.write(this.now(), who(v), 'met visitor', '', id)
   }
   note(v: Visitor, id: number, text: string) {
     this.student(v, id)
@@ -4593,6 +4818,9 @@ export class Office {
       // What still waits for the other file was written to its own number. It never goes to a different one: it stops, and a person looks at it.
       for (const r of this.waitingToGo(drop)) this.stop(r, 'Two files were joined. Please look at it and send it again')
       // Text is locked to its own student, so it has to be unlocked and locked again for the other file.
+      // An application is for a person, and it turned out to be the same one.
+      for (const table of ['applications', 'disclosures'])
+        this.db.run(`UPDATE ${table} SET student_id = ? WHERE student_id = ?`, keep, drop)
       for (const e of this.db.all('SELECT id, body_enc FROM events WHERE student_id = ?', drop))
         this.db.run(
           'UPDATE events SET student_id = ?, body_enc = ? WHERE id = ?',

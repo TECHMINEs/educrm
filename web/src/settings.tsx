@@ -3,8 +3,9 @@ import { toB64 } from '../../core/crypto.ts'
 import { post } from './door.ts'
 import { Icon, Loading, act, some, tell, useOffice } from './bits.tsx'
 import { NoticeText } from './notice.tsx'
+import { Universities } from './universities.tsx'
 import type { DayOff } from '../../core/hours.ts'
-import type { Me } from './app.tsx'
+import { useRoute, type Me } from './app.tsx'
 
 type Answer = { key: string; name: string; english: string; hindi: string; changed: boolean }
 type Data = {
@@ -23,6 +24,8 @@ type Data = {
   smsTexts: { id: string; text: string; topic: string }[] | null
   privacy: string
   helpers: string[]
+  firstAnswer: { minutes: number; pass: boolean }
+  universities: boolean
   hours: { days: number[]; from: number; to: number; off?: DayOff[] }
   closed: { on: boolean; answer: boolean; english: string; hindi: string }
   address: string
@@ -44,10 +47,11 @@ const clock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${S
 const areas = [
   ['college', 'College', 'office', ['college', 'lastDate', 'ownNumbers']],
   ['fees', 'Courses and fees', 'results', ['courses', 'feeYear', 'feesUntil', 'cutoffs', 'room', 'callMinutes']],
-  ['hours', 'Hours and holidays', 'clock', ['hours', 'closed']],
+  ['hours', 'Hours and holidays', 'clock', ['hours', 'closed', 'firstAnswer']],
   ['answers', 'Suggested answers', 'webchat', ['answers']],
   ['sms', 'SMS texts', 'sms', ['smsTexts']],
   ['files', 'Files for students', 'note', []],
+  ['universities', 'Universities', 'board', ['universities']],
   ['privacy', 'Privacy', 'privacy', ['privacy', 'helpers']],
   ['network', 'Office network', 'lock', ['network']],
 ] as const satisfies readonly (readonly [string, string, string, readonly (keyof Data)[]])[]
@@ -102,6 +106,20 @@ export function SettingsPage({ id }: { me: Me; id: string }) {
       row = here?.parentElement
     if (here && row) row.scrollLeft = here.offsetLeft - (row.clientWidth - here.offsetWidth) / 2
   }, [at, Boolean(f)])
+  // Whoever comes from a question that many asked lands at that answer, or at the date that its fee waits for.
+  const { query } = useRoute(),
+    ready = Boolean(f)
+  useEffect(() => {
+    if (!ready || !query) return
+    const q = new URLSearchParams(query),
+      topic = q.get('topic') ?? '',
+      box = document.querySelector<HTMLDetailsElement>(`.settings details[data-topic="${CSS.escape(topic)}"]`),
+      field = document.querySelector<HTMLElement>(`.settings [data-field="${CSS.escape(q.get('field') ?? '')}"]`)
+    if (box) box.open = true
+    const to = box?.querySelector('summary') ?? field
+    to?.focus({ preventScroll: true })
+    to?.scrollIntoView({ block: 'center' })
+  }, [ready, query])
   if (!f) return <Loading problem={problem} />
   const put = (x: Partial<Data>) => {
       set((old) => (old ? { ...old, ...x } : old))
@@ -150,8 +168,12 @@ export function SettingsPage({ id }: { me: Me; id: string }) {
         smsTexts: snapshot.smsTexts,
         privacy: snapshot.privacy,
         helpers: snapshot.helpers,
+        firstAnswer: snapshot.firstAnswer,
+        universities: snapshot.universities,
         ...(sendAnswers
-          ? { answers: Object.fromEntries(snapshot.answers.map((a) => [a.key, { english: a.english, hindi: a.hindi }])) }
+          ? {
+              answers: Object.fromEntries(snapshot.answers.map((a) => [a.key, { english: a.english, hindi: a.hindi }])),
+            }
           : {}),
       })
       tell(
@@ -163,6 +185,7 @@ export function SettingsPage({ id }: { me: Me; id: string }) {
     if (ok) {
       // Advance baseline to what was submitted, keeping any edits made while saving visibly unsaved.
       baseRef.current = snapshot
+      dispatchEvent(new Event('educrm-settings'))
       if (sendAnswers) {
         const latestAnswers = draftRef.current?.answers
         if (JSON.stringify(latestAnswers) === JSON.stringify(snapshot.answers)) setAnswered(false)
@@ -258,7 +281,12 @@ export function SettingsPage({ id }: { me: Me; id: string }) {
           </label>
           <label>
             Valid until
-            <input type="date" value={f.feesUntil} onChange={(e) => put({ feesUntil: e.target.value })} />
+            <input
+              type="date"
+              data-field="until"
+              value={f.feesUntil}
+              onChange={(e) => put({ feesUntil: e.target.value })}
+            />
           </label>
           <label>
             Shared room with meals, a year
@@ -350,7 +378,8 @@ export function SettingsPage({ id }: { me: Me; id: string }) {
         <header>
           <h2>Hours and holidays</h2>
           <p className="hint">
-            No calls are scheduled outside these hours. Students who message after hours can receive an automated reply with the next opening time.
+            No calls are scheduled outside these hours. Students who message after hours can receive an automated reply
+            with the next opening time.
           </p>
         </header>
         <div className="week" role="group" aria-label="Working days">
@@ -390,6 +419,33 @@ export function SettingsPage({ id }: { me: Me; id: string }) {
             />
           </label>
         </div>
+        <h3>New students without an answer</h3>
+        <div className="firstanswer">
+          <label>
+            After so many office minutes
+            <input
+              type="number"
+              min={5}
+              max={480}
+              value={f.firstAnswer.minutes}
+              onChange={(e) => put({ firstAnswer: { ...f.firstAnswer, minutes: Number(e.target.value) } })}
+            />
+          </label>
+          <label>
+            the office
+            <select
+              value={f.firstAnswer.pass ? 'pass' : 'show'}
+              onChange={(e) => put({ firstAnswer: { ...f.firstAnswer, pass: e.target.value === 'pass' } })}
+            >
+              <option value="show">shows them to the team lead, who decides</option>
+              <option value="pass">passes them on to a colleague with room</option>
+            </select>
+          </label>
+        </div>
+        <p className="hint">
+          Only students who never had an answer, and only while the office is open. Three people at most have one
+          student, and nobody loses a student whom they are talking to.
+        </p>
         <h3>Holidays</h3>
         {off.length > 0 && (
           <ul className="plainlist daysoff">
@@ -480,11 +536,25 @@ export function SettingsPage({ id }: { me: Me; id: string }) {
                 </div>
               </li>
             </ul>
-            <p className="hint">
-              {'{when} expands to “tomorrow from 9:30 AM” or the next open day.'}
-            </p>
+            <p className="hint">{'{when} expands to “tomorrow from 9:30 AM” or the next open day.'}</p>
           </>
         )}
+      </section>
+      <section hidden={at !== 'universities'}>
+        <header>
+          <h2>Universities</h2>
+          <p className="hint">
+            For an office that advises students for several universities. Each student can then have several
+            applications, and each one has its own state, its own permission and its own next step. A college that only
+            takes in its own students leaves this off.
+          </p>
+        </header>
+        <label className="tick">
+          <input type="checkbox" checked={f.universities} onChange={(e) => put({ universities: e.target.checked })} />
+          This office applies at several universities
+        </label>
+        {data?.universities && f.universities && <Universities />}
+        {f.universities && !data?.universities && <p className="hint">Save, and then enter the offers here.</p>}
       </section>
       <section hidden={at !== 'answers'}>
         <header>
@@ -506,7 +576,7 @@ export function SettingsPage({ id }: { me: Me; id: string }) {
         <ul className="answers folded">
           {f.answers.map((a) => (
             <li key={a.key}>
-              <details>
+              <details data-topic={a.key}>
                 <summary>
                   <b>{a.name}</b>
                   <span translate="no">{a.english}</span>

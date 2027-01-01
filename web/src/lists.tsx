@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { go, type Me } from './app.tsx'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { go, useRoute, type Me } from './app.tsx'
 import { post } from './door.ts'
 import {
   Empty,
@@ -20,7 +20,7 @@ import {
 import { about } from './today.tsx'
 import { Many } from './many.tsx'
 import { BringIn } from './bringin.tsx'
-import { Face, Letters } from './people.tsx'
+import { Desk, Letters } from './people.tsx'
 import { Student } from './student.tsx'
 import { finger } from './touch.ts'
 
@@ -51,7 +51,7 @@ export function Board({ me, id }: { me: Me; id: string }) {
   return (
     <div className="page">
       <header className="title">
-        <h1>Stages</h1>
+        <h1>Pipeline</h1>
         <p>
           {finger
             ? 'The arrow moves a student one stage on'
@@ -152,23 +152,59 @@ export function Board({ me, id }: { me: Me; id: string }) {
   )
 }
 
-export function Students({ me, id }: { me: Me; id: string }) {
-  const start = decodeURIComponent(location.hash.split('?')[1] ?? '')
+type Chosen = { stage: string; course: string; owner: string; only: string; page: number }
+/** What is chosen stands in the address, so that a link, Back and the list always say the same. "?Offer" alone is a stage. Anything unknown is left out. */
+export function chosenIn(query: string, me: Pick<Me, 'stages' | 'courses'>): Chosen {
+  const q = new URLSearchParams(query.includes('=') ? query : { stage: decodeURIComponent(query) }),
+    say = (key: string, fits: (x: string) => boolean) => {
+      const x = q.get(key) ?? ''
+      return fits(x) ? x : ''
+    }
+  return {
+    stage: say('stage', (x) => me.stages.includes(x)),
+    course: say('course', (x) => me.courses.includes(x)),
+    owner: say('owner', (x) => /^(?:none|\d{1,9})$/.test(x)),
+    only: say('only', (x) => /^\w+(?::\w+)?$/.test(x)),
+    page: Math.max(0, Math.min(200, Math.floor(Number(q.get('page')) || 1) - 1)),
+  }
+}
+export const addressOf = ({ page, ...x }: Chosen) => {
+  const q = new URLSearchParams(Object.entries({ ...x, page: page ? String(page + 1) : '' }).filter(([, v]) => v))
+  return q.size ? `students?${q}` : 'students'
+}
+
+export function Students({ me }: { me: Me }) {
+  // The file and the list come from one reading of the address. Two readings can differ for a moment, and the search would be lost in it.
+  const { page: where, id, query } = useRoute(),
+    /** The list that was open last. A file that is opened from it lies over it, and the way back leads there. */
+    list = useRef(query)
+  const here = id ? list.current : query,
+    chosen = useMemo(() => chosenIn(here, me), [here]),
+    { stage, course, owner, only, page } = chosen
+  /** The words of a search are about a person, so they never stand in the address or in the history of the browser. */
   const [text, setText] = useState(''),
     [asked, setAsked] = useState(''),
-    [stage, setStage] = useState(/^(?:owner|only)=/.test(start) ? '' : start),
-    [course, setCourse] = useState(''),
-    [owner, setOwner] = useState(/^owner=(\d+)$/.exec(start)?.[1] ?? ''),
-    [only, setOnly] = useState(/^only=([\w:]+)$/.exec(start)?.[1] ?? ''),
-    [page, setPage] = useState(0),
     /** Who works here, for the column that says who has a student. */
     [people, setPeople] = useState<Map<number, string>>(new Map()),
     [bring, setBring] = useState(false),
     [many, setMany] = useState(id === 'many')
+  const choose = (x: Partial<Chosen>) => {
+    const to = addressOf({ ...chosen, page: 0, ...x })
+    list.current = to.split('?')[1] ?? ''
+    go(to)
+  }
+  // A link or Back leads to another list. Words that were typed for the one before don't belong to it.
   useEffect(() => {
+    if (where !== 'students' || id || query === list.current) return
+    list.current = query
+    setText('')
+    setAsked('')
+  }, [where, id, query])
+  useEffect(() => {
+    if (text === asked) return
     const t = setTimeout(() => {
       setAsked(text)
-      setPage(0)
+      if (page) choose({ page: 0 })
     }, 250)
     return () => clearTimeout(t)
   }, [text])
@@ -192,18 +228,14 @@ export function Students({ me, id }: { me: Me; id: string }) {
   const clearFilters = () => {
     setText('')
     setAsked('')
-    setStage('')
-    setCourse('')
-    setOwner('')
-    setOnly('')
-    setPage(0)
+    choose({ stage: '', course: '', owner: '', only: '' })
   }
   if (id && id !== 'many')
     return (
       <div className="single">
-        <button className="plain" onClick={() => go('students')}>
+        <button className="plain" onClick={() => go(addressOf(chosen))}>
           <Icon name="back" />
-          All students
+          {asked || addressOf(chosen) !== 'students' ? 'Back to the list' : 'All students'}
         </button>
         <Student key={id} me={me} id={Number(id)} />
       </div>
@@ -252,10 +284,7 @@ export function Students({ me, id }: { me: Me; id: string }) {
               key={x.stage}
               className={x.count ? '' : 'none'}
               aria-pressed={stage === x.stage}
-              onClick={() => {
-                setStage(x.stage)
-                setPage(0)
-              }}
+              onClick={() => choose({ stage: x.stage })}
             >
               <span>{x.stage || 'All'}</span>
               <b>{count(x.count)}</b>
@@ -273,14 +302,7 @@ export function Students({ me, id }: { me: Me; id: string }) {
             aria-label="Find a student"
           />
         </label>
-        <select
-          value={course}
-          aria-label="Course"
-          onChange={(e) => {
-            setCourse(e.target.value)
-            setPage(0)
-          }}
-        >
+        <select value={course} aria-label="Course" onChange={(e) => choose({ course: e.target.value })}>
           <option value="">Every course</option>
           {me.courses.map((c) => (
             <option key={c} value={c}>
@@ -288,16 +310,12 @@ export function Students({ me, id }: { me: Me; id: string }) {
             </option>
           ))}
         </select>
-        <select
-          value={only}
-          aria-label="What is open"
-          onChange={(e) => {
-            setOnly(e.target.value)
-            setPage(0)
-          }}
-        >
+        <select value={only} aria-label="What is open" onChange={(e) => choose({ only: e.target.value })}>
           <option value="">Open or not</option>
           <option value="waiting">Waiting for an answer</option>
+          <option value="late">Waiting for more than an hour</option>
+          <option value="stuck">New, and nobody could help</option>
+          <option value="lost">Our answer did not arrive</option>
           <option value="overdue">Next step is late</option>
           <option value="first">New, without a first answer</option>
           <option value="nobody">Without a counsellor</option>
@@ -308,16 +326,7 @@ export function Students({ me, id }: { me: Me; id: string }) {
           )}
           <option value="noway">No way to write to them</option>
         </select>
-        {me.person.role !== 'counsellor' && (
-          <Owner
-            value={owner}
-            known={setPeople}
-            set={(o) => {
-              setOwner(o)
-              setPage(0)
-            }}
-          />
-        )}
+        {me.person.role !== 'counsellor' && <Owner value={owner} known={setPeople} set={(o) => choose({ owner: o })} />}
       </div>
       {problem ? (
         <div className="notice" role="alert">
@@ -340,7 +349,9 @@ export function Students({ me, id }: { me: Me; id: string }) {
         ) : (
           <div className="firstday">
             <h2>No students yet</h2>
-            <p>New enquiries from WhatsApp, calls, SMS, email, web chat, video, or walk-ins appear here automatically.</p>
+            <p>
+              New enquiries from WhatsApp, calls, SMS, email, web chat, video, or walk-ins appear here automatically.
+            </p>
           </div>
         )
       ) : (
@@ -382,7 +393,7 @@ export function Students({ me, id }: { me: Me; id: string }) {
                       <td className="has">
                         {s.ownerId ? (
                           <>
-                            <Face id={s.ownerId} size={24} />
+                            <Desk name={people.get(s.ownerId) ?? '?'} id={s.ownerId} size={24} />
                             <span translate="no">{people.get(s.ownerId)}</span>
                           </>
                         ) : (
@@ -406,7 +417,7 @@ export function Students({ me, id }: { me: Me; id: string }) {
             </table>
           </div>
           <p className="pager">
-            <button className="small" disabled={!page} onClick={() => setPage(page - 1)}>
+            <button className="small" disabled={!page} onClick={() => choose({ page: page - 1 })}>
               Earlier page
             </button>
             <span>
@@ -415,7 +426,7 @@ export function Students({ me, id }: { me: Me; id: string }) {
             <button
               className="small"
               disabled={(page + 1) * fresh.pageSize >= fresh.total}
-              onClick={() => setPage(page + 1)}
+              onClick={() => choose({ page: page + 1 })}
             >
               Next page
             </button>

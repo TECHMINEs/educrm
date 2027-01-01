@@ -1,6 +1,7 @@
 import type { Office } from './office.ts'
 import { mask } from './hide.ts'
 import { bytes } from './crypto.ts'
+import { stateName, type State } from './university.ts'
 import { channelNames, type Channel } from './types.ts'
 
 const when = (at: number) =>
@@ -53,6 +54,21 @@ export function copyOf(o: Office, id: number): Uint8Array {
     ...o.db
       .all('SELECT kind, at FROM papers WHERE student_id = ?', id)
       .map((p) => `${p.kind}: in order, ${when(p.at)}`),
+    ...o.db
+      .all(
+        'SELECT a.*, x.university, x.course FROM applications a JOIN offers x ON x.id = a.offer_id WHERE a.student_id = ? ORDER BY a.id',
+        id,
+      )
+      .map((a) => `Application: ${a.course}, ${a.university}: ${stateName[a.state as State]}, ${when(a.state_at)}`),
+    ...o.db
+      .all(
+        'SELECT d.*, x.university FROM disclosures d JOIN applications a ON a.id = d.application_id JOIN offers x ON x.id = a.offer_id WHERE d.student_id = ? ORDER BY d.id',
+        id,
+      )
+      .map(
+        (d) =>
+          `You allowed ${d.university} to get: ${(JSON.parse(d.what) as string[]).join(', ')}, ${when(d.at)}${d.used_at ? `, handed over ${when(d.used_at)}` : ''}${d.ended_at ? `, taken back ${when(d.ended_at)}` : ''}`,
+      ),
     `Photos and voice messages that you sent: ${o.db.get('SELECT count(*) AS n FROM files WHERE student_id = ?', id)!.n}`,
     ...title('Who else has carried your data'),
     ...(o.settings.helpers.length ? o.settings.helpers : ['Nobody outside the office.']),

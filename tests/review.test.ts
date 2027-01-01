@@ -328,9 +328,15 @@ test('a list comes in once, says where from, keeps to what the students agreed, 
     { name: 'Mail', email: 'm@example.com' },
   ]
   assert.deepEqual(o.bringIn(manager, 'School fair', ['whatsapp'], rows), {
-    added: 2,
+    added: 1,
     known: 1,
     unusable: ['No number'],
+    nameless: [],
+    // An address, and a yes to WhatsApp only: nobody could write to them, so they are not kept.
+    noWay: ['Mail'],
+    noYes: [],
+    family: 0,
+    otherCourse: [],
   })
   assert.equal(o.bringIn(manager, 'School fair', ['whatsapp'], rows).added, 0)
   assert.equal(o.open(asha, id).name, 'Riya S')

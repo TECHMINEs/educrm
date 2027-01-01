@@ -88,6 +88,27 @@ const question = String.raw`what|which|who|when|where|why|how|is there|are there
     ].join('|'),
     'iu',
   )
+/** "I know the fees", "फ़ीस मालूम है", "hostel ka pata hai": this is settled. A doubt, a no or a "but" in the same words says that it isn't. */
+const settled = new RegExp(
+    [
+      free(
+        String.raw`(?:i|we)(?:'ve| have)?(?: already| now)? (?:know|knew|got|seen|checked|read|understood|paid|submitted|received)`,
+      ).source,
+      free(
+        'already (?:know|have|got|paid|submitted|received|checked)|got (?:the|your|all)|(?:is|are|its|all) (?:clear|sorted|done)|sorted',
+      ).source,
+      free(
+        '(?:pata|pta|maa?loom|malum) (?:hai|h)|mil ga[iy]a?|mil gayi|samajh (?:gaya|gayi|aa gaya)|(?:bhar|de|dekh|kar) (?:di|diya|li|liya)',
+      ).source,
+      free('(?:पता|मालूम) है|मिल (?:गया|गई|गयी)|समझ (?:गया|गई|आ गया)|(?:भर|दे|देख|कर) (?:दी|दिया|ली|लिया)').source,
+    ].join('|'),
+    'iu',
+  ),
+  doubtful = free(
+    String.raw`but|not|no|nothing|don'?t|dont|didn'?t|question|doubt|query|confus\w*|problem|issue|unclear|only|high|less|nah?i+n?|nhi|lekin|par|magar|नहीं|नही|पर|लेकिन|मगर|सवाल`,
+  )
+const announced =
+  /\b(?:(?:i|we) (?:have|had|got) )?(?:a |an |one |two |some |another |any )?(?:small |quick |little )?(?:question|doubt|quer(?:y|ie)|enquir(?:y|ie))s? (?:about|regarding|on|related to|for)\b/iu
 /** Sentences end at their mark, with a space after it or not. A full stop needs one, because of "B.Com" and "1.5 lakh". */
 const sentences = (text: string) =>
   text
@@ -162,8 +183,21 @@ export class Reader {
   }
   /** The same, and for each topic the very words that ask it. */
   where(text: string): Map<string, string> {
+    const all = this.heard(text),
+      parts = sentences(text).flatMap((s) => s.split(/\s*[,;]\s+/)),
+      told = parts.filter((x) => settled.test(x) && !/\?/.test(x) && !doubtful.test(x) && !words.test(x))
+    if (all.size < 2 || !told.length || told.length === parts.length) return all
+    // What is known already is left out only where the rest of the message asks something without it. Otherwise everything stays.
+    const rest = this.heard(parts.filter((x) => !told.includes(x)).join('. '))
+    if (![...rest.keys()].some((t) => !['no', 'parent'].includes(t))) return all
+    const known = new Set(told.flatMap((x) => [...this.heard(x).keys()]))
+    return new Map([...all].filter(([t]) => rest.has(t) || !known.has(t)))
+  }
+  private heard(text: string): Map<string, string> {
     const found = new Map<string, string>()
-    for (const part of sentences(text)) {
+    for (const said of sentences(text)) {
+      // "I have a question about the fees" asks about the fees. The words in front of it say nothing about a topic, and would drown it.
+      const part = said.replace(announced, 'what about')
       const parts = clauses(part),
         refused = new Set<string>(),
         each = new Map<string, string>()

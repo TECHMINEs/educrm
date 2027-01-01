@@ -1,137 +1,470 @@
-/* What a student or a parent sees: the college from the street, the letterbox at its gate, and a sheet of paper to write on. */
-body {
-  background: var(--paper);
+/* What a student or a parent sees: the college on one side, and one calm form on the other. */
+html,
+body,
+#root {
+  height: auto;
+  min-height: 100%;
+  overflow: visible;
+  background: var(--card);
 }
 .student-page {
-  position: relative;
-  z-index: 0;
-  min-height: 100%;
-  padding: 20px 20px 56px;
+  display: grid;
+  grid-template-columns: minmax(300px, 4fr) minmax(0, 8fr);
+  min-height: 100dvh;
+  color: var(--ink);
 }
-.street {
-  position: absolute;
-  z-index: -1;
-  inset: 0 0 auto;
-  width: 100%;
-  height: 392px;
-}
-.student-page > * {
-  width: min(680px, 100%);
-  margin-inline: auto;
-}
-.student-page > .street {
-  width: 100%;
-}
-.student-page h1 {
-  margin-top: 28px;
-  font-size: 40px;
-  line-height: 1.12;
-  letter-spacing: -0.02em;
-  color: #14262e;
-}
-.lead {
-  margin-top: 8px;
-  font-size: 16px;
-  color: #14262e;
-}
-.student-page > header p {
-  color: #14262e;
-}
-.student-page[data-light='night'] :is(h1, .lead),
-.student-page[data-light='night'] > header p {
+.collegeside {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  padding: 26px 34px 0;
+  overflow: hidden;
   color: #fff;
+  background: #1d2867;
+  isolation: isolate;
+  --coral: #ff774f;
 }
-.student-page .mark {
-  margin: 0;
-}
-.paper {
-  margin-top: 104px;
-  background: var(--card);
-  border-radius: 18px;
-  box-shadow: var(--float);
-  padding: 32px 36px 36px;
-}
-.paper .standing {
-  background: var(--paper);
-}
-.student-page button.main {
-  min-height: 46px;
-}
-.student-page form.grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 20px 16px;
-}
-.student-page form.grid > :is(fieldset, .hint, .problem, button) {
-  grid-column: 1 / -1;
-}
-.student-page .all {
-  grid-column: 1 / -1;
-}
-.student-page button.main {
-  justify-self: start;
-  min-height: 46px;
-  padding-inline: 24px;
-}
-.chat {
-  display: grid;
+.collegebar {
+  display: flex;
+  align-items: center;
   gap: 12px;
+  min-height: 40px;
 }
-.chat .thread {
-  min-height: 200px;
-  border: 1px solid var(--line);
-  background: var(--paper);
-  border-radius: 12px;
+.collegebar .gap {
+  flex: 1;
 }
-.chat .phonewrite {
+.collegebar .mark {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  margin: 0;
+  color: #fff;
+  font: 700 16px/1.3 var(--title);
+  letter-spacing: -0.015em;
+}
+.collegebar .mark i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  color: #1d2867;
+  font-style: normal;
+  font-size: 15px;
+  background: #fff;
+  border-radius: 10px;
+}
+.collegebar button {
+  flex: none;
+  height: 38px;
+  min-height: 0;
+  color: #fff;
+  background: none;
+  border: 1px solid #ffffff59;
+  border-radius: 9px;
+}
+.collegebar button:hover {
+  color: #fff;
+  background: #ffffff1a;
+}
+.collegewords {
+  margin-top: clamp(30px, 9vh, 88px);
+}
+.collegewords h1 {
+  margin: 0;
+  color: #fff;
+  font: 750 clamp(30px, 3.2vw, 44px) / 1.1 var(--title);
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.collegewords .lead {
+  max-width: 34ch;
+  margin: 14px 0 0;
+  color: #ccd4ff;
+  font-size: 16.5px;
+  line-height: 1.55;
+}
+.collegeside .arches {
+  position: relative;
+  z-index: -1;
+  flex: 1;
+  min-height: 0;
+  width: calc(100% + 34px);
+  margin: 40px -34px 0 0;
+}
+.collegemain {
+  width: 100%;
+  max-width: 728px;
+  margin: 0 auto;
+  padding: 44px 36px 64px;
+}
+.collegemain > h1 {
+  margin: 0;
+  font: 750 32px/1.18 var(--title);
+  letter-spacing: -0.032em;
+  text-wrap: balance;
+}
+.collegemain > h1:focus {
+  outline: none;
+}
+.collegemain > .lead {
+  margin: 10px 0 0;
+  color: var(--soft);
+  font-size: 16px;
+}
+.opening2 {
+  margin-top: 28vh;
+}
+.notopen {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  max-width: 440px;
+  margin: 16vh auto 0;
+}
+.notopen h2 {
+  margin: 0;
+  font: 750 24px/1.25 var(--title);
+}
+.notopen p {
+  margin: 0;
+  color: var(--soft);
+  font-size: 16px;
+}
+/* The form: four parts, each with its own line, one column on a phone. */
+.enquiry .whole,
+.enquiry fieldset {
+  min-width: 0;
+  margin: 0;
   padding: 0;
   border: 0;
 }
-.screens.big {
-  margin-top: 28px;
-  height: 62vh;
+.enquiry .whole {
+  display: block;
+  transition: opacity 0.15s;
 }
-@media (max-width: 560px) {
-  .student-page {
-    padding-inline: 16px;
-  }
-  .street {
-    height: 430px;
-  }
-  .student-page h1 {
-    margin-top: 20px;
-    font-size: 32px;
-  }
-  .lead {
-    font-size: 16px;
-  }
-  .paper {
-    margin-top: 168px;
-    padding: 24px 16px 24px;
-  }
-  .student-page form.grid {
-    grid-template-columns: 1fr;
-  }
+.enquiry .whole:disabled {
+  opacity: 0.6;
 }
-
-.student-page > header {
+.enquiry section:not(.noticetext) {
+  display: grid;
+  gap: 18px;
+  padding: 0 0 30px;
+}
+.enquiry section + section:not(.noticetext) {
+  padding-top: 26px;
+  border-top: 1px solid var(--line);
+}
+.enquiry h2 {
+  margin: 0;
+  font: 750 20px/1.3 var(--title);
+  letter-spacing: -0.024em;
+}
+.enquiry label:not(.tick) {
+  display: grid;
+  gap: 7px;
+  color: var(--ink);
+  font-weight: 550;
+  font-size: 14.5px;
+}
+/* The heading above already says it, and a screen reader still hears it. */
+.enquiry .route-choice legend,
+.enquiry section:first-child label:first-of-type > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.enquiry :is(input:not([type='radio'], [type='checkbox']), select, textarea) {
+  width: 100%;
+  min-height: 48px;
+  padding: 11px 14px;
+  color: var(--ink);
+  font: 400 16px/1.5 var(--sans);
+  background-color: var(--card);
+  border: 1px solid var(--edge2);
+  border-radius: 10px;
+}
+.enquiry textarea {
+  min-height: 118px;
+}
+.enquiry :is(input, select, textarea):focus-visible {
+  border-color: var(--accent);
+  outline: 3px solid color-mix(in srgb, var(--accent) 24%, transparent);
+  outline-offset: 0;
+}
+.enquiry [aria-invalid]:not([type='radio'], [type='checkbox']) {
+  border-color: var(--red);
+}
+.enquiry .pairof {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 18px 14px;
+}
+.enquiry legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 9px;
+  padding: 0;
+  font-weight: 550;
+  font-size: 14.5px;
+}
+.age-choice,
+.route-choice {
+  display: grid;
+  gap: 9px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.route-choice {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.enquiry :is(legend, .onlyhere, fieldset > .problem) {
+  grid-column: 1 / -1;
+}
+.enquiry .tick {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 8px 14px;
+  color: var(--ink);
+  font-weight: 500;
+  font-size: 15px;
+  line-height: 1.3;
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: 11px;
+  cursor: pointer;
 }
-
+.enquiry .tick:hover {
+  border-color: var(--accent);
+}
+.enquiry .tick:has(:checked) {
+  color: var(--strong);
+  background: var(--tint);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.enquiry .tick input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.onlyhere {
+  margin: 0;
+  padding: 12px 15px;
+  color: var(--ink);
+  font-size: 14.5px;
+  background: var(--marigoldtint);
+  border-radius: 11px;
+}
+.enquiry .problem {
+  margin: 0;
+  padding: 0;
+  color: var(--redtext);
+  font-weight: 500;
+  font-size: 14px;
+  background: none;
+}
+.enquiry .noticetext {
+  padding: 18px 20px;
+  background: var(--paper);
+  border: 0;
+  border-radius: 13px;
+}
+.noticetext h2 {
+  font-size: 16px;
+}
+.noticetext dl {
+  margin: 10px 0;
+}
+.noticetext dl > div {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) 2.2fr;
+  gap: 4px 16px;
+  padding: 7px 0;
+  font-size: 14px;
+  border: 0;
+}
+.noticetext dt {
+  color: var(--ink);
+  font-weight: 550;
+}
+.noticetext dd {
+  margin: 0;
+  color: var(--soft);
+}
+.enquiry button.main {
+  width: 100%;
+  height: 54px;
+  font-weight: 650;
+  font-size: 16.5px;
+  border-radius: 12px;
+}
+.enquiry .hint {
+  margin: 12px 0 0;
+  color: var(--soft);
+  font-size: 13.5px;
+  text-align: center;
+}
+/* Where the question is: only what this page can prove. */
+.receipt {
+  margin-top: 24px;
+  padding: 18px 20px;
+  background: var(--paper);
+  border-radius: 14px;
+}
+.receipt ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 14px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.receipt li {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding-top: 15px;
+}
+.receipt li::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 5px;
+  background: var(--track);
+  border-radius: 5px;
+  content: '';
+}
+.receipt li[data-done]::before {
+  background: var(--accent);
+}
+.receipt li b {
+  font-weight: 600;
+}
+.receipt li:not([data-done]) b {
+  color: var(--soft);
+  font-weight: 500;
+}
+.receipt small {
+  color: var(--soft);
+  font-size: 13.5px;
+}
+.receipt p {
+  margin: 13px 0 0;
+  color: var(--soft);
+  font-size: 13.5px;
+}
+.receipt p[role] {
+  color: var(--marigoldink);
+}
+.chat {
+  display: grid;
+  gap: 16px;
+  margin-top: 18px;
+}
+.chat .thread {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 190px;
+  padding: 18px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.chat .thread > p,
+.chat .going > p.mine {
+  width: fit-content;
+  max-width: min(84%, 480px);
+  margin: 0;
+  padding: 11px 15px;
+  color: var(--ink);
+  font-size: 15.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  background: var(--ground);
+  border: 0;
+  border-radius: 4px 14px 14px 14px;
+}
+.chat .thread .mine {
+  align-self: flex-end;
+  color: #fff;
+  background: var(--accent);
+  border-radius: 14px 4px 14px 14px;
+}
+.chat .going {
+  display: grid;
+  justify-items: end;
+  gap: 5px;
+}
+.chat .going .mine {
+  opacity: 0.68;
+}
+.chat .going small {
+  color: var(--soft);
+}
+.chat .going .problem {
+  max-width: 440px;
+  margin: 0;
+  padding: 0;
+  color: var(--redtext);
+  font-size: 13.5px;
+  text-align: right;
+  background: none;
+}
+.chat .going .problem small {
+  display: block;
+}
 .chat .thread button.main {
   display: block;
   margin-top: 10px;
 }
+.chat .phonewrite {
+  display: flex;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+}
+.chat .phonewrite input {
+  flex: 1;
+  min-width: 0;
+  height: 50px;
+  padding: 0 15px;
+  color: var(--ink);
+  font-size: 16px;
+  background: var(--card);
+  border: 1px solid var(--edge2);
+  border-radius: 11px;
+}
+.chat .phonewrite button {
+  height: 50px;
+  padding-inline: 22px;
+  border-radius: 11px;
+}
+.chat .standing {
+  padding: 18px 20px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
 .mydata {
+  padding-top: 14px;
+  font-size: 14.5px;
   border-top: 1px solid var(--line);
-  padding-top: 12px;
-  font-size: 14px;
 }
 .mydata summary {
+  min-height: 32px;
+  color: var(--link);
+  font-weight: 600;
   cursor: pointer;
-  color: var(--soft);
 }
 .mydata > div {
   display: flex;
@@ -139,30 +472,97 @@ body {
   gap: 8px;
   margin-top: 12px;
 }
-.mydata > p {
-  margin-top: 10px;
+.mydata .small,
+.leave button:not(.main) {
+  min-height: 44px;
+  color: var(--ink);
+  white-space: normal;
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: 10px;
 }
-@media (max-width: 420px) {
+.mydata [role='status'] {
+  margin-top: 12px;
+  padding: 11px 14px;
+  color: var(--marigoldink);
+  background: var(--marigoldtint);
+  border-radius: 10px;
+}
+.leave {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 22px;
+}
+.leave button {
+  min-height: 44px;
+}
+.leave p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.leave small {
+  flex: 1 1 220px;
+  color: var(--soft);
+}
+.screens.big {
+  height: 72vh;
+}
+@media (max-width: 860px) {
+  .student-page {
+    display: block;
+  }
+  .collegeside {
+    position: static;
+    height: auto;
+    padding: 14px 20px 24px;
+  }
+  .collegeside .arches {
+    display: none;
+  }
+  .collegewords {
+    margin-top: 22px;
+  }
+  .collegewords h1 {
+    font-size: 29px;
+  }
+  .collegewords .lead {
+    max-width: none;
+    margin-top: 8px;
+    font-size: 15.5px;
+  }
+  .collegeside:not(:has(.collegewords)) {
+    padding-bottom: 14px;
+  }
+  .collegemain {
+    padding: 24px 20px 48px;
+  }
+  .collegemain > h1 {
+    font-size: 26px;
+  }
+  .opening2 {
+    margin-top: 12vh;
+  }
+  .notopen {
+    margin-top: 6vh;
+  }
+}
+@media (max-width: 520px) {
+  .route-choice {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .noticetext dl > div {
     grid-template-columns: 1fr;
     gap: 1px;
   }
+  .chat .thread {
+    padding: 13px;
+  }
 }
-
-/* A message that hasn't arrived yet: paler, and with a word about how it stands. */
-.thread .going {
-  display: grid;
-  justify-items: end;
-  gap: 2px;
-}
-.thread .going .mine {
-  opacity: 0.65;
-}
-.thread .going .problem {
-  padding: 0;
-  background: none;
-  font-size: 13px;
-}
-.thread .going .problem small {
-  display: inline;
+@media (max-width: 340px) {
+  .route-choice,
+  .age-choice {
+    grid-template-columns: 1fr;
+  }
 }

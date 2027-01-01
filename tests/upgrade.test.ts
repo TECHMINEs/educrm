@@ -327,10 +327,9 @@ test('one document is asked for again; the rest stays in order, and an old windo
   const { text } = w.o.paperAgain(w.asha, id, kind, 'glare', one)
   assert.match(text, /Turn off the flash/)
   const page = () => standingOf(w.o, id)!.papers
-  assert.deepEqual(
-    page().find((p) => p.kind === kind),
-    { kind, done: false, state: 'again', reason: 'glare' },
-  )
+  const { asked, ...rest } = page().find((p) => p.kind === kind)!
+  assert.deepEqual(rest, { kind, done: false, state: 'again', reason: 'glare' })
+  assert.ok(asked, 'the page knows when it was asked for, so that a second time with the same words is a new one')
   assert.equal(page().find((p) => p.kind === 'ID card')!.done, true)
   // The only document that is asked for: a photo by WhatsApp without a word is it.
   const two = photo('Sent a photo', 2)

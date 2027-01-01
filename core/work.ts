@@ -1,5 +1,6 @@
 import { inForce } from './estimate.ts'
-import { canAnswer, day, type Office, type Visitor } from './office.ts'
+import { canAnswer, day, hour, type Office, type Visitor } from './office.ts'
+import { passes } from './passon.ts'
 import { quietIds } from './quiet.ts'
 import { topics } from './words.ts'
 import { unusualLately } from './unusual.ts'
@@ -22,6 +23,16 @@ export function filterOf(o: Office, v: Visitor, only: string): string | null {
   switch (only) {
     case 'waiting':
       return `s.waiting_since IS NOT NULL AND ${canAnswer}`
+    case 'stuck':
+      return `s.id IN (${
+        passes(o, v.person.role === 'lead' ? v.person.team_id : null)
+          .stuck.map((p) => p.id)
+          .join(',') || 0
+      })`
+    case 'late':
+      return `s.waiting_since < ${now - hour} AND ${canAnswer}`
+    case 'lost':
+      return `s.waiting_since IS NOT NULL AND ${canAnswer} AND (SELECT e.status FROM events e WHERE e.student_id = s.id AND e.direction = 'out' AND e.kind = 'message' AND json_extract(e.extra, '$.auto') IS NULL ORDER BY e.at DESC, e.id DESC LIMIT 1) IN ('failed','stopped')`
     case 'overdue':
       return `s.next_at < ${now} AND s.stage NOT IN ('Enrolled','Closed')`
     case 'first':
@@ -37,12 +48,14 @@ export function filterOf(o: Office, v: Visitor, only: string): string | null {
 }
 
 export type Need = { key: string; count: number; since: number | null }
-/** Six kinds of open work, each with the number of students and the oldest. Those with nobody in them are left out. */
+/** Eight kinds of open work, each with the number of students and the oldest. Those with nobody in them are left out. */
 export function needs(o: Office, v: Visitor): Need[] {
   const scope = o.scope(v.person)
   return (
     [
       ['overdue', 's.next_at'],
+      ['stuck', 's.waiting_since'],
+      ['lost', 's.waiting_since'],
       ['waiting', 's.waiting_since'],
       ['first', 's.waiting_since'],
       ['nobody', 's.created_at'],
@@ -60,14 +73,26 @@ export function needs(o: Office, v: Visitor): Need[] {
     .filter((x) => x.count)
 }
 
-export type Asked = { topic: string; name: string; students: number; since: number; held: boolean }
+export type Asked = {
+  topic: string
+  name: string
+  /** Everybody whose question about this has no answer yet. As many stand in the list behind it. */
+  students: number
+  questions: number
+  /** Those whom somebody can answer now. */
+  actionableStudents: number
+  /** Those with an answer that is written and that no provider has taken yet. Somebody can stand in both. */
+  pendingStudents: number
+  since: number
+  held: boolean
+}
 /** One question of many students is one decision. `held`: the approved answer names a fee that isn't valid, so it can't go out. */
 export function askedByMany(o: Office, v: Visitor, atLeast = 3): Asked[] {
   const scope = o.scope(v.person),
     valid = inForce(o.fees(), o.now())
   return o.db
     .all(
-      `SELECT q.topic, count(DISTINCT q.student_id) AS n, min(q.at) AS since FROM questions q JOIN students s ON s.id = q.student_id WHERE ${scope.where} AND s.erased_at IS NULL AND s.stage <> 'Closed' AND q.done_at IS NULL GROUP BY q.topic HAVING n >= ? ORDER BY n DESC, since LIMIT 6`,
+      `SELECT q.topic, count(DISTINCT q.student_id) AS n, count(*) AS questions, count(DISTINCT CASE WHEN q.done_event IS NULL AND ${canAnswer} THEN q.student_id END) AS ready, count(DISTINCT CASE WHEN q.done_event IS NOT NULL THEN q.student_id END) AS going, min(q.at) AS since FROM questions q JOIN students s ON s.id = q.student_id WHERE ${scope.where} AND s.erased_at IS NULL AND s.stage <> 'Closed' AND q.done_at IS NULL GROUP BY q.topic HAVING n >= ? ORDER BY n DESC, since LIMIT 6`,
       ...scope.values,
       atLeast,
     )
@@ -80,6 +105,9 @@ export function askedByMany(o: Office, v: Visitor, atLeast = 3): Asked[] {
           topic: t.key,
           name: t.name,
           students: r.n as number,
+          questions: r.questions as number,
+          actionableStudents: r.ready as number,
+          pendingStudents: r.going as number,
           since: r.since as number,
           held: !valid && /\{fee\}|\{room\}/.test(says),
         },
@@ -87,7 +115,7 @@ export function askedByMany(o: Office, v: Visitor, atLeast = 3): Asked[] {
     })
 }
 
-export type Rule = { key: string; count: number; last: number | null }
+export type Rule = { key: string; count: number; last: number | null; failed?: number }
 /** What the office did without being told, in the last seven days. */
 export function byItself(o: Office): { since: number; rules: Rule[] } {
   const since = o.now() - 7 * day
@@ -104,16 +132,29 @@ export function byItself(o: Office): { since: number; rules: Rule[] } {
     rules: [
       {
         key: 'give',
+        // Only what the entry itself says was given by the rules. A colleague who moves somebody, or shares out a list, did it themselves.
         ...of(
-          "SELECT count(*) AS n, max(created_at) AS last FROM students WHERE created_at > ? AND source <> 'Walk-in' AND owner_id IS NOT NULL",
+          "SELECT count(DISTINCT student_id) AS n, max(at) AS last FROM events WHERE at > ? AND kind = 'given' AND json_extract(extra, '$.how') = 'rule'",
           since,
         ),
+      },
+      {
+        key: 'pass',
+        ...events("kind = 'given' AND person_id IS NULL AND json_extract(extra, '$.how') = 'pass'"),
       },
       {
         key: 'read',
         ...of("SELECT count(*) AS n, max(at) AS last FROM questions WHERE at > ? AND topic <> ''", since),
       },
-      { key: 'closed', ...events("direction = 'out' AND json_extract(extra, '$.auto') IS NOT NULL") },
+      {
+        key: 'closed',
+        ...events(
+          "direction = 'out' AND json_extract(extra, '$.auto') IS NOT NULL AND status NOT IN ('failed','stopped')",
+        ),
+        failed: events(
+          "direction = 'out' AND json_extract(extra, '$.auto') IS NOT NULL AND status IN ('failed','stopped')",
+        ).count,
+      },
       { key: 'hide', ...events("direction = 'in' AND json_extract(extra, '$.hidden')") },
       { key: 'private', ...log("action = 'alarm' AND detail LIKE 'Tried to send a private%'") },
       { key: 'stop', ...log("action = 'consent withdrawn' AND address = 'gateway'") },

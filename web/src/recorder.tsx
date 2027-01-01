@@ -60,7 +60,7 @@ export const CallRecorder = forwardRef<CallRecorderHandle, Props>(function CallR
 
   const SpeechCtor =
     typeof window !== 'undefined'
-      ? ((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition || null)
+      ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition || null
       : null
 
   const clearPreview = useCallback(() => {
@@ -185,7 +185,11 @@ export const CallRecorder = forwardRef<CallRecorderHandle, Props>(function CallR
   const startRecording = useCallback(
     async (fromUser: boolean) => {
       if (minorBlocked) return
-      if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      if (
+        typeof navigator === 'undefined' ||
+        !navigator.mediaDevices?.getUserMedia ||
+        typeof MediaRecorder === 'undefined'
+      ) {
         setState('blocked')
         setReason('Microphone recording isn’t supported in this browser. Type your call note below.')
         return
@@ -359,7 +363,8 @@ export const CallRecorder = forwardRef<CallRecorderHandle, Props>(function CallR
       consent: () => (minorBlocked ? 'minor' : optOutRef.current ? 'opt-out' : 'announced'),
       flush: async () => {
         if (minorBlocked || optOutRef.current) return null
-        const blob = state === 'recording' || mediaRef.current?.state === 'recording' ? await stopRecording() : blobRef.current
+        const blob =
+          state === 'recording' || mediaRef.current?.state === 'recording' ? await stopRecording() : blobRef.current
         if (!blob || !blob.size) return null
         const buf = new Uint8Array(await blob.arrayBuffer())
         return { data: toB64(buf), seconds: Math.max(1, recSecRef.current) }
@@ -382,7 +387,10 @@ export const CallRecorder = forwardRef<CallRecorderHandle, Props>(function CallR
   return (
     <div className={`recbox ${state}`} role="region" aria-label="Call recording">
       <div className="rechead">
-        <span className={`recdot ${state === 'recording' ? 'on' : state === 'ready' ? 'saved' : ''}`} aria-hidden="true" />
+        <span
+          className={`recdot ${state === 'recording' ? 'on' : state === 'ready' ? 'saved' : ''}`}
+          aria-hidden="true"
+        />
         <p>
           <b>
             {state === 'optout'
@@ -495,7 +503,10 @@ export const CallRecorder = forwardRef<CallRecorderHandle, Props>(function CallR
         )}
       </div>
       {liveText && state === 'recording' && (
-        <small className="rechint">Live transcript uses your browser’s speech service. In Chrome, the sound goes to Google. Keep it off for real students.</small>
+        <small className="rechint">
+          Live transcript uses your browser’s speech service. In Chrome, the sound goes to Google. Keep it off for real
+          students.
+        </small>
       )}
     </div>
   )

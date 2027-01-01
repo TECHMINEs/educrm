@@ -80,6 +80,17 @@ CREATE TABLE IF NOT EXISTS paper_state (student_id INTEGER NOT NULL, kind TEXT N
 CREATE TABLE IF NOT EXISTS listed (log_id INTEGER PRIMARY KEY, ids TEXT NOT NULL, mac TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS incidents (id INTEGER PRIMARY KEY, from_at INTEGER NOT NULL, person_id INTEGER NOT NULL DEFAULT 0, device_id INTEGER NOT NULL DEFAULT 0, known_at INTEGER NOT NULL, first_by INTEGER, told_at INTEGER, UNIQUE (from_at, person_id, device_id));
 CREATE TABLE IF NOT EXISTS log_head (one INTEGER PRIMARY KEY CHECK (one = 1), entries INTEGER NOT NULL, seal TEXT NOT NULL, mac TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS offers (id INTEGER PRIMARY KEY, university TEXT NOT NULL, course TEXT NOT NULL, mode TEXT NOT NULL CHECK (mode IN ('campus','online','distance')), intake TEXT NOT NULL DEFAULT '', fee INTEGER, other INTEGER, room INTEGER, deposit INTEGER,
+  last_day TEXT NOT NULL DEFAULT '', valid_until TEXT NOT NULL, source TEXT NOT NULL, by_id INTEGER, at INTEGER NOT NULL, gone_at INTEGER, next_id INTEGER);
+CREATE TABLE IF NOT EXISTS applications (id INTEGER PRIMARY KEY, student_id INTEGER NOT NULL REFERENCES students(id), offer_id INTEGER NOT NULL REFERENCES offers(id), state TEXT NOT NULL, state_at INTEGER NOT NULL, reason TEXT, next_enc TEXT NOT NULL DEFAULT '', next_day TEXT, made_at INTEGER NOT NULL, by_id INTEGER);
+CREATE INDEX IF NOT EXISTS applications_student ON applications (student_id);
+CREATE TABLE IF NOT EXISTS application_states (id INTEGER PRIMARY KEY, application_id INTEGER NOT NULL, state TEXT NOT NULL, at INTEGER NOT NULL, by_id INTEGER);
+CREATE INDEX IF NOT EXISTS application_states_of ON application_states (application_id);
+CREATE TABLE IF NOT EXISTS application_steps (application_id INTEGER NOT NULL, key TEXT NOT NULL, state TEXT NOT NULL, at INTEGER NOT NULL, by_id INTEGER, PRIMARY KEY (application_id, key)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS disclosures (id INTEGER PRIMARY KEY, application_id INTEGER NOT NULL, student_id INTEGER NOT NULL, what TEXT NOT NULL, how TEXT NOT NULL, at INTEGER NOT NULL, by_id INTEGER, until_day TEXT NOT NULL, used_at INTEGER, files TEXT, ended_at INTEGER);
+CREATE INDEX IF NOT EXISTS disclosures_of ON disclosures (application_id);
+CREATE TABLE IF NOT EXISTS leave (id INTEGER PRIMARY KEY, person_id INTEGER NOT NULL REFERENCES people(id), from_day TEXT NOT NULL, to_day TEXT NOT NULL, part TEXT NOT NULL DEFAULT '', by_id INTEGER, at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS leave_person ON leave (person_id, to_day);
 CREATE INDEX IF NOT EXISTS log_person ON log (person_id, action, at);
 CREATE INDEX IF NOT EXISTS log_refused ON log (address, at);
 CREATE INDEX IF NOT EXISTS log_student ON log (student_id, at);

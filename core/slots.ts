@@ -1,5 +1,7 @@
-import { day, hour, minute, type Office } from './office.ts'
+import { type Office } from './office.ts'
+import { day, hour, minute } from './time.ts'
 import { isOpen } from './hours.ts'
+import { isOff } from './leave.ts'
 
 /**
  * One counsellor can talk with one family at a time. A time is taken by an appointment, for a day by one that was really offered, and for ten minutes while somebody writes that offer.
@@ -12,6 +14,8 @@ export const fits = (o: Office, at: number) =>
   isOpen(o.settings.hours, at) && isOpen(o.settings.hours, at + (o.settings.callMinutes - 1) * minute)
 export function taken(o: Office, owner: number | null, at: number, except: number): boolean {
   if (!owner) return false
+  // On a day off, no hour is free.
+  if (isOff(o, owner, at)) return true
   const length = o.settings.callMinutes * minute
   return Boolean(
     o.db.get(
@@ -61,8 +65,7 @@ export const clockIn = (at: number, hindi: boolean) => {
 }
 /** Compact slot label guaranteed under India's 30-character DLT SMS variable limit (e.g. "11:15 AM, 28 Dec 2026"). */
 export const shortSlot = (at: number) => {
-  const f = (x: Intl.DateTimeFormatOptions) =>
-    new Date(at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', ...x })
+  const f = (x: Intl.DateTimeFormatOptions) => new Date(at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', ...x })
   const m = Math.round(((at + 5.5 * hour) % day) / minute),
     h = Math.floor(m / 60),
     clock = `${h % 12 || 12}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`

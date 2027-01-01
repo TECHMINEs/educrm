@@ -1,0 +1,191 @@
+/* Colours, type and measures of EduCRM. Every other file takes them from here. */
+@font-face {
+  font-family: Inter;
+  src: url('../fonts/inter.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: Manrope;
+  src: url('../fonts/manrope.woff2') format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Plex Devanagari';
+  src: url('../fonts/dev-400.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Plex Devanagari';
+  src: url('../fonts/dev-600.woff2') format('woff2');
+  font-weight: 500 900;
+  font-display: swap;
+}
+:root {
+  --ink: #171e38;
+  --soft: #59617a;
+  --faint: #6d758c;
+  --line: #e4e7f0;
+  --hair: #eef0f6;
+  --paper: #f6f7fb;
+  --card: #fff;
+  --raised: #fff;
+  --accent: #3448cf;
+  --accent2: #2537b4;
+  --onaccent: #fff;
+  --tint: #eef0ff;
+  --tint2: #dfe4ff;
+  --coral: #ff774f;
+  --deep: #1e2966;
+  --deep2: #2b3a8f;
+  --mark1: #3448cf;
+  --mark2: #6c80ff;
+  --mark3: #22339c;
+  --arch1: #6b7cf0;
+  --arch2: #3a4cc4;
+  --good: #0b6b52;
+  --goodtint: #e2f5ed;
+  /* The names that the parts use. */
+  --pine: var(--deep);
+  --pine2: var(--deep);
+  --green: var(--accent);
+  --greendark: var(--accent2);
+  --greentint: var(--tint2);
+  --greensoft: var(--tint);
+  --link: var(--accent);
+  --strong: var(--accent2);
+  --marigold: #ef9b3d;
+  --marigoldtint: #fff3e4;
+  --marigoldink: #8a4408;
+  --red: #b3301c;
+  --redtint: #ffece7;
+  --redtext: #a92c18;
+  --tag: var(--ink);
+  --tagink: #fff;
+  --edge: #c9cfde;
+  --edge2: #858da3;
+  --hover: #f3f5fb;
+  --off: #7a8299;
+  --offbg: #f1f3f8;
+  --offmain: #c6cbde;
+  --passed: #a9b4ee;
+  --notebg: #fff8e8;
+  --noteline: #f1dfb4;
+  --rowhover: #f8f9fd;
+  --lane: #eff1f7;
+  --track: #e2e6f1;
+  --ground: #f3f5fa;
+  --whatsapp: #dcf5e8;
+  --whatsappink: #0c6b46;
+  --webchat: #e3e8ff;
+  --webchatink: #2f41b8;
+  --email: #efe6fc;
+  --emailink: #6536a6;
+  --sms: #dff0fb;
+  --smsink: #0f5c86;
+  --call: #ffe9dc;
+  --callink: #99410f;
+  --video: #fde4ee;
+  --videoink: #9c2857;
+  --walkin: #f5ecd2;
+  --walkinink: #6d5210;
+  --sentline: #cfd6fb;
+  --r: 9px;
+  --r2: 14px;
+  --title: Manrope, 'Plex Devanagari', system-ui, sans-serif;
+  --serif: Manrope, 'Plex Devanagari', system-ui, sans-serif;
+  --sans: Inter, 'Plex Devanagari', system-ui, sans-serif;
+  --lift: 0 1px 2px #1b255a0d;
+  --rise: 0 1px 2px #1b255a0d, 0 12px 28px -18px #1b255a33;
+  --float: 0 2px 6px #1b255a14, 0 28px 60px -18px #1b255a52;
+  font-family: var(--sans);
+  font-size: 14.5px;
+  line-height: 1.5;
+  font-feature-settings: 'cv11', 'ss03';
+  background: var(--paper);
+}
+[data-look='dark'] {
+  --ink: #eef0fb;
+  --soft: #aab3cc;
+  --faint: #96a0bb;
+  --line: #2a3249;
+  --hair: #232a3f;
+  --paper: #0f1420;
+  --card: #171d2d;
+  --raised: #1d2437;
+  --accent: #5267e8;
+  --accent2: #6377f4;
+  --onaccent: #fff;
+  --tint: #1f294a;
+  --tint2: #2a3764;
+  --deep: #1a2350;
+  --deep2: #26326e;
+  --mark1: #7b8dff;
+  --mark2: #aab6ff;
+  --mark3: #5266e6;
+  --arch1: #4557cb;
+  --arch2: #27347f;
+  --good: #7fe0c0;
+  --goodtint: #15352f;
+  --link: #a9b6ff;
+  --strong: #c9d1ff;
+  --marigoldtint: #372818;
+  --marigoldink: #ffc48a;
+  --redtint: #3d2123;
+  --redtext: #ffb0a0;
+  --tag: #eef0fb;
+  --tagink: #171d2d;
+  --edge: #414b69;
+  --edge2: #7580a0;
+  --hover: #1e2539;
+  --off: #808aa6;
+  --offbg: #1c2336;
+  --offmain: #333c5a;
+  --notebg: #2b2617;
+  --noteline: #4d4322;
+  --rowhover: #1b2234;
+  --lane: #141a29;
+  --track: #2b334b;
+  --ground: #1c2335;
+  --whatsapp: #15372b;
+  --whatsappink: #8be3b8;
+  --webchat: #232f62;
+  --webchatink: #b9c4ff;
+  --email: #32264d;
+  --emailink: #d5bcff;
+  --sms: #15324a;
+  --smsink: #9fd6ff;
+  --call: #43291b;
+  --callink: #ffc09a;
+  --video: #45212f;
+  --videoink: #ffb3cd;
+  --walkin: #382f17;
+  --walkinink: #ecd28a;
+  --sentline: #34427c;
+  --lift: none;
+  --rise: 0 1px 0 #ffffff08 inset;
+  --float: 0 2px 6px #0006, 0 28px 60px -18px #000c;
+}
+:lang(hi) {
+  line-height: 1.6;
+}
+:is(h1, h2, h3, .title h1) {
+  font-family: var(--title);
+  letter-spacing: -0.022em;
+}
+:lang(hi) :is(h1, h2, h3) {
+  letter-spacing: 0;
+}
+:focus-visible {
+  outline: 2.5px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}

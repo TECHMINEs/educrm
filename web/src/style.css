@@ -1,11 +1,15 @@
-@import './css/base.css';
-@import './css/shell.css';
-@import './css/strip.css';
-@import './css/desk.css';
-@import './css/pages.css';
-@import './css/scenes.css';
-@import './css/devices.css';
-@import './css/front.css';
-@import './css/work.css';
-@import './css/finish.css';
-@import './css/premium.css';
+/* The first nine are the parts as they grew. They lie in a layer of their own, so that the office's look below always has the last word. */
+@layer parts;
+@import './css/base.css' layer(parts);
+@import './css/shell.css' layer(parts);
+@import './css/strip.css' layer(parts);
+@import './css/desk.css' layer(parts);
+@import './css/pages.css' layer(parts);
+@import './css/scenes.css' layer(parts);
+@import './css/devices.css' layer(parts);
+@import './css/work.css' layer(parts);
+@import './css/finish.css' layer(parts);
+@import './css/theme.css';
+@import './css/frame.css';
+@import './css/office.css';
+@import './css/training.css';

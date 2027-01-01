@@ -1,0 +1,30 @@
+{
+  "id": "educrm-office",
+  "name": "EduCRM Office",
+  "short_name": "EduCRM",
+  "description": "The admissions desk of this office. It opens only on the office network, on a registered computer.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1d2867",
+  "lang": "en-IN",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "./icon-round.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

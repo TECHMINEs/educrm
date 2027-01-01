@@ -1,3 +1,4 @@
+import { forgetApplications } from './offers.ts'
 import { day, hour, Refused, startOfToday, who, writable, type Office, type Visitor } from './office.ts'
 import { together } from './db.ts'
 import { toB64 } from './crypto.ts'
@@ -131,6 +132,8 @@ export function putAway(o: Office, id: number, why: string) {
       events: all('events').map((e) => ({ ...e, body_enc: open(e.body_enc, `event:${id}`) })),
       files: all('files').map((f) => ({ ...f, data_enc: toB64(o.keys.unlockBytes(f.data_enc, `file:${id}`)) })),
       papers: all('papers'),
+      applications: all('applications').map((a) => ({ ...a, next_enc: open(a.next_enc, `application:${a.id}`) })),
+      disclosures: all('disclosures'),
     }
     o.db.run(
       'INSERT INTO put_away (student_id, data_enc, at, erase_at) VALUES (?,?,?,?)',
@@ -140,6 +143,7 @@ export function putAway(o: Office, id: number, why: string) {
       eraseAt,
     )
   }
+  forgetApplications(o, id)
   for (const table of [
     'contacts',
     'found_contacts',

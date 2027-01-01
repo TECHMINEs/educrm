@@ -2,6 +2,8 @@
 
 The manager sets the college, courses, answers, office hours, files for students, network and the office's own numbers on the page *Settings*. Only what connects the office with the outside stands in a file, because it holds secrets: `data/office/settings.json`. It stays on the office computer and is not in Git. Leave out what you don't use, and start the server again after a change.
 
+In the program this file lies in the folder that *This office computer* opens. Make it if it isn't there, and start EduCRM again after each change. Take only the parts that you need:
+
 ```json
 {
   "port": 4443,
@@ -26,7 +28,9 @@ The manager sets the college, courses, answers, office hours, files for students
 
 ## The letterbox
 
-1. `npm run build`, then `npm start -- --letterbox-keys` shows two public keys.
+This part needs somebody who can use a terminal, and the source of EduCRM.
+
+1. In the program: menu *Office*, *This office computer*, at the bottom. It shows two public keys. Without the program: `npm run build`, then `npm start -- --letterbox-keys`.
 2. Put them into `letterbox/wrangler.jsonc`, with a word of your own for `WHATSAPP_VERIFY`, your college's name and its courses.
 3. `cd letterbox && npx wrangler deploy` with a free Cloudflare account.
 4. Give the providers these addresses, with your own secrets from the settings:
@@ -47,7 +51,11 @@ The start page of the letterbox is the student's form and chat. Link it from the
 
 ## Backups
 
-One locked copy a day in `data/office/backups`, on the same disk as the data. **Set `secondBackup` to a folder on another drive**, such as an external one: without it, one broken disk takes the data and the backups together. If that drive isn't plugged in, the manager is told on the page *Security*. Keep a copy of the office key in a third place. To open one: `npm start -- --restore <file>` into an empty data folder, with the same office key. **The office then opens, and nothing goes out.** Messages of that day may have left already, and a STOP or a deletion that came later is missing in the copy. Compare it with your providers, enter what is missing, then a manager confirms it on the page *Security*, and messages go out again.
+One locked copy a day in `data/office/backups`, on the same disk as the data. **Set `secondBackup` to a folder on another drive**, such as an external one: without it, one broken disk takes the data and the backups together. If that drive isn't plugged in, the manager is told on the page *Security*. Keep a copy of the office key in a third place. The office tries every six hours and keeps one file per day (in UTC), so a copy can be up to six hours old, and 14 days are kept.
+
+Beside the copies lies `educrm-since.locked`. Within about ten seconds, every refusal, deletion, wrong number, blocked computer and person who left is written there, on both drives. It names nobody: it holds fingerprints and file numbers, locked with the office key.
+
+To open a copy: `npm start -- --restore <file>` into an empty data folder, with the same office key. The command puts the copy back, enters the later decisions again, says how many there were, and ends. If the newest `educrm-since.locked` lies elsewhere, add `--since <folder>`. Then start the office with `npm start`, as always. **It opens, and nothing goes out.** The page *Security* says what was entered again, how many entries are missing, and what nobody can know. Compare with your providers, enter what is missing, then a manager confirms it there, and messages go out again. The file `settings.json`, the providers and the office key are not in a copy: keep them apart.
 
 ## Fees
 

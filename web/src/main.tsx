@@ -1,12 +1,9 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import '@fontsource-variable/ibm-plex-sans/index.css'
-import '@fontsource/ibm-plex-serif/500.css'
-import '@fontsource/ibm-plex-sans-devanagari/400.css'
-import '@fontsource/ibm-plex-sans-devanagari/600.css'
 import './style.css'
-import { App, Bar, Choices, Front, soonOf, Strip, type Early } from './app.tsx'
-import { StoryButton } from './film.tsx'
+import { App, type Early } from './app.tsx'
+import { Entry } from './entry.tsx'
+import { Choices, Front } from './training.tsx'
 import { get, keepNothing, post, registerDevice, revision, useDoor } from './door.ts'
 import { steadyPresses } from './touch.ts'
 import type { DemoTools } from '../../demo/office.ts'
@@ -35,43 +32,18 @@ function Opening() {
     early = what
     press(what)
   }
+  const words = part ? `${Math.round(part * count)} of ${count} filed` : 'Loading'
   return (
     // The same page as the one that follows, so that nothing jumps when the office is ready.
-    <div className="frame">
-      <Strip />
-      <Bar />
-      <main className="door">
-        <Front
-          film={
-            <StoryButton
-              go={() => choose('story')}
-              soon={
-                pressed === 'story'
-                  ? soonOf(part ? `${Math.round(part * count)} of ${count} filed` : 'Loading')
-                  : undefined
-              }
-            />
-          }
-        />
-        <div className="doorcard">
-          <Choices
-            guide={() => choose('guide')}
-            pick={choose}
-            early={pressed}
-            filing={{
-              part,
-              words: part ? `${Math.round(part * count)} of ${count} filed` : 'Loading',
-            }}
-          />
-          {stuck && (
-            <div className="row">
-              <p className="problem">Nothing has moved for ten seconds.</p>
-              <button onClick={() => location.reload()}>Open it again</button>
-            </div>
-          )}
+    <Entry side={<Front story={() => choose('story')} soon={pressed === 'story'} />}>
+      <Choices guide={() => choose('guide')} pick={choose} early={pressed} filing={{ part, words }} />
+      {stuck && (
+        <div className="row">
+          <p className="problem">Nothing has moved for ten seconds.</p>
+          <button onClick={() => location.reload()}>Open it again</button>
         </div>
-      </main>
-    </div>
+      )}
+    </Entry>
   )
 }
 steadyPresses()
@@ -124,18 +96,16 @@ if (host) {
             sessionStorage.removeItem('tries')
             console.error(e)
             root.render(
-              <main className="door">
-                <div className="doorcard">
-                  <h1>The practice office could not open</h1>
-                  <p>
-                    A part of it did not arrive. Check the connection and open it again. If that doesn’t help, the
-                    browser may be too old: a current Chrome, Edge, Firefox or Safari works.
-                  </p>
-                  <button className="main" onClick={() => location.reload()}>
-                    Open it again
-                  </button>
-                </div>
-              </main>,
+              <Entry>
+                <h1>The training office could not open</h1>
+                <p>
+                  A part of it did not arrive. Check the connection and open it again. If that doesn’t help, the browser
+                  may be too old: a current Chrome, Edge, Firefox or Safari works.
+                </p>
+                <button className="main" onClick={() => location.reload()}>
+                  Open it again
+                </button>
+              </Entry>,
             )
           },
         ),

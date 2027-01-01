@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Icon, useOutside } from './bits.tsx'
+import { did } from './did.ts'
 
 /** Practice only: the things worth trying, ticked off as they really happen. */
 const things = [
@@ -18,7 +19,7 @@ const things = [
   ['seat', 'Adjust the cost-per-seat calculator'],
 ] as const
 type Thing = (typeof things)[number][0] | 'paper'
-export const did = (what: Thing) => dispatchEvent(new CustomEvent('educrm-did', { detail: what }))
+export { did }
 export type Show = {
   signIn: (id: number) => Promise<void>
   go: (path: string) => void
@@ -37,7 +38,7 @@ export function TryThese({ ready, show }: { ready: boolean; show: Show }) {
   useEffect(() => {
     const f = (e: any) => setDone((d) => (d.has(e.detail) ? d : new Set(d).add(e.detail)))
     const look = () => {
-      if (location.hash.startsWith('#/office')) did('office')
+      if (location.hash.startsWith('#/office/live')) did('office')
     }
     addEventListener('educrm-did', f)
     addEventListener('hashchange', look)
@@ -78,7 +79,7 @@ export function TryThese({ ready, show }: { ready: boolean; show: Show }) {
     }
     if (k === 'office') {
       await show.signIn(1)
-      show.go('office')
+      show.go('office/live')
     }
   }
   const box = useOutside(open, () => setOpen(false)),
@@ -89,7 +90,6 @@ export function TryThese({ ready, show }: { ready: boolean; show: Show }) {
         className="practising"
         aria-expanded={open}
         aria-haspopup="true"
-        aria-label={`Things to try: ${n} of ${list.length}`}
         title="Things to try"
         onClick={() => setOpen(!open)}
       >
@@ -112,7 +112,9 @@ export function TryThese({ ready, show }: { ready: boolean; show: Show }) {
               Show me how this page works
             </button>
           )}
-          <p className="hint">Click any task to jump straight there. Each one checks off automatically once completed.</p>
+          <p className="hint">
+            Click any task to jump straight there. Each one checks off automatically once completed.
+          </p>
           <ol>
             {list.map(([k, text]) => (
               <li key={k} className={done.has(k) ? 'done' : ''}>

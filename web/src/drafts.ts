@@ -6,6 +6,8 @@ import type { Channel } from '../../core/types.ts'
  * Nothing is stored. Everything goes when somebody locks, signs out, is signed out, or another person takes the seat.
  */
 export type Priced = { course: string; room: boolean; total: number; other?: string }
+/** An approved answer that stands in the words, and what it rested on when it was put in. */
+export type Took = { topic: string; mark: string }
 export type Begun = {
   text: string
   to: 'student' | 'parent'
@@ -15,6 +17,7 @@ export type Begun = {
   priced?: Priced | null
   /** Which questions it answers, where the counsellor said so by hand. */
   mine?: Record<number, boolean>
+  took?: Took[]
 }
 const messages = new Map<number, Begun>(),
   notes = new Map<number, string>(),

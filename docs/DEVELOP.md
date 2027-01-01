@@ -1,11 +1,14 @@
 # For whoever builds on this
 
 ```bash
-npm install
-npm run practice     # the server with made-up students, on http://localhost:4600
+npm ci
+npm run build        # the office and the student's page
+npm run practice     # builds the training office and starts it with made-up students, on http://localhost:4600
+npm run app          # packs the office as a program, see docs/LAUNCH.md
 npm run dev          # in a second window: the screens with instant reload, on http://localhost:4610
 npm run check        # types
-npm test             # about five seconds
+npm test             # every rule
+npm run desk         # the screens, in Chrome. One part alone: npm run desk -- shots lists
 npm run format       # before you commit
 ```
 
@@ -20,6 +23,11 @@ npm run format       # before you commit
 | add or change a provider | `core/channels/index.ts`: one reader, one writer. Then allow its name in `letterbox/app.ts` |
 | add a request | `core/app.ts`. Everything below `app.use('/api/*', gate(true))` has passed the first three gates. Call `o.student(v, id)` before you touch a student |
 | change who gets a new student | `choose()` in `core/allocate.ts` |
+| change who comes next, and why | `whyNow()` in `core/desk.ts`. The list, the next student, Find and the file all ask there; the words are in `web/src/why.tsx` |
+| change when a new student goes to a colleague | `core/passon.ts`, and first a line in `tests/team.test.ts` |
+| change what applications may do | `from` and `stepsOf` in `core/offers.ts`; sums and words in `core/university.ts`, which the screens use too |
+| add a decision that a backup must not forget | `core/since.ts` |
+| use a unit of time in a new file of `core/` | import it from `core/time.ts`. The files of `core/` know each other, and only this one is ready before all others |
 | change what a student gets while the office is closed | `whileClosed()` in `core/office.ts`, the hours in `core/hours.ts` |
 | hide something new inside messages | `core/hide.ts`, and first a line in `tests/hide.test.ts` |
 | change which questions a message asks | `asks()` in `core/reader.ts`, and first a line in `tests/owed.test.ts` |
@@ -29,7 +37,9 @@ npm run format       # before you commit
 | add a reason why a photo can't be used | `core/again.ts` |
 | teach the reader a topic | `core/words.ts` |
 | add a page | a file in `web/src/`, then a line in `pages` in `web/src/app.tsx` |
-| change the look | `web/src/css/`: colours and plain parts in `base.css`, the frame in `shell.css`, the counsellor's desk in `desk.css`, all other pages in `pages.css`, the drawn parts in `scenes.css`, and what changes on a phone, a tablet or a very wide screen in `devices.css` |
+| change the look | `web/src/css/theme.css`: every colour, light and dark, the type and the measures. `frame.css`: the rail, the line on top, the entrance. `office.css`: the pages. `training.css`: the strip and the story. The other files are older parts in a layer below, so these four always have the last word |
+| change what only training has | `web/src/training.tsx`. The office is built with `training-off.tsx` in its place, and the program with `core/training-off.ts`. A new name has to stand in both |
+| change the program | `app/main.mjs`, its first pages in `app/start.js` |
 | add Hindi words | `web/src/lang/hindi.ts`. In Hindi, type `untranslated` in the browser console to see what is missing |
 
 ## Rules that keep it safe

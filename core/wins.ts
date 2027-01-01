@@ -1,4 +1,5 @@
-import { adult, day, hour, minute, type Office, type Visitor } from './office.ts'
+import { adult, type Office, type Visitor } from './office.ts'
+import { day, hour, minute } from './time.ts'
 import { isOpen } from './hours.ts'
 import { topics } from './words.ts'
 
@@ -156,3 +157,8 @@ export function quickMatters(o: Office): boolean {
   learned.set(o, { at: now, quick })
   return quick
 }
+/** Until when a first answer is a quick one, for a student who has none yet. null: too late for that, or it makes no difference in this office. */
+export const quicklyUntil = (o: Office, s: any): number | null =>
+  s.waiting_since && !s.first_reply_at && s.created_at > o.now() - quickly && quickMatters(o)
+    ? s.created_at + quickly
+    : null

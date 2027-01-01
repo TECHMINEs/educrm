@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { roleName, type Me } from './app.tsx'
 import { post } from './door.ts'
 import { Dialog, Icon, Loading, act, some, tell, useOffice } from './bits.tsx'
-import { Face } from './people.tsx'
+import { Desk } from './people.tsx'
 import { languages } from './walkin.tsx'
 
 type Person = {
@@ -112,7 +112,7 @@ export function Staff({ me }: { me: Me }) {
                     {people.map((p) => (
                       <tr key={p.id}>
                         <td className="person">
-                          <Face id={p.id} away={p.role === 'counsellor' && !p.present} />
+                          <Desk name={p.name} id={p.id} away={p.role === 'counsellor' && !p.present} />
                           <button className="link" onClick={() => edit(p)}>
                             {p.name}
                           </button>

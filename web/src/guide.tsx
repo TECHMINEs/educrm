@@ -50,7 +50,7 @@ const chapters: Chapter[] = [
     steps: [
       {
         say: () => (taken ? `Open ${taken.name}` : 'Checking the queue'),
-        why: () => 'You are Asha, a counsellor. Students are sorted with the longest wait at the top.',
+        why: () => 'You are Asha, a counsellor. The list says who comes next, and why.',
         at: () => (taken ?? take()) && withText('.queue li button', taken!.name),
         done: () => Boolean(taken && withText('.head h1', taken.name)),
       },
@@ -111,7 +111,8 @@ const chapters: Chapter[] = [
     steps: [
       {
         say: () => 'Press “Run all twelve”',
-        why: () => 'You are Meera, the manager. Run twelve simulated attacks against the office gateway to verify every safeguard.',
+        why: () =>
+          'You are Meera, the manager. Run twelve simulated attacks against the office gateway to verify every safeguard.',
         at: () => withText('button', 'Run all twelve'),
         done: () => Boolean(withText('h1, h2, h3, p, b', 'none got in')),
       },
@@ -130,7 +131,7 @@ const tours: Record<string, Stop[]> = {
   today: [
     {
       say: 'Waiting queue',
-      why: 'Students waiting for a reply, sorted by longest wait time. Select one to open their file.',
+      why: 'First whoever stands at the desk, then missed appointments and lost answers, then the longest wait. Each student has one reason. Select one to open their file.',
       at: one('.queue'),
     },
     {
@@ -167,22 +168,34 @@ const tours: Record<string, Stop[]> = {
   students: [
     { say: 'Filter by stage', why: 'Click any stage count to narrow the list.', at: one('.pipeline') },
     { say: 'Search', why: 'Search by name, city, course, or student reference.', at: one('.filters') },
-    { say: 'Student directory', why: 'Click a name to open their file. Bulk export is disabled for all roles.', at: one('.students') },
+    {
+      say: 'Student directory',
+      why: 'Click a name to open their file. Bulk export is disabled for all roles.',
+      at: one('.students'),
+    },
   ],
   office: [
-    { say: 'Live overview', why: 'Key metrics for today. Click a card to inspect the details behind it.', at: one('.kpis') },
-    { say: 'Action items', why: 'Decisions that need your attention, each with a direct action button.', at: one('.decide') },
+    {
+      say: 'Live overview',
+      why: 'The three figures of the day. Click “Students waiting” to see who they are.',
+      at: one('.band'),
+    },
+    {
+      say: 'Action items',
+      why: 'Decisions that need your attention, each with a direct action button.',
+      at: one('.decide'),
+    },
     {
       say: 'Live office floor',
       why: 'Each sheet on a desk represents a waiting student. Click any desk to view its workload.',
-      at: one('.live'),
+      at: one('.floorpage .title .choices'),
     },
   ],
   team: [
     {
       say: 'Absent team member',
       why: 'Use “Review handover” to reassign waiting students and due calls to available colleagues.',
-      at: one('#page .notice'),
+      at: one('.leadtop'),
     },
     {
       say: 'Upcoming deadline',
@@ -199,7 +212,7 @@ const tours: Record<string, Stop[]> = {
     {
       say: 'Date range',
       why: 'Switch between 7 days, 30 days, 90 days, or a full year.',
-      at: one('.title .choices:last-of-type'),
+      at: one('.title .choices'),
     },
     { say: 'Daily summary', why: 'Key highlights for the day summarized in plain sentences.', at: one('.dayinwords') },
     {
@@ -214,20 +227,32 @@ const tours: Record<string, Stop[]> = {
       why: 'Compare application rates for fast vs. slower responses using your office’s own data.',
       at: one('.winshead'),
     },
-    { say: 'Habit comparison', why: 'Each bar shows application rates with and without each practice.', at: one('.factors') },
+    {
+      say: 'Habit comparison',
+      why: 'Each bar shows application rates with and without each practice.',
+      at: one('.factors'),
+    },
   ],
   security: [
-    { say: 'Unusual activity', why: 'Patterns that differ from a user’s baseline activity. Review context before acting.', at: one('.unusual') },
+    {
+      say: 'Unusual activity',
+      why: 'Patterns that differ from a user’s baseline activity. Review context before acting.',
+      at: one('.unusual'),
+    },
     {
       say: 'Audit log',
       why: 'Every file view and blocked request, hash-chained so any tampering is immediately flagged.',
       at: one('.chain'),
     },
+  ],
+  'security/computers': [
     {
       say: 'Registered computers',
       why: 'Only approved office devices can access student records. Click “Block” to revoke one immediately.',
       at: () => part('Registered computers'),
     },
+  ],
+  'security/log': [
     {
       say: 'Screen code lookup',
       why: 'Enter the code shown in a screen photo to trace which user and device viewed it and when.',
@@ -240,7 +265,11 @@ const tours: Record<string, Stop[]> = {
       why: 'Run twelve simulated attacks and see which security gate blocks each one.',
       at: () => withText('button', 'Run all twelve'),
     },
-    { say: 'Run individually', why: 'Click “Try it”, then inspect what happened in the log.', at: one('.breakin > ul li') },
+    {
+      say: 'Run individually',
+      why: 'Click “Try it”, then inspect what happened in the log.',
+      at: one('.breakin > ul li'),
+    },
   ],
   privacy: [
     {
@@ -262,8 +291,16 @@ const tours: Record<string, Stop[]> = {
     },
   ],
   channels: [
-    { say: 'Seven-channel gateway', why: 'Inspect connection health, message volume, and costs across all channels.', at: one('.gateway') },
-    { say: 'Cost per seat', why: 'Adjust team size and assumptions to estimate monthly operating cost per counsellor.', at: one('.costs.seat') },
+    {
+      say: 'Seven-channel gateway',
+      why: 'Inspect connection health, message volume, and costs across all channels.',
+      at: one('.gateway'),
+    },
+    {
+      say: 'Cost per seat',
+      why: 'Adjust team size and assumptions to estimate monthly operating cost per counsellor.',
+      at: one('.costs.seat'),
+    },
   ],
   staff: [
     {

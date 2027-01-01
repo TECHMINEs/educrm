@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { difference, estimate, inText, lineName, rupees, type Estimate, type Prices } from '../../core/estimate.ts'
 import { published, seatCost, type Assume } from '../../core/seatcost.ts'
 import { Icon } from './bits.tsx'
-import { did } from './try.tsx'
+import { did } from './did.ts'
 import type { Priced } from './drafts.ts'
 
 /** A printed slip: for figures that somebody keeps. Only the line that has just changed is marked, for a moment. */

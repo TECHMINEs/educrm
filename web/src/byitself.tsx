@@ -1,16 +1,24 @@
 import { go } from './app.tsx'
 import { Icon, Loading, clockTime, count, dayIn, useOffice } from './bits.tsx'
 
-type Data = { since: number; rules: { key: string; count: number; last: number | null }[] }
+type Data = { since: number; rules: { key: string; count: number; last: number | null; failed?: number }[] }
 /** Each rule in plain words: what sets it off, what it does, and where its traces can be read. */
 const rules: Record<string, { icon: string; name: string; when: string; does: string; to: string; look: string }> = {
   give: {
     icon: 'team',
     name: 'Gives new students to a counsellor',
     when: 'A student writes or calls for the first time',
-    does: 'Chooses by language, then course, then the shortest list. The reason stands in the file.',
+    does: 'Chooses by language, then course, then the shortest list. The reason stands in the file. What a person moved is not counted here.',
     to: 'students',
     look: 'See the students',
+  },
+  pass: {
+    icon: 'clock',
+    name: 'Passes on new students without an answer',
+    when: 'A new student has waited for the minutes that stand in Settings, while the office was open',
+    does: 'Gives them to a colleague with room, three people at most. Switched off, it only shows them to the team lead.',
+    to: 'settings/hours',
+    look: 'Change it',
   },
   read: {
     icon: 'today',
@@ -25,7 +33,7 @@ const rules: Record<string, { icon: string; name: string; when: string; does: st
     name: 'Answers while the office is closed',
     when: 'Somebody writes outside office hours',
     does: 'Says when a person will answer. A clear question also gets the approved answer.',
-    to: 'settings',
+    to: 'settings/hours',
     look: 'Change it',
   },
   hide: {
@@ -75,7 +83,7 @@ export function ByItself() {
   return (
     <div className="page">
       <header className="title">
-        <h1>Automations</h1>
+        <h1>Automation</h1>
         <p>What EduCRM did without being told, in the last 7 days</p>
       </header>
       <ul className="rules">
@@ -97,7 +105,12 @@ export function ByItself() {
               </dl>
               <p>
                 <b>{count(r.count)}</b>{' '}
-                <small>{r.last ? `times, last ${dayIn(r.last)} at ${clockTime(r.last)}` : 'times this week'}</small>
+                <small>
+                  {r.last
+                    ? `${r.count === 1 ? 'time' : 'times'}, last ${dayIn(r.last)} at ${clockTime(r.last)}`
+                    : 'times in 7 days'}
+                </small>
+                {Boolean(r.failed) && <small className="problem">{`${count(r.failed!)} did not arrive`}</small>}
               </p>
               <button className="small" onClick={() => go(x.to)}>
                 {x.look}

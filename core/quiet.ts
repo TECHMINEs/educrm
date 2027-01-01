@@ -10,13 +10,14 @@ export const quietDays = 4
 const quietWhere =
   "s.stage IN ('Contacted','Counselled','Applied','Documents','Offer') AND s.erased_at IS NULL AND s.waiting_since IS NULL AND s.next_at IS NULL AND s.last_at < ? AND s.last_at > ? AND (s.age_known = 1 AND s.under18 = 0)"
 const steps = ['Contacted', 'Counselled', 'Applied', 'Documents', 'Offer']
+/** Everybody is looked at before the list is cut: with a limit first, the one student with an offer could be the one left out. */
 function quietOnes(o: Office, v: Visitor) {
   const scope = o.scope(v.person),
     now = o.now()
   return (
     o.db
       .all(
-        `SELECT s.* FROM students s WHERE ${scope.where} AND ${quietWhere} AND NOT EXISTS (SELECT 1 FROM consents c WHERE c.student_id = s.id AND c.allowed = 0 AND c.how LIKE 'Wrote %') AND (SELECT count(*) FROM events e WHERE e.student_id = s.id AND e.direction = 'in') >= 2 ORDER BY s.last_at DESC LIMIT 300`,
+        `SELECT s.* FROM students s WHERE ${scope.where} AND ${quietWhere} AND NOT EXISTS (SELECT 1 FROM consents c WHERE c.student_id = s.id AND c.allowed = 0 AND c.how LIKE 'Wrote %') AND (SELECT count(*) FROM events e WHERE e.student_id = s.id AND e.direction = 'in') >= 2 ORDER BY s.last_at DESC, s.id`,
         ...scope.values,
         now - quietDays * day,
         now - 45 * day,

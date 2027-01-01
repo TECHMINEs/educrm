@@ -5,7 +5,7 @@ export type Standing = {
   /** The file is closed. What was shown before no longer holds; the reason stays in the office. */
   ended?: boolean
   step: number
-  papers: { kind: string; done: boolean; state?: 'done' | 'review' | 'again' | 'missing'; reason?: string | null }[]
+  papers: { kind: string; done: boolean; state?: 'done' | 'review' | 'again' | 'missing'; reason?: string | null; asked?: number }[]
   appointment: { what: 'call' | 'visit'; at: number } | null
   counsellor: string
 }
@@ -21,12 +21,21 @@ const stepOf: Record<string, number> = {
   Enrolled: 4,
 }
 
+/** What the office asks for with one paper at this moment. If it asks again, also with the same words, this is another one. */
+export const askFor = (p: Standing['papers'][number]) => [p.state ?? (p.done ? 'done' : 'missing'), p.reason ?? '', p.asked ?? ''].join('|')
+
 export function standingOf(o: Office, id: number): Standing | null {
   const s = o.db.get('SELECT * FROM students WHERE id = ?', id)
   if (!s || s.erased_at || s.stage === 'Closed' || (s.under18 && !s.parent_ok_at)) return null
   return {
     step: stepOf[s.stage] ?? 0,
-    papers: o.paperStates(id).map(({ kind, done, state, reason }) => ({ kind, done, state, reason })),
+    papers: o.paperStates(id).map(({ kind, done, state, reason, asked }) => ({
+      kind,
+      done,
+      state,
+      reason,
+      ...(asked ? { asked } : {}),
+    })),
     appointment: s.next_at && s.next_kind && s.next_at > o.now() ? { what: s.next_kind, at: s.next_at } : null,
     counsellor: s.owner_id ? (o.person(s.owner_id)?.name.split(' ')[0] ?? '') : '',
   }

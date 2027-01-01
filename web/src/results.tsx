@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { go, type Me } from './app.tsx'
 import { Wins } from './wins.tsx'
-import { Empty, Loading, topicName, channelName, count, dateOf, howLong, some, useOffice } from './bits.tsx'
+import { Empty, Loading, topicName, channelName, count, dateOf, howLong, some, useOffice, PageTabs } from './bits.tsx'
 
 type Sum = {
   arrived: number
@@ -46,57 +46,62 @@ function Change({ now, before, days }: { now: number; before: number; days: numb
   )
 }
 
-const Tabs = ({ now }: { now: '' | 'wins' }) => (
-  <div className="choices" role="group" aria-label="What to see">
-    <button aria-pressed={now === ''} onClick={() => go('results')}>
-      Numbers
-    </button>
-    <button aria-pressed={now === 'wins'} onClick={() => go('results/wins')}>
-      Patterns in applications
-    </button>
-  </div>
+type Part = '' | 'channels' | 'people' | 'wins'
+const Tabs = ({ now }: { now: Part }) => (
+  <PageTabs
+    base="results"
+    now={now}
+    list={[
+      ['', 'Summary'],
+      ['channels', 'Channels and sources'],
+      ['people', 'People'],
+      ['wins', 'Patterns in applications'],
+    ]}
+  />
 )
 export function Results({ me, id }: { me: Me; id: string }) {
   if (id === 'wins')
     return (
       <div className="page winspage">
         <header className="title">
-          <h1>Patterns in applications</h1>
+          <h1>Reports</h1>
           <p>What went together with an application, counted in your own office</p>
-          {me.person.role !== 'manager' && <Tabs now="wins" />}
         </header>
+        <Tabs now="wins" />
         <Wins />
       </div>
     )
-  return <Numbers me={me} />
+  return <Numbers me={me} part={id === 'channels' || id === 'people' ? id : ''} />
 }
-function Numbers({ me }: { me: Me }) {
+function Numbers({ me, part }: { me: Me; part: Part }) {
   const [days, setDays] = useState(30),
     [course, setCourse] = useState('')
   const { data: d, problem } = useOffice<Data>(
     `/api/results?days=${days}${course ? `&course=${encodeURIComponent(course)}` : ''}`,
   )
   const head = (
-    <header className="title">
-      <h1>Results</h1>
-      <p>No student names</p>
-      {me.person.role !== 'manager' && <Tabs now="" />}
-      <div className="choices" role="group" aria-label="Time">
-        {spans.map(([n, text]) => (
-          <button key={n} aria-pressed={days === n} onClick={() => setDays(n)}>
-            {text}
-          </button>
-        ))}
-      </div>
-      <select className="pull" aria-label="Course" value={course} onChange={(e) => setCourse(e.target.value)}>
-        <option value="">Every course</option>
-        {me.courses.map((c) => (
-          <option key={c} value={c}>
-            {c}
-          </option>
-        ))}
-      </select>
-    </header>
+    <>
+      <header className="title">
+        <h1>Reports</h1>
+        <p>No student names</p>
+        <div className="choices" role="group" aria-label="Time">
+          {spans.map(([n, text]) => (
+            <button key={n} aria-pressed={days === n} onClick={() => setDays(n)}>
+              {text}
+            </button>
+          ))}
+        </div>
+        <select className="pull" aria-label="Course" value={course} onChange={(e) => setCourse(e.target.value)}>
+          <option value="">Every course</option>
+          {me.courses.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+      </header>
+      <Tabs now={part} />
+    </>
   )
   if (!d)
     return (
@@ -112,38 +117,40 @@ function Numbers({ me }: { me: Me }) {
   return (
     <div className="page">
       {head}
-      <DayInWords />
-      <dl className="figures">
-        <div>
-          <dt>New students</dt>
-          <dd>
-            {count(d.now.arrived)}
-            <Change now={d.now.arrived} before={d.before.arrived} days={d.days} />
-          </dd>
-        </div>
-        <div>
-          <dt>Enrolled of these</dt>
-          <dd>
-            {count(d.now.enrolled)}
-            <Change now={d.now.enrolled} before={d.before.enrolled} days={d.days} />
-          </dd>
-        </div>
-        <div>
-          <dt>Usual wait for the first answer</dt>
-          <dd>
-            {wait === null ? 'None yet' : howLong(wait)}
-            {wait !== null && earlier !== null && <small>{howLong(earlier)} before that</small>}
-          </dd>
-        </div>
-        <div>
-          <dt>Waiting for an answer now</dt>
-          <dd>
-            {count(d.waiting)}
-            <small>whenever they first wrote</small>
-          </dd>
-        </div>
-      </dl>
-      {wait !== null && (
+      {part === '' && <DayInWords />}
+      {part === '' && (
+        <dl className="figures">
+          <div>
+            <dt>New students</dt>
+            <dd>
+              {count(d.now.arrived)}
+              <Change now={d.now.arrived} before={d.before.arrived} days={d.days} />
+            </dd>
+          </div>
+          <div>
+            <dt>Enrolled of these</dt>
+            <dd>
+              {count(d.now.enrolled)}
+              <Change now={d.now.enrolled} before={d.before.enrolled} days={d.days} />
+            </dd>
+          </div>
+          <div>
+            <dt>Usual wait for the first answer</dt>
+            <dd>
+              {wait === null ? 'None yet' : howLong(wait)}
+              {wait !== null && earlier !== null && <small>{howLong(earlier)} before that</small>}
+            </dd>
+          </div>
+          <div>
+            <dt>Waiting for an answer now</dt>
+            <dd>
+              {count(d.waiting)}
+              <small>whenever they first wrote</small>
+            </dd>
+          </div>
+        </dl>
+      )}
+      {part === '' && wait !== null && (
         <details className="counted">
           <summary>How is the usual wait counted?</summary>
           <p>
@@ -183,156 +190,158 @@ function Numbers({ me }: { me: Me }) {
             </section>
           )}
         </>
-      ) : (
-        <>
-          <div className="pair">
+      ) : part === '' ? (
+        <div className="pair">
+          <section>
+            <h2>
+              {d.step === 1
+                ? 'New students each day'
+                : d.step === 7
+                  ? 'New students each week'
+                  : 'New students each month'}
+            </h2>
+            <Days days={d.daily} step={d.step} />
+          </section>
+          <section>
+            <h2>How far students get</h2>
+            <ul className="bars reach">
+              {d.reached.map((r, i) => (
+                <li key={r.stage}>
+                  <span>{r.stage}</span>
+                  <i>
+                    <b style={{ width: `${(r.count / top) * 100}%` }} />
+                  </i>
+                  <em>{count(r.count)}</em>
+                  <small>
+                    {i ? `${Math.round((r.count / Math.max(1, d.reached[i - 1]!.count)) * 100)}% go on` : ''}
+                  </small>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+      ) : part === 'channels' ? (
+        <div className="pair">
+          <div className="stack">
             <section>
-              <h2>
-                {d.step === 1
-                  ? 'New students each day'
-                  : d.step === 7
-                    ? 'New students each week'
-                    : 'New students each month'}
-              </h2>
-              <Days days={d.daily} step={d.step} />
+              <h2>Messages and calls by channel</h2>
+              <ul className="bars">
+                {d.byChannel.map((c) => (
+                  <li key={c.channel}>
+                    <span>{channelName[c.channel]}</span>
+                    <i>
+                      <b style={{ width: `${(c.n / channels) * 100}%` }} />
+                    </i>
+                    <em>{count(c.n)}</em>
+                    <small>{count(c.came)} from students</small>
+                  </li>
+                ))}
+              </ul>
             </section>
             <section>
-              <h2>How far students get</h2>
-              <ul className="bars reach">
-                {d.reached.map((r, i) => (
-                  <li key={r.stage}>
-                    <span>{r.stage}</span>
+              <h2>What students ask about</h2>
+              <ul className="bars">
+                {d.topics.map((t) => (
+                  <li key={t.topic}>
+                    <span>{topicName[t.topic] ?? t.topic}</span>
                     <i>
-                      <b style={{ width: `${(r.count / top) * 100}%` }} />
+                      <b style={{ width: `${(t.n / Math.max(1, d.topics[0]!.n)) * 100}%` }} />
                     </i>
-                    <em>{count(r.count)}</em>
-                    <small>
-                      {i ? `${Math.round((r.count / Math.max(1, d.reached[i - 1]!.count)) * 100)}% go on` : ''}
-                    </small>
+                    <em>{count(t.n)}</em>
+                  </li>
+                ))}
+              </ul>
+              <p className="hint">Read on this computer from their last message. No outside service sees it.</p>
+            </section>
+          </div>
+          <div className="stack">
+            <section>
+              <h2>Where enrolled students came from</h2>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Source</th>
+                    <th className="n">Students</th>
+                    <th className="n">Enrolled</th>
+                    <th className="n">Share</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {d.sources.map((s) => (
+                    <tr key={s.source}>
+                      <td>{s.source}</td>
+                      <td className="n">{s.n}</td>
+                      <td className="n">{s.enrolled}</td>
+                      <td className="n">{Math.round((s.enrolled / s.n) * 100)}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+            <section>
+              <h2>Why files were closed</h2>
+              <ul className="plainlist">
+                {d.closed.map((c) => (
+                  <li key={c.reason}>
+                    {c.reason}
+                    <em>{c.n}</em>
                   </li>
                 ))}
               </ul>
             </section>
           </div>
-          <div className="pair">
-            <div className="stack">
-              <section>
-                <h2>Messages and calls by channel</h2>
-                <ul className="bars">
-                  {d.byChannel.map((c) => (
-                    <li key={c.channel}>
-                      <span>{channelName[c.channel]}</span>
-                      <i>
-                        <b style={{ width: `${(c.n / channels) * 100}%` }} />
-                      </i>
-                      <em>{count(c.n)}</em>
-                      <small>{count(c.came)} from students</small>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-              <section>
-                <h2>What students ask about</h2>
-                <ul className="bars">
-                  {d.topics.map((t) => (
-                    <li key={t.topic}>
-                      <span>{topicName[t.topic] ?? t.topic}</span>
-                      <i>
-                        <b style={{ width: `${(t.n / Math.max(1, d.topics[0]!.n)) * 100}%` }} />
-                      </i>
-                      <em>{count(t.n)}</em>
-                    </li>
-                  ))}
-                </ul>
-                <p className="hint">Read on this computer from their last message. No outside service sees it.</p>
-              </section>
-              <section>
-                <h2>Why files were closed</h2>
-                <ul className="plainlist">
-                  {d.closed.map((c) => (
-                    <li key={c.reason}>
-                      {c.reason}
-                      <em>{c.n}</em>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-              <section>
-                <h2>Teams</h2>
-                <p className="hint">Only students who first wrote in this time.</p>
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Team</th>
-                      <th className="n">Students</th>
-                      <th className="n">Enrolled</th>
-                      <th className="n">Waiting</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {d.teams.map((t) => (
-                      <tr key={t.name}>
-                        <td>{t.name}</td>
-                        <td className="n">{t.students}</td>
-                        <td className="n">{t.enrolled}</td>
-                        <td className="n">{t.waiting}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </section>
-            </div>
-            <div className="stack">
-              <section>
-                <h2>Where enrolled students came from</h2>
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Source</th>
-                      <th className="n">Students</th>
-                      <th className="n">Enrolled</th>
-                      <th className="n">Share</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {d.sources.map((s) => (
-                      <tr key={s.source}>
-                        <td>{s.source}</td>
-                        <td className="n">{s.n}</td>
-                        <td className="n">{s.enrolled}</td>
-                        <td className="n">{Math.round((s.enrolled / s.n) * 100)}%</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </section>
-              <section>
-                <h2>Counsellors</h2>
-                <p className="hint">By who has the file now. Its first answer may have come from a colleague.</p>
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Name</th>
-                      <th className="n">Students</th>
-                      <th className="n">Enrolled</th>
-                      <th className="n">Usual first answer</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {d.people.map((p) => (
-                      <tr key={p.name}>
-                        <td>{p.name}</td>
-                        <td className="n">{p.students}</td>
-                        <td className="n">{p.enrolled}</td>
-                        <td className="n">{p.firstReply === null ? '' : howLong(p.firstReply)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </section>
-            </div>
-          </div>
-        </>
+        </div>
+      ) : (
+        <div className="stack">
+          <section>
+            <h2>Counsellors</h2>
+            <p className="hint">By who has the file now. Its first answer may have come from a colleague.</p>
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th className="n">Students</th>
+                  <th className="n">Enrolled</th>
+                  <th className="n">Usual first answer</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.people.map((p) => (
+                  <tr key={p.name}>
+                    <td>{p.name}</td>
+                    <td className="n">{p.students}</td>
+                    <td className="n">{p.enrolled}</td>
+                    <td className="n">{p.firstReply === null ? '' : howLong(p.firstReply)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+          <section>
+            <h2>Teams</h2>
+            <p className="hint">Only students who first wrote in this time.</p>
+            <table>
+              <thead>
+                <tr>
+                  <th>Team</th>
+                  <th className="n">Students</th>
+                  <th className="n">Enrolled</th>
+                  <th className="n">Waiting</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.teams.map((t) => (
+                  <tr key={t.name}>
+                    <td>{t.name}</td>
+                    <td className="n">{t.students}</td>
+                    <td className="n">{t.enrolled}</td>
+                    <td className="n">{t.waiting}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        </div>
       )}
     </div>
   )

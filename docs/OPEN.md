@@ -115,11 +115,35 @@ In the public demo, everything except the rules and screens is simulated.
 - Nobody outside has tested the security of the running system, and no lawyer has read the consent texts.
 - What leads a student away is found by rules. "Add me on Facebook", a hint in a photo or a word on the phone is not. A link that is really the college's has to be entered in Settings first.
 - A registered computer is a browser with its own key. The key doesn't prove that nobody has tampered with the computer.
-- If a computer loses the office, its screen is covered after about three seconds, not at once.
+- If a computer loses the office while somebody looks at it, its screen is covered after about three seconds, not at once.
 - Photos and voice messages can't be masked. Opening one is logged. Call recordings behave the same way: spoken details cannot be auto-masked, the browser plays a spoken notice and allows opt-out, known minors without parental consent are refused, and live transcript depends on browser speech support and permissions, and in Chrome it sends the sound to Google.
 - An age is what somebody said. It isn't proven.
-- After a backup is restored, a STOP or a deletion that came later has to be entered again by hand. EduCRM holds all messages back until a manager confirms that this was done, but it can't check it.
+- After a backup is restored, refusals and deletions of the last 15 days are entered again by themselves, from a small locked file beside the copies. What came in or went out after the copy is lost, and only its number is known: it has to be compared with the providers. If somebody came after the copy and then refused, the office is told how many there are, not who. Tested with made-up data on one computer, not after a real broken disk.
 - Counts of "listed" students in a breach report begin with this version. Older entries say only that a list was seen.
+
+- A list of leads is covered in the preview. The file itself stays on the computer until somebody deletes it.
+- A yes for a university is what a counsellor writes down. EduCRM doesn't prove it, and hands nothing over itself.
+
+**Applying at several universities** (new, off by default)
+- Only made-up universities were tried. Whether an office may advise for a real one, and what its rules say, has to be settled with that university.
+- There are no seats, no payments and no commissions in it, on purpose.
+- The steps for online and distance courses name the ABC ID and the DEB ID. Whether a course needs them is for the office to check with the UGC for each intake.
+- An application has one next step at a time. Documents belong to the student and not to one application; which ones were there on the day of handing in is kept with the permission.
+- If nobody has filled in a room or other charges, the comparison says so. It can't know what else a university asks for.
+
+**Passing on and days off** (new)
+- The timer looks only at students who never had an answer. Whether 15 minutes is right was not measured in an office.
+- Days off are planned by a team lead or a manager. Nobody can ask for them in EduCRM.
+
+**The program** (new)
+- The recipe for Windows has never been run. On the Mac it ran with a packer that was already there; a fresh `npm install --prefix app` downloads it and was not tried. The program for Mac was tried on one Mac, for chips from Apple only.
+- It is signed for the computer that packed it. Another Mac refuses the first start until somebody allows it in the system settings, or until a developer's certificate from Apple stands in the recipe.
+- It doesn't update itself. The new one is put in the place of the old one; the records and the key stay where they are.
+- The window asks the system to stay black on screenshots. Some tools ignore that, and nothing stops a camera. The code on the edge of the screen is still the answer to a photo.
+- A desk trusts one certificate. If the office computer makes a new one, two weeks before two years are over, each desk asks to compare the code again.
+
+**The student's page** (new)
+- Words that could not be sent are not stored anywhere, because the phone may be shared. The page asks before it is closed, and not every phone shows that question.
 
 **Sending**
 - If the server stops between handing over a message and noting it, nobody knows whether it arrived. EduCRM says so and doesn't send it again.
@@ -130,7 +154,7 @@ In the public demo, everything except the rules and screens is simulated.
 
 **Work and figures**
 - A student can be enrolled with documents missing. EduCRM says how many, and leaves the decision to the college.
-- On Results, the first answer of a file is counted for whoever has the file now. The page says so.
+- On Reports, the first answer of a file is counted for whoever has the file now. The page says so.
 - Whether *Deadline rescue* leads to more applications was not measured.
 - Which questions a message asks and which of them a reply answers is a proposal of the reader. It can be wrong, above all in long or unusual sentences; the counsellor sees it above the box and changes it with a click.
 - A course is known by its name in the price list and its usual spellings. "The computer one" is not recognised.
@@ -149,6 +173,8 @@ In the public demo, everything except the rules and screens is simulated.
 - With the keyboard open, the first press on *Send* was lost on an iPhone. The page moved before the press arrived.
 
 **Not tried**
+- Both apps on a real phone, an installed window on Windows, and what the overview of windows shows there.
+- Somebody new at the work. The tasks are written down, and nobody has been watched yet.
 - Windows, Android, real phones, and a small office computer. The load was measured on an Apple M3 Pro.
 - A phone's own keyboard was tried on a simulated iPhone only.
 

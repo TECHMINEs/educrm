@@ -142,6 +142,8 @@ const paths: Record<string, ReactNode> = {
   ),
   phone: <path d="M6 2.5h8v15H6zM9 15h2" />,
   down: <path d="M5 8l5 5 5-5" />,
+  automation: <path d="M11 2.500L4.500 11.500H10l-1 6 6.500-9H10z" />,
+  menu: <path d="M3 5.500h14M3 10h14M3 14.500h14" />,
   shield: (
     <>
       <path d="M10 2.500l6 2.200v4.600c0 3.900-2.500 6.700-6 8.200-3.500-1.500-6-4.300-6-8.200V4.700z" />
@@ -343,11 +345,14 @@ export function Dialog({
   close,
   children,
   wide,
+  still,
 }: {
   title: string
   close: () => void
   children: ReactNode
   wide?: boolean | 'top'
+  /** Something to read first, with fields further down: it opens at its top, and no field takes the focus. */
+  still?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null),
     headingId = useId(),
@@ -355,7 +360,8 @@ export function Dialog({
   useEffect(() => {
     before.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     ref.current?.showModal()
-    ref.current?.querySelector<HTMLElement>('input:not([type=checkbox]):not([type=file]), textarea')?.focus()
+    if (still) ref.current?.querySelector<HTMLElement>('header button')?.focus()
+    else ref.current?.querySelector<HTMLElement>('input:not([type=checkbox]):not([type=file]), textarea')?.focus()
     return () => {
       if (before.current?.isConnected) before.current.focus()
     }
@@ -452,3 +458,13 @@ export function useOutside(open: boolean, close: () => void) {
 
 /** The first and the last stage stand out, what lies between is quiet. */
 export const stageLook = (stage: string) => `s-${stage.toLowerCase().replace(/[^a-z]/g, '')}`
+/** The parts of a long page. Each has an address of its own, so that Back and a link lead to the same place. */
+export const PageTabs = ({ base, now, list }: { base: string; now: string; list: (readonly [string, string])[] }) => (
+  <nav className="pagetabs" aria-label="Parts of this page">
+    {list.map(([to, name]) => (
+      <a key={to} href={`#/${base}${to && `/${to}`}`} aria-current={to === now ? 'page' : undefined}>
+        {name}
+      </a>
+    ))}
+  </nav>
+)

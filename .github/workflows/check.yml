@@ -1,0 +1,17 @@
+name: Check
+# Looks at a change before it is taken over. It publishes nothing: only pages.yml does, and only from main.
+on: pull_request
+permissions: { contents: read }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run check && npm run docs && npm test
+      - run: npm run build && npm run build:training && npm run build:demo
+      - run: npm run desk
+      - run: npm run first-day
+      - run: npm run drill

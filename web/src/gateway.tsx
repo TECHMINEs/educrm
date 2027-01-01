@@ -43,7 +43,7 @@ export function Gateway() {
               {d.letterbox.problem ||
                 (d.letterbox.on
                   ? 'The office server polls for new encrypted messages automatically every few seconds.'
-                  : 'Connect the relay to receive external messages. See docs/SETTINGS.md for the four-step setup.')}
+                  : 'Connect the relay to receive external messages. The guide “Settings” has the four steps.')}
             </span>
           </p>
         </div>

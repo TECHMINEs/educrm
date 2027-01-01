@@ -3,10 +3,11 @@ import type { Channel } from '../../core/types.ts'
 import { comparison, stillSays, estimate, rupees } from '../../core/estimate.ts'
 import type { Question } from '../../core/questions.ts'
 import { post } from './door.ts'
-import { Icon, Tile, act, channelName, clockTime, dayOf, howLong, tell, type Brief } from './bits.tsx'
-import { drafts, mayResume, type Priced } from './drafts.ts'
+import { Icon, Tile, act, channelName, clockTime, dayOf, howLong, tell, topicName, type Brief } from './bits.tsx'
+import { drafts, mayResume, type Priced, type Took } from './drafts.ts'
 import { CostOfAYear } from './slip.tsx'
-import { did } from './try.tsx'
+import { newerThan } from '../../core/enquiry.ts'
+import { did } from './did.ts'
 import { say } from './lang/lang.ts'
 import { finger } from './touch.ts'
 import type { File } from './student.tsx'
@@ -18,6 +19,9 @@ export type Drafted = {
   back?: { channel: Channel; to: 'student' | 'parent'; sheet: number; estimate?: Priced }
   /** Chosen here in the box, so person, way, file and time stay. */
   here?: true
+  took?: Took[]
+  /** Not a message: the box turns to a note for the office. */
+  note?: true
 }
 const tomorrowAtTen = () => {
   const india = 5.5 * 36e5
@@ -136,6 +140,8 @@ export function Composer({
     /** What the office reads out of these words, and what the counsellor says instead, question by question. */
     [heard, setHeard] = useState<{ text: string; ids: number[] } | null>(null),
     [mine, setMine] = useState<Record<number, boolean>>(kept?.mine ?? {}),
+    /** Which approved answers stand in these words, also after somebody added to them. */
+    [took, setTook] = useState<Took[]>(kept?.took ?? []),
     /** What became of the open questions: by a message that was sent, or by hand. */
     [told, setTold] = useState<Told | null>(null)
   const isNote = channel === 'note',
@@ -171,6 +177,7 @@ export function Composer({
     if (!t.trim()) {
       setPriced(null)
       setMine({})
+      setTook([])
     }
   }
   useEffect(() => {
@@ -180,8 +187,8 @@ export function Composer({
   if (channel !== 'note') wayOf.current = channel
   useEffect(() => {
     if (wayOf.current)
-      drafts.keepMessage(s.id, { text: message, to, channel: wayOf.current, sheet, later, priced, mine })
-  }, [message, to, channel, sheet, later, priced, mine])
+      drafts.keepMessage(s.id, { text: message, to, channel: wayOf.current, sheet, later, priced, mine, took })
+  }, [message, to, channel, sheet, later, priced, mine, took])
   // While somebody writes, the office says which questions the words are about. It is only ever a proposal, and when it is sent the words are read once more.
   const asked = open.map((q) => q.id).join()
   useEffect(() => {
@@ -212,16 +219,22 @@ export function Composer({
   useEffect(() => {
     if (!draft) return
     used()
+    if (draft.note) {
+      setChannel('note')
+      requestAnimationFrame(() => box.current?.focus())
+      return
+    }
     if ((message.trim() || sheet) && draft.text && message !== draft.text) setOther(draft)
     else bring(draft)
   }, [draft?.n])
   /** Words that take the place of others bring their own person, way, file and time. What was said about the old ones goes with them. */
   const bring = (draft: Drafted) => {
     setOther(null)
-    if (draft.here) return replace(draft.text)
+    if (draft.here) return replace(draft.text, draft.took)
     setMessage(draft.text)
     setTold(null)
     setMine({})
+    setTook(draft.took ?? [])
     setHeard(null)
     setLater(0)
     setSheet(draft.back?.sheet ?? 0)
@@ -237,7 +250,10 @@ export function Composer({
       if (free && (isNote || (channel === 'sms' && s.smsTexts))) {
         const slot = s.smsTexts?.find((t) => t.topic === 'callme')
         if (channel === 'sms' && s.smsTexts && slot && !draft.back) {
-          savedFree.current = { text: draft.text, channel: start && start.channel !== 'sms' ? start.channel : free.channel }
+          savedFree.current = {
+            text: draft.text,
+            channel: start && start.channel !== 'sms' ? start.channel : free.channel,
+          }
           setSmsSaved(savedFree.current)
           setMessage(slot.text)
         } else {
@@ -343,7 +359,13 @@ export function Composer({
   }, [marked.map((m) => m.event + m.part).join()])
   const answered = !s.waitingSince && s.events.filter((e) => e.direction !== 'office').at(-1)?.direction === 'out'
   const offers = !text && !paused && !isNote && Boolean(suggestion) && Boolean(s.waitingSince || s.quiet),
-    onward = !text && !sheet && answered && Boolean(next && openNext)
+    // As long as something of this student is left to do, the next one is not offered.
+    onward =
+      !text &&
+      !sheet &&
+      answered &&
+      Boolean(next && openNext) &&
+      !['here', 'missed', 'failed', 'late'].includes(s.why?.key ?? '')
   /** The next question that this reply doesn't answer yet, if there is an approved answer for it. */
   const more =
     groups.length > 1 && !fixed
@@ -368,15 +390,21 @@ export function Composer({
       cost && !('why' in cost) && cost.total === priced!.total && !turnedRound && stillSays(message, cost),
     )
   /** The whole box gets other words. A tick by hand belonged to the ones before. */
-  const replace = (t: string) => {
+  const replace = (t: string, from: Took[] = []) => {
     write(t)
     setPriced(null)
     setMine({})
+    setTook(from)
   }
+  const tookOf = (x?: { topic: string; mark?: string }): Took[] => (x?.mark ? [{ topic: x.topic, mark: x.mark }] : [])
   const take = () => {
-    replace(shown)
+    replace(shown, tookOf(suggestion))
     toBox()
   }
+  /** The office words these answers differently now than when they were put in here. */
+  const changed = isNote ? [] : took.filter((t) => s.marks[t.topic] && s.marks[t.topic] !== t.mark),
+    renewed =
+      changed.length === 1 && took.length === 1 ? s.answers.find((a) => a.topic === changed[0]!.topic) : undefined
   /** Newer words than those that are on their way just now. */
   const now = useRef(message)
   now.current = message
@@ -390,7 +418,9 @@ export function Composer({
     }
     setBusy(true)
     if (isNote) {
-      if (await note(remark)) setRemark('')
+      const saved = remark
+      // What was written while it was being saved stays, as a new note.
+      if (await note(saved)) setRemark((x) => newerThan(saved, x))
     } else {
       const changed = Object.entries(mine).map(([id, yes]) => [Number(id), yes] as const),
         r = await send(channel as Channel, message, to, sheet, later, {
@@ -398,6 +428,7 @@ export function Composer({
             yes: changed.filter(([, yes]) => yes).map(([id]) => id),
             no: changed.filter(([, yes]) => !yes).map(([id]) => id),
           },
+          took,
           // As long as the sum stands in the words, the office compares it with the figures of this moment.
           ...(priced && message.includes(rupees(priced.total)) ? { estimate: priced } : {}),
         })
@@ -407,13 +438,9 @@ export function Composer({
         if (open.length) setTold({ event: r.eventId, done, stay, byHand: [] })
         if (groups.length > 1) did('several')
         // What was written while this one was on its way stays, and is a new message.
-        const newer =
-          now.current === message
-            ? ''
-            : now.current.startsWith(message)
-              ? now.current.slice(message.length).trimStart()
-              : now.current
+        const newer = newerThan(message, now.current)
         setMine({})
+        setTook([])
         setHeard(null)
         setPriced(null)
         setIdea(0)
@@ -454,9 +481,7 @@ export function Composer({
             ? 'Ctrl and Enter takes this answer'
             : onward
               ? 'Ctrl and Enter opens the next student'
-              : way?.price
-                ? `Costs about ${Math.round(way.price * 100)} paise`
-                : ''
+              : ''
   const row =
     !isNote &&
     (ideas.filter((x) => x.topic !== 'again').length > 0 || going.length > 0) &&
@@ -517,6 +542,20 @@ export function Composer({
             Use this
           </button>
           <button onClick={() => setOther(null)}>Keep my words</button>
+        </div>
+      )}
+      {changed.length > 0 && (
+        <div className="notice pausedraft" role="alert">
+          <p>
+            <b>{`The approved answer has changed: ${listed(changed.map((t) => topicName[t.topic] ?? t.topic))}.`}</b>{' '}
+            <span>You put it in before that. Nothing goes out until you have looked at it.</span>
+          </p>
+          {renewed && (
+            <button className="main" onClick={() => replace(renewed.text, tookOf(renewed))}>
+              Use the new answer
+            </button>
+          )}
+          <button onClick={() => setTook(took.filter((t) => !changed.includes(t)))}>These are my own words</button>
         </div>
       )}
       {onward && next && (
@@ -609,6 +648,7 @@ export function Composer({
                   write(
                     `${message.trim()}\n\n${more.text.replace(/^[^,]{0,40}, /, '').replace(/^./u, (x) => x.toUpperCase())}`,
                   )
+                  setTook((all) => [...all.filter((t) => t.topic !== more.topic), ...tookOf(more)])
                   toBox()
                 }}
               >
@@ -687,16 +727,12 @@ export function Composer({
               {`Asked in ${channelName[source[0].channel]} →`}
             </span>
           )}
-          {!isNote && (
-            <select
-              className={`pull ${later ? 'chosen' : ''}`}
-              aria-label="Send when"
-              value={later ? 'later' : ''}
-              onChange={(e) => setLater(e.target.value === 'later' ? tomorrowAtTen() : 0)}
-            >
-              <option value="">Now</option>
-              <option value="later">{later ? `${dayOf(later)}, ${clockTime(later)}` : 'Tomorrow, 10 AM'}</option>
-            </select>
+          {!isNote && later > 0 && (
+            <button className="link chosen" title="Send it now instead" onClick={() => setLater(0)}>
+              <Icon name="clock" size={14} />
+              <span>{`${dayOf(later)}, ${clockTime(later)}`}</span>
+              <Icon name="x" size={12} />
+            </button>
           )}
         </div>
         {offers && !costs && suggestion && (
@@ -755,7 +791,7 @@ export function Composer({
                   Insert reply
                 </button>
               )}
-              {['fees', 'hostel', 'scholarship'].includes(suggestion.topic) && !fixed && (
+              {suggestion.topic === 'fees' && !fixed && (
                 <button className="light" onClick={() => setCosts(true)}>
                   Cost of a year
                 </button>
@@ -819,7 +855,7 @@ export function Composer({
           readOnly={Boolean(fixed)}
           placeholder={
             isNote
-              ? 'A note that only the office can read'
+              ? 'Write a note'
               : fixed
                 ? fixed.length
                   ? 'Choose a registered SMS text'
@@ -828,47 +864,51 @@ export function Composer({
           }
         />
         <div className="below2">
-          {!isNote && choices.length > 0 && (
+          {!isNote && (
             <select
               className="pull"
-              aria-label="Approved answers"
+              aria-label="Add to this message"
               value=""
               onChange={(e) => {
-                if (e.target.value === 'cost') return setCosts(true)
-                const chosen = choices[Number(e.target.value)]?.text ?? ''
+                const [what, n] = e.target.value.split('.')
+                if (what === 'cost') return setCosts(true)
+                if (what === 'later') return setLater(later ? 0 : tomorrowAtTen())
+                if (what === 'sheet') return setSheet(Number(n))
+                const picked = choices[Number(n)],
+                  chosen = picked?.text ?? '',
+                  from = fixed ? [] : tookOf(picked)
                 // An approved answer may be changed for another one at once. Somebody's own words only when they say so.
                 if (text.trim() && text !== chosen && ![...choices, ...ideas].some((x) => x.text === text))
-                  return setOther({ text: chosen, n: 0, here: true })
-                replace(chosen)
+                  return setOther({ text: chosen, n: 0, here: true, took: from })
+                replace(chosen, from)
                 toBox()
               }}
             >
               <option value="" disabled>
-                {fixed ? 'SMS texts' : 'Answers'}
+                {fixed ? 'SMS texts' : 'Add'}
               </option>
-              {!fixed && <option value="cost">Cost of a year</option>}
-              {choices.map((a, i) => (
-                <option key={a.text} value={i}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
-          )}
-          {(channel === 'whatsapp' || channel === 'email') && s.sheets.length > 0 && (
-            <select
-              className="pull"
-              aria-label="Send a file of the office"
-              value=""
-              onChange={(e) => setSheet(Number(e.target.value))}
-            >
-              <option value="" disabled>
-                Files
-              </option>
-              {s.sheets.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.name}
-                </option>
-              ))}
+              {choices.length > 0 && (
+                <optgroup label={fixed ? 'Registered texts' : 'Approved answers'}>
+                  {choices.map((a, i) => (
+                    <option key={a.text} value={`answer.${i}`}>
+                      {a.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {(channel === 'whatsapp' || channel === 'email') && s.sheets.length > 0 && (
+                <optgroup label="Files">
+                  {s.sheets.map((f) => (
+                    <option key={f.id} value={`sheet.${f.id}`}>
+                      {f.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              <optgroup label="More">
+                {!fixed && <option value="cost">Cost of a year</option>}
+                <option value="later">{later ? 'Send it now instead' : 'Send tomorrow, 10 AM'}</option>
+              </optgroup>
             </select>
           )}
           <p
@@ -877,9 +917,18 @@ export function Composer({
           >
             {effect}
           </p>
+          {!isNote && way?.ok && (Boolean(text.trim()) || sheet > 0) && (
+            <small className="price">
+              {way.price
+                ? `about ${Math.round(way.price * 100)} paise`
+                : way.price === 0
+                  ? 'no charge'
+                  : 'price not known'}
+            </small>
+          )}
           <button
             className="main"
-            disabled={(!text.trim() && !(sheet && !isNote)) || busy || (paused && !isNote)}
+            disabled={(!text.trim() && !(sheet && !isNote)) || busy || (paused && !isNote) || changed.length > 0}
             onClick={() => void go()}
           >
             {isNote ? 'Save note' : later ? 'Send later' : 'Send'}

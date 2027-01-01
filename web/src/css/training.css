@@ -1,0 +1,134 @@
+/* The training office. Its strip is dark in both looks, so that nobody takes the exercise for the office. */
+.frame .practicebar,
+.practicebar {
+  position: static;
+  flex: none;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  color: #dfe4ff;
+  background: #141a3f;
+  border: 0;
+  box-shadow: none;
+  color-scheme: dark;
+}
+.practicebar .place .icon,
+.practicebar .icon {
+  color: inherit;
+}
+.practicebar :is(button, select) {
+  height: 32px;
+  min-height: 0;
+  color: #eef0ff;
+  font-weight: 550;
+  font-size: 13.5px;
+  background-color: #ffffff14;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  box-shadow: none;
+}
+.practicebar :is(button, select):hover:not(:disabled) {
+  color: #fff;
+  background-color: #ffffff26;
+  border-color: transparent;
+}
+.practicebar .seats {
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.practicebar .seats button {
+  background: none;
+}
+.practicebar .seats button[aria-pressed='true'] {
+  color: #141a3f;
+  background: #fff;
+}
+.practicebar > :is(span, p) {
+  color: #b9c2ec;
+}
+.practicebar .panel {
+  width: 400px;
+  color-scheme: light;
+}
+.practicebar .panel button {
+  height: auto;
+  min-height: 36px;
+  padding-block: 7px;
+  line-height: 1.35;
+  color: var(--ink);
+  background-color: transparent;
+}
+.practicebar .panel button:hover {
+  color: var(--ink);
+  background-color: var(--hover);
+}
+.practicebar :is(select option) {
+  color: #171e38;
+}
+.practicebar :focus-visible {
+  outline-color: #aebaff;
+}
+/* The story: a phone outside, the lock in the middle, the desks inside. */
+.outdoors,
+.story:is([data-light]) .outdoors {
+  background: #dfe4ff;
+}
+.indoors,
+.story:is([data-light]) .indoors {
+  background: #1d2867;
+}
+.wall {
+  background: #141a3f;
+}
+.wall::before {
+  background: var(--coral);
+  box-shadow: none;
+}
+.wall i {
+  color: #fff;
+  background: var(--coral);
+  border-color: #141a3f;
+  box-shadow: none;
+}
+.bench {
+  display: none;
+}
+.storydesk {
+  border: 7px solid #0c1130;
+  border-radius: 14px;
+  box-shadow: 0 24px 44px -20px #050924;
+}
+.storydesk > p {
+  background: #0c1130;
+}
+.storydesk > .locked {
+  color: #dfe4ff;
+  background: #1d2867;
+}
+.storyphone .phone::after,
+.storydesk::after {
+  background: #141a3f;
+}
+.story[data-look='phone'] .phone,
+.story[data-look='left'] .left,
+.story[data-look='right'] .right {
+  box-shadow:
+    0 0 0 4px var(--coral),
+    0 20px 44px -16px #050924;
+}
+.phonebox,
+.phonebox:is([data-light]) {
+  background: #dfe4ff;
+}
+[data-look='dark'] .phonebox {
+  background: #1a2350;
+}
+@media (max-width: 760px) {
+  .practicebar:has(.seats) .place select {
+    color: transparent;
+  }
+}

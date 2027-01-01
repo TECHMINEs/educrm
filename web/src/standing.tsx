@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { isReason, reasons, type Reason } from '../../core/again.ts'
-import { standingSteps, type Standing } from '../../core/standing.ts'
+import { askFor, standingSteps, type Standing } from '../../core/standing.ts'
 
 /** This part also runs on the student's page on the internet, so it uses nothing of the office's own screens. */
 const india = (at: number, how: Intl.DateTimeFormatOptions) =>
@@ -23,11 +23,10 @@ export function StandingCard({
   send: (kind: string, file: File) => Promise<void>
 }) {
   const [busy, setBusy] = useState(''),
-    [sent, setSent] = useState<string[]>([]),
+    /** For each paper what the office asked for when the photo left. Only a new request for the same paper brings its button back. */
+    [sent, setSent] = useState<Record<string, string>>({}),
     [problem, setProblem] = useState('')
-  // Once the office has seen it, its own state counts. If it asks again, the button comes back.
-  const states = s.papers.map((p) => p.state).join()
-  useEffect(() => setSent([]), [states])
+  const gone = (p: Standing['papers'][number]) => sent[p.kind] === askFor(p)
   const missing = s.papers.filter((p) => !p.done),
     wanted = s.step >= 1 && s.step <= 2
   if (s.ended)
@@ -67,8 +66,8 @@ export function StandingCard({
               {missing.map((p) => (
                 <li key={p.kind}>
                   <span>{p.kind}</span>
-                  {p.reason && isReason(p.reason) && !sent.includes(p.kind) && <HowTo reason={p.reason} />}
-                  {p.state === 'review' || sent.includes(p.kind) ? (
+                  {p.reason && isReason(p.reason) && !gone(p) && <HowTo reason={p.reason} />}
+                  {p.state === 'review' || gone(p) ? (
                     <em>{p.state === 'review' ? 'Received. We check it' : 'Sent. We check it'}</em>
                   ) : (
                     <label className="small">
@@ -88,11 +87,12 @@ export function StandingCard({
                           const file = e.target.files?.[0]
                           e.target.value = ''
                           if (!file) return
+                          const asked = askFor(p)
                           setBusy(p.kind)
                           setProblem('')
                           try {
                             await send(p.kind, file)
-                            setSent((x) => [...x, p.kind])
+                            setSent((x) => ({ ...x, [p.kind]: asked }))
                           } catch (x) {
                             setProblem((x as Error).message)
                           }

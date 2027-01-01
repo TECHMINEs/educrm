@@ -1,9 +1,10 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { go, type Me } from './app.tsx'
 import { get } from './door.ts'
-import { Dialog, Icon, clockTime, count, dayOf, howLong, topicName, type Brief } from './bits.tsx'
+import { Dialog, Icon, count, howLong, topicName, type Brief } from './bits.tsx'
 import { needWords, type Asked, type Need } from './needs.tsx'
 import { about } from './today.tsx'
+import { asksOf, reasonOf, timeOf, type Row } from './why.tsx'
 
 type Hit = {
   key: string
@@ -15,33 +16,22 @@ type Hit = {
   person?: boolean
   next?: boolean
 }
-type Waits = Brief & { quickUntil?: number | null; open?: string[] }
-/** The next four students of a counsellor: a first answer that is due soon, then the longest wait, then what was planned, then who went quiet. */
-function dayPlan(r: { waiting: Waits[]; due: Brief[]; quiet: { list: Brief[] } }): Hit[] {
-  const now = Date.now(),
-    soon = r.waiting.filter((s) => s.quickUntil && s.quickUntil > now),
-    waits = [...soon, ...r.waiting.filter((s) => !soon.includes(s))]
-  const hit = (s: Brief, more: string): Hit => ({
-    key: `n${s.id}`,
-    icon: s.lastChannel ?? 'office',
-    name: s.name,
-    more,
-    person: true,
-    next: true,
-    take: () => go(`today/${s.id}`),
-  })
-  return [
-    ...waits.slice(0, 2).map((s) => {
-      const asks = (s.open ?? []).map((t) => topicName[t] ?? 'Another question')
-      return hit(s, `waits ${howLong(now - s.waitingSince!)}${asks.length ? `: ${asks.join(', ')}` : ''}`)
-    }),
-    ...r.due
-      .slice(0, 1)
-      .map((s) =>
-        hit(s, `planned ${dayOf(s.nextAt!) === 'Today' ? clockTime(s.nextAt!) : dayOf(s.nextAt!)}: ${s.nextStep}`),
-      ),
-    ...r.quiet.list.slice(0, 1).map((s) => hit(s, `quiet for ${howLong(now - s.lastAt)}`)),
-  ]
+/** The next four students of a counsellor, in the order and with the reason of the page Today, and then who went quiet. */
+function dayPlan(r: { work: Row[]; planned: Row[]; quiet: { list: Brief[] } }): Hit[] {
+  const hit = (s: Row): Hit => {
+    const asks = asksOf(s),
+      { text } = timeOf(s)
+    return {
+      key: `n${s.id}`,
+      icon: s.why?.key === 'here' ? 'walkin' : (s.lastChannel ?? 'office'),
+      name: s.name,
+      more: `${s.why && ['waiting', 'new'].includes(s.why.key) && asks.length ? asks.join(', ') : reasonOf(s) || 'Gone quiet'}, ${text}`,
+      person: true,
+      next: true,
+      take: () => go(`today/${s.id}`),
+    }
+  }
+  return [...[...r.work, ...r.planned].slice(0, 3), ...r.quiet.list.slice(0, 1)].map(hit)
 }
 /** For a lead or a manager it is about lists, not about single students. */
 const officePlan = (r: { needs: Need[]; asked: Asked[] }): Hit[] => [
@@ -120,7 +110,7 @@ export function Finder({
     }
   }, [me.person.role])
   const longest = async () => {
-    const r = await get('/api/queue')
+    const r = await get<{ waiting: Brief[] }>('/api/queue')
     if (r.waiting[0]) go(`today/${r.waiting[0].id}`)
   }
   const aliases: Record<string, string> = {

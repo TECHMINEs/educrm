@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { get } from './door.ts'
 import { Dialog, Icon, clockTime, dayOf, tell } from './bits.tsx'
 import type { File } from './student.tsx'
+import { askForPapers } from './why.tsx'
 import { reasons, type Reason } from '../../core/again.ts'
 
 /** Draws the picture together with the code of this screen. The picture itself is never a file on this computer. */
@@ -118,7 +119,6 @@ export function Papers({
 }) {
   const missing = s.papers.filter((p) => !p.done),
     list = missing.map((p) => p.kind)
-  const words = list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0]
   return (
     <section className="papers">
       <h2>
@@ -157,14 +157,7 @@ export function Papers({
         ))}
       </ul>
       {missing.length > 0 && s.stage !== 'Closed' && (
-        <button
-          className="small"
-          onClick={() =>
-            ask(
-              `Hi ${s.name.split(' ')[0]}, we still need your ${words}. A clear photo sent here is enough for now. Please bring the originals when you join.`,
-            )
-          }
-        >
+        <button className="small" onClick={() => ask(askForPapers(s.name.split(' ')[0]!, list))}>
           Ask for what is missing
         </button>
       )}

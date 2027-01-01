@@ -81,7 +81,10 @@ try {
   })
   await student.goto(letterboxUrl)
   await student.getByLabel('Your name').fill('Zubin Mistry')
+  // A number for a way that is taken back again goes nowhere.
+  await student.getByLabel('WhatsApp').check()
   await student.getByLabel('Phone', { exact: true }).fill('98003 12345')
+  await student.getByLabel('WhatsApp').uncheck()
   await student.getByLabel('City').fill('Gurgaon')
   await student
     .getByLabel('Your question')

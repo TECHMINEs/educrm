@@ -1533,3 +1533,385 @@ textarea {
     height: 36px;
   }
 }
+
+/* What nobody has to do anything for now stands folded under the list of the day. */
+.queue .folded {
+  border-top: 1px solid var(--line);
+}
+.queue .folded summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 20px;
+  color: var(--soft);
+  font-size: 14px;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+.queue .folded summary::-webkit-details-marker {
+  display: none;
+}
+.queue .folded summary .icon {
+  margin-left: auto;
+}
+.queue .folded[open] summary .icon {
+  transform: rotate(180deg);
+}
+.queue [data-why='here'] .due,
+.queue [data-why='here'] small i:first-child {
+  color: var(--link);
+  font-weight: 600;
+}
+/* The one thing that this student needs now, if it isn't an answer in the box below. */
+.student .nextline > .icon {
+  flex: none;
+}
+.student .nextline p {
+  flex: 1 1 200px;
+}
+.file h2:has(> .link) {
+  display: flex;
+  flex-basis: 100%;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.file h2 .link {
+  font: 500 14px/1.6 var(--sans);
+}
+.file .applied {
+  display: grid;
+  gap: 8px;
+}
+/* The price and the button belong together: nobody sends without having seen both. */
+.below2 .price {
+  flex: none;
+  margin-right: 12px;
+  color: var(--soft);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.dest .chosen {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.account .keyson {
+  align-items: start;
+  padding: 8px 4px;
+}
+.account .keyson small {
+  display: block;
+  color: var(--soft);
+  font-weight: 400;
+}
+/* On a phone the question stands in one line above its answer, and nobody presses Ctrl there. */
+@media (max-width: 720px) {
+  .composer .below2 .effect.keys {
+    display: none;
+  }
+  .composer .below2 .main {
+    margin-left: auto;
+  }
+  .composer .idea .sources p {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .composer .idea .sources p > .link:first-of-type {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .composer .idea .sources p > small {
+    display: none;
+  }
+  .composer .idea .sources .quietlink {
+    flex: none;
+  }
+}
+/* Days off, and new students who wait for their first answer. */
+.offs li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.offs li span {
+  flex: 1;
+}
+.loads .offnext {
+  display: block;
+  font-size: 13px;
+}
+.settings .firstanswer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+}
+.settings .firstanswer label:last-child {
+  flex: 1 1 260px;
+}
+.settings .firstanswer input {
+  max-width: 12ch;
+}
+/* Applications at several universities. */
+.dialog form.grid > .all {
+  grid-column: 1 / -1;
+}
+.appstate {
+  display: inline-block;
+  padding: 1px 8px;
+  color: var(--soft);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--ground);
+  border-radius: 6px;
+}
+.appstate.good {
+  color: var(--link);
+  background: color-mix(in srgb, var(--link) 12%, var(--card));
+}
+.appstate.warn {
+  color: var(--marigoldink);
+  background: var(--marigoldtint);
+}
+.appstate.gone {
+  text-decoration: line-through;
+}
+.applied ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.applied li button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 10px;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  padding: 9px 12px;
+  text-align: left;
+  white-space: normal;
+}
+.applied li {
+  min-width: 0;
+}
+.applied li small {
+  grid-column: 1 / -1;
+  color: var(--soft);
+  font-weight: 400;
+}
+.applied li small.late {
+  color: var(--marigoldink);
+}
+.applied details summary {
+  min-height: 32px;
+  color: var(--soft);
+  font-size: 14px;
+  cursor: pointer;
+}
+.offerlist {
+  display: grid;
+  max-height: 236px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  border-block: 1px solid var(--line);
+}
+.offerlist li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 2px;
+}
+.offerlist li + li {
+  border-top: 1px solid var(--line);
+}
+.offerlist label {
+  flex: 1;
+}
+.offerlist label small,
+.offers li small,
+.sidebyside th small,
+.appsteps small,
+.appstory small {
+  display: block;
+  color: var(--soft);
+  font-weight: 400;
+}
+.sidebyside th,
+.sidebyside td {
+  padding: 7px 12px;
+  text-align: left;
+  vertical-align: top;
+}
+.sidebyside tbody th {
+  color: var(--soft);
+  font-weight: 500;
+}
+.sidebyside .sum > * {
+  color: var(--ink);
+  font-weight: 600;
+  border-top: 1px solid var(--line);
+}
+.sidebyside .stale {
+  color: var(--marigoldink);
+}
+.appfacts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  color: var(--soft);
+}
+.dialog h3 {
+  margin: 6px 0;
+  font-size: 15px;
+}
+.dialog .row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 12px;
+}
+.dialog .row > input:not([type='date']) {
+  flex: 1 1 220px;
+}
+.dialog .row > input[type='date'] {
+  width: auto;
+}
+.sharing .ticks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 4px 12px;
+}
+.appsteps,
+.appstory {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.appsteps li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+}
+.appsteps li + li {
+  border-top: 1px solid var(--line);
+}
+.appsteps li > span {
+  flex: 1;
+}
+.appsteps select {
+  width: auto;
+}
+.appsteps li[data-state='seen'] > span::before {
+  content: '✓ ';
+  color: var(--link);
+  font-weight: 700;
+}
+.appline {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+}
+.appline li {
+  min-width: 0;
+  padding: 10px 14px;
+}
+.appline span {
+  display: block;
+  overflow: hidden;
+  color: var(--soft);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.appline b {
+  font: 500 22px/1.3 var(--serif);
+}
+.appline .none b {
+  color: var(--soft);
+}
+.approws .whom {
+  display: grid;
+  min-width: 0;
+}
+.offers li > span:first-child {
+  flex: 1 1 240px;
+}
+.page > .title > select {
+  width: auto;
+  margin-left: auto;
+}
+/* Every application on one line; on a phone on three. */
+.approws {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+}
+.approws li + li {
+  border-top: 1px solid var(--line);
+}
+.approws a {
+  display: grid;
+  grid-template-columns: 32px minmax(180px, 1fr) 130px minmax(0, 1.4fr);
+  align-items: center;
+  gap: 4px 14px;
+  padding: 11px 16px;
+  color: inherit;
+  text-decoration: none;
+}
+.approws a:hover {
+  background: var(--ground);
+}
+.approws .appstate {
+  justify-self: start;
+}
+.approws small {
+  display: block;
+  color: var(--soft);
+}
+@media (max-width: 720px) {
+  .approws a {
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+  }
+  .approws .waitsfor {
+    grid-column: 2 / -1;
+  }
+  .appline {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 720px) {
+  .appline span {
+    font-size: 12px;
+    line-height: 1.25;
+    white-space: normal;
+  }
+  .appline li {
+    display: grid;
+    align-content: space-between;
+    padding: 8px 10px;
+  }
+}

@@ -2,7 +2,10 @@ node_modules
 data
 dist
 dist-demo
+dist-training
 .env
 .DS_Store
 dist-letterbox
 .wrangler
+app/node_modules
+app/release

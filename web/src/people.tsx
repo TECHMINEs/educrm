@@ -1,6 +1,12 @@
 import { Icon } from './bits.tsx'
 
-/** Somebody of the office. The same person looks the same at the desk, in the team and beside a name. The portraits come from the model in tools/scene. */
+/** Somebody of the office, by the first letters of the name. A real office has no portraits, and nobody should have to upload one. */
+export const Desk = ({ name, id, size = 36, away }: { name: string; id: number; size?: number; away?: boolean }) => (
+  <span className={`deskof ${away ? 'away' : ''}`}>
+    <Letters name={name} id={id} size={size} />
+  </span>
+)
+/** A portrait of the training office, where nobody is real. The same person looks the same at the desk, in the team and beside a name. The portraits come from the model in tools/scene. */
 export const Face = ({ id, size = 36, away }: { id: number; size?: number; away?: boolean }) => (
   <span
     className={`face ${away ? 'away' : ''}`}

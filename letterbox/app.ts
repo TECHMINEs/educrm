@@ -35,7 +35,7 @@ const stamp = () =>
   `${Date.now().toString().padStart(14, '0')}-${String((turn = (turn + 1) % 1e6)).padStart(6, '0')}-${toB64(random(6))}`
 
 export const letterbox = new Hono<{ Bindings: Bindings }>()
-letterbox.use('*', cors({ origin: '*', allowMethods: ['GET', 'POST'] }))
+letterbox.use('*', cors({ origin: '*', allowMethods: ['GET', 'POST'], exposeHeaders: ['Retry-After'] }))
 letterbox.get('/', (c) => c.text('EduCRM letterbox. Nothing can be read here.'))
 letterbox.get('/key', async (c) => {
   // The office tells its name, courses and privacy contact when it collects. Until then, what was set up by hand counts.
@@ -74,10 +74,10 @@ letterbox.on(['GET', 'POST'], '/in/:provider/:secret?', async (c) => {
   )
   return c.text('ok')
 })
-/** Thirty letters in ten minutes are plenty for one student. The address is only counted, in memory, and never kept. */
+/** Thirty letters in ten minutes are plenty for one student. The address is only counted, in memory, and never kept. Returns the seconds to wait. */
 const lately = new Map<string, { n: number; until: number }>()
 function tooMany(from: string | undefined, weight = 1) {
-  if (!from) return false
+  if (!from) return 0
   // One home or phone has a whole range of the long addresses, so its first half counts.
   const address = from.includes(':') ? from.split(':').slice(0, 4).join(':') : from
   const now = Date.now(),
@@ -85,17 +85,17 @@ function tooMany(from: string | undefined, weight = 1) {
   if (lately.size > 5000) for (const [a, x] of lately) if (x.until < now) lately.delete(a)
   if (!seen || seen.until < now) {
     lately.set(address, { n: weight, until: now + 600_000 })
-    return false
+    return 0
   }
-  return (seen.n += weight) > 30
+  return (seen.n += weight) > 30 ? Math.max(1, Math.ceil((seen.until - now) / 1000)) : 0
 }
 /** From the form and the chat: already locked in the student's browser. */
 letterbox.post('/web', async (c) => {
   const text = await c.req.text()
   if (text.length > largest) return c.text('Too long', 413)
   // A photo counts as three letters.
-  if (tooMany(c.req.header('cf-connecting-ip'), text.length > maximum ? 3 : 1))
-    return c.text('Please wait a few minutes', 429)
+  const wait = tooMany(c.req.header('cf-connecting-ip'), text.length > maximum ? 3 : 1)
+  if (wait) return c.text('Please wait a few minutes', 429, { 'Retry-After': String(wait) })
   let s: Partial<Sealed> | null = null
   try {
     s = JSON.parse(text)

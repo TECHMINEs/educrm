@@ -2,10 +2,24 @@ import { useState } from 'react'
 import { Rescue } from './rescue.tsx'
 import { go, type Me } from './app.tsx'
 import { post } from './door.ts'
-import { Dialog, Empty, Icon, Loading, Waiting, act, howLong, some, tell, useOffice, type Brief } from './bits.tsx'
-import { Face, Letters } from './people.tsx'
-import { did } from './try.tsx'
+import {
+  Dialog,
+  Empty,
+  Icon,
+  Loading,
+  Waiting,
+  act,
+  count,
+  howLong,
+  some,
+  tell,
+  useOffice,
+  type Brief,
+} from './bits.tsx'
+import { Desk, Letters } from './people.tsx'
+import { did } from './did.ts'
 import { about } from './today.tsx'
+import { DaysOff, spanOf, type Leave } from './daysoff.tsx'
 
 type Person = {
   id: number
@@ -25,38 +39,64 @@ type Data = {
   people: Person[]
   nobody: Brief[]
   late: Brief[]
+  /** Everybody of whom the list above shows the first. */
+  lateTotal: number
+  leave: Leave[]
+  /** New students without a first answer. */
+  first: { minutes: number; pass: boolean; mark: string; count: number; moves: Pass[]; stuck: Pass[] }
+}
+type Pass = {
+  id: number
+  student: Brief
+  from: { id: number; name: string }
+  to: { id: number; name: string } | null
+  why: string
+  minutes: number
 }
 
 export function Team({ me }: { me: Me }) {
   const { data, problem } = useOffice<Data>('/api/team')
-  const [share, setShare] = useState<Person | null>(null)
+  const [share, setShare] = useState<Person | null>(null),
+    [off, setOff] = useState<number | null>(null)
   if (!data) return <Loading problem={problem} />
   const people = [...data.people].sort(
       (a, b) => Number(a.present) - Number(b.present) || (b.cover ?? b.waiting) - (a.cover ?? a.waiting),
     ),
+    next = (id: number) => data.leave.find((l) => l.person === id),
     away = data.people.filter((p) => !p.present && (p.cover ?? p.waiting) > 0)
   return (
     <div className="page">
       <header className="title">
         <h1>{me.team ? `Team ${me.team}` : 'All teams'}</h1>
         <p>{`${some(data.people.filter((p) => p.present).length, 'counsellor')} here today.`}</p>
+        {people.length > 0 && (
+          <button onClick={() => setOff(0)}>
+            <Icon name="week" />
+            Days off
+          </button>
+        )}
       </header>
-      {away.map((p) => {
-        const need = p.cover ?? p.waiting,
-          due = p.dueToday ?? 0
-        const detail =
-          p.waiting > 0 && due > 0
-            ? `${some(p.waiting, 'student is', 'students are')} waiting and ${some(due, 'call or step is', 'calls or steps are')} due today`
-            : p.waiting > 0
-              ? `${some(p.waiting, 'student is', 'students are')} waiting, the longest for ${howLong(Date.now() - (p.oldest ?? Date.now()))}`
-              : `${some(need, 'student has', 'students have')} a call or step due today`
-        return (
-          <div key={p.id} className="notice">
-            <p>{`${p.name} is away and ${detail}.`}</p>
-            <button onClick={() => setShare(p)}>Review handover</button>
-          </div>
-        )
-      })}
+      <div className="leadtop">
+        {away.map((p) => {
+          const need = p.cover ?? p.waiting,
+            due = p.dueToday ?? 0
+          const detail =
+            p.waiting > 0 && due > 0
+              ? `${some(p.waiting, 'student is', 'students are')} waiting and ${some(due, 'call or step is', 'calls or steps are')} due today`
+              : p.waiting > 0
+                ? `${some(p.waiting, 'student is', 'students are')} waiting, the longest for ${howLong(Date.now() - (p.oldest ?? Date.now()))}`
+                : `${some(need, 'student has', 'students have')} a call or step due today`
+          return (
+            <div key={p.id} className="notice">
+              <Icon name="team" />
+              <p>{`${p.name} is away and ${detail}.`}</p>
+              <button onClick={() => setShare(p)}>Review handover</button>
+            </div>
+          )
+        })}
+        <FirstAnswers first={data.first} />
+        <Rescue place="team" />
+      </div>
       {data.nobody.length > 0 && (
         <section>
           <h2>Nobody has these yet</h2>
@@ -84,7 +124,6 @@ export function Team({ me }: { me: Me }) {
           )}
         </div>
       )}
-      <Rescue place="team" />
       <section hidden={!people.length}>
         <h2>Counsellors</h2>
         <div className="tablebox cards">
@@ -104,7 +143,7 @@ export function Team({ me }: { me: Me }) {
               {people.map((p) => (
                 <tr key={p.id} className={p.present ? '' : 'away'}>
                   <td className="person">
-                    <Face id={p.id} away={!p.present} />
+                    <Desk name={p.name} id={p.id} away={!p.present} />
                     <button className="link" onClick={() => go(`students?owner=${p.id}`)}>
                       {p.name}
                     </button>
@@ -134,6 +173,11 @@ export function Team({ me }: { me: Me }) {
                       />
                       <span>{p.present ? 'Here' : 'Away'}</span>
                     </label>
+                    {next(p.id) && (
+                      <button className="link offnext" onClick={() => setOff(p.id)}>
+                        {`Off ${spanOf(next(p.id)!)}`}
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -142,7 +186,7 @@ export function Team({ me }: { me: Me }) {
         </div>
       </section>
       <section hidden={!people.length}>
-        <h2>Waiting for more than an hour</h2>
+        <h2>Waiting for more than an hour {data.lateTotal > 0 && <small>{count(data.lateTotal)}</small>}</h2>
         {data.late.length ? (
           <ul className="plainlist">
             {data.late.map((s) => (
@@ -160,9 +204,98 @@ export function Team({ me }: { me: Me }) {
         ) : (
           <Empty>Nobody.</Empty>
         )}
+        {data.lateTotal > data.late.length && (
+          <button className="link" onClick={() => go('students?only=late')}>
+            {`See all ${count(data.lateTotal)}, the longest wait first`}
+          </button>
+        )}
       </section>
+      {off !== null && <DaysOff people={people} leave={data.leave} start={off} close={() => setOff(null)} />}
       {share && <ShareOut who={share} close={() => setShare(null)} />}
     </div>
+  )
+}
+
+/** Whoever is new and hears nothing asks elsewhere. The plan stands here before anybody presses anything. */
+function FirstAnswers({ first: f }: { first: Data['first'] }) {
+  const [open, setOpen] = useState(false)
+  if (!f.count && !f.stuck.length) return null
+  return (
+    <section className="firsts" aria-label="New, without an answer">
+      {f.count > 0 && (
+        <div className="notice">
+          <Icon name="clock" />
+          <p>
+            <b>{`${some(f.count, 'new student has', 'new students have')} waited ${f.minutes} office minutes.`}</b>{' '}
+            <span>
+              {f.pass
+                ? 'The office passes them on by itself, as soon as it is open.'
+                : 'A colleague has room and could answer them.'}
+            </span>
+          </p>
+          {!f.pass && <button onClick={() => setOpen(true)}>See who would get them</button>}
+        </div>
+      )}
+      {f.stuck.length > 0 && (
+        <h2>
+          New, and nobody could help <small>{count(f.stuck.length)}</small>
+        </h2>
+      )}
+      {f.stuck.length > 0 && (
+        <ul className="plainlist">
+          {f.stuck.map((m) => (
+            <li key={m.id}>
+              <button className="link" translate="no" onClick={() => go(`students/${m.id}`)}>
+                {m.student.name}
+              </button>
+              <span>{`${m.why}. Now with ${m.from.name}`}</span>
+              <Waiting since={m.student.waitingSince!} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {open && (
+        <Dialog title="Pass on new students" close={() => setOpen(false)} wide>
+          <p>
+            {`They have had no answer for ${f.minutes} office minutes. Each goes to a colleague of the same team who is here and has room. Three people at most have one student.`}
+          </p>
+          <ul className="moves">
+            {f.moves.map((m) => (
+              <li key={m.id}>
+                <Letters name={m.student.name} id={m.id} size={32} />
+                <span>
+                  <b translate="no">{m.student.name}</b>
+                  <small>{`${about(m.student)}, with ${m.from.name}`}</small>
+                </span>
+                <Icon name="next" size={16} />
+                <Desk name={m.to!.name} id={m.to!.id} size={32} />
+                <span>
+                  <b translate="no">{m.to!.name}</b>
+                  <small>{m.why}</small>
+                </span>
+              </li>
+            ))}
+          </ul>
+          {f.count > f.moves.length && (
+            <p className="hint">{`And ${count(f.count - f.moves.length)} more, by the same rules.`}</p>
+          )}
+          <button
+            className="main"
+            disabled={!f.count}
+            onClick={() =>
+              void act(async () => {
+                const r = await post('/api/passon', { mark: f.mark })
+                tell(`${some(r.moved, 'student')} passed on`)
+                setOpen(false)
+              })
+            }
+          >
+            <Icon name="check" />
+            {`Pass on ${some(f.count, 'student')}`}
+          </button>
+        </Dialog>
+      )}
+    </section>
   )
 }
 
@@ -200,7 +333,7 @@ function ShareOut({ who, close }: { who: Person; close: () => void }) {
                 <small>{about(m.student)}</small>
               </span>
               <Icon name="next" size={16} />
-              {m.to ? <Face id={m.to.id} size={32} /> : <i />}
+              {m.to ? <Desk name={m.to.name} id={m.to.id} size={32} /> : <i />}
               <span>
                 <b translate="no">{m.to?.name ?? '–'}</b>
                 <small>{m.why}</small>

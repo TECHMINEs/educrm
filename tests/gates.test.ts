@@ -4,8 +4,8 @@ import { Computer, makeOffice } from './helpers.ts'
 import { minute } from '../core/office.ts'
 import { attacks } from '../core/attacks.ts'
 
-async function office() {
-  const w = makeOffice()
+async function office(settings: { practice?: boolean } = {}) {
+  const w = makeOffice(settings)
   w.db.run("INSERT INTO teams (id, name) VALUES (1, 'One'), (2, 'Two')")
   const add = (name: string, role: 'counsellor' | 'lead' | 'manager', team: number | null) =>
     w.office.addPerson({ name, role, team_id: team, password: 'correct horse', courses: ['BBA'] })
@@ -155,7 +155,7 @@ test('a computer code works once, for ten minutes, and a blocked computer is out
   assert.equal((await a.ask('GET', '/api/queue')).data.code, 'device')
 })
 test('all twelve break-ins are held, and leave nothing behind but the log', async () => {
-  const w = await office(),
+  const w = await office({ practice: true }),
     m = await w.desk(w.ids.manager)
   for (let i = 0; i < 14; i++) w.student(w.ids.divya, `98200${String(10000 + i)}`, `Person Number${i}`)
   const before = w.db.get('SELECT count(*) AS n FROM students')!.n
@@ -170,12 +170,20 @@ test('all twelve break-ins are held, and leave nothing behind but the log', asyn
   assert.ok(w.office.log.check().ok)
 })
 test('the break-in room also works in an empty office', async () => {
-  const w = await office(),
+  const w = await office({ practice: true }),
     m = await w.desk(w.ids.manager)
   for (const id of ['other', 'export', 'number', 'poach', 'manager', 'log', 'file']) {
     const r = await m.ask('POST', `/api/attacks/${id}`, {})
     assert.ok(r.data.held, `${id}: ${r.raw}`)
   }
+})
+test('a real office has no break-in room: the simulated attacks belong to training', async () => {
+  const w = await office(),
+    m = await w.desk(w.ids.manager),
+    before = w.db.get('SELECT count(*) AS n FROM students')!.n
+  assert.equal((await m.ask('GET', '/api/attacks')).status, 404)
+  for (const attack of attacks) assert.equal((await m.ask('POST', `/api/attacks/${attack.id}`, {})).status, 404)
+  assert.equal(w.db.get('SELECT count(*) AS n FROM students')!.n, before)
 })
 test('a flood of refused requests does not fill the log, and turning pages has a limit', async () => {
   const w = await office(),

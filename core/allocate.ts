@@ -1,5 +1,6 @@
 import type { Db } from './db.ts'
 import type { Person } from './types.ts'
+import { offAt } from './leave.ts'
 
 export const toPerson = (row: any): Person => ({
   id: row.id,
@@ -13,14 +14,15 @@ export const toPerson = (row: any): Person => ({
 })
 
 export type Load = Person & { open: number; waiting: number }
-export function loads(db: Db, teamId?: number | null): Load[] {
+/** `now`: whoever has a day off is away, whatever the switch of today says. */
+export function loads(db: Db, teamId: number | null | undefined, now: number): Load[] {
   const rows = db.all(
-    `SELECT p.*, (SELECT count(*) FROM students s WHERE s.owner_id = p.id AND s.stage NOT IN ('Enrolled','Closed')) AS open,
+    `SELECT p.*, p.present AND NOT ${offAt(now)} AS here, (SELECT count(*) FROM students s WHERE s.owner_id = p.id AND s.stage NOT IN ('Enrolled','Closed')) AS open,
     (SELECT count(*) FROM students s WHERE s.owner_id = p.id AND s.waiting_since IS NOT NULL AND (s.under18 = 0 OR s.parent_ok_at IS NOT NULL)) AS waiting
     FROM people p WHERE p.role = 'counsellor' AND p.hidden = 0 AND p.left_at IS NULL ${teamId ? 'AND p.team_id = ?' : ''} ORDER BY p.name`,
     ...(teamId ? [teamId] : []),
   )
-  return rows.map((r) => ({ ...toPerson(r), open: r.open, waiting: r.waiting }))
+  return rows.map((r) => ({ ...toPerson(r), present: r.here, open: r.open, waiting: r.waiting }))
 }
 
 /** Rules that a person can read and argue with: here today, has room, speaks the language, knows the course, then the shortest list. */

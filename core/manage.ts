@@ -1,7 +1,7 @@
 import { inForce } from './estimate.ts'
 import { fits } from './slots.ts'
 import { openIds } from './questions.ts'
-import { openBetween } from './hours.ts'
+import { dateIn, openBetween } from './hours.ts'
 import {
   canAnswer,
   realAnswer,
@@ -17,9 +17,12 @@ import {
 import { loads, toPerson } from './allocate.ts'
 import { together } from './db.ts'
 import { oldFiles } from './law.ts'
+import { cameIn, leaves, offAt } from './leave.ts'
+import { markOf, passes, type Pass } from './passon.ts'
 import { wentQuiet } from './quiet.ts'
 import { askedByMany, filterOf, needs } from './work.ts'
-import { quickly, quickMatters } from './wins.ts'
+import { inOrder, whyNow } from './desk.ts'
+import { quicklyUntil } from './wins.ts'
 import { unusual, unusualLately } from './unusual.ts'
 import { topics } from './words.ts'
 import { stages, type Role } from './types.ts'
@@ -48,14 +51,19 @@ export function sawList(o: Office, v: Visitor, what: string, page = 0, ids: numb
 export function queue(o: Office, v: Visitor) {
   const scope = o.scope(v.person),
     now = o.now()
-  const list = (where: string, order: string, ...values: unknown[]) =>
+  const list = <T = ReturnType<Office['brief']>>(
+    where: string,
+    order: string,
+    as: (s: any) => T = (s) => o.brief(s) as T,
+    ...values: unknown[]
+  ) =>
     o.db
       .all(
         `SELECT s.* FROM students s WHERE ${scope.where} AND s.erased_at IS NULL AND ${where} ORDER BY ${order} LIMIT ${pageSize}`,
         ...scope.values,
         ...values,
       )
-      .map((s) => o.brief(s))
+      .map(as)
   const count = (where: string, ...values: unknown[]) =>
     o.db.get(
       `SELECT count(*) AS n FROM students s WHERE ${scope.where} AND s.erased_at IS NULL AND ${where}`,
@@ -67,24 +75,38 @@ export function queue(o: Office, v: Visitor) {
   const end = startOfDay(now) + day
   const waits = `s.waiting_since IS NOT NULL AND ${canAnswer}`,
     parents = `s.waiting_since IS NOT NULL AND NOT ${canAnswer}`
-  // Nobody has answered these yet, and their first half hour isn't over.
-  const clock = quickMatters(o)
-      ? new Map(
-          o.db
-            .all(
-              `SELECT s.id, s.created_at AS at FROM students s WHERE ${scope.where} AND s.first_reply_at IS NULL AND s.waiting_since IS NOT NULL AND s.created_at > ?`,
-              ...scope.values,
-              now - quickly,
-            )
-            .map((s) => [s.id as number, (s.at as number) + quickly]),
-        )
-      : new Map<number, number>(),
-    withClock = (students: ReturnType<Office['brief']>[]) =>
-      students.map((s) => ({
-        ...s,
-        quickUntil: clock.get(s.id) ?? null,
-        open: [...new Set(openIds(o, s.id).map((q) => q.topic))],
-      }))
+  /** Why this student stands here, with the questions counted one by one: two of them can stand under one name. */
+  const told = (s: any) => {
+    const open = openIds(o, s.id)
+    return {
+      ...o.brief(s),
+      why: whyNow(o, s),
+      quickUntil: quicklyUntil(o, s),
+      open: [...new Set(open.map((q) => q.topic))],
+      openQuestionCount: open.length,
+      pendingCount: o.db.get(
+        'SELECT count(*) AS n FROM questions WHERE student_id = ? AND done_at IS NULL AND done_event IS NOT NULL',
+        s.id,
+      )!.n as number,
+    }
+  }
+  // Everybody whom somebody can do something for now, in the one order that also gives the next student.
+  const ready = o.db
+      .all(
+        `SELECT s.* FROM students s WHERE ${scope.where} AND s.erased_at IS NULL AND ((${waits}) OR (s.next_at < ? AND s.stage NOT IN ('Enrolled','Closed') AND ${canAnswer}) OR EXISTS (SELECT 1 FROM events e WHERE e.student_id = s.id AND e.at > ? AND e.kind = 'visit') OR (? AND ${canAnswer} AND EXISTS (SELECT 1 FROM applications a WHERE a.student_id = s.id AND a.next_day <= ?)))`,
+        ...scope.values,
+        now,
+        now - 2 * hour,
+        o.settings.universities ? 1 : 0,
+        dateIn(now),
+      )
+      .flatMap((s) => {
+        const w = whyNow(o, s)
+        return w && w.band < 7 ? [{ s, ...w }] : []
+      })
+      .sort((a, b) => inOrder(a, b) || a.s.id - b.s.id),
+    shown = ready.slice(0, pageSize).map((x) => told(x.s)),
+    standsAbove = new Set(ready.map((x) => x.s.id as number))
   // Written, and waiting for its hour. The student doesn't wait for anybody, and still nothing has gone out.
   const later =
     "EXISTS (SELECT 1 FROM events e JOIN outbox b ON b.event_id = e.id WHERE e.student_id = s.id AND e.status = 'held' AND b.next_try > ?)"
@@ -94,16 +116,31 @@ export function queue(o: Office, v: Visitor) {
       id,
     )!.at as number
   const lists = {
-    waiting: withClock(list(waits, 's.waiting_since')),
+    /** What to do now, first things first. */
+    work: shown,
+    workCount: ready.length,
+    waiting: list(waits, 's.waiting_since', told),
     waitingCount: count(waits),
     parents: list(parents, 's.waiting_since'),
     parentsCount: count(parents),
-    scheduled: list(`s.waiting_since IS NULL AND ${later}`, 's.last_at DESC', now + minute).map((s) => ({
-      ...s,
-      goesAt: goesAt(s.id),
-    })),
-    due: list(due, 's.next_at', end),
+    scheduled: list(
+      `s.waiting_since IS NULL AND ${later}`,
+      's.last_at DESC',
+      (s) => ({ ...o.brief(s), goesAt: goesAt(s.id) }),
+      now + minute,
+    ),
+    due: list(due, 's.next_at', told, end),
     dueCount: count(due, end),
+    /** Planned for later today. Whoever is late stands above already. */
+    planned: o.db
+      .all(
+        `SELECT s.* FROM students s WHERE ${scope.where} AND s.erased_at IS NULL AND ${canAnswer} AND s.next_at >= ? AND s.next_at < ? AND s.stage NOT IN ('Enrolled','Closed') ORDER BY s.next_at, s.id LIMIT ${pageSize}`,
+        ...scope.values,
+        now,
+        end,
+      )
+      .filter((s) => !standsAbove.has(s.id))
+      .map(told),
     quiet: wentQuiet(o, v),
     open: count("s.stage NOT IN ('Enrolled','Closed')"),
     enrolled: count("s.stage = 'Enrolled'"),
@@ -113,13 +150,19 @@ export function queue(o: Office, v: Visitor) {
       startOfDay(now),
     )!.n as number,
   }
-  sawList(
-    o,
-    v,
-    'Waiting and due today',
-    0,
-    [...lists.waiting, ...lists.parents, ...lists.scheduled, ...lists.due, ...lists.quiet.list].map((s) => s.id),
-  )
+  sawList(o, v, 'Waiting and due today', 0, [
+    ...new Set(
+      [
+        ...lists.work,
+        ...lists.waiting,
+        ...lists.parents,
+        ...lists.scheduled,
+        ...lists.due,
+        ...lists.planned,
+        ...lists.quiet.list,
+      ].map((s) => s.id),
+    ),
+  ])
   return lists
 }
 
@@ -268,7 +311,7 @@ export function board(o: Office, v: Visitor) {
 }
 
 export function team(o: Office, v: Visitor) {
-  const people = loads(o.db, v.person.role === 'lead' ? v.person.team_id : null),
+  const people = loads(o.db, v.person.role === 'lead' ? v.person.team_id : null, o.now()),
     now = o.now()
   const scope = o.scope(v.person)
   const oldest = new Map(
@@ -308,13 +351,11 @@ export function team(o: Office, v: Visitor) {
       `SELECT s.* FROM students s WHERE s.owner_id IS NULL AND s.erased_at IS NULL AND s.stage NOT IN ('Enrolled','Closed') ORDER BY s.waiting_since LIMIT ${pageSize}`,
     )
     .map((s) => o.brief(s))
-  const late = o.db
-    .all(
-      `SELECT s.* FROM students s WHERE ${scope.where} AND s.waiting_since < ? AND ${canAnswer} ORDER BY s.waiting_since LIMIT 8`,
-      ...scope.values,
-      now - hour,
-    )
-    .map((s) => o.brief(s))
+  const lateWhere = `${scope.where} AND s.erased_at IS NULL AND ${filterOf(o, v, 'late')}`,
+    late = o.db
+      .all(`SELECT s.* FROM students s WHERE ${lateWhere} ORDER BY s.waiting_since LIMIT 8`, ...scope.values)
+      .map((s) => o.brief(s)),
+    lateTotal = o.db.get(`SELECT count(*) AS n FROM students s WHERE ${lateWhere}`, ...scope.values)!.n as number
   sawList(
     o,
     v,
@@ -340,6 +381,26 @@ export function team(o: Office, v: Visitor) {
     })),
     nobody,
     late,
+    lateTotal,
+    leave: leaves(o, v.person.role === 'lead' ? v.person.team_id : null),
+    first: firstAnswers(o, v),
+  }
+}
+/** New students without a first answer: who would go to whom, and with whom the rules can't help. */
+function firstAnswers(o: Office, v: Visitor) {
+  const { moves, stuck } = passes(o, v.person.role === 'lead' ? v.person.team_id : null),
+    row = (m: Pass) => ({ ...m, student: o.brief(o.db.get('SELECT * FROM students WHERE id = ?', m.id)) })
+  o.noteList(
+    v,
+    'New without an answer',
+    [...moves, ...stuck].map((m) => m.id),
+  )
+  return {
+    ...o.settings.firstAnswer,
+    mark: markOf(moves),
+    moves: moves.slice(0, 20).map(row),
+    stuck: stuck.slice(0, 20).map(row),
+    count: moves.length,
   }
 }
 export function setPresent(o: Office, v: Visitor, personId: number, present: boolean) {
@@ -347,6 +408,7 @@ export function setPresent(o: Office, v: Visitor, personId: number, present: boo
   if (!p || (v.person.role === 'lead' && p.team_id !== v.person.team_id))
     throw new Refused(403, 'team', 'This person is not in your team.')
   o.db.run('UPDATE people SET present = ? WHERE id = ?', present ? 1 : 0, personId)
+  if (present) cameIn(o, personId)
   o.log.write(o.now(), who(v), present ? 'marked present' : 'marked away', p.name)
   if (present) o.giveWaiting()
 }
@@ -365,7 +427,7 @@ function leftBehind(o: Office, v: Visitor, personId: number) {
 }
 /** Who would get whom, by the same rule that shares them out, one after the other. */
 function computeShare(o: Office, p: ReturnType<Office['person']> & object, students: any[]) {
-  const people = loads(o.db, p.team_id).map((x) => (x.id === p.id ? { ...x, present: 0 } : { ...x }))
+  const people = loads(o.db, p.team_id, o.now()).map((x) => (x.id === p.id ? { ...x, present: 0 } : { ...x }))
   const moved = new Map<number, number>(),
     slots = new Map<number, number[]>()
   const moves = students.map((s) => {
@@ -426,7 +488,7 @@ export function shareOut(o: Office, v: Visitor, personId: number, expected?: str
     let moved = 0,
       left = 0
     for (const s of students)
-      if (o.give(s.id, o.now(), p.team_id)) moved++
+      if (o.give(s.id, o.now(), p.team_id, 'shared')) moved++
       else left++
     o.log.write(o.now(), who(v), 'shared out', `${moved} students of ${p.name}${left ? `, ${left} found nobody` : ''}`)
     return { moved, left }
@@ -626,9 +688,9 @@ export function trace(o: Office, v: Visitor, code: string) {
 export const everyone = (o: Office) =>
   o.db
     .all(
-      'SELECT p.*, t.name AS team FROM people p LEFT JOIN teams t ON t.id = p.team_id WHERE p.hidden = 0 AND p.left_at IS NULL ORDER BY p.role, p.name',
+      `SELECT p.*, p.present AND NOT ${offAt(o.now())} AS here, t.name AS team FROM people p LEFT JOIN teams t ON t.id = p.team_id WHERE p.hidden = 0 AND p.left_at IS NULL ORDER BY p.role, p.name`,
     )
-    .map((r) => ({ ...toPerson(r), team: r.team as string | null }))
+    .map((r) => ({ ...toPerson(r), present: r.here as number, team: r.team as string | null }))
 
 /** The office as a picture: who sits where, what lies on each desk, what just came in, and who was turned away. */
 export function floor(o: Office, v: Visitor, since: number) {
@@ -650,7 +712,7 @@ export function floor(o: Office, v: Visitor, since: number) {
     desks:
       lead && t.id !== v.person.team_id
         ? []
-        : loads(o.db, t.id).map((p) => ({
+        : loads(o.db, t.id, now).map((p) => ({
             id: p.id,
             name: p.name,
             present: Boolean(p.present),
@@ -846,11 +908,11 @@ export function removePerson(o: Office, v: Visitor, id: number) {
   })
 }
 /** Everybody whom this person looks after gets somebody else, first in the same team. Whoever finds nobody stands under Team, without a counsellor. */
-function handOn(o: Office, id: number, team: number | null) {
+export function handOn(o: Office, id: number, team: number | null) {
   let moved = 0,
     left = 0
   for (const s of o.db.all("SELECT id FROM students WHERE owner_id = ? AND stage NOT IN ('Enrolled','Closed')", id))
-    if (o.give(s.id, o.now(), team) || o.give(s.id)) moved++
+    if (o.give(s.id, o.now(), team, 'shared') || o.give(s.id, o.now(), null, 'shared')) moved++
     else left++
   return { moved, left }
 }
@@ -868,7 +930,7 @@ export function advise(o: Office, v: Visitor): Advice[] {
   const now = o.now(),
     scope = o.scope(v.person),
     out: Advice[] = [],
-    people = loads(o.db, v.person.role === 'lead' ? v.person.team_id : null)
+    people = loads(o.db, v.person.role === 'lead' ? v.person.team_id : null, o.now())
   const end = startOfDay(now) + day
   const awayCover = new Map(
     o.db
@@ -893,7 +955,7 @@ export function advise(o: Office, v: Visitor): Advice[] {
     })
   }
   const late = o.db.get(
-    `SELECT s.id, s.waiting_since AS since, p.name FROM students s JOIN people p ON p.id = s.owner_id WHERE ${scope.where} AND p.present = 1 AND s.waiting_since < ? AND ${canAnswer} ORDER BY s.waiting_since LIMIT 1`,
+    `SELECT s.id, s.waiting_since AS since, p.name FROM students s JOIN people p ON p.id = s.owner_id WHERE ${scope.where} AND p.present = 1 AND NOT ${offAt(o.now())} AND s.waiting_since < ? AND ${canAnswer} ORDER BY s.waiting_since LIMIT 1`,
     ...scope.values,
     now - 2 * hour,
   )

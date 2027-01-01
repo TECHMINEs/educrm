@@ -8,6 +8,7 @@ import { dateIn, opensNext } from './hours.ts'
 import { fromB64 } from './crypto.ts'
 import { specimen } from './specimen.ts'
 import { papers } from './types.ts'
+import { mayShare, moveApplication, planApplication, saveOffer, setStep, wish } from './offers.ts'
 import type { Channel, Stage } from './types.ts'
 
 /** A made-up college with made-up students. Every record goes through the same gateway as a real one. No real person is in it. */
@@ -821,6 +822,7 @@ export function* seeding(o: Office, clock: { at: number }, count = 420): Generat
           a.person_id,
         )
     }
+    seedUniversities(o, at(1))
     o.db.run('RELEASE seed')
   } catch (error) {
     o.tracks = true
@@ -850,4 +852,55 @@ function tinyPdf(title: string, line: string): Uint8Array {
   const start = out.length
   out += `xref\n0 6\n0000000000 65535 f \n${at.map((n) => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${start}\n%%EOF`
   return new TextEncoder().encode(out)
+}
+
+/**
+ * Made-up universities, and two students who apply at more than one. They lie ready behind the switch in Settings, which is off:
+ * the practice office is a single college until somebody presses it.
+ */
+export function seedUniversities(o: Office, v: Visitor) {
+  const on = o.settings.universities,
+    year = Number(dateIn(o.now()).slice(0, 4)) + 1,
+    add = (university: string, course: string, mode: 'campus' | 'online' | 'distance', sums: (number | null)[]) =>
+      saveOffer(o, v, {
+        university,
+        course,
+        mode,
+        intake: `July ${year}`,
+        fee: sums[0]!,
+        other: sums[1]!,
+        room: sums[2] ?? null,
+        deposit: sums[3] ?? null,
+        lastDay: `${year}-06-30`,
+        validUntil: `${year}-05-31`,
+        source: 'Made-up fee sheet for practice',
+      })
+  o.settings.universities = true
+  const [online, campus] = [
+    add('Sahyadri Online University', 'BBA', 'online', [72_000, 3_000]),
+    add('Kaveri College', 'BBA', 'campus', [118_000, 6_000, 84_000, 10_000]),
+    add('Sahyadri Online University', 'BCA', 'online', [78_000, 3_000]),
+    add('Vindhya Open University', 'BBA', 'distance', [31_000, null]),
+    add('Kaveri College', 'B.Com', 'campus', [96_000, 6_000, 84_000, 10_000]),
+    add('Vindhya Open University', 'MBA', 'distance', [52_000, 4_000]),
+  ] as unknown as [number, number]
+  // The first is always one of Asha's, who sits at the counsellor's desk in every demonstration. Nobody's stage changes by this.
+  const students = o.db.all(
+    "SELECT id, stage FROM students WHERE stage IN ('Applied','Documents','Offer') AND erased_at IS NULL AND owner_id IS NOT NULL AND (age_known = 1 AND under18 = 0) ORDER BY owner_id = 5 DESC, course = 'BBA' DESC, stage = 'Documents' DESC, id LIMIT 2",
+  )
+  for (const [i, s] of students.entries()) {
+    const a = wish(o, v, s.id, online),
+      b = wish(o, v, s.id, campus)
+    moveApplication(o, v, s.id, a, 'draft')
+    mayShare(o, v, s.id, a, { what: ['name', 'Class 12 marksheet'], how: 'desk', until: `${year}-06-30` })
+    setStep(o, v, s.id, a, 'abc', 'seen')
+    setStep(o, v, s.id, a, 'deb', 'said')
+    moveApplication(o, v, s.id, a, 'sent')
+    if (!i) {
+      if (s.stage !== 'Applied') moveApplication(o, v, s.id, a, 'correct')
+      planApplication(o, v, s.id, a, 'Send the corrected marksheet', dateIn(o.now()))
+    }
+    moveApplication(o, v, s.id, b, 'draft')
+  }
+  o.settings.universities = on
 }

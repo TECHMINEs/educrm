@@ -1,9 +1,9 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { registerSeat } from './seat.ts'
 import { Icon, channelName, clockTime } from './bits.tsx'
-import { useLight } from './building.tsx'
+import { useLight } from './look.tsx'
 import { Letter } from './gates.tsx'
-import { did } from './try.tsx'
+import { did } from './did.ts'
 import type { Channel } from '../../core/types.ts'
 import type { DemoTools } from '../../demo/office.ts'
 
@@ -216,9 +216,10 @@ export function Story({ demo, end }: { demo: DemoTools; end: (then?: 'student' |
         await until(() => w.document.querySelector('.timeline li'))
         await pause(900)
         await press(w, '.acts .onlymedium', '', 600)
+        await press(w, '.filetabs button:last-child')
         await press(w, 'aside.file button', 'Give to someone else')
         const said = await press(w, '.choose.people button')
-        const found = run.people.find((p) => said?.startsWith(p.name))
+        const found = run.people.find((p) => said?.includes(p.name))
         if (!found) throw new Error('nobody was chosen')
         run.next = found.id
         run.nextName = found.name

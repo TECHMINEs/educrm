@@ -1,0 +1,15 @@
+{
+  "name": "educrm-app",
+  "productName": "EduCRM Office",
+  "version": "1.0.0",
+  "description": "The admissions desk as a program of its own",
+  "author": "Pranav Jangid",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "main": "main.mjs",
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  }
+}

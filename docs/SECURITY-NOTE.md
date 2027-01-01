@@ -24,9 +24,9 @@
 
 **Who is who.** Anyone can type a phone number into a form. A typed number that belongs to a known student joins the timeline and changes nothing else. A new chat or email gets no answers until a counsellor has checked it. After a breach, those affected and the Board have to be told without delay, and the Board gets the details within 72 hours. The privacy desk prepares the facts; the time runs from when the office learned of it and doesn't move.
 
-**When somebody loses a file.** Once it is given to a colleague, its name, messages and unsent words disappear from the old desk within seconds. After a backup is brought back, nothing goes out until a manager has entered every STOP since then.
+**When somebody loses a file.** Once it is given to a colleague, its name, messages and unsent words disappear from the old desk within seconds. After a backup is brought back, later refusals and deletions are entered again from a locked file beside it, and nothing goes out until a manager has looked at what is still missing.
 
-**Tested on 27 December 2026.** 287 automatic tests, among them tests for the faults that several code reviews found (none was a professional audit), twelve simulated break-ins in the break-in room, and a run with two real browsers from the student's form to the counsellor's answer.
+**Tested.** Automatic tests for every rule, among them tests for the faults that several code reviews found (none was a professional audit), twelve simulated break-ins in the break-in room, and a run with two real browsers from the student's form to the counsellor's answer.
 
 **Limits, plainly.**
 - A phone camera can photograph a screen. The photo shows masked contacts and a code that leads to the person, computer and time.
@@ -34,5 +34,7 @@
 - WhatsApp and phone companies see their own traffic. The letterbox sees a provider's message for the moment it takes to lock it.
 - Number hiding works by rules, so a new trick can get through, and it can't read photos, voice messages or call recordings. Every look at a photo and every playback is logged. Recordings are kept encrypted in the office. The optional live transcript of a call uses the browser's own speech service, which in Chrome sends the sound to Google, so leave it off for real students.
 - The WhatsApp, Exotel, MSG91 and email connections follow the providers' documents. They have not been used with paid accounts.
-- If a computer loses the office, its screen is covered after about three seconds, or twelve if the server hangs. What is still open: `docs/OPEN.md`.
+- If a computer loses the office, its screen is covered after about three seconds, or twelve if the server hangs. A window that nobody looks at is covered at once. What is still open: `docs/OPEN.md`.
 - This note is not legal advice, and nobody outside has tested the running system.
+
+The [PDF](EduCRM-security-note.pdf) is this note as it was handed in on 27 December 2026.

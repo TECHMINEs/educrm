@@ -2,6 +2,21 @@ import { Hono } from 'hono'
 import { Refused, canAnswer, type Office, type Visitor } from './office.ts'
 import { askedByMany, byItself, needs } from './work.ts'
 import * as manage from './manage.ts'
+import { cancelLeave, planLeave } from './leave.ts'
+import {
+  markOfOffer,
+  mayShare,
+  moveApplication,
+  offers,
+  pipeline,
+  planApplication,
+  removeOffer,
+  saveOffer,
+  setStep,
+  stopSharing,
+  wish,
+} from './offers.ts'
+import { passOn } from './passon.ts'
 import * as law from './law.ts'
 import { gateway } from './gateway.ts'
 import { standingOf } from './standing.ts'
@@ -44,9 +59,19 @@ export function makeApp(o: Office) {
       ...(o.db.get('SELECT 1 FROM people LIMIT 1') ? {} : { fresh: true, ranges: c.env.ranges ?? [] }),
     }),
   )
+  /** The same care as behind the gate: what isn't proper is refused, and never breaks anything. */
+  const bodyOf = async (c: { req: { text: () => Promise<string> } }) => {
+    try {
+      const b = JSON.parse(await c.req.text(), plain)
+      if (b && typeof b === 'object') return b
+    } catch {
+      /* said below */
+    }
+    throw new Refused(400, 'body', 'This request could not be read.')
+  }
   /** Works once, before anybody is known, and only together with the code that stands in the server's own window. */
   app.post('/api/setup', async (c) => {
-    const b = await c.req.json()
+    const b = await bodyOf(c)
     if (!o.onOfficeNetwork(c.env.address)) throw new Refused(403, 'network', 'Do this on the server itself.')
     if (o.db.get('SELECT 1 FROM people LIMIT 1')) throw new Refused(403, 'done', 'This office is set up already.')
     const d = o.register(c.env.address, String(b.code ?? ''), String(b.publicKey ?? ''), String(b.proof ?? ''), () =>
@@ -55,7 +80,7 @@ export function makeApp(o: Office) {
     return c.json(d)
   })
   app.post('/api/register', async (c) => {
-    const b = await c.req.json()
+    const b = await bodyOf(c)
     return c.json(o.register(c.env.address, String(b.code ?? ''), String(b.publicKey ?? ''), String(b.proof ?? '')))
   })
 
@@ -91,6 +116,7 @@ export function makeApp(o: Office) {
     c.json({
       people: manage.everyone(o).map((p) => ({ id: p.id, name: p.name, role: p.role, team: p.team })),
       practice: o.settings.practice,
+      college: o.settings.college,
     }),
   )
   app.post('/api/login', gate(false), (c) => {
@@ -120,6 +146,7 @@ export function makeApp(o: Office) {
       channelNames,
       practice: o.settings.practice,
       outside: o.settings.outside,
+      universities: o.settings.universities,
       lock: o.settings.sessionIdle,
       smsTexts: o.settings.smsTexts?.map((t) => t.text) ?? null,
     })
@@ -242,6 +269,9 @@ export function makeApp(o: Office) {
       // Seven seconds to change one's mind, or until a time within the next week.
       covers: Array.isArray(b.covers) ? b.covers.map(Number).filter(Number.isSafeInteger) : undefined,
       choice: b.choice ? { yes: ids(b.choice.yes), no: ids(b.choice.no) } : undefined,
+      took: Array.isArray(b.took)
+        ? b.took.slice(0, 12).map((t: any) => ({ topic: String(t?.topic), mark: String(t?.mark) }))
+        : undefined,
       estimate: b.estimate
         ? {
             course: String(b.estimate.course),
@@ -299,6 +329,23 @@ export function makeApp(o: Office) {
   act('settled', (v, id, b) => o.settleQuestion(v, id, num(b.question)))
   act('unsettled', (v, id, b) => o.unsettleQuestion(v, id, num(b.question)))
   act('propose', (v, id, b) => o.propose(v, id, Number(b.event) || 0, num(b.at)))
+  act('wish', (v, id, b) => ({ id: wish(o, v, id, num(b.offer)) }))
+  act('application', (v, id, b) => {
+    const a = num(b.id)
+    if (b.do === 'move') moveApplication(o, v, id, a, String(b.to), String(b.reason ?? ''))
+    else if (b.do === 'step') setStep(o, v, id, a, String(b.step), String(b.state))
+    else if (b.do === 'share')
+      mayShare(o, v, id, a, {
+        what: Array.isArray(b.what) ? b.what.map(String) : [],
+        how: String(b.how),
+        until: String(b.until ?? ''),
+      })
+    else if (b.do === 'stop') stopSharing(o, v, id, a)
+    else if (b.do === 'plan') planApplication(o, v, id, a, String(b.step ?? ''), String(b.day ?? ''))
+    else throw new Refused(400, 'application', 'This is not possible with an application.')
+  })
+  act('met', (v, id) => o.met(v, id))
+  act('arrived', (v, id, b) => o.nowKnown(v, id, num(b.event), b.arrived === true))
   act('note', (v, id, b) => o.note(v, id, String(b.text ?? '')))
   act('edit', (v, id, b) =>
     o.edit(v, id, {
@@ -356,6 +403,15 @@ export function makeApp(o: Office) {
       o.needs(c.get('visitor'), ...roles)
       await next()
     }
+  app.get('/api/offers', (c) => c.json(o.settings.universities ? offers(o).map((x) => ({ ...x, mark: markOfOffer(o, x.id) })) : []))
+  app.post('/api/offers', only('manager'), (c) => c.json({ id: saveOffer(o, c.get('visitor'), c.get('body')) }))
+  app.post('/api/offers/:id/remove', only('manager'), (c) => {
+    removeOffer(o, c.get('visitor'), num(c.req.param('id')))
+    return c.json({ ok: true })
+  })
+  app.get('/api/applications', (c) =>
+    c.json(pipeline(o, c.get('visitor'), String(c.req.query('university') ?? '').slice(0, 80))),
+  )
   app.get('/api/team', only('lead', 'manager'), (c) => c.json(manage.team(o, c.get('visitor'))))
   app.post('/api/many', only('lead', 'manager'), (c) => {
     const b = c.get('body')
@@ -398,6 +454,24 @@ export function makeApp(o: Office) {
       ),
     )
   })
+  app.post('/api/passon', only('lead', 'manager'), (c) =>
+    c.json({ moved: passOn(o, { v: c.get('visitor'), mark: String(c.get('body').mark ?? '') }) }),
+  )
+  app.post('/api/leave', only('lead', 'manager'), (c) => {
+    const b = c.get('body')
+    return c.json(
+      planLeave(
+        o,
+        c.get('visitor'),
+        { person: num(b.person), from: String(b.from ?? ''), to: String(b.to ?? ''), part: String(b.part ?? '') },
+        b.trial === true,
+      ),
+    )
+  })
+  app.post('/api/leave/:id/cancel', only('lead', 'manager'), (c) => {
+    cancelLeave(o, c.get('visitor'), num(c.req.param('id')))
+    return c.json({ ok: true })
+  })
   app.get('/api/floor', only('lead', 'manager'), (c) => {
     if (o.settings.practice && c.req.query('since')) practiceMoment(o)
     return c.json(manage.floor(o, c.get('visitor'), Number(c.req.query('since')) || 0))
@@ -410,6 +484,7 @@ export function makeApp(o: Office) {
         String(b.list ?? ''),
         Array.isArray(b.allowed) ? b.allowed : [],
         Array.isArray(b.rows) ? b.rows : [],
+        b.trial === true,
       ),
     )
   })
@@ -448,6 +523,8 @@ export function makeApp(o: Office) {
       smsTexts: o.settings.smsTexts,
       privacy: o.settings.privacy,
       helpers: o.settings.helpers,
+      firstAnswer: o.settings.firstAnswer,
+      universities: o.settings.universities,
       address: c.get('visitor').address,
     }),
   )
@@ -554,8 +631,13 @@ export function makeApp(o: Office) {
     )
   })
   app.post('/api/privacy/old', only('manager'), (c) => c.json(law.eraseOld(o, c.get('visitor'))))
-  app.get('/api/attacks', only('manager'), (c) => c.json({ attacks }))
-  app.post('/api/attacks/:id', only('manager'), async (c) => {
+  // The simulated attacks write into the log and make up a student. They belong to training, and a real office doesn't know them.
+  const inTraining = async (_: unknown, next: () => Promise<void>) => {
+    if (!o.settings.practice) throw new Refused(404, 'nothing', 'Nothing is here.')
+    await next()
+  }
+  app.get('/api/attacks', only('manager'), inTraining, (c) => c.json({ attacks }))
+  app.post('/api/attacks/:id', only('manager'), inTraining, async (c) => {
     if (!attacks.some((a) => a.id === c.req.param('id')))
       throw new Refused(404, 'attack', 'This attack does not exist.')
     return c.json(

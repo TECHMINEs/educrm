@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { post, recordOne } from './door.ts'
 import { Icon, Loading, some, tell, useOffice } from './bits.tsx'
-import { did } from './try.tsx'
+import { did } from './did.ts'
 import { Gates } from './gates.tsx'
 import type { Attack, Result } from '../../core/attacks.ts'
 

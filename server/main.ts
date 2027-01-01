@@ -1,18 +1,18 @@
 import { createServer } from 'node:https'
 import { X509Certificate } from 'node:crypto'
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { extname, join, normalize, resolve } from 'node:path'
+import { basename, dirname, extname, join, normalize, resolve } from 'node:path'
 import { networkInterfaces } from 'node:os'
 import { serve } from '@hono/node-server'
 import { generate } from 'selfsigned'
 import { makeApp } from '../core/app.ts'
 import { clearOut, openParcel } from '../core/law.ts'
 import { Office, day, minute, type Settings } from '../core/office.ts'
-import { otherSide } from '../core/practice-reply.ts'
-import { practicePassword, seed } from '../core/seed.ts'
 import type { Config } from '../core/channels/index.ts'
 import { isOpen } from '../core/hours.ts'
-import { backUp, restore } from './backup.ts'
+import { backUp, keepSince, readSince, restore } from './backup.ts'
+import { passOn } from '../core/passon.ts'
+import { catchUp, decisions } from '../core/since.ts'
 import { letterKeys, officeKey } from './keys.ts'
 import { Post } from './post.ts'
 import { openDb } from './sqlite.ts'
@@ -72,12 +72,51 @@ if (!existsSync(keyPath) && (existsSync(dataPath) || after('--restore')))
 const { key, made } = officeKey(keyPath)
 const letters = letterKeys(key)
 
+/** From outside, a wrong key and a damaged file look the same. Neither changes anything, and whoever stands there needs a sentence and no code. */
+const opened = <T>(name: string, open: () => T): T => {
+  try {
+    return open()
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code
+    return stop(
+      code === 'EEXIST'
+        ? 'There is an office in this folder already.'
+        : code === 'ENOENT'
+          ? `${name} is not there.`
+          : `${name} can’t be opened. Is it the key of this office, and is the file whole?`,
+      'Nothing was changed.',
+    )
+  }
+}
 if (after('--restore')) {
-  restore(after('--restore')!, new (await import('../core/crypto.ts')).Keys(key).backup, dataPath)
-  // A STOP or a deletion that came after this copy is missing in it, so the office starts without sending.
-  new Office({ db: openDb(dataPath), key }).restored(after('--restore')!.split('/').at(-1)!)
+  const copy = resolve(after('--restore')!),
+    backupKey = new (await import('../core/crypto.ts')).Keys(key).backup,
+    // `--since <folder>`: where the newest list of decisions lies, if it isn't beside this copy.
+    since = opened('The list of later decisions', () =>
+      readSince(backupKey, dirname(copy), ...(after('--since') ? [resolve(after('--since')!)] : [])),
+    )
+  opened('This backup', () => restore(copy, backupKey, dataPath))
+  // What this copy doesn't know is entered again. What nobody noted is for a person, so the office starts without sending.
+  const back = new Office({ db: openDb(dataPath), key }),
+    c = catchUp(back, since)
+  back.restored(basename(copy), c)
   console.log(`Restored to ${folder}`)
-  console.log('Nothing is sent until a manager has entered every STOP and deletion since then, on the page Security.')
+  console.log(
+    c.knownTo
+      ? `Entered again from the decisions noted until ${new Date(c.knownTo).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}: ${(
+          [
+            [c.stops, 'refusal', 'refusals'],
+            [c.deletions, 'deletion', 'deletions'],
+            [c.wrong, 'wrong number', 'wrong numbers'],
+            [c.computers, 'blocked computer', 'blocked computers'],
+            [c.people, 'person who left', 'people who left'],
+          ] as const
+        )
+          .map(([n, one, many]) => `${n} ${n === 1 ? one : many}`)
+          .join(', ')}.`
+      : 'There was no file with later decisions beside this copy. Every STOP and deletion since then has to be entered by hand.',
+  )
+  console.log('Nothing is sent until a manager has looked at it on the page Security.')
   process.exit()
 }
 if (has('--letterbox-keys')) {
@@ -104,10 +143,14 @@ if (!office.keyFits())
     'EduCRM does not start with it, and has changed nothing.',
     'Put your copy of the right key there.',
   )
+/** The training office brings its own people, students and answers. A real office never loads that part of the program. */
+const trainer = practice
+  ? { ...(await import('../core/seed.ts')), ...(await import('../core/practice-reply.ts')) }
+  : undefined
 const empty = !db.get('SELECT 1 FROM people LIMIT 1')
-if (empty && practice) {
+if (empty && trainer) {
   clock.at = Date.now()
-  seed(office, clock, Number(after('--students') ?? 420))
+  trainer.seed(office, clock, Number(after('--students') ?? 420))
   clock.at = 0
 }
 if (has('--seed-only')) {
@@ -116,13 +159,13 @@ if (has('--seed-only')) {
 }
 
 const post = new Post(office, file.channels ?? {}, file.letterbox ?? '', letters, practice)
-if (practice) {
+if (trainer) {
   // The made-up students read what they get, and write back.
   const send = office.deliver,
     opened = Date.now()
   office.deliver = (out, eventId) => {
     send(out, eventId)
-    if (office.connected[out.channel] !== 'on') otherSide(office, out, eventId, opened)
+    if (office.connected[out.channel] !== 'on') trainer.otherSide(office, out, eventId, opened)
   }
 }
 if (file.letterbox) {
@@ -149,6 +192,7 @@ const retry = () => {
   try {
     office.retry()
     office.giveWaiting()
+    passOn(office)
   } catch (error) {
     console.error('Retry:', (error as Error).message)
   }
@@ -173,6 +217,16 @@ if (!practice) {
   }
   setTimeout(daily, 10_000)
   setInterval(daily, 6 * 60 * minute)
+  let noted = ''
+  const note = () => {
+    try {
+      noted = keepSince(decisions(office), office.keys.backup, join(folder, 'backups'), file.secondBackup, noted)
+    } catch (error) {
+      console.error('Decisions since the backup:', (error as Error).message)
+    }
+  }
+  // Not before the first backup, and then every ten seconds: a refusal is on both drives almost as soon as it is said.
+  setTimeout(() => setInterval(note, 10_000), 10_000)
 }
 
 // For the Data Protection Board or a court: what was put away for a year after a deletion. Only here, never on a screen of EduCRM.
@@ -183,7 +237,7 @@ if (after('--put-away')) {
 }
 
 const app = makeApp(office),
-  web = resolve('dist')
+  web = resolve(process.env.EDUCRM_WEB ?? (practice ? 'dist-training' : 'dist'))
 const types: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript',
@@ -289,7 +343,10 @@ async function answer(request: Request, bindings: any): Promise<Response> {
   if (!office.onOfficeNetwork(address))
     return new Response('EduCRM opens only on the office network.', { status: 403, headers })
   const wanted = normalize(decodeURIComponent(url.pathname)),
-    path = join(web, wanted === '/' ? 'index.html' : wanted)
+    // Installed, the practice office has a name of its own, and nobody takes it for the real one.
+    file =
+      wanted === '/' ? 'index.html' : practice && wanted === '/office.webmanifest' ? 'practice.webmanifest' : wanted,
+    path = join(web, file)
   if (!path.startsWith(web) || !existsSync(path) || !extname(path))
     return new Response('Nothing is here.', { status: 404, headers })
   headers.set('content-type', types[extname(path)] ?? 'application/octet-stream')
@@ -297,6 +354,9 @@ async function answer(request: Request, bindings: any): Promise<Response> {
   return new Response(readFileSync(path), { headers })
 }
 
+/** Inside the app nobody sees this window, so the app is told what stands in it. The setup code goes only to the program that started this one. */
+const tell = (x: { addresses?: string[]; certificate?: string; code?: string; letterbox?: [string, string] }) =>
+  (process as { parentPort?: { postMessage(x: object): void } }).parentPort?.postMessage(x)
 const port = Number(process.env.PORT ?? file.port ?? (practice ? 4600 : 4443))
 const busy = (error: NodeJS.ErrnoException) =>
   error.code === 'EADDRINUSE'
@@ -307,9 +367,16 @@ const busy = (error: NodeJS.ErrnoException) =>
     : stop(error.message)
 if (practice)
   serve({ fetch: answer, port, hostname: '127.0.0.1' }, () => {
-    console.log(`\n  EduCRM, practice office: http://localhost:${port}\n  Everyone's password: ${practicePassword}`)
-    if (!db.get("SELECT 1 FROM devices WHERE public_key NOT LIKE 'made-up%' AND hidden = 0 AND blocked_at IS NULL"))
-      console.log(`  First, register this browser with: ${office.makeDeviceCode('This computer', null)}\n`)
+    console.log(
+      `\n  EduCRM, practice office: http://localhost:${port}\n  Everyone's password: ${trainer!.practicePassword}`,
+    )
+    const code = db.get(
+      "SELECT 1 FROM devices WHERE public_key NOT LIKE 'made-up%' AND hidden = 0 AND blocked_at IS NULL",
+    )
+      ? ''
+      : office.makeDeviceCode('This computer', null)
+    if (code) console.log(`  First, register this browser with: ${code}\n`)
+    tell({ code })
   }).on('error', busy)
 else {
   const certPath = join(folder, 'office-certificate.pem'),
@@ -357,14 +424,22 @@ else {
         console.log(
           `  The office key is new: ${keyPath}\n  Copy it to a safe place now. Without it, no backup can be opened.`,
         )
-      if (!db.get('SELECT 1 FROM people LIMIT 1'))
+      const first = office.firstComputer(),
+        fresh = first === 'Server',
+        code = first ? office.makeDeviceCode(first, null) : ''
+      tell({
+        addresses,
+        certificate: readFileSync(certPath, 'utf8'),
+        code,
+        // Both are public: the letterbox locks with one, and knows the office by the other.
+        letterbox: [letters.openPublic, letters.signPublic],
+      })
+      if (fresh)
         console.log(
-          `\n  Set the office up now, on this computer: https://localhost:${port}\n  The browser warns once, because this office makes its own certificate.\n  Code: ${office.makeDeviceCode('Server', null)} (ten minutes; start again for a new one)`,
+          `\n  Set the office up now, on this computer: https://localhost:${port}\n  The browser warns once, because this office makes its own certificate.\n  Code: ${code} (ten minutes; start again for a new one)`,
         )
-      else if (!db.get('SELECT 1 FROM devices WHERE hidden = 0 AND blocked_at IS NULL'))
-        console.log(
-          `  Register the first computer with: ${office.makeDeviceCode("Manager's computer", null)} (ten minutes)`,
-        )
+      else if (code)
+        console.log(`  Register ${office.paused ? 'this' : 'the first'} computer with: ${code} (ten minutes)`)
     },
   ).on('error', busy)
 }

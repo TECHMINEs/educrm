@@ -5,6 +5,7 @@ import type { Db } from '../core/db.ts'
 import { Office } from '../core/office.ts'
 import { otherSide } from '../core/practice-reply.ts'
 import { seeding } from '../core/seed.ts'
+import { passOn } from '../core/passon.ts'
 import { forgetDevice, registerDevice, thisDevice, useDoor, type Send } from '../web/src/door.ts'
 
 /** The public demo: the same office program, running inside the browser tab instead of on the office computer. Nothing is sent anywhere. */
@@ -115,7 +116,10 @@ export async function startDemo(
     otherSide(office, out, eventId, opened)
   }
   office.wake = (ms) => void setTimeout(() => office.retry(), ms + 50)
-  setInterval(() => office.retry(), 3000)
+  setInterval(() => {
+    office.retry()
+    passOn(office)
+  }, 3000)
   const app = makeApp(office)
   let session: string | undefined,
     address = '192.168.1.24'

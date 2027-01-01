@@ -26,10 +26,12 @@ import {
   useCallNote,
 } from './bits.tsx'
 import { drafts } from './drafts.ts'
+import { NextLine, type Why } from './why.tsx'
+import { ApplicationView, Applications, Choose, type Application } from './applications.tsx'
 import { Composer, place, type Drafted, type Mark } from './composer.tsx'
-import { Face } from './people.tsx'
+import { Desk } from './people.tsx'
 import { languages } from './walkin.tsx'
-import { did } from './try.tsx'
+import { did } from './did.ts'
 import { Papers, PhotoDialog, Voice } from './papers.tsx'
 import type { Prices } from '../../core/estimate.ts'
 import type { Question } from '../../core/questions.ts'
@@ -48,6 +50,8 @@ type Event = {
   status: string
   goesAt: number | null
   problem: string | null
+  /** Nobody knows whether it arrived. */
+  unsure?: boolean
 }
 type Contact = {
   id: number
@@ -61,7 +65,9 @@ export type File = Brief & {
   ageKnown: boolean
   ageAsked: { at: number; channel: string } | null
   ageAskedBefore: number | null
-  answers: { topic: string; name: string; text: string }[]
+  answers: { topic: string; name: string; text: string; mark?: string }[]
+  /** What each approved answer rests on now. One that was put into the box earlier can have changed since. */
+  marks: Record<string, string>
   /** The registered SMS texts, filled in. null: any words may go out. */
   smsTexts: { topic: string; name: string; text: string }[] | null
   sheets: { id: number; name: string }[]
@@ -87,6 +93,7 @@ export type File = Brief & {
     hindi: boolean
     /** The courses that the answer speaks of. */
     courses?: string[]
+    mark?: string
   }[]
   photos: { id: number; eventId: number; at: number; voice: boolean }[]
   papers: {
@@ -106,7 +113,7 @@ export type File = Brief & {
   more: boolean
   fees: Prices
   /** Two appointments of this counsellor at the same time, for example after a student changed hands. */
-  clash: { at: number; free: number[]; closed?: boolean } | null
+  clash: { at: number; free: number[]; closed?: boolean; off?: boolean } | null
   family: { id: number; mine: boolean; name: string; with: string }[]
   twins: { id: number; ref: string; name: string }[]
   newHere: boolean
@@ -126,6 +133,9 @@ export type File = Brief & {
     } | null
   } | null
   quiet: boolean
+  why: Why | null
+  /** null: this office applies nowhere else. */
+  applications: Application[] | null
   usual: { from: number; to: number } | null
 }
 
@@ -152,16 +162,20 @@ export function Student({
     room?: string
     from: number
   } | null>(null)
-  const [ask, setAsk] = useState<'' | 'close' | 'privacy' | 'move' | 'edit' | 'join' | 'parent'>(''),
+  const [ask, setAsk] = useState<'' | 'close' | 'privacy' | 'move' | 'edit' | 'join' | 'parent' | 'universities'>(''),
     [side, setSide] = useState(false),
+    [part, setPart] = useState<'plan' | 'contact'>('plan'),
     [photo, setPhoto] = useState(0),
     [draft, setDraft] = useState<Drafted | null>(null),
     [asked, setBrief] = useState<boolean | null>(null),
     /** The messages that the chosen question came from. */
     [lit, light] = useState<Mark[]>([]),
     [older, setOlder] = useState<{ events: Event[]; more: boolean } | null>(null),
-    [all, setAll] = useState(false)
-  const passed = useRef(new Map<number, Event>())
+    [all, setAll] = useState(false),
+    /** The application that lies open. */
+    [application, setApplication] = useState(0)
+  const passed = useRef(new Map<number, Event>()),
+    shortButton = useRef<HTMLButtonElement>(null)
   // In a small window the file lies over the conversation. Escape puts it away.
   useEffect(() => {
     if (!side) return
@@ -334,7 +348,9 @@ export function Student({
           <b>
             {s.clash.closed
               ? `The office is closed ${dayOf(s.clash.at)} at ${clockTime(s.clash.at)}.`
-              : `Two appointments at ${clockTime(s.clash.at)}, ${dayOf(s.clash.at)}.`}
+              : s.clash.off
+                ? `${s.owner?.split(' ')[0]} has a day off ${dayOf(s.clash.at)}, and ${first} counts on ${clockTime(s.clash.at)}.`
+                : `Two appointments at ${clockTime(s.clash.at)}, ${dayOf(s.clash.at)}.`}
           </b>{' '}
           <span>
             {s.clash.closed
@@ -442,6 +458,24 @@ export function Student({
         <button onClick={() => void act1('plan', { event: s.offer!.event, take: false })}>Not needed</button>
       </div>
     ),
+    // What blocks an answer stands above. Then comes the one thing that this student needs now, and after it what can wait.
+    s.stage !== 'Closed' && !talk
+      ? NextLine({
+          s,
+          call: () => void call(false),
+          write: (d) => {
+            setSide(false)
+            setDraft({ ...d, n: Date.now() })
+          },
+          show: showMessage,
+          application: setApplication,
+          plan: (step, at) => act1('next', { step, at, kind: null }, step ? 'You will be reminded' : 'Done'),
+          side: () => {
+            setSide(true)
+            requestAnimationFrame(() => document.querySelector<HTMLElement>('.nextstep button')?.click())
+          },
+        })
+      : null,
     !s.ageKnown && s.stage !== 'Closed' && (
       <div className="notice quietly age">
         <p>
@@ -499,8 +533,8 @@ export function Student({
       </div>
     ),
   ].filter(Boolean)
-  // Somebody who gets a student from a colleague sees the case in short at once.
-  const brief = asked ?? Boolean(s.newHere)
+  // Somebody who gets a student from a colleague sees the case in short at once, if there is anything to shorten. The button opens it in any case.
+  const brief = Boolean(s.short) && (asked ?? (s.newHere && s.short!.messages > 3))
   return (
     <section className="student" aria-label={s.name}>
       <header className="head">
@@ -513,10 +547,7 @@ export function Student({
           <h1 translate="no">{s.name}</h1>
           <p>
             <span className="facts">{[s.course, s.city, s.language].filter(Boolean).join(', ')}</span>{' '}
-            <span className="ref">{s.ref}</span>{' '}
-            <button className="link" onClick={() => setAsk('edit')}>
-              Edit details
-            </button>
+            <span className="ref">{s.ref}</span>
           </p>
         </div>
         <div className="acts">
@@ -525,11 +556,16 @@ export function Student({
           )}
           {s.short && (
             <button
+              ref={shortButton}
               className="square"
               aria-label="In short"
               aria-pressed={brief}
               title="In short: what this student asked and what is still open"
-              onClick={() => setBrief(!brief)}
+              onClick={() => {
+                // Where the window is narrow, both would lie over each other.
+                setSide(false)
+                setBrief(!brief)
+              }}
             >
               <Icon name="note" />
               <span className="word">In short</span>
@@ -559,7 +595,10 @@ export function Student({
             className="onlymedium"
             aria-pressed={side}
             title="Next step, documents, contact, permissions"
-            onClick={() => setSide(!side)}
+            onClick={() => {
+              setBrief(false)
+              setSide(!side)
+            }}
           >
             Details
           </button>
@@ -586,7 +625,16 @@ export function Student({
               {all ? 'Only the first' : `${questions.length - 1} more to settle`}
             </button>
           )}
-          {s.short && s.short.messages > 3 && brief && <InShort s={s} short={s.short} close={() => setBrief(false)} />}
+          {s.short && brief && (
+            <InShort
+              s={s}
+              short={s.short}
+              close={() => {
+                setBrief(false)
+                shortButton.current?.focus()
+              }}
+            />
+          )}
           <Timeline
             s={s}
             lit={lit}
@@ -686,6 +734,12 @@ export function Student({
                   refresh()
                   return r
                 } catch (e) {
+                  // The office words this answer differently by now. The new one is fetched, and the box says what changed.
+                  if ((e as Stopped).code === 'answer') {
+                    if (/university/.test((e as Error).message)) tell((e as Error).message, 'bad')
+                    refresh()
+                    return null
+                  }
                   if ((e as Stopped).code === 'private') did('poach')
                   tell((e as Error).message, 'bad')
                   return null
@@ -700,84 +754,118 @@ export function Student({
           )}
         </div>
         <aside className="file">
-          <NextStep s={s} save={(step, at, kind) => act1('next', { step, at, kind }, 'Next step saved')} />
-          <Papers
-            s={s}
-            open={setPhoto}
-            set={(kind, done, seen) => void act1('paper', { kind, done, seen })}
-            ask={(text) => {
-              setSide(false)
-              setDraft({ text, n: Date.now() })
-            }}
-          />
-          <section>
-            <h2>Contact</h2>
-            <ul className="contacts">
-              {s.contacts.map((c) => (
-                <ContactRow key={c.id} c={c} s={s} />
-              ))}
-            </ul>
-            {s.family.map((f) => (
-              <p key={f.id} className="kin">
-                {f.mine ? (
-                  <>
-                    <span>Same phone or address as</span>{' '}
-                    <a href={`#/${me.person.role === 'counsellor' ? 'today' : 'students'}/${f.id}`} translate="no">
-                      {f.name}
-                    </a>
-                  </>
-                ) : (
-                  <span>{`Another student has the same phone or address${f.with ? `, with ${f.with}` : ''}.`}</span>
-                )}
-              </p>
-            ))}
-          </section>
-          <section>
-            <h2>May we write or call?</h2>
-            {s.ways.every((w) => !w.ok && w.why === s.ways[0]!.why) ? (
-              <p>{`Not yet. ${s.ways[0]!.why}.`}</p>
-            ) : (
-              <ul className="consents">
-                {s.ways.map((w) => (
-                  <li key={w.channel} className={w.ok ? 'yes' : 'no'}>
-                    <Icon name={w.channel} size={16} />
-                    {w.name}
-                    <span>{w.ok ? 'Yes' : w.why}</span>
-                    {!w.ok && /^(?:Said no|Hasn't agreed)/.test(w.why) && (
-                      <Agreed
-                        me={me}
-                        s={s}
-                        way={w}
-                        save={(how) => act1('permit', { channel: w.channel, how }, 'Written down')}
-                      />
-                    )}
-                  </li>
+          <div className="filetabs" role="group" aria-label="About this student">
+            <button aria-pressed={part === 'plan'} onClick={() => setPart('plan')}>
+              Plan
+            </button>
+            <button aria-pressed={part === 'contact'} onClick={() => setPart('contact')}>
+              Contact
+            </button>
+          </div>
+          <div hidden={part !== 'plan'}>
+            <Track stage={s.stage} />
+            <NextStep s={s} save={(step, at, kind) => act1('next', { step, at, kind }, 'Next step saved')} />
+            {s.applications && <Applications s={s} open={setApplication} choose={() => setAsk('universities')} />}
+            <Papers
+              s={s}
+              open={setPhoto}
+              set={(kind, done, seen) => void act1('paper', { kind, done, seen })}
+              ask={(text) => {
+                setSide(false)
+                setDraft({ text, n: Date.now() })
+              }}
+            />
+          </div>
+          <div hidden={part !== 'contact'}>
+            <section>
+              <h2>
+                Contact{' '}
+                <button className="link" onClick={() => setAsk('edit')}>
+                  Edit details
+                </button>
+              </h2>
+              <ul className="contacts">
+                {s.contacts.map((c) => (
+                  <ContactRow key={c.id} c={c} s={s} />
                 ))}
               </ul>
-            )}
-          </section>
-          <section>
-            <h2>Counsellor</h2>
-            <p>{s.owner ?? 'Nobody yet'}</p>
-            <small>{s.givenWhy}</small>
-            {me.person.role !== 'counsellor' && (
-              <button className="small" onClick={() => setAsk('move')}>
-                Give to someone else
+              {s.family.map((f) => (
+                <p key={f.id} className="kin">
+                  {f.mine ? (
+                    <>
+                      <span>Same phone or address as</span>{' '}
+                      <a href={`#/${me.person.role === 'counsellor' ? 'today' : 'students'}/${f.id}`} translate="no">
+                        {f.name}
+                      </a>
+                    </>
+                  ) : (
+                    <span>{`Another student has the same phone or address${f.with ? `, with ${f.with}` : ''}.`}</span>
+                  )}
+                </p>
+              ))}
+            </section>
+            <section>
+              <h2>May we write or call?</h2>
+              {s.ways.every((w) => !w.ok && w.why === s.ways[0]!.why) ? (
+                <p>{`Not yet. ${s.ways[0]!.why}.`}</p>
+              ) : (
+                <ul className="consents">
+                  {s.ways.map((w) => (
+                    <li key={w.channel} className={w.ok ? 'yes' : 'no'}>
+                      <Icon name={w.channel} size={16} />
+                      {w.name}
+                      <span>{w.ok ? 'Yes' : w.why}</span>
+                      {!w.ok && /^(?:Said no|Hasn't agreed)/.test(w.why) && (
+                        <Agreed
+                          me={me}
+                          s={s}
+                          way={w}
+                          save={(how) => act1('permit', { channel: w.channel, how }, 'Written down')}
+                        />
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+            <section>
+              <h2>Counsellor</h2>
+              <p>{s.owner ?? 'Nobody yet'}</p>
+              <small>{s.givenWhy}</small>
+              {me.person.role !== 'counsellor' && (
+                <button className="small" onClick={() => setAsk('move')}>
+                  Give to someone else
+                </button>
+              )}
+            </section>
+            <section>
+              <h2>Came from</h2>
+              <p>
+                {s.source}
+                <span>, {dayOf(s.createdAt)}</span>
+              </p>
+              <button className="small quiet" onClick={() => setAsk('privacy')}>
+                Student asks about their data
               </button>
-            )}
-          </section>
-          <section>
-            <h2>Came from</h2>
-            <p>
-              {s.source}
-              <span>, {dayOf(s.createdAt)}</span>
-            </p>
-            <button className="small quiet" onClick={() => setAsk('privacy')}>
-              Student asks about their data
-            </button>
-          </section>
+            </section>
+          </div>
         </aside>
       </div>
+      {ask === 'universities' && (
+        <Choose
+          s={s}
+          close={() => setAsk('')}
+          write={(text, took) => {
+            setSide(false)
+            setDraft({ text, took, n: Date.now() })
+          }}
+        />
+      )}
+      {(s.applications ?? [])
+        .filter((a) => a.id === application)
+        .map((a) => (
+          <ApplicationView key={`${a.id}.${a.state}`} s={s} a={a} close={() => setApplication(0)} />
+        ))}
       {ask === 'close' && (
         <Dialog title={`Close the file of ${s.name}`} close={() => setAsk('')}>
           <p>Why? This helps the college see what to improve.</p>
@@ -1037,7 +1125,7 @@ function Move({ s, close, give }: { s: File; close: () => void; give: (id: numbe
             )
             .map((p) => (
               <button key={p.id} disabled={!p.present} onClick={() => give(p.id)}>
-                <Face id={p.id} away={!p.present} />
+                <Desk name={p.name} id={p.id} away={!p.present} />
                 <b>{p.name}</b>
                 <span>{p.present ? `${p.languages.join(', ')}, ${p.open} of ${p.capacity}` : 'Away today'}</span>
               </button>
@@ -1530,9 +1618,7 @@ function Talking({
     <div className="composer talking">
       <p className="ring">
         <Icon name="call" />
-        <b>
-          {incoming ? `On a call with ${first}` : sec < 3 ? 'Your desk phone is ringing' : `Calling ${first}`}
-        </b>
+        <b>{incoming ? `On a call with ${first}` : sec < 3 ? 'Your desk phone is ringing' : `Calling ${first}`}</b>
         <time>
           {Math.floor(sec / 60)}:{String(sec % 60).padStart(2, '0')}
         </time>
@@ -1567,12 +1653,7 @@ function Talking({
       <p className="how">How did it go?</p>
       <div className="outcomes">
         {['Talked', 'No answer', 'Call back later', 'Wrong number'].map((o) => (
-          <button
-            key={o}
-            disabled={saving}
-            className={o === 'Talked' ? 'main' : ''}
-            onClick={() => void finish(o)}
-          >
+          <button key={o} disabled={saving} className={o === 'Talked' ? 'main' : ''} onClick={() => void finish(o)}>
             {saving && o === 'Talked' ? 'Saving…' : o}
           </button>
         ))}
@@ -1983,3 +2064,23 @@ function ContactRow({ c, s }: { c: Contact; s: File }) {
   )
 }
 export { topicName }
+
+const track = ['New', 'Contacted', 'Counselled', 'Applied', 'Documents', 'Offer', 'Enrolled']
+/** How far this student has come, in one glance. The stage itself is changed at the top. */
+function Track({ stage }: { stage: string }) {
+  const at = track.indexOf(stage)
+  if (at < 0) return null
+  return (
+    <section className="stagetrack">
+      <h2>
+        Stage <small>{stage}</small>
+      </h2>
+      <p className="steps7" aria-hidden="true">
+        {track.map((x, i) => (
+          <i key={x} className={i <= at ? 'done' : ''} />
+        ))}
+      </p>
+      {at < track.length - 1 && <p className="nextstage">{`Next: ${track[at + 1]}`}</p>}
+    </section>
+  )
+}
